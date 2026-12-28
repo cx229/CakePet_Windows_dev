@@ -99,6 +99,7 @@ internal sealed class PetWindow
     internal bool CanMenuAnimation=>!closed&&role.CanTrigger("menu/pool");
     internal bool HasRoleFood=>foodWorld.Foods.Any(f=>f.Owner==engine);
     private void Change(Func<RoleSettings,RoleSettings> change)=>ChangeSettings?.Invoke(RoleId,change);
+    private static HashSet<string>? settingChain;
     internal Guid RoleId {get;}
     internal Guid InstanceId {get;}=Guid.NewGuid();
     internal int InstanceNumber {get;}
@@ -109,7 +110,7 @@ internal sealed class PetWindow
     internal bool IsAutomatic=>foodWorld.IsAutomatic(engine);
     internal void ApplySettings(RoleSettings value,bool primary,bool globalThinking=true,GlobalFeatureLimits? limits=null)
     {
-        var old=settings;rawSettings=value;featureLimits=limits??new();settings=value.Effective(role.Package,featureLimits);
+        var old=settings;var oldRaw=rawSettings;var wasConfigured=configured;rawSettings=value;featureLimits=limits??new();settings=value.Effective(role.Package,featureLimits);
         if(!configured||old.MonitorId!=settings.MonitorId){monitorId=DesktopPlatform.Resolve(settings.MonitorId,engine.Center).Id;}
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
@@ -124,6 +125,18 @@ internal sealed class PetWindow
         foreach(var food in foodWorld.Foods.Where(f=>f.Owner==engine))food.Opacity=settings.FoodOpacity;
         if(!engine.FeedingEnabled)foodWorld.Clear(engine);
         RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);role.Initialize();Render();
+        if(wasConfigured&&role.Functions!=null)
+        {
+            var current=rawSettings;
+            foreach(var definition in RoleSettingCapabilities.Entries.Values)
+            {
+                var before=definition.Read(oldRaw);var after=definition.Read(current);
+                if(Equals(before,after))continue;
+                var data=new Dictionary<string,object?>{{"setting",definition.Key},{"oldValue",before},{"newValue",after},{"_settingChain",settingChain==null?new HashSet<string>():new HashSet<string>(settingChain)}};
+                role.Dispatch("config.changed",data);
+                if(definition.Key=="moveEnabled")role.Dispatch("config.movementChanged",data);
+            }
+        }
     }
     private bool configured;
     private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
@@ -179,13 +192,22 @@ internal sealed class PetWindow
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
         ConfigureHoldThresholds();
-        engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>null};
+        engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>key.StartsWith("self.config.",StringComparison.Ordinal)?RoleSettingCapabilities.Read(settings,key[12..]):null};
         engine.HostAction=(action,resolve)=>{
             switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
                 case "size.reset":ResetSize();return true;
                 case "opacity.set":if(resolve(CakePet.Core.FunctionProgram.Field(action,"value")) is double v&&double.IsFinite(v)){opacity=Math.Clamp(v,.05,1);return true;}return false;
                 case "food.create":if(!CanFeed)return false;var foodId=resolve(CakePet.Core.FunctionProgram.Field(action,"food")) as string;var spawned=SpawnFood(foodId);if(spawned==null)return false;foodWorld.ResetSpawnTimer(engine);return true;
                 case "menu.open":OpenMenu();return true;
+                case "role.freeze":Freeze();return true;
+                case "config.set":
+                    var key=FunctionProgram.Text(FunctionProgram.Field(action,"setting"));
+                    var operation=FunctionProgram.Text(FunctionProgram.Field(action,"operation"));if(operation.Length==0)operation="set";
+                    var inherited=role.Functions?.EventValue("_settingChain") as HashSet<string>;
+                    if(inherited?.Contains(key)==true||settingChain?.Contains(key)==true||ChangeSettings==null||!RoleSettingCapabilities.TryApply(rawSettings,key,operation,resolve(FunctionProgram.Field(action,"value")),out var changed))return false;
+                    var def=RoleSettingCapabilities.Entries[key];if(Equals(def.Read(rawSettings),def.Read(changed)))return true;
+                    var previous=settingChain;settingChain=new HashSet<string>(inherited??previous??new HashSet<string>(),StringComparer.Ordinal){key};
+                    try{Change(_=>changed);}finally{settingChain=previous;}return true;
                 default:return false;
             }
         };
