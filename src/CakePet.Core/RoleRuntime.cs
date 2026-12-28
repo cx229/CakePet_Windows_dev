@@ -16,6 +16,7 @@ public sealed class RoleRuntime
     private long functionScan;
     private long animationDispatch=-1;
     private bool eventReaction;
+    public bool PresentationProtected=>eventReaction&&!Animation.Ended;
     private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
     public bool UsesFallback {get;private set;}
     public ThinkingTimeline Thoughts { get; }
@@ -39,9 +40,9 @@ public sealed class RoleRuntime
     private object? ReadSystem(string key)=>key switch{
         "self.snapped"=>Snapped,"self.dragging"=>Physics==PhysicalState.Dragging,"self.throwing"=>Physics==PhysicalState.Throwing,
         "self.flying"=>Physics==PhysicalState.Flying,"self.climbing"=>Physics==PhysicalState.Climbing,
-        "self.foodLureActive"=>StateFunction is "feed/lure" or "snap/feed/lure","self.forageTravelActive"=>StateFunction==PetEngine.ForagePath,
+        "self.foodLureActive"=>SystemValue?.Invoke(key)??(StateFunction is "feed/lure" or "snap/feed/lure"),"self.forageTravelActive"=>SystemValue?.Invoke(key)??(StateFunction==PetEngine.ForagePath),
         "self.config.moveEnabled"=>!StaticStandby,"self.relativeVx"=>relativeVx,
-        "self.timeMinute"=>DateTime.Now.Hour*60d+DateTime.Now.Minute,_=>SystemValue?.Invoke(key)};
+        "self.timeMinute"=>DateTime.Now.Hour*60d+DateTime.Now.Minute,"self.weekday"=>(double)(((int)DateTime.Now.DayOfWeek+6)%7+1),"self.date"=>DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),"self.animation"=>Animation?.Mode.Id,_=>SystemValue?.Invoke(key)};
     public void Initialize()
     {
         if(initialized||Functions==null)return;initialized=true;
@@ -120,11 +121,11 @@ public sealed class RoleRuntime
         if(!Snapped&&Physics is PhysicalState.Free or PhysicalState.Climbing)
             Physics=active?PhysicalState.Climbing:PhysicalState.Free;
     }
-    public void ResetToStandby(){Snapped=false;Physics=PhysicalState.Free;StateFunction=null;Resume();}
+    public void ResetToStandby(){Snapped=false;Physics=PhysicalState.Free;StateFunction=null;Resume();Dispatch("role.reset");}
     public void SetEnvironment(bool snapped,PhysicalState state,string? stateFunction=null)
     {
         if(snapped&&state!=PhysicalState.Free)throw new ArgumentException("Snapped environment cannot be dragged or in flight.");
-        var enteringSnap=snapped&&!Snapped;
+        var enteringSnap=snapped&&!Snapped;var exitingSnap=!snapped&&Snapped;var previous=Physics;
         stateFunction??=state switch {
             PhysicalState.Dragging when !StaticStandby=>"touch/lift_up/slow",
             PhysicalState.Throwing when !StaticStandby=>"touch/roll",
@@ -132,7 +133,7 @@ public sealed class RoleRuntime
             _=>snapped?"snap/pool":null};
         if(Snapped==snapped&&Physics==state&&StateFunction==stateFunction)return;
         Snapped=snapped;Physics=state;StateFunction=stateFunction;
-        if(Functions!=null){RefreshFunctions();if(enteringSnap)Dispatch("physics.snapEntered");return;}
+        if(Functions!=null){RefreshFunctions();if(enteringSnap)Dispatch("physics.snapEntered");if(exitingSnap)Dispatch("physics.snapExited");if(previous!=state){if(state==PhysicalState.Dragging)Dispatch("input.dragStart");if(state==PhysicalState.Throwing)Dispatch("physics.rollEntered");if(state==PhysicalState.Flying)Dispatch("physics.leapStarted");}return;}
         if(enteringSnap&&Select("snap/snap_head"))return;
         Resume();
     }
@@ -163,21 +164,21 @@ public sealed class RoleRuntime
         var old=StateFunction;StateFunction=Snapped?"snap/pool":null;
         if(resume&&old!=null&&(Functions!=null||FunctionPath==old))Resume();
     }
-    public bool EndSustainedWithEvent(string path)
+    public bool EndSustainedWithEvent(string path,IReadOnlyDictionary<string,object?>? data=null)
     {
         var old=StateFunction;EndSustained(false);
-        if(Functions!=null){RefreshFunctions();return Trigger(path);}
+        if(Functions!=null){RefreshFunctions();return Trigger(path,data);}
         if(CanTrigger(path)&&Select(path))return true;
         if(old!=null&&FunctionPath==old)Resume();return false;
     }
     public bool IsNaturalStandby=>Functions!=null?StateFunction==null&&Physics is PhysicalState.Free or PhysicalState.Climbing:FunctionPath.StartsWith("standby/",StringComparison.Ordinal);
-    public bool Trigger(string path)
+    public bool Trigger(string path,IReadOnlyDictionary<string,object?>? data=null)
     {
         if(!CanTrigger(path))return false;
         if(Functions==null)return Select(path);
         if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
-        else if(path.EndsWith("/eat"))Dispatch("food.consumed");
-        else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost");
+        else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
+        else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);
         else return false;
         return true;
     }
