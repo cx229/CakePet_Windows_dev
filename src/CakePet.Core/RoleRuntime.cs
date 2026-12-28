@@ -11,6 +11,8 @@ public sealed class RoleRuntime
     public Func<string,object?>? SystemValue {get;set;}
     public Func<JsonElement,bool>? PlatformAction {get;set;}
     private Thinking? authoredThinking;
+    private long thinkingDispatch=-1;
+    private bool stateAnimationOwned;
     private double relativeVx;
     private bool initialized;
     private long functionScan;
@@ -34,7 +36,7 @@ public sealed class RoleRuntime
     {
         Package=package;this.random=random??new Random();
         Thoughts=new ThinkingTimeline(package.Texts,new Random(this.random.Next()));
-        if(package.Authored!=null){Functions=new FunctionRuntime(package.Authored,this.random){ReadSystem=ReadSystem,ExecuteAction=ExecuteAuthored};Fallback();}
+        if(package.Authored!=null){Functions=new FunctionRuntime(package.Authored,this.random){ReadSystem=ReadSystem,ExecuteAction=ExecuteAuthored,StatePresentationSelected=CompleteStatePresentation};Fallback();}
         else Resume();
     }
     private object? ReadSystem(string key)=>key switch{
@@ -52,6 +54,12 @@ public sealed class RoleRuntime
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
     public bool PlayExternal(IEnumerable<string> modes){var valid=modes.Where(Package.IsPlayable).Distinct().ToArray();if(valid.Length==0)return false;pendingAnimations.Clear();eventReaction=true;return Play("external",valid[random.Next(valid.Length)]);}
+    private void CompleteStatePresentation(bool animation,bool thinking)
+    {
+        if(animation)stateAnimationOwned=true;
+        else if(stateAnimationOwned&&!PresentationProtected){stateAnimationOwned=false;pendingAnimations.Clear();Fallback();}
+        if(!thinking&&!PresentationProtected&&authoredThinking!=null){authoredThinking=null;PublishContext();}
+    }
     private bool ExecuteAuthored(string id,JsonElement action,bool refresh)
     {
         switch(Text(Field(action,"type")))
@@ -60,17 +68,24 @@ public sealed class RoleRuntime
                 var candidates=Items(Field(action,"modes")).Select(Text).Where(Package.IsPlayable).Distinct().ToArray();
                 if(candidates.Length==0)return false;
                 var explicitEvent=Functions!.IsEventDispatch;
+                if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
                 var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
                 if(!explicitEvent&&!refresh&&eventReaction&&!Animation.Ended&&!interrupt)return false;
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
                 var mode=candidates[random.Next(candidates.Length)];
                 if(animationDispatch==Functions.DispatchSerial){pendingAnimations.Enqueue((id,mode));return true;}
-                animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;
+                animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;stateAnimationOwned=!explicitEvent;
                 return Play(id,mode);
             case "thinking.set":
-                authoredThinking=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
-                PublishContext();return true;
+                var next=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
+                if(thinkingDispatch==Functions!.DispatchSerial&&authoredThinking is {} previous&&next.Policy!="off")
+                {
+                    var pool=previous.Pool.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);
+                    foreach(var p in next.Pool)pool[p.Key]=p.Value;
+                    next=new Thinking(previous.Policy=="off"?next.Policy:previous.Policy,pool);
+                }
+                thinkingDispatch=Functions!.DispatchSerial;authoredThinking=next;PublishContext();return true;
             default:return PlatformAction?.Invoke(action)==true;
         }
     }
@@ -185,7 +200,7 @@ public sealed class RoleRuntime
     public bool TriggerMode(string path,string mode)
     {
         if(!CanTrigger(path)||!Package.Candidates(path).Contains(mode))return false;
-        if(Functions!=null){Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});pendingAnimations.Clear();eventReaction=true;}
+        if(Functions!=null){Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});return true;}
         return Play(path,mode);
     }
     public bool PhysicalEvent(string path)=>Functions==null?Select(path):false;
