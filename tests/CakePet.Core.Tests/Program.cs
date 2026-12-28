@@ -163,7 +163,7 @@ try
  catalog.Defaults=new RoleSettings{Count=4,Gravity=900};var future=catalog.AddRole(packEntry.Id,"future");
  Assert(future.Settings.Count==4&&future.Settings.Gravity==900&&catalog.Roles[0].Settings.Count==3,"defaults only new roles");
  var effective=new RoleSettings{Move=false,Throw=true}.Effective(pack);
- Assert(effective.Move,"missing static pool forces motion");
+ Assert(!effective.Move&&!effective.Throw,"movement switch is independent of animation pools");
   var raw=new RoleSettings{Move=true,ClickThrough=true,Feed=true,AutoFeed=true,Climb=true,Leap=true};
   var gates=new GlobalFeatureLimits{Move=false,ClickThrough=false,Feed=false,Climb=false,Leap=false};
   var globallyLimited=raw.Effective(pack,gates);

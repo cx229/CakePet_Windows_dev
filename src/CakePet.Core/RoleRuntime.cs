@@ -45,14 +45,13 @@ public sealed class RoleRuntime
     {
         if(StateFunction is string state&&Select(state))return;
         if(Snapped&&Select("snap/pool"))return;
-        if(natural&&ChooseAutomaticFunction?.Invoke()==true)return;
+        if(natural&&StateFunction==null&&ChooseAutomaticFunction?.Invoke()==true)return;
         var exclude=natural?Animation.Mode.Id:null;
         if(StaticStandby&&Select("standby/static_pool",exclude))return;
         if(!Select("standby/pool",exclude))throw new InvalidOperationException("No valid standby.");
     }
     public void SetStaticStandby(bool enabled,bool allowFallback=false)
     {
-        enabled=enabled&&(allowFallback||Package.Candidates("standby/static_pool").Count>0);
         if(StaticStandby==enabled)return;
         StaticStandby=enabled;
         if(Physics==PhysicalState.Free&&!Snapped&&StateFunction==null)Resume();
@@ -92,11 +91,11 @@ public sealed class RoleRuntime
         if(!path.StartsWith("snap/",StringComparison.Ordinal)&&Snapped&&!path.StartsWith("menu/",StringComparison.Ordinal))return false;
         return true;
     }
-    public bool EnterSustained(string path)
+    public bool EnterSustained(string path,bool requireAnimation=true)
     {
-        if(!CanTrigger(path)||Package.Candidates(path).Count==0)return false;
+        if(!CanTrigger(path)||(requireAnimation&&Package.Candidates(path).Count==0))return false;
         if(StateFunction==path)return true;
-        StateFunction=path;return Select(path);
+        StateFunction=path;if(!Select(path))Resume();return true;
     }
     public void EndSustained(bool resume=true)
     {

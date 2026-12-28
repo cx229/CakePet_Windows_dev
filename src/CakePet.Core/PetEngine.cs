@@ -94,7 +94,7 @@ public sealed class PetEngine : IDisposable
     public double ForageMultiplier { get; set; }=1;
     public bool CanForage=>AutoForageEnabled&&ClimbEnabled&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None;
     public const string ForagePath="climb/forage/move";
-    public bool Foraging=>Role.StateFunction==ForagePath&&Role.FunctionPath==ForagePath;
+    public bool Foraging=>forageTarget.HasValue&&Role.StateFunction==ForagePath;
     private Point? forageTarget;
     public Func<bool>? ChooseForage { get; set; }
     public bool IsLuring=>Role.StateFunction is "feed/lure" or "snap/feed/lure";
@@ -113,7 +113,7 @@ public sealed class PetEngine : IDisposable
     {
         if(!double.IsFinite(displaySize)||displaySize<=0)throw new ArgumentOutOfRangeException(nameof(displaySize));
         Role=role;Bounds=bounds;DisplaySize=displaySize;this.random=random??new Random();
-        Body=new PhysicsBody(position){SnapEnabled=role.Package.Supports("snap/pool"),ThrowEnabled=role.Package.Supports("touch/roll"),MotionEnabled=!role.StaticStandby};
+        Body=new PhysicsBody(position){SnapEnabled=true,ThrowEnabled=true,MotionEnabled=!role.StaticStandby};
         Body.Constrain(bounds);
         Body.ProjectMotion=(from,next)=>ConnectedMotion?.Invoke(from,next);
         Role.FrameEntered+=OnFrame;
@@ -132,10 +132,9 @@ public sealed class PetEngine : IDisposable
         else TryAttachCurrent();
         RefreshGeometry();
     }
-    public void SetLeapEnabled(bool enabled)=>LeapEnabled=enabled&&Role.Package.Supports("climb/leap/leap");
+    public void SetLeapEnabled(bool enabled)=>LeapEnabled=enabled;
     public void SetStaticStandby(bool enabled,bool allowFallback=false)
     {
-        enabled=enabled&&(allowFallback||Role.Package.Supports("standby/static_pool"));
         if(Role.StaticStandby==enabled)return;
         if(enabled)StopForage();
         if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
@@ -170,13 +169,13 @@ public sealed class PetEngine : IDisposable
     public bool PatHead()=>Role.Trigger(Body.SnappedEdge==Edge.None?"pat_head/pat_head":"snap/pat_head/pat_head");
     public bool MenuAction(string mode)=>Role.TriggerMode("menu/pool",mode);
     public void SetAutoForage(bool enabled)
-    {AutoForageEnabled=enabled&&Role.Package.Supports(ForagePath);if(!AutoForageEnabled)StopForage();}
+    {AutoForageEnabled=enabled;if(!AutoForageEnabled)StopForage();}
     public bool StartForage(Point target)
     {
         if(!CanForage)return false;
         forageTarget=target;TryAttachCurrent();
         if(Body.State!=PhysicalState.Climbing||!double.IsFinite(ForageDistance(target))){forageTarget=null;return false;}
-        UpdateForageFacing();return Role.EnterSustained(ForagePath);
+        UpdateForageFacing();if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;forageTarget=null;return false;
     }
     public void SetForageTarget(Point target){forageTarget=target;if(Foraging)UpdateForageFacing();}
     public void StopForage(bool resume=true)
@@ -290,7 +289,7 @@ public sealed class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
-        if(Role.StaticStandby||Body.SnappedEdge!=Edge.None||
+        if(Foraging||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
         var local=new Point(frame.Dx*scale*Facing,frame.Dy*scale);
@@ -299,17 +298,7 @@ public sealed class PetEngine : IDisposable
         if(Space!=null&&local.Y>=0)TryAttachCurrent();
         if(Space!=null&&Body.State==PhysicalState.Climbing&&CurrentContact() is BoundaryContact contact&&local.Y>=0)
         {
-            double travel=local.X;if(Foraging&&forageTarget is Point food&&Space.Route(contact.Segment,contact.Position,food,HorizontalWrap) is {} route){Facing=-route.Direction;travel=-route.Direction*Math.Min(Math.Abs(frame.Dx*scale*ForageMultiplier),Math.Max(0,route.Distance));}
-            var result=Space.Walk(contact.Segment,contact.Position,-travel,HorizontalWrap);AttachSpace(new BoundaryContact(result.Segment,result.Position,0));return;
-        }
-        if(Foraging&&forageTarget is Point target&&Body.ClimbEdge!=Edge.None)
-        {
-            var route=PerimeterRoute.Calculate(Bounds,Body.Position,Body.ClimbEdge,target-new Point(DisplaySize/2,DisplaySize/2));
-            Facing=route.Direction;
-            var multiplier=Math.Max(0,ForageMultiplier);
-            var travel=frame.Dx*scale*multiplier;
-            if(travel>0)travel=Math.Min(travel,Math.Max(0,route.Distance-3));
-            local=new Point(travel*Facing,frame.Dy*scale*multiplier);
+            var result=Space.Walk(contact.Segment,contact.Position,-local.X,HorizontalWrap);AttachSpace(new BoundaryContact(result.Segment,result.Position,0));return;
         }
         var surface=RenderEdge;
         if(Body.State==PhysicalState.Climbing&&local.Y<0){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
@@ -325,11 +314,33 @@ public sealed class PetEngine : IDisposable
         }
         else if(hit&&local.X!=0)Facing=-Facing;
     }
+    // Travel speed is measured in role sizes per second, not animation frames.
+    private void AdvanceForage(double seconds)
+    {
+        if(seconds<=0||forageTarget is not Point target||Body.State!=PhysicalState.Climbing)return;
+        var speed=Math.Min(Body.MaxSpeed,DisplaySize*2*Math.Max(0,ForageMultiplier));
+        var distance=speed*seconds;
+        if(Space!=null&&CurrentContact() is BoundaryContact contact)
+        {
+            if(Space.Route(contact.Segment,contact.Position,target,HorizontalWrap) is not {} route)return;
+            var travel=Math.Min(distance,Math.Max(0,route.Distance));
+            var next=Space.Walk(contact.Segment,contact.Position,route.Direction*travel,HorizontalWrap);
+            AttachSpace(new BoundaryContact(next.Segment,next.Position,0));return;
+        }
+        var side=Body.ClimbEdge;
+        var perimeter=PerimeterRoute.Calculate(Bounds,Body.Position,side,target-new Point(DisplaySize/2,DisplaySize/2));
+        var amount=Math.Min(distance,Math.Max(0,perimeter.Distance));
+        if(amount<=0)return;
+        var delta=SurfaceMotion.ToScreen(new Point(amount*perimeter.Direction,0),side);
+        Body.MoveFrame(delta,Bounds);
+        var end=SurfaceMotion.NextWall(side,delta);
+        if(SurfaceMotion.Touching(Body.Position,Bounds).HasFlag(end)&&!(ConnectedEdges?.Invoke()??Edge.None).HasFlag(end)&&Body.TryAttach(end,Bounds))RefreshGeometry();
+    }
     public void Step(long milliseconds)
     {
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
         RefreshGeometry();AdvancePhysical(milliseconds/1000.0);
-        if(Foraging)UpdateForageFacing();
+        if(Foraging){UpdateForageFacing();AdvanceForage(milliseconds/1000.0);}
         Role.Advance(milliseconds);
         // Frame displacement can hit a wall during animation advancement. Finish that
         // flight now, after the cursor callback has unwound, without advancing time twice.

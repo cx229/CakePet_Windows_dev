@@ -84,7 +84,7 @@ public sealed class FoodWorld
         // Contact gives automatic forage a chance to select immediately, without forcing an animation by ID.
         var now=pets.Where(p=>p.Contains(pointer??center)).ToHashSet();
         var previous=contacts.GetValueOrDefault(food)??new HashSet<PetEngine>();
-        foreach(var pet in now.Where(p=>!previous.Contains(p)&&p.CanForage&&p.Role.IsNaturalStandby&&!p.Foraging))ChooseForage(pet);
+        foreach(var pet in now.Where(p=>!previous.Contains(p)&&p.CanForage&&!p.Foraging))ChooseForage(pet);
         contacts[food]=now;
     }
     public bool Release(FoodInstance food,Point pointer,bool cancelled=false,bool allowConsume=true)

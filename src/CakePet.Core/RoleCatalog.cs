@@ -72,12 +72,12 @@ public sealed record RoleSettings
     public RoleSettings Effective(RolePackage pack,GlobalFeatureLimits? limits=null)
     {
         var g=limits??new GlobalFeatureLimits();var s=Normalize();
-        bool move=g.Move&&(s.Move||!pack.Supports("standby/static_pool"));
+        bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
         bool feed=g.Feed&&s.Feed&&pack.Supports("feed/food");
         return s with{Move=move,ClickThrough=g.ClickThrough&&s.ClickThrough,
-            Climb=climb,Throw=move&&s.Throw&&pack.Supports("touch/roll"),Snap=s.Snap&&pack.Supports("snap/pool"),
-            Leap=climb&&g.Leap&&s.Leap&&pack.Supports("climb/leap/leap"),Forage=climb&&s.Forage&&pack.Supports(PetEngine.ForagePath),
+            Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
+            Leap=climb&&g.Leap&&s.Leap,Forage=climb&&s.Forage,
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
     }
 }
