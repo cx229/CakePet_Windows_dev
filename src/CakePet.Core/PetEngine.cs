@@ -71,6 +71,7 @@ public sealed class PetEngine : IDisposable
     public Point? FindEdgeFoodPosition(double width,double height,Random random)=>Space!=null&&(CurrentContact()??Space.Nearest(AnchorWorld,wrap:HorizontalWrap)) is BoundaryContact c?Space.SpawnEdge(c.Segment,width,height,HorizontalWrap,random):null;
     public double ForageDistance(Point target)
     {
+        if(ForagePathSetting=="track")return (target-Center).Length;
         if(Space!=null&&CurrentContact() is BoundaryContact c)return Space.Route(c.Segment,c.Position,target,HorizontalWrap)?.Distance??double.PositiveInfinity;
         return PerimeterRoute.Calculate(Bounds,Body.Position,Body.ClimbEdge==Edge.None?RenderEdge:Body.ClimbEdge,target-new Point(DisplaySize/2,DisplaySize/2)).Distance;
     }
@@ -107,13 +108,15 @@ public sealed class PetEngine : IDisposable
     public bool GrowOnFeed { get; set; }
     public double FeedGrowth { get; set; }=8;
     public bool AutoForageEnabled { get; private set; }
+    public string ForagePathSetting {get;private set;}="edge";
+    public void SetForagePath(string path){path=path=="track"?"track":"edge";if(ForagePathSetting==path)return;StopForage();ForagePathSetting=path;Role.RefreshFunctions();}
     public bool ForageLeapEnabled {get;set;}=true;
     public double ForageLeapProbability {get;set;}=.9;
     public bool ForageFlying=>forageTarget.HasValue&&Body.State==PhysicalState.Flying;
     public double ForageMultiplier { get; set; }=1;
-    public bool CanForage=>AutoForageEnabled&&ClimbEnabled&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None;
+    public bool CanForage=>AutoForageEnabled&&(ClimbEnabled||ForagePathSetting=="track")&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None&&movementTarget==null;
     public const string ForagePath="climb/forage/move";
-    public bool Foraging=>forageTarget.HasValue&&Body.State==PhysicalState.Climbing&&(Role.Functions!=null||Role.StateFunction==ForagePath);
+    public bool Foraging=>forageTarget.HasValue&&(ForagePathSetting=="track"?Body.State==PhysicalState.Free:Body.State==PhysicalState.Climbing)&&(Role.Functions!=null||Role.StateFunction==ForagePath);
     private Point? forageTarget;
     public Func<bool>? ChooseForage { get; set; }
     public bool IsLuring=>Role.StateFunction is "feed/lure" or "snap/feed/lure";
@@ -146,7 +149,7 @@ public sealed class PetEngine : IDisposable
         "self.name"=>InstanceName,"self.packName"=>Role.Package.Name,"self.scale"=>DisplaySize/Role.Package.AnchorRes,
         "self.visible"=>true,"self.interactionReady"=>CanInteract,"self.idle"=>CanInteract&&!Role.Snapped&&!Foraging&&!IsLuring&&movementTarget==null,
         "self.snapIdle"=>CanInteract&&Role.Snapped&&!IsLuring,"self.forageTravelActive"=>Foraging,"self.foodLureActive"=>IsLuring,
-        "self.forageAvailable"=>ForageAvailable?.Invoke()==true,"self.foragePath"=>"edge","self.targetMoving"=>movementTarget!=null,
+        "self.forageAvailable"=>ForageAvailable?.Invoke()==true,"self.foragePath"=>ForagePathSetting,"self.targetMoving"=>movementTarget!=null,
         "self.target"=>ResolveObject?.Invoke(movementTarget),"self.targetDistance"=>Fact(ResolveObject?.Invoke(movementTarget),"distance"),
         "self.roleCount"=>(double)(QueryObjects?.Invoke("role").Count()??0),"self.foodCount"=>(double)(QueryObjects?.Invoke("food").Count()??0),
         "self.facing"=>Facing<0?"left":"right","self.bounds.scaleMax"=>MaxDisplaySize/Role.Package.AnchorRes,
@@ -212,7 +215,7 @@ public sealed class PetEngine : IDisposable
     public void SetClimbing(bool enabled)
     {
         ClimbEnabled=enabled;
-        if(!enabled)StopForage();
+        if(!enabled&&ForagePathSetting=="edge")StopForage();
         if(!enabled){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
         else TryAttachCurrent();
         RefreshGeometry();
@@ -260,6 +263,14 @@ public sealed class PetEngine : IDisposable
     public bool StartForage(Point target,bool allowLeap=true)
     {
         if(!CanForage||movementTarget!=null)return false;
+        if(ForagePathSetting=="track")
+        {
+            EndLure(false);surfaceSegment=null;surfacePosition=null;Body.Reset(Body.Position);Role.SetClimbing(false);
+            forageTarget=target;Face(target);RefreshGeometry();
+            if(Role.Functions!=null){Role.RefreshFunctions();return true;}
+            if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;
+            forageTarget=null;return false;
+        }
         if(allowLeap&&ForageLeapEnabled&&Space!=null&&random.NextDouble()<ForageLeapProbability&&Space.Nearest(target,wrap:HorizontalWrap) is BoundaryContact destination&&TryDirectedLeap(destination,target))return true;
         forageTarget=target;TryAttachCurrent();
         if(Body.State!=PhysicalState.Climbing||!double.IsFinite(ForageDistance(target))){forageTarget=null;return false;}
@@ -333,7 +344,9 @@ public sealed class PetEngine : IDisposable
     }
     private void UpdateForageFacing()
     {
-        if(forageTarget is not Point target||Body.ClimbEdge==Edge.None)return;
+        if(forageTarget is not Point target)return;
+        if(ForagePathSetting=="track"){Face(target);return;}
+        if(Body.ClimbEdge==Edge.None)return;
         if(Space!=null&&CurrentContact() is BoundaryContact contact){if(Space.Route(contact.Segment,contact.Position,target,HorizontalWrap) is {} desktopRoute){Facing=-desktopRoute.Direction;Body.SetPosition(contact.Position-AnchorOffset);}return;}
         var route=PerimeterRoute.Calculate(Bounds,Body.Position,Body.ClimbEdge,target-new Point(DisplaySize/2,DisplaySize/2));
         Facing=route.Direction;
@@ -372,7 +385,7 @@ public sealed class PetEngine : IDisposable
     }
     private void TryAttachCurrent()
     {
-        if(!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None)return;
+        if(!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None||ForagePathSetting=="track"&&forageTarget.HasValue)return;
         if(Space!=null){var contact=Space.Nearest(AnchorWorld,wrap:HorizontalWrap);if(contact is BoundaryContact c&&c.Distance<=.5)AttachSpace(c);return;}
         var touched=SurfaceMotion.Touching(Body.Position,Bounds);
         var open=ConnectedEdges?.Invoke()??Edge.None;
@@ -419,9 +432,17 @@ public sealed class PetEngine : IDisposable
     // Travel speed is measured in role sizes per second, not animation frames.
     private void AdvanceForage(double seconds)
     {
-        if(seconds<=0||forageTarget is not Point target||Body.State!=PhysicalState.Climbing)return;
+        if(seconds<=0||forageTarget is not Point target)return;
         var speed=Math.Min(Body.MaxSpeed,DisplaySize*2*Math.Max(0,ForageMultiplier));
         var distance=speed*seconds;
+        if(ForagePathSetting=="track")
+        {
+            if(Body.State!=PhysicalState.Free)return;
+            var towards=target-Center;var length=towards.Length;
+            if(length>.001)Body.MoveFrame(towards*(Math.Min(distance,length)/length),Bounds);
+            return;
+        }
+        if(Body.State!=PhysicalState.Climbing)return;
         if(Space!=null&&CurrentContact() is BoundaryContact contact)
         {
             if(Space.Route(contact.Segment,contact.Position,target,HorizontalWrap) is not {} route)return;
@@ -478,7 +499,7 @@ public sealed class PetEngine : IDisposable
     {
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
         elapsedSinceAppeared+=milliseconds;elapsedSinceInteraction+=milliseconds;
-        RefreshGeometry();AdvancePhysical(milliseconds/1000.0);
+        RefreshGeometry();if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
         if(Foraging){UpdateForageFacing();AdvanceForage(milliseconds/1000.0);}
         AdvanceTargetMovement(milliseconds/1000d);
         if(Role.Functions!=null)
