@@ -73,16 +73,18 @@ internal sealed class SettingCard:Border
         this.collapsible=collapsible;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(7);Padding=new Thickness(14,8,14,8);Margin=new Thickness(0,0,0,8);
         var label=Ui.Caption(title,note,true);heading=(TextBlock)label.Children[0];if(label.Children.Count==1)label.Children.Add(Ui.Text("",12,true));remark=(TextBlock)label.Children[1];
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
+        if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);if(!KeepDisabledRows)requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
         if(collapsible){arrow=Ui.Light("⌄",()=>SetExpanded(!expanded));arrow.Width=30;arrow.Padding=new Thickness(4);arrow.Margin=new Thickness(0,0,6,0);arrow.Background=System.Windows.Media.Brushes.Transparent;}
         var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);var header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};content.Children.Add(header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
     }
     public void Add(FrameworkElement row){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};body.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,4,0,4)});body.Children.Add(inset);}
     public void AddChild(SettingCard card){card.Margin=new Thickness(16,0,0,0);card.Padding=new Thickness(0,2,0,2);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);body.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,5,0,5)});body.Children.Add(card);}
     public void AddGroup(FrameworkElement label){label.Margin=new Thickness(16,8,0,4);body.Children.Add(label);}
+    private bool keepDisabledRows;
+    public bool KeepDisabledRows {get=>keepDisabledRows;set{keepDisabledRows=value;UpdateFold();}}
     public bool CanExpand=>permitted&&(master==null||forcedOn||master.IsChecked==true);
-    public void SetExpanded(bool value){if(value&&!CanExpand)return;requestedExpanded=value;UpdateFold();}
-    private void UpdateFold(){expanded=CanExpand&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;body.IsEnabled=CanExpand;if(arrow!=null){arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand;}}
+    public void SetExpanded(bool value){if(value&&!CanExpand&&!KeepDisabledRows)return;requestedExpanded=value;UpdateFold();}
+    private void UpdateFold(){expanded=(CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;body.IsEnabled=CanExpand;if(arrow!=null){arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
     public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;remark.Foreground=Brushes.IndianRed;remark.Text=message;}
     public void SetMasterState(bool value,bool available,string note,string? restriction=null)

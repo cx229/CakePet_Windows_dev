@@ -131,6 +131,8 @@ internal sealed class RoleSettingsPage:UserControl
         var climb=Card(motion,"攀岩走壁","沿屏幕边缘移动。",s.Climb,(r,v)=>r with{Climb=v},dependency:MoveOn);
         motion.Children.Remove(climb);move.AddChild(climb);
         var forage=Card(motion,"自动觅食","沿屏幕边缘寻找并接近食物。",s.Forage,(r,v)=>r with{Forage=v},dependency:ClimbOn);
+        forage.KeepDisabledRows=true;
+        Flag(forage,"觅食飞跃","允许寻找食物时飞向目标边缘。",s.ForageLeap,(r,v)=>r with{ForageLeap=v});
         Number(forage,"觅食飞跃概率","寻找食物时尝试飞跃的概率。",s.ForageLeapProbability*100,0,100,1,"%",(r,v)=>r with{ForageLeapProbability=v/100},"ForageLeapProbability",100);
         Number(forage,"觅食速度加成","加成后「"+petName+"」将飞速奔向食物",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
         var leap=Card(motion,"飞跃","角色可以从当前边缘飞向其他边缘。",s.Leap,(r,v)=>r with{Leap=v},dependency:ClimbOn);
