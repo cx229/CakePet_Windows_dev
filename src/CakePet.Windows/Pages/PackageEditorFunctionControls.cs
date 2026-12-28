@@ -1,3 +1,4 @@
+using CakePet.Core;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -28,6 +29,7 @@ internal sealed partial class PackageEditorPage
     {
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.count","event.timer"})yield return "["+name+"]";
         foreach(var key in new[]{"self.name","self.weekday","self.date","self.animation","self.pressed","self.holdSeconds","event.role.distancePx","event.food","event.seconds","event.range","event.unit","event.target"})yield return "["+key+"]";
+        foreach(var key in RoleSettingCapabilities.Entries.Keys)yield return "[self.config."+key+"]";
         if(editor.Document["variables"] is JsonObject vars)foreach(var v in vars){yield return "[self.vars."+v.Key+"]";if(v.Value?["type"]?.ToString()=="object")foreach(var field in new[]{"name","packName","distance","distancePx","x","y","held","scale"})yield return "[self.vars."+v.Key+"."+field+"]";}
     }
     private IEnumerable<string> ObjectVariableIds()
@@ -143,10 +145,10 @@ internal sealed partial class PackageEditorPage
         if(depth>=5)mode.IsEnabled=false;
         mode.SelectionChanged+=(_,_)=>{current=collect()??current;Render();};Render();return ()=>collect();
     }
-    private JsonObject? EditActionVisual(JsonObject? old)
+    private JsonObject? EditActionVisual(JsonObject? old,string scope="role")
     {
-        var types=new[]{"animation.set","thinking.set","variable.set","variable.clear","size.set","size.add","size.multiply","size.reset","opacity.set","facing.randomize","physics.leap","food.create","food.forageAbandon","timer.start","timer.cancel","actions.sequence","actions.priority","actions.random","physics.leapTo","movement.approach","movement.retreat","movement.targetStop","facing.target","facing.set","facing.reverse","movement.forageStop","timer.pause","timer.resume","size.subtract","food.name.set"};
-        var labels=new[]{"播放动画","播放碎碎念","修改变量","清除变量","设置大小","增加大小","大小倍率","恢复大小","设置透明度","随机方向","飞跃","生成食物","放弃觅食","开始倒计时","取消倒计时","顺序执行","按优先顺序选择","随机选择","向对象飞跃","靠近对象","远离对象","停止目标移动","朝向对象","设置朝向","反转朝向","停止觅食","暂停倒计时","恢复倒计时","减小大小","修改食物名称"};
+        var available=AuthoredCapabilities.Actions.Values.Where(x=>x.AppliesTo(scope)&&(x.Id is not ("variable.clear" or "timer.cancel")||old?["type"]?.ToString()==x.Id)).ToArray();
+        var types=available.Select(x=>x.Id).ToArray();var labels=available.Select(x=>x.Name).ToArray();
         var current=old?["type"]?.ToString()??types[0];var index=Array.IndexOf(types,current);
         if(index<0&&old!=null)return EditJsonNode("高级行为",old,true) as JsonObject;
         var dialog=EditorDialog("行为",540,460);var panel=new StackPanel();var kind=Choice(labels,labels[Math.Max(0,index)]);FieldRow(panel,"行为类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
@@ -155,7 +157,27 @@ internal sealed partial class PackageEditorPage
             fields.Children.Clear();var type=types[Math.Max(0,kind.SelectedIndex)];var node=type==current?old?.DeepClone() as JsonObject??new JsonObject():new JsonObject();node["type"]=type;
             if(old?["conditions"] is JsonNode cond)node["conditions"]=cond.DeepClone();
             collect=()=>node;
-            if(type=="thinking.set")
+            var capability=AuthoredCapabilities.Actions[type];fields.Children.Add(Ui.Caption(capability.Name,capability.Help));
+            if(type=="config.set")
+            {
+                var entries=RoleSettingCapabilities.Entries.Values.ToArray();
+                var setting=Choice(entries.Select(x=>x.Name),entries.FirstOrDefault(x=>x.Key==node["setting"]?.ToString())?.Name??entries[0].Name);
+                var options=new StackPanel();FieldRow(fields,"角色设置",setting);fields.Children.Add(options);
+                void BindSetting()
+                {
+                    options.Children.Clear();var selected=entries[Math.Max(0,setting.SelectedIndex)];options.Children.Add(Ui.Text(RoleSettingCapabilities.Help(selected.Key,true),12,true));
+                    var op=Choice(selected.Type=="boolean"?new[]{"set","toggle","reset"}:new[]{"set","add","subtract","multiply","divide","reset"},node["operation"]?.ToString()??"set");
+                    if(op.SelectedIndex<0)op.SelectedIndex=0;FieldRow(options,"操作",op);
+                    var value=ExpressionControl(options,"表达式",node["value"]??(selected.Type=="boolean"?JsonValue.Create(true):JsonValue.Create(1)));
+                    collect=()=>{node["setting"]=selected.Key;node["operation"]=op.Text;node["value"]=value();return node;};
+                }
+                setting.SelectionChanged+=(_,_)=>BindSetting();BindSetting();
+            }
+            else if(type=="physics.leap")
+            {
+                var target=Choice(new[]{"randomOtherWall","bottom","left","right","top"},node["target"]?.ToString()??"randomOtherWall");FieldRow(fields,"目标边缘",target);collect=()=>{node["target"]=target.Text;return node;};
+            }
+            else if(type=="thinking.set")
             {
                 var policy=Choice(new[]{"off","hold","cycle"},node["policy"]?.ToString()??"cycle");FieldRow(fields,"播放策略",policy);
                 var draft=new JsonObject{["thinking"]=new JsonObject{["policy"]="cycle",["pool"]=node["pool"]?.DeepClone()??new JsonObject()}};
@@ -182,7 +204,15 @@ internal sealed partial class PackageEditorPage
                 var target=Choice(VariableReferences(),node["target"]?.ToString()??"[event.role]",true);
                 FieldRow(fields,"目标对象或变量",target);
                 fields.Children.Add(Ui.Light("选择最近对象／指定名称",()=>{var d=EditorDialog("目标对象",460,360);var p=new StackPanel();var source=Choice(new[]{"role","food"},"role");var match=Choice(new[]{"any","name","pack"},"any");var name=Input();FieldRow(p,"对象类型",source);FieldRow(p,"筛选方式",match);FieldRow(p,"名称",name);DialogBody(d,p,()=>{node["target"]=new JsonObject{["objectTarget"]=new JsonObject{["source"]=source.Text,["match"]=match.Text,["value"]=name.Text}};target.Text=node["target"]!.ToJsonString();d.DialogResult=true;});d.ShowDialog();}));
-                collect=()=>{if(string.IsNullOrWhiteSpace(target.Text))return null;node["target"]=node["target"] is JsonNode previous&&(previous.ToString()==target.Text||previous.ToJsonString()==target.Text)?previous.DeepClone():Scalar(target.Text);return node;};
+                Func<JsonNode?> distance=()=>null,speed=()=>null;ComboBox? distanceUnit=null,speedUnit=null;
+                if(type is "movement.approach" or "movement.retreat")
+                {
+                    distance=ExpressionControl(fields,"目标距离",node["distance"]??JsonValue.Create(type=="movement.retreat"?2d:.5d));
+                    distanceUnit=Choice(new[]{"rw","px"},node["distanceUnit"]?.ToString()??"rw");FieldRow(fields,"距离单位",distanceUnit);
+                    speed=ExpressionControl(fields,"移动速度",node["speed"]??JsonValue.Create(1));
+                    speedUnit=Choice(new[]{"rw/s","px/s"},node["speedUnit"]?.ToString()??"rw/s");FieldRow(fields,"速度单位",speedUnit);
+                }
+                collect=()=>{if(string.IsNullOrWhiteSpace(target.Text))return null;node["target"]=node["target"] is JsonNode previous&&(previous.ToString()==target.Text||previous.ToJsonString()==target.Text)?previous.DeepClone():Scalar(target.Text);if(distanceUnit!=null){node["distance"]=distance();node["distanceUnit"]=distanceUnit.Text;node["speed"]=speed();node["speedUnit"]=speedUnit!.Text;}return node;};
             }
             else if(type=="facing.set"){var direction=Choice(new[]{"left","right"},node["direction"]?.ToString()??"right");FieldRow(fields,"朝向",direction);collect=()=>{node["direction"]=direction.Text;return node;};}
             else if(type=="food.name.set"){var value=Choice(VariableReferences(),node["name"]?.ToString()??"",true);FieldRow(fields,"名称",value);collect=()=>{node["name"]=Scalar(value.Text);return node;};}
