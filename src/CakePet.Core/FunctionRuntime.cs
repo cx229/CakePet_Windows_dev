@@ -129,10 +129,14 @@ public sealed class FunctionRuntime
         var stateSelection=evt==null&&(refresh||signature!=scene);
         if(evt==null){scene=signature;active.Clear();active.UnionWith(states.Select(x=>x.Function.Key));}
         var eligible=evt==null?states.Where(x=>rising.Contains(x.Function.Key)||stateSelection).ToArray():explicitEvents;
+        if(evt=="menu.actionSelected"&&data.GetValueOrDefault("mode") is string chosen)
+        {
+            eligible=eligible.Where(f=>program.PresentationModes(scope,evt,ReadSnapshot,f.Function.Key).Contains(chosen)).Take(1).ToArray();
+        }
         var selected=program.Select(eligible.Where(f=>
         {
             var p=Field(f.Function.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,k=>ReadBound(f.Context.Bindings,k,ReadValue),random),out var n)?Math.Clamp(n,0,1):0;
-            return onlyFunction!=null||random.NextDouble()<probability;
+            return onlyFunction!=null||evt=="menu.actionSelected"||random.NextDouble()<probability;
         }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
         exclusiveResources=program.EffectiveRules(scope,evt,ReadSnapshot).SelectMany(rule=>Items(Field(rule,"exclusiveResources")).Select(Text)).ToHashSet(StringComparer.Ordinal);
         resourceOwners.Clear();presented.Clear();
