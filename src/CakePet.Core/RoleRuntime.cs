@@ -200,7 +200,7 @@ public sealed class RoleRuntime
     public bool TriggerMode(string path,string mode)
     {
         if(!CanTrigger(path)||!Package.Candidates(path).Contains(mode))return false;
-        if(Functions!=null){Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});return true;}
+        if(Functions!=null){Functions.Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});return true;}
         return Play(path,mode);
     }
     public bool PhysicalEvent(string path)=>Functions==null?Select(path):false;
