@@ -49,7 +49,7 @@ internal sealed class PetWindow
                 if(evt is "input.holdReached" or "input.holdReleased")
                 {
                     var seconds=FunctionProgram.Items(FunctionProgram.Field(signal,"filters")).Select(c=>FunctionProgram.Items(FunctionProgram.Field(c,"compare")).ToArray()).FirstOrDefault(c=>c.Length==3&&FunctionProgram.Text(c[0])=="[event.seconds]");
-                    var t=seconds!=null&&seconds[2].ValueKind==JsonValueKind.Number&&seconds[2].TryGetDouble(out var d)?d:.5;
+                    var t=seconds!=null&&seconds[2].ValueKind==System.Text.Json.JsonValueKind.Number&&seconds[2].TryGetDouble(out var d)?d:.5;
                     if(double.IsFinite(t)&&t>=.1&&t<=60)(evt=="input.holdReached"?reached:released).Add(t);
                 }
                 foreach(var child in node.EnumerateObject())if(child.Name!="signal")Visit(child.Value,depth+1);
