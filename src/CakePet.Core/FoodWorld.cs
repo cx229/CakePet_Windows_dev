@@ -198,9 +198,9 @@ public sealed class FoodWorld
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
         pet.QueryObjects=null;pet.ResolveObject=null;pet.AbandonForage=null;pet.ForageAvailable=null;if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=null;
         schedules.Remove(pet);owners.Remove(pet);foreach(var set in contacts.Values)set.Remove(pet);pet.ChooseForage=null;lures.Remove(pet);forage.Remove(pet);pet.EndLure(false);pet.StopForage();
-        foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);
+        foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);foreach(var other in pets)other.Role.Functions?.ForgetObject(pet);foreach(var food in foods)food.Functions?.ForgetObject(pet);
     }
-    public FoodInstance? Spawn(PetEngine owner,Bounds area,double size=48,long? lifetimeMs=60000,bool edge=true,int maximum=10,Func<string,FoodExtent>? dimensions=null,double opacity=.7)
+    public FoodInstance? Spawn(PetEngine owner,Bounds area,double size=48,long? lifetimeMs=60000,bool edge=true,int maximum=10,Func<string,FoodExtent>? dimensions=null,double opacity=.7,IReadOnlyDictionary<string,int>? weights=null,string? requestedFood=null)
     {
         if(!pets.Contains(owner)||!owner.FeedingEnabled||foods.Count(f=>SameOwner(f.Owner,owner))>=maximum)return null;
         var candidates=owner.Role.Package.Candidates("feed/food");
@@ -208,7 +208,8 @@ public sealed class FoodWorld
         var selected=candidates[random.Next(candidates.Count)];
         string? definition=null;var foodName=owner.Role.Package.FoodName;
         var program=owner.Role.Package.Authored;
-        if(program!=null){var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)&&(!TryNumber(Literal(Field(program.Functions[f.Id],"probability")),out var probability)||probability>0)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>Weight(program.Functions[f.Id],"probability"),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
+        if(program!=null){double SelectionWeight(string id)=>Math.Clamp(weights?.GetValueOrDefault(id,1)??1,0,100);
+            var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)&&(requestedFood==null?SelectionWeight(f.Id)>0:f.Id==requestedFood)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>requestedFood!=null?1:SelectionWeight(f.Id),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
         var extent=dimensions?.Invoke(selected)??new FoodExtent(size,size);
         if(!double.IsFinite(extent.Width)||!double.IsFinite(extent.Height)||extent.Width<=0||extent.Height<=0||area.Right<=area.Left||area.Bottom<=area.Top)return null;
         var scale=Math.Min(1,Math.Min((area.Right-area.Left)/extent.Width,(area.Bottom-area.Top)/extent.Height));
