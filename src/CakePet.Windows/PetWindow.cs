@@ -28,7 +28,48 @@ internal sealed class PetWindow
     private readonly Stopwatch clock=Stopwatch.StartNew();
     private long lastMouse;
     private int clickCount;
-    private long lastClick;
+    private long lastClick,pressedSince;
+    private double[] holdThresholds=Array.Empty<double>();
+    private double? releaseThreshold;
+    private readonly HashSet<double> holdEmitted=new();
+    private bool HoldConsumed=>holdEmitted.Count>0;
+    private void ConfigureHoldThresholds()
+    {
+        if(role.Package.Authored is not {} program)return;
+        var reached=new HashSet<double>();var released=new HashSet<double>();
+        void Visit(System.Text.Json.JsonElement node,int depth=0)
+        {
+            if(depth>64)return;
+            if(node.ValueKind==System.Text.Json.JsonValueKind.Object)
+            {
+                var e=FunctionProgram.Text(FunctionProgram.Field(node,"event"));
+                var signal=FunctionProgram.Field(node,"signal");var evt=FunctionProgram.Text(FunctionProgram.Field(signal,"event"));
+                if(e=="input.holdReached")reached.Add(.5);
+                if(e=="input.holdReleased")released.Add(.5);
+                if(evt is "input.holdReached" or "input.holdReleased")
+                {
+                    var seconds=FunctionProgram.Items(FunctionProgram.Field(signal,"filters")).Select(c=>FunctionProgram.Items(FunctionProgram.Field(c,"compare")).ToArray()).FirstOrDefault(c=>c.Length==3&&FunctionProgram.Text(c[0])=="[event.seconds]");
+                    var t=seconds!=null&&seconds[2].TryGetDouble(out var d)?d:.5;
+                    if(double.IsFinite(t)&&t>=.1&&t<=60)(evt=="input.holdReached"?reached:released).Add(t);
+                }
+                foreach(var child in node.EnumerateObject())if(child.Name!="signal")Visit(child.Value,depth+1);
+            }
+            else if(node.ValueKind==System.Text.Json.JsonValueKind.Array)foreach(var child in node.EnumerateArray())Visit(child,depth+1);
+        }
+        foreach(var node in program.Functions.Values.Concat(program.Compounds.Values))Visit(node);
+        holdThresholds=reached.OrderBy(x=>x).ToArray();releaseThreshold=released.Count==0?null:released.Min();
+    }
+    private void CheckHold()
+    {
+        if(!pressed||dragging||!engine.CanInteract||role.Functions==null)return;
+        var elapsed=(clock.ElapsedMilliseconds-pressedSince)/1000d;
+        foreach(var seconds in holdThresholds)
+        {
+            if(elapsed<seconds||!holdEmitted.Add(seconds))continue;
+            clickCount=0;role.Dispatch("input.holdReached",new Dictionary<string,object?>{{"seconds",seconds}});
+            if(!pressed||dragging||!engine.CanInteract)break;
+        }
+    }
     private P pressedAt,previousMouse;
     private P pressedBody,velocity;
     private bool pressed,dragging,closed;
@@ -62,7 +103,7 @@ internal sealed class PetWindow
     internal Guid InstanceId {get;}=Guid.NewGuid();
     internal int InstanceNumber {get;}
     internal double CurrentScale=>engine.DisplaySize/role.Package.AnchorRes;
-    internal string RoleName {get;set;}="";
+    internal string RoleName {get=>engine.InstanceName;set=>engine.InstanceName=string.IsNullOrWhiteSpace(value)?role.Package.Name:value;}
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
     internal bool IsAutomatic=>foodWorld.IsAutomatic(engine);
@@ -137,6 +178,8 @@ internal sealed class PetWindow
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
+        ConfigureHoldThresholds();
+        engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>null};
         engine.HostAction=(action,resolve)=>{
             switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
                 case "size.reset":ResetSize();return true;
@@ -164,7 +207,7 @@ internal sealed class PetWindow
     private P Screen(){var p=DesktopPlatform.Cursor();return new P(p.X,p.Y);}
     private void OnDown()
     {
-        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=body.Position;velocity=default;lastMouse=clock.ElapsedMilliseconds;
+        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=body.Position;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
         if(!layer.Capture())pressed=false;
     }
     private void OnMove()
@@ -182,11 +225,19 @@ internal sealed class PetWindow
     private void OnUp()
     {
         if(!pressed)return;pressed=false;layer.Release();
-        if(dragging){clickCount=0;FinishDrag();}else if(role.Functions==null)engine.PatHead();else{var now=clock.ElapsedMilliseconds;if(clickCount>0&&now-lastClick>300)FlushClicks();clickCount++;lastClick=now;}Render();
+        if(dragging){clickCount=0;FinishDrag();}
+        else if(role.Functions==null)engine.PatHead();
+        else if(engine.CanInteract)
+        {
+            var elapsed=(clock.ElapsedMilliseconds-pressedSince)/1000d;
+            if(releaseThreshold is double minimum&&elapsed>=minimum){clickCount=0;role.Dispatch("input.holdReleased",new Dictionary<string,object?>{{"seconds",elapsed}});}
+            else if(!HoldConsumed){var now=clock.ElapsedMilliseconds;if(clickCount>0&&now-lastClick>300)FlushClicks();clickCount++;lastClick=now;}
+        }
+        Render();
     }
     private void FlushClicks()
     {
-        if(clickCount==0)return;int count=clickCount;clickCount=0;
+        if(clickCount==0)return;int count=clickCount;clickCount=0;if(!engine.CanInteract)return;
         if(count==1)role.Dispatch("input.tap");
         role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
     }
@@ -218,7 +269,7 @@ internal sealed class PetWindow
     private void UpdateDebug()=>debug?.Refresh(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,CurrentScale,settings.Count);
     internal void Step(long dt)
     {
-        if(closed)return;if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
+        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }
