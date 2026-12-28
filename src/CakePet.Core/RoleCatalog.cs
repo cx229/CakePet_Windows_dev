@@ -50,6 +50,7 @@ public sealed record RoleSettings
     public double FoodScale {get;init;}=.5;
     public double FoodOpacity {get;init;}=.7;
     public bool FoodAtEdge {get;init;}=true;
+    public Dictionary<string,int> FoodWeights {get;init;}=new(StringComparer.Ordinal);
     public double FeedGrowth {get;init;}=.03;
     public double MaxScale {get;init;}=3;
     public double OffsetLeft {get;init;}
