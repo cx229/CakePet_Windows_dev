@@ -100,6 +100,49 @@ internal sealed partial class PackageEditorPage
         kind.SelectionChanged+=(_,_)=>Refresh();Refresh();JsonObject? result=null;
         DialogBody(dialog,panel,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else if(kind.SelectedItem as string!="高级配置")MessageBox.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
     }
+    private static string ExpressionLabel(JsonNode? value)
+    {
+        if(value is JsonObject o)
+        {
+            if(o["calc"] is JsonObject c)return "（"+ExpressionLabel(c["left"])+" "+c["op"]+" "+ExpressionLabel(c["right"])+"）";
+            if(o["random"] is JsonObject r)return "随机数（"+ExpressionLabel(r["min"])+" ～ "+ExpressionLabel(r["max"])+"）";
+        }
+        return value?.ToString()??"0";
+    }
+    private Func<JsonNode?> ExpressionControl(StackPanel panel,string title,JsonNode? original,int depth=0)
+    {
+        var host=new StackPanel();var current=original?.DeepClone()??JsonValue.Create(0)!;
+        var choices=new[]{"固定值 / 变量","运算","随机数"};
+        var mode=Choice(choices,current is JsonObject o&&o["calc"]!=null?"运算":current is JsonObject r&&r["random"]!=null?"随机数":"固定值 / 变量");
+        var content=new StackPanel{Margin=new Thickness(12,2,0,2)};FieldRow(host,title,mode);host.Children.Add(content);panel.Children.Add(host);
+        Func<JsonNode?> collect=()=>current.DeepClone();
+        void Render()
+        {
+            content.Children.Clear();var obj=current as JsonObject;
+            if(depth<5&&mode.SelectedIndex==1)
+            {
+                var calc=obj?["calc"] as JsonObject;
+                var left=ExpressionControl(content,"左值",calc?["left"],depth+1);
+                var op=Choice(new[]{"+","-","*","/"},calc?["op"]?.ToString()??"+");FieldRow(content,"运算",op);
+                var right=ExpressionControl(content,"右值",calc?["right"],depth+1);
+                collect=()=>{var l=left();var r=right();return l==null||r==null?null:new JsonObject{["calc"]=new JsonObject{["left"]=l,["op"]=op.Text,["right"]=r}};};
+            }
+            else if(depth<5&&mode.SelectedIndex==2)
+            {
+                var range=obj?["random"] as JsonObject;var min=ExpressionControl(content,"最小值",range?["min"],depth+1);
+                var max=ExpressionControl(content,"最大值",range?["max"]??JsonValue.Create(1),depth+1);
+                var integer=new CheckBox{Content="仅整数",IsChecked=range?["integer"]?.ToString()=="true"};content.Children.Add(integer);
+                collect=()=>{var l=min();var r=max();return l==null||r==null?null:new JsonObject{["random"]=new JsonObject{["min"]=l,["max"]=r,["integer"]=integer.IsChecked==true}};};
+            }
+            else
+            {
+                var value=Choice(VariableReferences(),current.ToString(),true);FieldRow(content,"值 / 引用",value);
+                collect=()=>current.ToString()==value.Text?current.DeepClone():Scalar(value.Text);
+            }
+        }
+        if(depth>=5)mode.IsEnabled=false;
+        mode.SelectionChanged+=(_,_)=>{current=collect()??current;Render();};Render();return ()=>collect();
+    }
     private JsonObject? EditActionVisual(JsonObject? old)
     {
         var types=new[]{"animation.set","thinking.set","variable.set","variable.clear","size.set","size.add","size.multiply","size.reset","opacity.set","facing.randomize","physics.leap","food.create","food.forageAbandon","timer.start","timer.cancel","actions.sequence","actions.priority","actions.random","physics.leapTo","movement.approach","movement.retreat","movement.targetStop","facing.target","facing.set","facing.reverse","movement.forageStop","timer.pause","timer.resume","size.subtract","food.name.set"};
@@ -130,9 +173,9 @@ internal sealed partial class PackageEditorPage
             else if(type.StartsWith("variable."))
             {
                 var vars=editor.Document["variables"] as JsonObject;var variable=Choice(vars?.Select(x=>x.Key)??Array.Empty<string>(),node["variable"]?.ToString(),true);FieldRow(fields,"变量",variable);
-                var op=Choice(new[]{"set","add","subtract","multiply","divide","toggle","reset"},node["operation"]?.ToString()??"set");var val=Choice(VariableReferences(),node["value"]?.ToString()??"0",true);
-                if(type=="variable.set"){FieldRow(fields,"操作",op);FieldRow(fields,"值或变量",val);}
-                collect=()=>{if(string.IsNullOrWhiteSpace(variable.Text))return null;node["variable"]=variable.Text; if(type=="variable.set"){node["operation"]=op.SelectedItem as string??"set";node["value"]=node["value"] is JsonNode existing&&existing.ToString()==val.Text?existing.DeepClone():Scalar(val.Text);}return node;};
+                var op=Choice(new[]{"set","add","subtract","multiply","divide","toggle","reset"},node["operation"]?.ToString()??"set");Func<JsonNode?> val=()=>null;
+                if(type=="variable.set"){FieldRow(fields,"操作",op);val=ExpressionControl(fields,"表达式",node["value"]);}
+                collect=()=>{if(string.IsNullOrWhiteSpace(variable.Text))return null;node["variable"]=variable.Text; if(type=="variable.set"){node["operation"]=op.SelectedItem as string??"set";var expression=val();if(expression==null)return null;node["value"]=expression;}return node;};
             }
             else if(type is "physics.leapTo" or "movement.approach" or "movement.retreat" or "facing.target")
             {
@@ -145,11 +188,11 @@ internal sealed partial class PackageEditorPage
             else if(type=="food.name.set"){var value=Choice(VariableReferences(),node["name"]?.ToString()??"",true);FieldRow(fields,"名称",value);collect=()=>{node["name"]=Scalar(value.Text);return node;};}
             else if(type is "size.set" or "size.add" or "size.subtract" or "size.multiply" or "opacity.set")
             {
-                var val=Choice(VariableReferences(),node["value"]?.ToString()??"1",true);FieldRow(fields,"值或变量",val);collect=()=>{node["value"]=node["value"] is JsonNode previous&&previous.ToString()==val.Text?previous.DeepClone():Scalar(val.Text);return node;};
+                var val=ExpressionControl(fields,"表达式",node["value"]??JsonValue.Create(1));collect=()=>{var expression=val();if(expression==null)return null;node["value"]=expression;return node;};
             }
             else if(type.StartsWith("timer."))
             {
-                var name=Input(node["timer"]?.ToString()??"计时器");var seconds=Input(node["seconds"]?.ToString()??"10");FieldRow(fields,"计时器名称",name);if(type=="timer.start")FieldRow(fields,"秒数",seconds);collect=()=>{if(string.IsNullOrWhiteSpace(name.Text))return null;node["timer"]=name.Text;if(type=="timer.start")node["seconds"]=node["seconds"] is JsonNode existing&&existing.ToString()==seconds.Text?existing.DeepClone():Scalar(seconds.Text);return node;};
+                var name=Input(node["timer"]?.ToString()??"计时器");FieldRow(fields,"计时器名称",name);Func<JsonNode?> seconds=()=>null;if(type=="timer.start")seconds=ExpressionControl(fields,"秒数",node["seconds"]??JsonValue.Create(10));collect=()=>{if(string.IsNullOrWhiteSpace(name.Text))return null;node["timer"]=name.Text;if(type=="timer.start"){var duration=seconds();if(duration==null)return null;node["seconds"]=duration;}return node;};
             }
             else if(type.StartsWith("actions.")){if(node["actions"] is not JsonArray)node["actions"]=new JsonArray();fields.Children.Add(Ui.Caption("行为组合","确认后在组合中添加子行为。"));}
         }
