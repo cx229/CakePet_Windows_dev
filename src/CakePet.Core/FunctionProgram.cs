@@ -128,17 +128,13 @@ public sealed class FunctionProgram
     {
         var selected=eligible.Distinct().ToList();
         var matching=Rules.Values.Where(r=>(Text(Field(r,"scope")).Length==0||Scope(r)==scope)&&Match(Field(r,"conditions"),evt,read)==true).ToArray();
-        // A conjunction adding facts to a broader conjunction overrides it.
-        HashSet<string> Facts(JsonElement c,int depth=0)
-        {
-            if(depth>48)return new();
-            var compound=Text(Field(c,"compound"));if(compound.Length>0&&Compounds.TryGetValue(compound,out var d))return Facts(Field(d,"conditions"),depth+1);
-            var all=Field(c,"all");return all.ValueKind==JsonValueKind.Array?Items(all).SelectMany(x=>Facts(x,depth+1)).ToHashSet():new(){c.GetRawText()};
-        }
-        var facts=matching.Select(r=>Facts(Field(r,"conditions"))).ToArray();
         for(int k=0;k<matching.Length;k++)
         {
-            if(facts.Where((x,i)=>i!=k).Any(x=>x.IsProperSupersetOf(facts[k])))continue;
+            var condition=Field(matching[k],"conditions");
+            if(matching.Where((_,i)=>i!=k).Any(other=>
+                ImpliesScene(Field(other,"conditions"),condition)&&
+                (!ImpliesScene(condition,Field(other,"conditions"))||
+                 Text(Field(matching[k],"scope")).Length==0&&Text(Field(other,"scope")).Length>0)))continue;
             var rule=matching[k];var exclude=Items(Field(rule,"exclude")).Select(Text).ToHashSet();
             selected.RemoveAll(exclude.Contains);
             foreach(var group in Items(Field(rule,"selection")))
@@ -157,6 +153,73 @@ public sealed class FunctionProgram
             for(int i=0;i<positions.Length;i++)selected[positions[i]]=order[i];
         }
         return selected;
+    }
+    // Logical implication for inherited rules, with bounded disjunction expansion.
+    private static string Canonical(JsonElement n)
+    {
+        return n.ValueKind switch
+        {
+            JsonValueKind.Object=>"{"+string.Join(",",n.EnumerateObject().Where(p=>p.Name is not ("capture" or "saveAs")).OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>JsonSerializer.Serialize(p.Name)+":"+Canonical(p.Value)))+"}",
+            JsonValueKind.Array=>"["+string.Join(",",Items(n).Select(Canonical))+"]",
+            JsonValueKind.Undefined=>"",
+            _=>n.GetRawText()
+        };
+    }
+    private static (string Key,string Op,object Value)? Comparison(JsonElement node)
+    {
+        var negated=Field(node,"not");bool not=negated.ValueKind==JsonValueKind.Object;
+        var a=Items(Field(not?negated:node,"compare")).ToArray();
+        if(a.Length!=3)return null;
+        var key=Text(a[0]);var op=Text(a[1]);var value=Literal(a[2]);
+        if(!key.StartsWith('[')||!key.EndsWith(']')||value==null||value is string v&&v.StartsWith('[')&&v.EndsWith(']'))return null;
+        if(not&&value is not bool)return null;
+        if(not)op=op switch{"=="=>"!=", "!="=>"==", ">"=>"<=", ">="=>"<", "<"=>">=", "<="=>">",_=>""};
+        if(op is not ("==" or "!=" or ">" or ">=" or "<" or "<="))return null;
+        if(value is bool b&&op=="!="){op="==";value=!b;}
+        return (key,op,value);
+    }
+    private static bool Accepts(double v,string op,double bound)=>op switch{"=="=>v==bound,"!="=>v!=bound,">"=>v>bound,">="=>v>=bound,"<"=>v<bound,"<="=>v<=bound,_=>false};
+    private static bool FactImplies(JsonElement actual,JsonElement wanted)
+    {
+        if(Canonical(actual)==Canonical(wanted))return true;
+        if(Comparison(actual) is not {} a||Comparison(wanted) is not {} b||a.Key!=b.Key)return false;
+        if(TryNumber(a.Value,out var x)&&TryNumber(b.Value,out var y))
+        {
+            var lo=Math.Min(x,y);var hi=Math.Max(x,y);
+            var points=new[]{Math.BitDecrement(lo),lo,lo/2+hi/2,hi,Math.BitIncrement(hi)};
+            return !points.Where(double.IsFinite).Any(v=>Accepts(v,a.Op,x)&&!Accepts(v,b.Op,y));
+        }
+        if(a.Value.GetType()!=b.Value.GetType())return false;
+        return a.Op==b.Op&&Equals(a.Value,b.Value)||a.Op=="=="&&b.Op=="!="&&!Equals(a.Value,b.Value);
+    }
+    private List<List<JsonElement>>? Branches(JsonElement node,int depth=0)
+    {
+        if(depth>32||node.ValueKind!=JsonValueKind.Object)return null;
+        var compound=Text(Field(node,"compound"));
+        if(compound.Length>0)return Compounds.TryGetValue(compound,out var d)?Branches(Field(d,"conditions"),depth+1):null;
+        var all=Field(node,"all");var any=Field(node,"any");
+        if(all.ValueKind==JsonValueKind.Array)
+        {
+            var result=new List<List<JsonElement>>{new()};
+            foreach(var child in Items(all))
+            {
+                var next=Branches(child,depth+1);if(next==null||result.Count*next.Count>64)return null;
+                result=result.SelectMany(a=>next.Select(b=>a.Concat(b).ToList())).ToList();
+            }
+            return result;
+        }
+        if(any.ValueKind==JsonValueKind.Array)
+        {
+            var result=new List<List<JsonElement>>();
+            foreach(var child in Items(any)){var next=Branches(child,depth+1);if(next==null||result.Count+next.Count>64)return null;result.AddRange(next);}
+            return result;
+        }
+        return new(){new(){node}};
+    }
+    private bool ImpliesScene(JsonElement actual,JsonElement wanted)
+    {
+        var a=Branches(actual);var b=Branches(wanted);
+        return a!=null&&b!=null&&a.Count>0&&a.All(branch=>b.Any(required=>required.All(fact=>branch.Any(value=>FactImplies(value,fact)))));
     }
     public IReadOnlyList<(string Id,string Name,string[] Modes)> Foods()
     {
