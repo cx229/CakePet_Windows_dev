@@ -19,7 +19,8 @@ public sealed class FunctionRuntime
     private readonly Dictionary<string,object?> values=new(StringComparer.Ordinal);
     private readonly Dictionary<string,long> timers=new(StringComparer.Ordinal);
     private readonly HashSet<string> active=new(StringComparer.Ordinal);
-    private readonly Queue<(string? Event, IReadOnlyDictionary<string,object?> Data,bool Refresh)> queue=new();
+    private readonly Queue<(string? Event, IReadOnlyDictionary<string,object?> Data,bool Refresh,FunctionProgram? Source,JsonElement Actions)> queue=new();
+    private FunctionProgram? externalSource;
     private string scene="";
     private HashSet<string> exclusiveResources=new(StringComparer.Ordinal);
     private readonly Dictionary<string,string> resourceOwners=new(StringComparer.Ordinal);
@@ -88,16 +89,37 @@ public sealed class FunctionRuntime
     }
     public void Dispatch(string? evt=null,IReadOnlyDictionary<string,object?>? data=null,bool refresh=false)
     {
-        queue.Enqueue((evt,data??new Dictionary<string,object?>(),refresh));
+        queue.Enqueue((evt,data??new Dictionary<string,object?>(),refresh,null,default));Drain();
+    }
+    public void DispatchExternal(string evt,IReadOnlyDictionary<string,object?> data,FunctionProgram source,JsonElement actions)
+    {
+        queue.Enqueue((evt,data,false,source,actions));Drain();
+    }
+    private void Drain()
+    {
         if(running)return;
         running=true;
         try
         {
             int budget=128;
-            while(queue.Count>0&&budget-->0){var next=queue.Dequeue();Run(next.Event,next.Data,next.Refresh);}
+            while(queue.Count>0&&budget-->0){var next=queue.Dequeue();if(next.Source==null)Run(next.Event,next.Data,next.Refresh);else RunExternal(next.Event!,next.Data,next.Source,next.Actions);}
             if(queue.Count>0)queue.Clear();
         }
-        finally{running=false;}
+        finally{running=false;externalSource=null;}
+    }
+    private void RunExternal(string evt,IReadOnlyDictionary<string,object?> data,FunctionProgram source,JsonElement actions)
+    {
+        currentData=data;currentBindings=new Dictionary<string,object?>();IsEventDispatch=true;CurrentEvent=evt;DispatchSerial++;
+        exclusiveResources.Clear();resourceOwners.Clear();presented.Clear();externalSource=source;
+        object? ReadAction(string key)=>ReadBound(currentBindings,key,k=>Read(k,data));
+        int budget=8192;
+        try{foreach(var action in Items(actions))Execute("@external",action,evt,ReadAction,true,false,0,ref budget);}
+        finally{externalSource=null;currentBindings=new Dictionary<string,object?>();}
+    }
+    private static bool PrivateReference(JsonElement node,int depth=0)
+    {
+        if(depth>48)return true;
+        return node.ValueKind switch{JsonValueKind.String=>Text(node).Contains("self.vars.",StringComparison.Ordinal),JsonValueKind.Object=>node.EnumerateObject().Any(p=>PrivateReference(p.Value,depth+1)),JsonValueKind.Array=>Items(node).Any(v=>PrivateReference(v,depth+1)),_=>false};
     }
     private void Run(string? evt,IReadOnlyDictionary<string,object?> data,bool refresh)
     {
@@ -157,12 +179,15 @@ public sealed class FunctionRuntime
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
     {
         if(depth>48||budget--<=0)return false;
+        var evaluator=externalSource??program;
+        bool crossPack=externalSource!=null&&!ReferenceEquals(externalSource,program);
         var condition=Field(action,"conditions");
+        if(crossPack&&PrivateReference(condition))return false;
         if(condition.ValueKind!=JsonValueKind.Undefined)
         {
-            var guarded=program.Evaluate(condition,evt,read);
+            var guarded=evaluator.Evaluate(condition,evt,read);
             if(guarded.Matched!=true)return false;
-            foreach(var write in guarded.Writes)SetValue(write.Key,write.Value);
+            if(!crossPack)foreach(var write in guarded.Writes)SetValue(write.Key,write.Value);
             if(guarded.Bindings.Count>0){var bindings=currentBindings.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);foreach(var pair in guarded.Bindings)if(!pair.Key.StartsWith("self.vars.",StringComparison.Ordinal))bindings[pair.Key]=pair.Value;currentBindings=bindings;}
         }
         var type=Text(Field(action,"type"));
@@ -170,11 +195,12 @@ public sealed class FunctionRuntime
         {
             var children=Items(Field(action,"actions")).ToArray();
             if(children.Length==0)return false;
-            if(type=="actions.random"){var choices=children.Where(a=>program.Guard(a,evt,read)).ToArray();return choices.Length>0&&Execute(id,Pick(choices,a=>Weight(a),random),evt,read,effects,refresh,depth+1,ref budget);}
+            if(type=="actions.random"){var choices=children.Where(a=>evaluator.Guard(a,evt,read)).ToArray();return choices.Length>0&&Execute(id,Pick(choices,a=>Weight(a),random),evt,read,effects,refresh,depth+1,ref budget);}
             bool done=false;
             foreach(var child in children){var success=Execute(id,child,evt,read,effects,refresh,depth+1,ref budget);done|=success;if(type=="actions.priority"&&success)break;}
             return done;
         }
+        if(crossPack&&(type is "animation.set" or "variable.set" or "variable.clear"||type=="thinking.set"&&Text(Field(action,"policy"))!="off"||PrivateReference(action)))return false;
         if(Resource(type) is string resource)
         {
             if(exclusiveResources.Contains(resource)&&resourceOwners.TryGetValue(resource,out var owner)&&owner!=id)return false;
