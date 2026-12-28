@@ -266,7 +266,7 @@ public sealed class FoodWorld
         food.Held=false;contacts.Remove(food);
         foreach(var key in ignored.Keys.Where(x=>x.Food==food).ToArray())ignored.Remove(key);
         foreach(var p in forage.Where(x=>x.Value==food).Select(x=>x.Key).ToArray())
-        {forage.Remove(p);unreachable.Remove(p);p.StopForage();}
+        {forage.Remove(p);unreachable.Remove(p);p.StopForage();if(p.CanInteract)p.Role.Dispatch("food.lureLost");}
         foreach(var p in lures.Where(x=>x.Value==food).Select(x=>x.Key).ToArray()){lures.Remove(p);p.EndLure(p.CanInteract);}
         foreach(var pet in pets)pet.Role.Functions?.ForgetObject(food);
         foreach(var other in foods)other.Functions?.ForgetObject(food);
@@ -348,7 +348,7 @@ public sealed class FoodWorld
         {
             if(!schedules.TryGetValue(pet,out var s))continue;
             var remaining=s.Remaining-milliseconds;
-            if(remaining<=0){if(pet.FeedingEnabled)s.Spawn();remaining=s.Period.Sample(random);}
+            if(remaining<=0){if(pet.FeedingEnabled&&pet.Role.Functions?.IsRestricted("food.refreshSuppress")!=true)s.Spawn();remaining=s.Period.Sample(random);}
             if(schedules.ContainsKey(pet))schedules[pet]=s with{Remaining=remaining};
         }
         foreach(var food in foods.ToArray())
