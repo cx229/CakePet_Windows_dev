@@ -10,8 +10,8 @@ internal sealed partial class PackageEditorPage
     private void AuthoredFunctions(string? selected=null)
     {
         animationDetail=null;animationList=null;
-        var layout=new DockPanel();var header=Ui.Pair(Ui.Caption("功能","条件与行为",true),Ui.Button("＋ 新建",()=>{}));
-        ((Button)header.Children[1]).Click+=(_,_)=>{
+        var layout=new DockPanel();var tools=new StackPanel{Orientation=Orientation.Horizontal};tools.Children.Add(Ui.Light("变量管理",()=>{EditVariables();AuthoredFunctions(selected);}));tools.Children.Add(Ui.Light("执行关系",()=>{EditRules();AuthoredFunctions(selected);}));var create=Ui.Button("＋ 新建",()=>{});tools.Children.Add(create);var header=Ui.Pair(Ui.Caption("功能","条件与行为",true),tools);
+        create.Click+=(_,_)=>{
             var id=Guid.NewGuid().ToString("N");editor.Functions[id]=new JsonObject{["name"]="新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray()};
             Changed();AuthoredFunctions(id);
         };
@@ -37,10 +37,10 @@ internal sealed partial class PackageEditorPage
             var node=editor.Function(id);var panel=new StackPanel();
             var name=new TextBox{Text=node["name"]?.ToString()??id,FontSize=19,MinHeight=32};name.LostFocus+=(_,_)=>{if(!string.IsNullOrWhiteSpace(name.Text)&&name.Text!=node["name"]?.ToString()){node["name"]=name.Text.Trim();Changed();}};
             panel.Children.Add(Ui.Pair(name,Ui.Light("删除",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();AuthoredFunctions();})));
-            var scope=node["scope"]?.ToString()??"role";panel.Children.Add(Ui.Caption("适用对象",scope switch{"food"=>"食物","preview"=>"首页预览",_=>"角色"}));
+            var scope=node["scope"]?.ToString()??"role";var scopes=new[]{"role","food","preview"};var scopeBox=new ComboBox{ItemsSource=new[]{"角色","食物","首页预览"},SelectedIndex=Math.Max(0,Array.IndexOf(scopes,scope)),Width=140};scopeBox.SelectionChanged+=(_,_)=>{if(scopeBox.SelectedIndex<0)return;var next=scopes[scopeBox.SelectedIndex];if(next==scope)return;if(MessageBox.Show("切换适用对象将保留现有配置，请检查条件和行为是否适用。继续？","适用对象",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){scopeBox.SelectedIndex=Array.IndexOf(scopes,scope);return;}node["scope"]=next;Changed();Show(id);};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("适用对象"),scopeBox)));var groupText=new TextBox{Text=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"",MinWidth=140};groupText.LostFocus+=(_,_)=>{var old=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"";if(old==groupText.Text.Trim())return;node["groups"]=string.IsNullOrWhiteSpace(groupText.Text)?new JsonArray():new JsonArray(JsonValue.Create(groupText.Text.Trim()));Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("所属分组"),groupText)));
             var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{node["enabled"]=enabled.IsChecked==true;Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("启用"),enabled)));
             var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Caption("条件",DescribeCondition(node["conditions"]),true));
-            conditionCard.Children.Add(Ui.Light("编辑条件 ›",()=>{if(EditJsonNode("编辑条件",node["conditions"],true) is JsonObject edited){node["conditions"]=edited;Changed();Show(id);}}));
+            conditionCard.Children.Add(Ui.Light("编辑条件 ›",()=>{if(EditConditionTree("编辑条件",node["conditions"]) is JsonObject edited){node["conditions"]=edited;Changed();Show(id);}}));
             panel.Children.Add(Ui.Card(conditionCard));
             var actions=new StackPanel();actions.Children.Add(Ui.Caption("行为","按顺序执行",true));
             if(node["actions"] is not JsonArray array){array=new JsonArray();node["actions"]=array;}
@@ -48,9 +48,9 @@ internal sealed partial class PackageEditorPage
             var add=new StackPanel{Orientation=Orientation.Horizontal};
             add.Children.Add(Ui.Light("＋ 动画",()=>{var modes=PickResources("动画",Array.Empty<string>(),true);if(modes==null||modes.Count==0)return;array.Add(new JsonObject{["type"]="animation.set",["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray())});Changed();Show(id);}));
             add.Children.Add(Ui.Light("＋ 变量",()=>{var variables=editor.Document["variables"] as JsonObject;if(variables==null||variables.Count==0){MessageBox.Show("请先创建变量。");return;}var dialog=EditorDialog("设置变量",460,300);var body=new StackPanel();var key=new ComboBox{ItemsSource=variables.Select(v=>v.Key).ToArray(),SelectedIndex=0};var val=new TextBox{Text="0"};body.Children.Add(Ui.Pair(Ui.Caption("变量"),key));body.Children.Add(Ui.Pair(Ui.Caption("数值"),val));DialogBody(dialog,body,()=>{if(key.SelectedItem is not string k||!double.TryParse(val.Text,out var n)||!double.IsFinite(n))return;array.Add(new JsonObject{["type"]="variable.set",["variable"]=k,["operation"]="set",["value"]=n});Changed();dialog.DialogResult=true;});if(dialog.ShowDialog()==true)Show(id);}));
-            add.Children.Add(Ui.Light("＋ 其他行为",()=>{if(EditJsonNode("添加行为",new JsonObject{["type"]="size.reset"},true) is JsonObject action){array.Add(action);Changed();Show(id);}}));actions.Children.Add(add);
+            add.Children.Add(Ui.Light("＋ 其他行为",()=>{if(EditActionVisual(null) is JsonObject action){array.Add(action);Changed();Show(id);}}));actions.Children.Add(add);
             panel.Children.Add(Ui.Card(actions));
-            var rule=Ui.Card(Ui.Pair(Ui.Caption("条件组合规则","编辑素材包中的执行关系"),Ui.Light("查看 ›",()=>{if(EditJsonNode("条件组合规则",editor.Document["rules"]??new JsonObject(),true) is JsonObject r){editor.Document["rules"]=r;Changed();}})));panel.Children.Add(rule);
+            var rule=Ui.Card(Ui.Pair(Ui.Caption("条件组合规则","编辑素材包中的执行关系"),Ui.Light("查看 ›",()=>{if(EditRules()){Show(id);}})));panel.Children.Add(rule);
             detail.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         }
     }
@@ -63,12 +63,13 @@ internal sealed partial class PackageEditorPage
         var box=new StackPanel{Margin=new Thickness(depth==0?0:12,3,0,3)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         buttons.Children.Add(Ui.Light("编辑",()=>{
             if(type=="animation.set"){var modes=PickResources("动画",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??""),true);if(modes==null)return;node["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray());}
-            else{if(EditJsonNode("编辑行为",node,true) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
+            else{if(EditActionVisual(node) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
             Changed();refresh();
         }));
-        buttons.Children.Add(Ui.Light("移除",()=>{parent.Remove(node);Changed();refresh();}));
+        buttons.Children.Add(Ui.Light("条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Changed();refresh();}}));
+        buttons.Children.Add(Ui.Light("↑",()=>{var i=parent.IndexOf(node);if(i<=0)return;parent.RemoveAt(i);parent.Insert(i-1,node);Changed();refresh();}));buttons.Children.Add(Ui.Light("↓",()=>{var i=parent.IndexOf(node);if(i<0||i>=parent.Count-1)return;parent.RemoveAt(i);parent.Insert(i+1,node);Changed();refresh();}));buttons.Children.Add(Ui.Light("移除",()=>{parent.Remove(node);Changed();refresh();}));
         box.Children.Add(Ui.Pair(Ui.Caption(title,summary),buttons));
-        if(node["actions"] is JsonArray children)foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1);
+        if(node["actions"] is JsonArray children){foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null) is JsonObject action){children.Add(action);Changed();refresh();}}));}
         panel.Children.Add(box);
     }
     private static string DescribeCondition(JsonNode? node)
