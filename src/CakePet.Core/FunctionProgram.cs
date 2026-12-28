@@ -221,15 +221,8 @@ public sealed class FunctionProgram
     internal List<string> Select(IEnumerable<string> eligible,string scope,string? evt,Func<string,object?> read,Random random)
     {
         var selected=eligible.Distinct().ToList();
-        var matching=Rules.Values.Where(r=>(Text(Field(r,"scope")).Length==0||Scope(r)==scope)&&Match(Field(r,"conditions"),evt,read)==true).ToArray();
-        for(int k=0;k<matching.Length;k++)
-        {
-            var condition=Field(matching[k],"conditions");
-            if(matching.Where((_,i)=>i!=k).Any(other=>
-                ImpliesScene(Field(other,"conditions"),condition)&&
-                (!ImpliesScene(condition,Field(other,"conditions"))||
-                 Text(Field(matching[k],"scope")).Length==0&&Text(Field(other,"scope")).Length>0)))continue;
-            var rule=matching[k];var exclude=Items(Field(rule,"exclude")).Select(Text).ToHashSet();
+        foreach(var rule in EffectiveRules(scope,evt,read))
+        {var exclude=Items(Field(rule,"exclude")).Select(Text).ToHashSet();
             selected.RemoveAll(exclude.Contains);
             foreach(var group in Items(Field(rule,"selection")))
             {
@@ -248,6 +241,20 @@ public sealed class FunctionProgram
         }
         return selected;
     }
+    internal IEnumerable<JsonElement> EffectiveRules(string scope,string? evt,Func<string,object?> read)
+    {
+        var matching=Rules.Values.Where(r=>(Text(Field(r,"scope")).Length==0||Scope(r)==scope)&&Match(Field(r,"conditions"),evt,read)==true).ToArray();
+        for(int k=0;k<matching.Length;k++)
+        {
+            var condition=Field(matching[k],"conditions");
+            if(matching.Where((_,i)=>i!=k).Any(other=>
+                ImpliesScene(Field(other,"conditions"),condition)&&
+                (!ImpliesScene(condition,Field(other,"conditions"))||
+                 Text(Field(matching[k],"scope")).Length==0&&Text(Field(other,"scope")).Length>0)))continue;
+            yield return matching[k];
+        }
+    }
+    internal static string? Resource(string type)=>type switch{"animation.set"=>"animation","thinking.set"=>"thinking",_=>null};
     // Logical implication for inherited rules, with bounded disjunction expansion.
     private static string Canonical(JsonElement n)
     {
