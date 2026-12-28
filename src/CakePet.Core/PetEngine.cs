@@ -114,7 +114,7 @@ public sealed class PetEngine : IDisposable
     public double ForageLeapProbability {get;set;}=.9;
     public bool ForageFlying=>forageTarget.HasValue&&Body.State==PhysicalState.Flying;
     public double ForageMultiplier { get; set; }=1;
-    public bool CanForage=>AutoForageEnabled&&(ClimbEnabled||ForagePathSetting=="track")&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None&&movementTarget==null;
+    public bool CanForage=>AutoForageEnabled&&Role.Functions?.IsRestricted("food.forageSuppress")!=true&&(ClimbEnabled||ForagePathSetting=="track")&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None&&movementTarget==null;
     public const string ForagePath="climb/forage/move";
     public bool Foraging=>forageTarget.HasValue&&(ForagePathSetting=="track"?Body.State==PhysicalState.Free:Body.State==PhysicalState.Climbing)&&(Role.Functions!=null||Role.StateFunction==ForagePath);
     private Point? forageTarget;
@@ -162,7 +162,7 @@ public sealed class PetEngine : IDisposable
         "self.x"=>Body.Position.X,"self.y"=>Body.Position.Y,"self.viewWidth" or "self.viewHeight"=>DisplaySize,"self.config.forageLeapEnabled"=>ForageLeapEnabled,"self.speed"=>Body.Velocity.Length,"self.vx"=>Body.Velocity.X,"self.vy"=>Body.Velocity.Y,
         "self.relativeVy"=>Body.Velocity.Y/DisplaySize,"self.size"=>DisplaySize/Role.Package.AnchorRes,
         "self.config.throwEnabled"=>Body.ThrowEnabled,"self.config.climbEnabled" or "self.config.wallClimb"=>ClimbEnabled,
-        "self.config.forageEnabled"=>AutoForageEnabled,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
+        "self.config.forageEnabled"=>AutoForageEnabled&&Role.Functions?.IsRestricted("food.forageSuppress")!=true&&!Role.StaticStandby,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
         "self.orientation"=>"landscape",_=>ReadHostValue?.Invoke(key)
     };
     private bool ExecuteFunctionAction(JsonElement action)=>ExecuteExternalAction(action,expression=>Role.Functions?.Resolve(expression),Role.Package);
@@ -176,7 +176,7 @@ public sealed class PetEngine : IDisposable
         if(type=="physics.leap"){Edge? edge=Text(Field(action,"target")) switch{"left"=>Edge.Left,"right"=>Edge.Right,"top"=>Edge.Top,"bottom"=>Edge.Bottom,_=>null};return TryStartLeap(edge);}
         if(type=="food.forageAbandon"){if(AbandonForage!=null)AbandonForage();else StopForage();return true;}
         if(type=="movement.forageStop"){StopForage();return true;}
-        if(type is "movement.targetStop" or "movement.stop"){StopTargetMovement();return true;}
+        if(type is "movement.targetStop" or "movement.stop"){StopTargetMovement();if(type=="movement.stop"){StopForage();if(CanInteract&&!Role.Snapped)Body.Place(Body.Position);}return true;}
         if(type=="role.returnHome"){ReturnHome();return true;}
         if(type is "facing.target" or "physics.leapTo" or "movement.approach" or "movement.retreat")
         {
