@@ -51,7 +51,6 @@ public static class RoleSettingCapabilities
         Num("feedingExpireTime","食物过期时间","投食","FoodLifetimeSeconds",1,s=>s.FoodLifetimeSeconds,(s,v)=>s with{FoodLifetimeSeconds=(int)Math.Round(v)}),
         Num("feedGrowFactor","投食变大系数","投食","FeedGrowth",1,s=>s.FeedGrowth,(s,v)=>s with{FeedGrowth=v}),
         Bool("feedingAutoExpire","食物自动过期","投食",s=>s.FoodLifetimeSeconds>0,(s,v)=>s with{FoodLifetimeSeconds=v?(s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:60):0}),
-        Bool("feedingFullScreen","全屏刷新食物","投食",s=>!s.FoodAtEdge,(s,v)=>s with{FoodAtEdge=!v})
     }.ToDictionary(x=>x.Key,StringComparer.Ordinal);
     public static object? Read(RoleSettings settings,string key)=>Entries.TryGetValue(key,out var entry)?entry.Read(settings):null;
     public static bool TryApply(RoleSettings settings,string key,string operation,object? raw,out RoleSettings result)
