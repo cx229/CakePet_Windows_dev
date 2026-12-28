@@ -66,7 +66,7 @@ public sealed class FoodWorld
     private static Dictionary<string,object?> FoodFacts(PetEngine a,FoodInstance f)
     {
         var px=Gap(a,f.Center,f.Width,f.Height);
-        return new(){["object"]=f,["source"]="food",["name"]=f.Name,["ownerName"]=f.Owner.InstanceName,["packName"]=f.Owner.Role.Package.Name,["owner"]=f.Owner,["x"]=f.Center.X,["y"]=f.Center.Y,["relativeX"]=f.Center.X-a.Center.X,["relativeY"]=f.Center.Y-a.Center.Y,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["held"]=f.Held,["viewWidth"]=f.Width,["viewHeight"]=f.Height,["inActivityRange"]=InRange(a,f),["opacity"]=f.Opacity};
+        return new(){["object"]=f,["source"]="food",["name"]=f.Name,["ownerName"]=f.Owner.InstanceName,["packName"]=f.Owner.Role.Package.Name,["owner"]=f.Owner,["x"]=f.Center.X,["y"]=f.Center.Y,["relativeX"]=f.Center.X-a.Center.X,["relativeY"]=f.Center.Y-a.Center.Y,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["routeDistance"]=a.ForageDistance(f.Center),["held"]=f.Held,["viewWidth"]=f.Width,["viewHeight"]=f.Height,["inActivityRange"]=InRange(a,f),["opacity"]=f.Opacity};
     }
     private static Dictionary<string,object?> RoleData(PetEngine a,PetEngine b)
     {
@@ -297,7 +297,7 @@ public sealed class FoodWorld
         var b=pet.ActivityArea??new Bounds(pet.Bounds.Left,pet.Bounds.Top,pet.Bounds.Right+pet.DisplaySize,pet.Bounds.Bottom+pet.DisplaySize);
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
-    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))).MinBy(f=>pet.ForageDistance(f.Center));
+    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage)return false;
