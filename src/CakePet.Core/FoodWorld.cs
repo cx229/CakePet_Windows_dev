@@ -285,8 +285,17 @@ public sealed class FoodWorld
         pet.Eat(food.Center,FoodData(pet,food));pet.StopForage(false);pet.EndLure(false);
         if(food.Functions!=null&&food.DefinitionId!=null&&food.Owner.Role.Package.Authored?.HasFoodConsumption(food.DefinitionId)==true)
         {
-            food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
-            var data=RoleData(food.Owner,pet);foreach(var p in FoodData(pet,food))data[p.Key]=p.Value;food.Functions.Dispatch("food.eaten",data);
+            var data=RoleData(food.Owner,pet);foreach(var p in FoodData(pet,food))data[p.Key]=p.Value;
+            var source=food.Owner.Role.Package.Authored!;
+            var definition=source.Functions[food.DefinitionId];
+            var eaten=Items(Field(definition,"actions")).FirstOrDefault(a=>Text(Field(a,"foodPhase"))=="food.eaten");
+            if(eaten.ValueKind==JsonValueKind.Object&&pet.Role.Functions!=null)
+                pet.Role.Functions.DispatchExternal("food.eaten",data,source,Field(eaten,"actions"));
+            else
+            {
+                food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
+                food.Functions.Dispatch("food.eaten",data);
+            }
         }
         else if(food.Owner.GrowOnFeed)pet.Grow(pet.Role.Package.AnchorRes*food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes);
         Remove(food);
