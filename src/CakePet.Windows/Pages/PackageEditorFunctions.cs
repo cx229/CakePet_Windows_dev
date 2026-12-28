@@ -50,9 +50,9 @@ internal sealed partial class PackageEditorPage
                     void AddPhase(string phase,string title,string note)
                     {
                         var card=new StackPanel();card.Children.Add(Ui.Caption(title,note,true));
-                        var children=FoodLifecycle.EnsureStage(node,phase);
-                        foreach(var action in children.OfType<JsonObject>().ToArray())AddActionRow(card,action,children,()=>Show(id),0);
-                        card.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null) is JsonObject action){children.Add(action);Changed();Show(id);}}));
+                        var children=FoodLifecycle.EnsureStage(node,phase);var actionScope=phase==FoodLifecycle.Created?"food":"role";
+                        foreach(var action in children.OfType<JsonObject>().ToArray())AddActionRow(card,action,children,()=>Show(id),0,actionScope);
+                        card.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null,actionScope) is JsonObject action){children.Add(action);Changed();Show(id);}}));
                         panel.Children.Add(Ui.Card(card));
                     }
                     AddPhase(FoodLifecycle.Created,"食物出现时","编辑食物自身的动画、名称和属性。");
@@ -66,30 +66,31 @@ internal sealed partial class PackageEditorPage
                 panel.Children.Add(Ui.Card(conditionCard));
                 var actions=new StackPanel();actions.Children.Add(Ui.Caption("行为","按顺序执行",true));
                 if(node["actions"] is not JsonArray array){array=new JsonArray();node["actions"]=array;}
-                foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,()=>Show(id),0);
-                actions.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null) is JsonObject action){array.Add(action);Changed();Show(id);}}));
+                foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,()=>Show(id),0,scope);
+                actions.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){array.Add(action);Changed();Show(id);}}));
                 panel.Children.Add(Ui.Card(actions));
             }
             var rule=Ui.Card(Ui.Pair(Ui.Caption("条件组合规则","编辑素材包中的执行关系"),Ui.Light("查看 ›",()=>{if(EditRules()){Show(id);}})));panel.Children.Add(rule);
             detail.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         }
     }
-    private void AddActionRow(StackPanel panel,JsonObject node,JsonArray parent,Action refresh,int depth)
+    private void AddActionRow(StackPanel panel,JsonObject node,JsonArray parent,Action refresh,int depth,string scope)
     {
         if(depth>24)return;
         var type=node["type"]?.ToString()??"未知行为";
-        var title=type switch{"animation.set"=>"播放动画","thinking.set"=>"播放碎碎念","variable.set"=>"设置变量","actions.sequence"=>"顺序执行","actions.priority"=>"按优先顺序选择","actions.random"=>"随机选择","size.reset"=>"恢复大小","food.create"=>"生成食物","physics.leapTo"=>"向对象飞跃","movement.approach"=>"靠近对象","movement.retreat"=>"远离对象","movement.targetStop"=>"停止目标移动","facing.target"=>"朝向对象","food.forageAbandon"=>"放弃觅食","food.name.set"=>"修改食物名称",_=>type};
+        var title=AuthoredCapabilities.ActionName(type);
         var summary=type=="animation.set"?string.Join(" · ",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString())):type=="variable.set"?(node["variable"]?.ToString()??"")+" · "+node["operation"]+" "+node["value"]:DescribeCondition(node["conditions"]);
         var box=new StackPanel{Margin=new Thickness(depth==0?0:12,3,0,3)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         buttons.Children.Add(Ui.Light("编辑",()=>{
             if(type=="animation.set"){var modes=PickResources("动画",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??""),true);if(modes==null)return;node["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray());}
-            else{if(EditActionVisual(node) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
+            else{if(EditActionVisual(node,scope) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
             Changed();refresh();
         }));
         buttons.Children.Add(Ui.Light("条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Changed();refresh();}}));
         buttons.Children.Add(Ui.Light("↑",()=>{var i=parent.IndexOf(node);if(i<=0)return;parent.RemoveAt(i);parent.Insert(i-1,node);Changed();refresh();}));buttons.Children.Add(Ui.Light("↓",()=>{var i=parent.IndexOf(node);if(i<0||i>=parent.Count-1)return;parent.RemoveAt(i);parent.Insert(i+1,node);Changed();refresh();}));buttons.Children.Add(Ui.Light("移除",()=>{parent.Remove(node);Changed();refresh();}));
         box.Children.Add(Ui.Pair(Ui.Caption(title,summary),buttons));
-        if(node["actions"] is JsonArray children){foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null) is JsonObject action){children.Add(action);Changed();refresh();}}));}
+        var issue=AuthoredCapabilities.ActionIssue(node,editor.Document,scope);if(issue!=null)box.Children.Add(Ui.Caption("异常",issue));
+        if(node["actions"] is JsonArray children){foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1,scope);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){children.Add(action);Changed();refresh();}}));}
         panel.Children.Add(box);
     }
     private static string DescribeCondition(JsonNode? node)
