@@ -19,7 +19,7 @@ internal sealed partial class PackageEditorPage
         var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(220),MinWidth=160});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         var list=new StackPanel{Margin=new Thickness(0,0,12,0)};grid.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var detail=new ContentControl();Grid.SetColumn(detail,1);grid.Children.Add(detail);AddResourceSplitter(grid);layout.Children.Add(grid);host.Content=layout;
-        var ids=editor.FunctionPaths().ToArray();var buttons=new Dictionary<string,Button>();
+        var ids=editor.FunctionPaths().ToArray();var buttons=new Dictionary<string,Button>();var scopeDrafts=new Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions)>();
         foreach(var group in ids.GroupBy(id=>(editor.Function(id)["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"未分组"))
         {
             var body=new StackPanel();
@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
             var node=editor.Function(id);var panel=new StackPanel();
             var name=new TextBox{Text=node["name"]?.ToString()??id,FontSize=19,MinHeight=32};name.LostFocus+=(_,_)=>{if(!string.IsNullOrWhiteSpace(name.Text)&&name.Text!=node["name"]?.ToString()){node["name"]=name.Text.Trim();Changed();}};
             panel.Children.Add(Ui.Pair(name,Ui.Light("删除",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();AuthoredFunctions();})));
-            var scope=node["scope"]?.ToString()??"role";var scopes=new[]{"role","food","preview"};var scopeBox=new ComboBox{ItemsSource=new[]{"角色","食物","首页预览"},SelectedIndex=Math.Max(0,Array.IndexOf(scopes,scope)),Width=140};scopeBox.SelectionChanged+=(_,_)=>{if(scopeBox.SelectedIndex<0)return;var next=scopes[scopeBox.SelectedIndex];if(next==scope)return;if(MessageBox.Show("切换适用对象将保留现有配置，请检查条件和行为是否适用。继续？","适用对象",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){scopeBox.SelectedIndex=Array.IndexOf(scopes,scope);return;}node["scope"]=next;Changed();Show(id);};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("适用对象"),scopeBox)));var groupText=new TextBox{Text=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"",MinWidth=140};groupText.LostFocus+=(_,_)=>{var old=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"";if(old==groupText.Text.Trim())return;node["groups"]=string.IsNullOrWhiteSpace(groupText.Text)?new JsonArray():new JsonArray(JsonValue.Create(groupText.Text.Trim()));Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("所属分组"),groupText)));
+            var scope=node["scope"]?.ToString()??"role";var scopes=new[]{"role","food","preview"};var scopeBox=new ComboBox{ItemsSource=new[]{"角色","食物","首页预览"},SelectedIndex=Math.Max(0,Array.IndexOf(scopes,scope)),Width=140};scopeBox.SelectionChanged+=(_,_)=>{if(scopeBox.SelectedIndex<0)return;var next=scopes[scopeBox.SelectedIndex];if(next==scope)return;scopeDrafts[(id,scope)]=(node["conditions"]?.DeepClone(),node["actions"]?.DeepClone());scopeDrafts.TryGetValue((id,next),out var draft);node["conditions"]=draft.Conditions?.DeepClone()??new JsonObject{["all"]=new JsonArray()};node["actions"]=draft.Actions?.DeepClone()??new JsonArray();node["scope"]=next;Changed();Show(id);};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("适用对象"),scopeBox)));var groupText=new TextBox{Text=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"",MinWidth=140};groupText.LostFocus+=(_,_)=>{var old=(node["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"";if(old==groupText.Text.Trim())return;node["groups"]=string.IsNullOrWhiteSpace(groupText.Text)?new JsonArray():new JsonArray(JsonValue.Create(groupText.Text.Trim()));Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("所属分组"),groupText)));
             var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{node["enabled"]=enabled.IsChecked==true;Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("启用"),enabled)));
             var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Caption("条件",DescribeCondition(node["conditions"]),true));
             conditionCard.Children.Add(Ui.Light("编辑条件 ›",()=>{if(EditConditionTree("编辑条件",node["conditions"]) is JsonObject edited){node["conditions"]=edited;Changed();Show(id);}}));
@@ -58,7 +58,7 @@ internal sealed partial class PackageEditorPage
     {
         if(depth>24)return;
         var type=node["type"]?.ToString()??"未知行为";
-        var title=type switch{"animation.set"=>"播放动画","thinking.set"=>"播放碎碎念","variable.set"=>"设置变量","actions.sequence"=>"顺序执行","actions.priority"=>"按优先顺序选择","actions.random"=>"随机选择","size.reset"=>"恢复大小","food.create"=>"生成食物",_=>type};
+        var title=type switch{"animation.set"=>"播放动画","thinking.set"=>"播放碎碎念","variable.set"=>"设置变量","actions.sequence"=>"顺序执行","actions.priority"=>"按优先顺序选择","actions.random"=>"随机选择","size.reset"=>"恢复大小","food.create"=>"生成食物","physics.leapTo"=>"向对象飞跃","movement.approach"=>"靠近对象","movement.retreat"=>"远离对象","movement.targetStop"=>"停止目标移动","facing.target"=>"朝向对象","food.forageAbandon"=>"放弃觅食","food.name.set"=>"修改食物名称",_=>type};
         var summary=type=="animation.set"?string.Join(" · ",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString())):type=="variable.set"?(node["variable"]?.ToString()??"")+" · "+node["operation"]+" "+node["value"]:DescribeCondition(node["conditions"]);
         var box=new StackPanel{Margin=new Thickness(depth==0?0:12,3,0,3)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         buttons.Children.Add(Ui.Light("编辑",()=>{
@@ -81,6 +81,8 @@ internal sealed partial class PackageEditorPage
         if(o["event"] is JsonNode evt)return "事件："+evt;
         if(o["signal"] is JsonObject signal)return "事件："+signal["event"]+" "+string.Join("；",(signal["filters"] as JsonArray??new()).Select(DescribeCondition));
         if(o["compound"] is JsonNode c)return "组合条件："+c;
+        if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"]?.ToString()??"任意角色");
+        if(o["query"] is JsonObject query)return "查询"+(query["source"]?.ToString()=="food"?"食物":"角色")+" · "+query["select"]+" · "+DescribeCondition(query["where"]);
         if(o["compare"] is JsonArray compare)return string.Join(" ",compare.Select(x=>x?.ToString()));
         return o.ToJsonString();
     }
