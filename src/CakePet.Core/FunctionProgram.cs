@@ -156,6 +156,7 @@ public sealed class FunctionProgram
             var selected=selector switch
             {
                 "nearest"=>candidates.MinBy(x=>DistanceOf(x,"distancePx")),
+                "shortestWallRoute"=>candidates.MinBy(x=>DistanceOf(x,"routeDistance")),
                 "farthest"=>candidates.MaxBy(x=>DistanceOf(x,"distancePx")),
                 "first" or "any"=>candidates[0],
                 "random"=>candidates[Random.Shared.Next(candidates.Length)],
