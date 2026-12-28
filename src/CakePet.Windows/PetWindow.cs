@@ -126,7 +126,7 @@ internal sealed class PetWindow
         RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);role.Initialize();Render();
     }
     private bool configured;
-    private FoodInstance? SpawnFood()=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity);
+    private FoodInstance? SpawnFood()=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights);
     private bool HitAt(P pointer)
     {
         var offset=pointer-body.Position;if(offset.X<0||offset.Y<0||offset.X>=Side||offset.Y>=Side)return false;
