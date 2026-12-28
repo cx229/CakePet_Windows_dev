@@ -161,9 +161,10 @@ public sealed class FoodWorld
     {
         foreach(var pet in pets.ToArray())
         {
-            if(forage.ContainsKey(pet))
+            if(forage.TryGetValue(pet,out var locked))
             {
-                var target=pet.CanForage&&pet.Role.StateFunction==PetEngine.ForagePath?BestForage(pet):null;
+                if(pet.ForageFlying&&foods.Contains(locked)&&pet.AutoForageEnabled){pet.SetForageTarget(locked.Center);continue;}
+                var target=pet.CanForage&&pet.Foraging&&foods.Contains(locked)&&InRange(pet,locked)?locked:null;
                 if(target==null){forage.Remove(pet);pet.StopForage();}
                 else
                 {

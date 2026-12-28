@@ -151,6 +151,12 @@ public sealed class DesktopSpace
         foreach(var c in group){double length=c.To-c.From;if(pick<length)return(c.Side,c.Segment.At(c.From+Math.Clamp(pick,Math.Min(Eps,length/4),length-Math.Min(Eps,length/4))));pick-=length;}
         var last=group[^1];return(last.Side,last.Segment.At((last.From+last.To)/2));
     }
+    public (Edge Side,Point Target)? ForageLeapTarget(Point start,Edge launch,BoundaryContact destination,bool wrap)
+    {
+        var edge=edges[destination.Segment];var target=destination.Position;var delta=target-start;
+        if(!IsWalkable(destination.Segment,wrap)||launch.HasFlag(edge.Side)||delta.Length<2||(Move(start,delta,stopAtHit:true).Position-target).Length>1e-5)return null;
+        return(edge.Side,target);
+    }
     public bool SameLoop(int a,int b,bool wrap=false){var labels=wrap?wrapComponent:component;return labels[a]>=0&&labels[a]==labels[b];}
     // At horizontal wrap openings there is no solid wall to spawn food on.
     public bool IsWrapOpening(DesktopBoundary edge,Point p,bool wrap)

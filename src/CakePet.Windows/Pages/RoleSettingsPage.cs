@@ -131,6 +131,7 @@ internal sealed class RoleSettingsPage:UserControl
         var climb=Card(motion,"攀岩走壁","沿屏幕边缘移动。",s.Climb,(r,v)=>r with{Climb=v},dependency:MoveOn);
         motion.Children.Remove(climb);move.AddChild(climb);
         var forage=Card(motion,"自动觅食","沿屏幕边缘寻找并接近食物。",s.Forage,(r,v)=>r with{Forage=v},dependency:ClimbOn);
+        Number(forage,"觅食飞跃概率","寻找食物时尝试飞跃的概率。",s.ForageLeapProbability*100,0,100,1,"%",(r,v)=>r with{ForageLeapProbability=v/100},"ForageLeapProbability",100);
         Number(forage,"觅食速度加成","加成后「"+petName+"」将飞速奔向食物",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
         var leap=Card(motion,"飞跃","角色可以从当前边缘飞向其他边缘。",s.Leap,(r,v)=>r with{Leap=v},dependency:ClimbOn);
         motion.Children.Remove(forage);motion.Children.Remove(leap);climb.AddChild(forage);climb.AddChild(leap);
@@ -179,7 +180,7 @@ internal sealed class RoleSettingsPage:UserControl
             Group(limitsPage,group.Key);var limitsCard=Card(limitsPage,group.Key,"修改范围后，当前值会被限制在新范围内。",expanded:false);
             foreach(var spec in group)
             {
-                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
+                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ForageLeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
                 values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){MessageBox.Show("请输入有效范围："+spec.Min+"–"+spec.Max);return;}Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(selectedSection);}));
                 limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));
             }

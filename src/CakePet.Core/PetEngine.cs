@@ -95,6 +95,9 @@ public sealed class PetEngine : IDisposable
     public bool GrowOnFeed { get; set; }
     public double FeedGrowth { get; set; }=8;
     public bool AutoForageEnabled { get; private set; }
+    public bool ForageLeapEnabled {get;set;}=true;
+    public double ForageLeapProbability {get;set;}=.9;
+    public bool ForageFlying=>forageTarget.HasValue&&Body.State==PhysicalState.Flying;
     public double ForageMultiplier { get; set; }=1;
     public bool CanForage=>AutoForageEnabled&&ClimbEnabled&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None;
     public const string ForagePath="climb/forage/move";
@@ -201,12 +204,26 @@ public sealed class PetEngine : IDisposable
     public bool MenuAction(string mode)=>Role.TriggerMode("menu/pool",mode);
     public void SetAutoForage(bool enabled)
     {AutoForageEnabled=enabled;if(!AutoForageEnabled)StopForage();}
-    public bool StartForage(Point target)
+    public bool StartForage(Point target,bool allowLeap=true)
     {
         if(!CanForage)return false;
+        if(allowLeap&&ForageLeapEnabled&&Space!=null&&random.NextDouble()<ForageLeapProbability&&Space.Nearest(target,wrap:HorizontalWrap) is BoundaryContact destination&&TryForageLeap(destination,target))return true;
         forageTarget=target;TryAttachCurrent();
         if(Body.State!=PhysicalState.Climbing||!double.IsFinite(ForageDistance(target))){forageTarget=null;return false;}
         UpdateForageFacing();if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;forageTarget=null;return false;
+    }
+    private bool TryForageLeap(BoundaryContact destination,Point food)
+    {
+        if(Space==null)return false;
+        var start=AnchorWorld;var launch=Space.Touching(start,HorizontalWrap);
+        var selected=Space.ForageLeapTarget(start,launch,destination,HorizontalWrap);
+        if(selected is not {} choice)return false;
+        var delta=choice.Target-start;
+        if(!Body.BeginLeapDirection(choice.Side,choice.Target,delta,launch,LeapSpeed))return false;
+        forageTarget=food;surfaceSegment=null;surfacePosition=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
+        if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
+        startingLeap=true;try{Role.SetEnvironment(false,PhysicalState.Flying);Body.SetPosition(start-AnchorOffset);flightAnchorOffset=AnchorOffset;}finally{startingLeap=false;}
+        RefreshGeometry();return true;
     }
     public void SetForageTarget(Point target){forageTarget=target;if(Foraging)UpdateForageFacing();}
     public void StopForage(bool resume=true)
@@ -402,6 +419,7 @@ public sealed class PetEngine : IDisposable
         }
         flightAnchorOffset=null;flightLaunchAnchor=null;
         Role.CompletePhysicalMotion(previous==PhysicalState.Flying?"climb/leap/landing":"touch/jump_down",Body.State);
+        if(previous==PhysicalState.Flying&&forageTarget is Point target&&!StartForage(target,false))forageTarget=null;
     }
     public void Dispose()
     {
