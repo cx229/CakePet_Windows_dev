@@ -21,7 +21,7 @@ public sealed class PetEngine : IDisposable
     private int? surfaceSegment;
     private bool startingLeap;
     private long automaticDecision;
-    public Func<JsonElement,bool>? HostAction {get;set;}
+    public Func<JsonElement,Func<JsonElement,object?>,bool>? HostAction {get;set;}
     private Point? flightAnchorOffset;
     private Point? flightLaunchAnchor;
     public Point? FlightLaunchAnchor=>flightLaunchAnchor;
@@ -133,21 +133,23 @@ public sealed class PetEngine : IDisposable
         "self.config.forageEnabled"=>AutoForageEnabled,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
         "self.orientation"=>"landscape",_=>null
     };
-    private bool ExecuteFunctionAction(JsonElement action)
+    private bool ExecuteFunctionAction(JsonElement action)=>ExecuteExternalAction(action,expression=>Role.Functions?.Resolve(expression),Role.Package);
+    public bool ExecuteExternalAction(JsonElement action,Func<JsonElement,object?> resolve,RolePackage source)
     {
         var type=Text(Field(action,"type"));
+        if(type=="animation.set")return ReferenceEquals(source,Role.Package)&&Role.PlayExternal(Items(Field(action,"modes")).Select(Text));
         if(type=="facing.randomize"){Facing=random.Next(2)==0?-1:1;return true;}
         if(type=="physics.leap")return TryStartLeap();
         if(type=="food.forageAbandon"){StopForage();return true;}
         if(type is "size.set" or "size.add" or "size.multiply")
         {
-            if(!TryNumber(Role.Functions?.Resolve(Field(action,"value")),out var value))return false;
+            if(!TryNumber(resolve(Field(action,"value")),out var value))return false;
             var scale=DisplaySize/Role.Package.AnchorRes;
             var next=type switch{"size.add"=>scale+value,"size.multiply"=>scale*value,_=>value};
             if(!double.IsFinite(next)||next<=0)return false;
             Resize(Math.Clamp(next*Role.Package.AnchorRes,1,Math.Max(1,MaxDisplaySize)));return true;
         }
-        return HostAction?.Invoke(action)==true;
+        return HostAction?.Invoke(action,resolve)==true;
     }
     public void UpdateBounds(Bounds bounds)
     {

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using static CakePet.Core.FunctionProgram;
 namespace CakePet.Core;
 
 public readonly record struct FoodExtent(double Width,double Height);
@@ -15,6 +17,9 @@ public sealed class FoodInstance
     public double Height=>Extent.Height;
     public double Size=>Math.Max(Width,Height);
     public string StartMode { get; internal set; }="";
+    public string Name {get;internal set;}="";
+    internal string? DefinitionId {get;set;}
+    internal FunctionRuntime? Functions {get;set;}
     public double Opacity {get;set;}=.7;
     public bool Held { get; internal set; }
     public long? RemainingMs { get; internal set; }
@@ -64,6 +69,9 @@ public sealed class FoodWorld
         var candidates=owner.Role.Package.Candidates("feed/food");
         if(candidates.Count==0||!double.IsFinite(size)||size<=0||lifetimeMs<=0)return null;
         var selected=candidates[random.Next(candidates.Count)];
+        string? definition=null;var foodName=owner.Role.Package.FoodName;
+        var program=owner.Role.Package.Authored;
+        if(program!=null){var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>Weight(program.Functions[f.Id],"probability"),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
         var extent=dimensions?.Invoke(selected)??new FoodExtent(size,size);
         if(!double.IsFinite(extent.Width)||!double.IsFinite(extent.Height)||extent.Width<=0||extent.Height<=0||area.Right<=area.Left||area.Bottom<=area.Top)return null;
         var scale=Math.Min(1,Math.Min((area.Right-area.Left)/extent.Width,(area.Bottom-area.Top)/extent.Height));
@@ -73,7 +81,18 @@ public sealed class FoodWorld
         var p=new Point(b.Left+random.NextDouble()*(b.Right-b.Left),b.Top+random.NextDouble()*(b.Bottom-b.Top));
         if(edge){if(owner.Space!=null){var position=owner.FindEdgeFoodPosition(extent.Width,extent.Height,random);if(position==null)return null;p=position.Value;}else {IReadOnlyList<Edge> sides=owner.HorizontalWrap?new[]{Edge.Bottom,Edge.Top}:SurfaceMotion.Sides; p=SurfaceMotion.OnEdge(p,b,sides[random.Next(sides.Count)]);}}
         var cursor=new AnimationCursor(owner.Role.Package,selected,new Random(random.Next()));
-        var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs){StartMode=cursor.Mode.Id,Opacity=opacity};foods.Add(food);Spawned?.Invoke(food);return food;
+        var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs){StartMode=cursor.Mode.Id,Opacity=opacity,Name=foodName,DefinitionId=definition};
+        if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,_=>null}};food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
+        foods.Add(food);Spawned?.Invoke(food);return food;
+    }
+    private bool ApplyFoodAction(FoodInstance food,JsonElement action,PetEngine? eater)
+    {
+        var type=Text(Field(action,"type"));
+        if(eater!=null)return eater.ExecuteExternalAction(action,expression=>food.Functions?.Resolve(expression),food.Owner.Role.Package);
+        if(type=="opacity.set"&&TryNumber(food.Functions?.Resolve(Field(action,"value")),out var opacity)){food.Opacity=Math.Clamp(opacity,.05,1);return true;}
+        // Initial animation was selected from this definition before its visual extent
+        // and native window were created. It is not independently sampled again.
+        return type=="animation.set";
     }
     public bool Hold(FoodInstance food)
     {if(!foods.Contains(food))return false;if(food.Held)return true;food.Held=true;contacts[food]=new();UpdateInteractions();return true;}
@@ -84,7 +103,7 @@ public sealed class FoodWorld
         // Contact gives automatic forage a chance to select immediately, without forcing an animation by ID.
         var now=pets.Where(p=>p.Contains(pointer??center)).ToHashSet();
         var previous=contacts.GetValueOrDefault(food)??new HashSet<PetEngine>();
-        foreach(var pet in now.Where(p=>!previous.Contains(p)&&p.CanForage&&!p.Foraging))ChooseForage(pet);
+        foreach(var pet in now.Where(p=>!previous.Contains(p)&&p.CanForage))ChooseForage(pet,food);
         contacts[food]=now;
     }
     public bool Release(FoodInstance food,Point pointer,bool cancelled=false,bool allowConsume=true)
@@ -116,7 +135,12 @@ public sealed class FoodWorld
         // Success clears lure/forage before the next state-pool selection, without a failure event.
         lures.Remove(pet);forage.Remove(pet);
         pet.Eat(food.Center);pet.StopForage(false);pet.EndLure(false);
-        if(food.Owner.GrowOnFeed)pet.Grow(food.Owner.FeedGrowth);
+        if(food.Functions!=null&&food.DefinitionId!=null&&food.Owner.Role.Package.Authored?.HasFoodConsumption(food.DefinitionId)==true)
+        {
+            food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
+            food.Functions.Dispatch("food.eaten");
+        }
+        else if(food.Owner.GrowOnFeed)pet.Grow(food.Owner.FeedGrowth);
         Remove(food);
     }
     private static bool InRange(PetEngine pet,FoodInstance f)
@@ -126,10 +150,10 @@ public sealed class FoodWorld
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
     private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))).MinBy(f=>pet.ForageDistance(f.Center));
-    private bool ChooseForage(PetEngine pet)
+    private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage)return false;
-        var target=BestForage(pet);
+        var target=preferred!=null&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
         if(target==null||!pet.StartForage(target.Center))return false;
         forage[pet]=target;return true;
     }
@@ -175,6 +199,7 @@ public sealed class FoodWorld
                 food.RemainingMs=remaining-milliseconds;
                 if(food.RemainingMs<=0){Remove(food);continue;}
             }
+            food.Functions?.Advance(milliseconds);
             food.Animation.Advance(milliseconds);
         }
         UpdateInteractions();

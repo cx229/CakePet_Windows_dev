@@ -18,6 +18,7 @@ public sealed class RolePackage
 {
     public const string ContractVersion = "1.21";
     public FunctionProgram? Authored {get;}
+    public bool HasAuthoredFoodEffects=>Authored?.Foods().Any(f=>Authored.HasFoodConsumption(f.Id))==true;
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
     public string Root { get; }
@@ -136,6 +137,7 @@ public sealed class RolePackage
     public IReadOnlyList<string> Candidates(string path)
     {
         if(Authored==null)return Functions.TryGetValue(path,out var f)?f.Modes.Where(IsPlayable).ToArray():Array.Empty<string>();
+        if(path=="feed/food")return Authored.Foods().SelectMany(f=>f.Modes).Where(IsPlayable).Distinct().ToArray();
         string? scope=path switch{"feed/food"=>"food","menu/preview" or "menu/summoned" or "standby/static_pool" or "standby/pool"=>"preview","menu/pool" or "pat_head/pat_head" or "snap/pat_head/pat_head"=>"role",_=>null};
         if(scope==null)return Array.Empty<string>();
         var evt=path switch{"feed/food"=>"object.created","menu/pool"=>"menu.actionSelected","pat_head/pat_head" or "snap/pat_head/pat_head"=>"input.clicks",_=>null};

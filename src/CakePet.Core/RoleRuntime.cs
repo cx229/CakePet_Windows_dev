@@ -50,6 +50,7 @@ public sealed class RoleRuntime
     public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null){if(initialized)Functions?.Dispatch(evt,data);}
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
+    public bool PlayExternal(IEnumerable<string> modes){var valid=modes.Where(Package.IsPlayable).Distinct().ToArray();if(valid.Length==0)return false;pendingAnimations.Clear();eventReaction=true;return Play("external",valid[random.Next(valid.Length)]);}
     private bool ExecuteAuthored(string id,JsonElement action,bool refresh)
     {
         switch(Text(Field(action,"type")))

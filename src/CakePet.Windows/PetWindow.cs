@@ -77,7 +77,7 @@ internal sealed class PetWindow
         configured=true;opacity=settings.Opacity;fullScreen=settings.FullScreen;ClickThrough=settings.ClickThrough;pixelHit=settings.PixelHit;thinkingEnabled=settings.Thinking&&globalThinking;role.Thoughts.Enabled=thinkingEnabled;role.Thoughts.RestDuration=new Interval(settings.ThoughtRestMin*1000,settings.ThoughtRestMax*1000);
         engine.Body.ThrowEnabled=settings.Throw;engine.Body.SnapEnabled=settings.Snap;
         engine.SetStaticStandby(!settings.Move,allowFallback:!featureLimits.Move);engine.SetClimbing(settings.Climb);engine.SetLeapEnabled(settings.Leap);engine.SetAutoForage(settings.Forage);
-        engine.FeedingEnabled=settings.Feed&&role.Package.Supports("feed/food");engine.GrowOnFeed=settings.Grow;
+        engine.FeedingEnabled=settings.Feed;engine.GrowOnFeed=settings.Grow;
         var automatic=primary&&engine.FeedingEnabled&&settings.AutoFeed;
         if(automatic!=foodWorld.IsAutomatic(engine)||(automatic&&(old.FoodMinSeconds!=settings.FoodMinSeconds||old.FoodMaxSeconds!=settings.FoodMaxSeconds)))foodWorld.SetAutomatic(engine,automatic,new Interval(settings.FoodMinSeconds*1000,settings.FoodMaxSeconds*1000),SpawnFood);
         foreach(var food in foodWorld.Foods.Where(f=>f.Owner==engine))food.Opacity=settings.FoodOpacity;
@@ -137,9 +137,10 @@ internal sealed class PetWindow
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
-        engine.HostAction=action=>{
+        engine.HostAction=(action,resolve)=>{
             switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
                 case "size.reset":ResetSize();return true;
+                case "opacity.set":if(resolve(CakePet.Core.FunctionProgram.Field(action,"value")) is double v&&double.IsFinite(v)){opacity=Math.Clamp(v,.05,1);return true;}return false;
                 case "food.create":if(!CanFeed)return false;FeedNow();return true;
                 case "menu.open":OpenMenu();return true;
                 default:return false;

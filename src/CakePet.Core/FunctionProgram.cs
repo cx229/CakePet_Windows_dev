@@ -158,9 +158,34 @@ public sealed class FunctionProgram
         }
         return selected;
     }
+    public IReadOnlyList<(string Id,string Name,string[] Modes)> Foods()
+    {
+        var result=new List<(string,string,string[])>();
+        foreach(var f in Functions)
+        {
+            if(Scope(f.Value)!="food"||!Enabled(f.Value))continue;
+            var name=Text(Field(f.Value,"name"));if(name.Length==0)name=f.Key;
+            object? Read(string key)=>key switch{"self.foodName"=>name,"self.held"=>false,_=>null};
+            var modes=PresentationModes("food","object.created",Read,f.Key).ToArray();
+            if(modes.Length>0)result.Add((f.Key,name,modes));
+        }
+        return result;
+    }
+    public bool HasFoodConsumption(string id)
+    {
+        if(!Functions.TryGetValue(id,out var f))return false;
+        bool ContainsEvent(JsonElement node,int depth=0)
+        {
+            if(depth>48)return false;
+            if(Text(Field(node,"event"))=="food.eaten"||Text(Field(Field(node,"signal"),"event"))=="food.eaten")return true;
+            var compound=Text(Field(node,"compound"));if(compound.Length>0&&Compounds.TryGetValue(compound,out var def))return ContainsEvent(Field(def,"conditions"),depth+1);
+            return Items(Field(node,"all")).Concat(Items(Field(node,"any"))).Any(n=>ContainsEvent(n,depth+1));
+        }
+        return ContainsEvent(Field(f,"conditions"))||Nodes(Field(f,"actions")).Any(a=>ContainsEvent(Field(a,"conditions")));
+    }
     // These projections serve legacy host presentation entry points only. Role behavior
     // is evaluated by FunctionRuntime, never projected into fixed role animation pools.
-    public IReadOnlyList<string> PresentationModes(string scope,string? evt,Func<string,object?> read)
+    public IReadOnlyList<string> PresentationModes(string scope,string? evt,Func<string,object?> read,string? onlyFunction=null)
     {
         IEnumerable<string> Visit(JsonElement actions,int depth=0)
         {
@@ -172,6 +197,6 @@ public sealed class FunctionProgram
                 foreach(var mode in Visit(Field(action,"actions"),depth+1))yield return mode;
             }
         }
-        return Eligible(scope,evt,read).Where(f=>evt==null||MatchedEvent(Field(f.Value,"conditions"),evt,read)).SelectMany(f=>Visit(Field(f.Value,"actions"))).Distinct().ToArray();
+        return Eligible(scope,evt,read).Where(f=>(onlyFunction==null||f.Key==onlyFunction)&&(evt==null||MatchedEvent(Field(f.Value,"conditions"),evt,read))).SelectMany(f=>Visit(Field(f.Value,"actions"))).Distinct().ToArray();
     }
 }

@@ -74,7 +74,7 @@ public sealed record RoleSettings
         var g=limits??new GlobalFeatureLimits();var s=Normalize();
         bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
-        bool feed=g.Feed&&s.Feed&&pack.Supports("feed/food");
+        bool feed=g.Feed&&s.Feed;
         return s with{Move=move,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
             Leap=climb&&g.Leap&&s.Leap,Forage=climb&&s.Forage,

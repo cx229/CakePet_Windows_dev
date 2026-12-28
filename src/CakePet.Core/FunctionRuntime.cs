@@ -77,7 +77,7 @@ public sealed class FunctionRuntime
         var selected=program.Select(eligible.Where(f=>
         {
             var p=Field(f.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,ReadValue,random),out var n)?Math.Clamp(n,0,1):0;
-            return random.NextDouble()<probability;
+            return onlyFunction!=null||random.NextDouble()<probability;
         }).Select(f=>f.Key),scope,evt,ReadSnapshot,random);
         int actionBudget=8192;
         foreach(var id in selected)

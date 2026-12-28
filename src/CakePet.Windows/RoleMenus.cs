@@ -6,7 +6,7 @@ internal static class RoleMenus
     internal sealed record Feature(string Name,Func<RoleSettings,bool> Get,Func<RoleSettings,bool,RoleSettings> Set,Func<RolePackage?,bool> Supported,Func<GlobalFeatureLimits,bool> Allowed,Func<GlobalFeatureLimits,bool,GlobalFeatureLimits> SetLimit);
     internal static readonly Feature[] Switches={
         new("点击穿透",s=>s.ClickThrough,(s,v)=>s with{ClickThrough=v},_=>true,g=>g.ClickThrough,(g,v)=>g with{ClickThrough=v}),
-        new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},p=>p?.Supports("feed/food")==true,g=>g.Feed,(g,v)=>g with{Feed=v}),
+        new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},_=>true,g=>g.Feed,(g,v)=>g with{Feed=v}),
         new("移动",s=>s.Move,(s,v)=>s with{Move=v},_=>true,g=>g.Move,(g,v)=>g with{Move=v}),
         new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v}),
         new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v})
