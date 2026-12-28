@@ -59,7 +59,7 @@ public sealed class FunctionProgram
                 double result=op switch{"+"=>a+b,"-"=>a-b,"*"=>a*b,"/" when b!=0=>a/b,_=>double.NaN};
                 return double.IsFinite(result)?result:null;
             }
-            var range=Field(value,"random");if(random!=null&&range.ValueKind==JsonValueKind.Object&&TryNumber(Value(Field(range,"min"),read,random,depth+1),out var lo)&&TryNumber(Value(Field(range,"max"),read,random,depth+1),out var hi)&&lo<=hi){if(Field(range,"integer").ValueKind==JsonValueKind.True){lo=Math.Ceiling(lo);hi=Math.Floor(hi);if(lo>hi||lo< -9007199254740991d||hi>9007199254740991d)return null;return (double)random.NextInt64((long)lo,(long)hi+1);}var t=random.NextDouble();return lo*(1-t)+hi*t;}
+            var range=Field(value,"random");if(random!=null&&range.ValueKind==JsonValueKind.Object&&TryNumber(Value(Field(range,"min"),read,random,depth+1),out var lo)&&TryNumber(Value(Field(range,"max"),read,random,depth+1),out var hi)&&lo<=hi){if(Field(range,"integer").ValueKind==JsonValueKind.True){lo=Math.Ceiling(lo);hi=Math.Floor(hi);if(lo>hi||lo< -9007199254740991d||hi>9007199254740991d)return null;return (double)random.NextInt64((long)lo,(long)hi+1);}var fraction=random.NextDouble();return lo*(1-fraction)+hi*fraction;}
         }
         return Literal(value);
     }
