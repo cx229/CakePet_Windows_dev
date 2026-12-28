@@ -91,7 +91,7 @@ internal sealed class Launcher : IDisposable
     private WrapPanel roleCards=null!;
     private ContentControl navigationHost=null!;
     private FrameworkElement? homeShell;
-    private readonly List<(Image Image,AnimationCursor Cursor,WpfImageCache Cache)> previews=new();
+    private readonly List<(Image Image,PreviewPlayer Player,WpfImageCache Cache)> previews=new();
     private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
     private bool dirty,saving,commandBusy;
     private Task? pendingSave;
@@ -412,7 +412,7 @@ internal sealed class Launcher : IDisposable
             lastPoll=now;
             if(IsVisible&&!closingRequested&&!polling&&!saving&&!commandBusy&&now>=nextPollAt&&navigationHost?.Content is not DiagnosticsPage)_=PollHostAsync();
         }
-        if(IsVisible&&navigationHost?.Content==homeShell&&roleCards!=null&&roleCards.IsVisible)foreach(var preview in previews){preview.Cursor.Advance(dt);var bitmap=preview.Cache.Get(preview.Cursor.Current);if(preview.Image.Source!=bitmap)preview.Image.Source=bitmap;}
+        if(IsVisible&&navigationHost?.Content==homeShell&&roleCards!=null&&roleCards.IsVisible)foreach(var preview in previews){preview.Player.Advance(dt);var bitmap=preview.Player.Cursor is {} cursor?preview.Cache.Get(cursor.Current):null;if(preview.Image.Source!=bitmap)preview.Image.Source=bitmap;}
     }
     private void LogSyncError(string stage,Exception error)
     {
@@ -601,7 +601,7 @@ internal sealed class Launcher : IDisposable
             var image=new Image{Width=200,Height=148,Stretch=System.Windows.Media.Stretch.Uniform};
             var previewArea=new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(9),Padding=new Thickness(10),Margin=new Thickness(0,12,0,10),Child=image};panel.Children.Add(previewArea);
             var active=pets.Any(p=>p.RoleId==r.Id);
-            try{var pair=GetPack(r.PackId);var modes=pair.Pack.Candidates(active?"menu/summoned":"standby/static_pool");if(modes.Count==0)modes=pair.Pack.Candidates("standby/pool");if(modes.Count==0)modes=pair.Pack.PlayableModes;var cursor=new AnimationCursor(pair.Pack,modes[0],new Random());image.Source=pair.Images.Get(cursor.Current);previews.Add((image,cursor,pair.Images));}catch{}
+            try{var pair=GetPack(r.PackId);var player=new PreviewPlayer(pair.Pack,active?"summoned":"static_pool");if(player.Cursor is {} cursor)image.Source=pair.Images.Get(cursor.Current);previews.Add((image,player,pair.Images));previewArea.MouseLeftButtonUp+=(_,_)=>{player.Tap();image.Source=player.Cursor is {} selected?pair.Images.Get(selected.Current):null;};}catch{}
             
             panel.Children.Add(Ui.Text(active?$"已召唤 · {pets.Count(p=>p.RoleId==r.Id)} 个实例":"未召唤",12,true));
             var row=new WrapPanel{Margin=new Thickness(0,12,0,0)};
