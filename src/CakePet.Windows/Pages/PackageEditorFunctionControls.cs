@@ -218,6 +218,12 @@ internal sealed partial class PackageEditorPage
             foreach(var pair in draft.ToArray())
             {
                 var id=pair.Key;if(pair.Value is not JsonObject node)continue;var card=new StackPanel();card.Children.Add(Ui.Pair(Ui.Caption(DescribeCondition(node["conditions"])),Ui.Light("条件 ›",()=>{if(EditConditionTree("规则条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Refresh();}})));
+                var exclusive=new HashSet<string>((node["exclusiveResources"] as JsonArray??new()).Select(x=>x?.ToString()??""));
+                foreach(var (resource,label) in new[]{("animation","动画互斥"),("thinking","碎碎念互斥")})
+                {
+                    var check=new CheckBox{Content=label,IsChecked=exclusive.Contains(resource)};
+                    check.Click+=(_,_)=>{if(check.IsChecked==true)exclusive.Add(resource);else exclusive.Remove(resource);node["exclusiveResources"]=StringNodes(exclusive);};card.Children.Add(check);
+                }
                 if(node["selection"] is not JsonArray groups){groups=new JsonArray();node["selection"]=groups;}
                 foreach(var group in groups.OfType<JsonObject>().ToArray())
                 {
@@ -232,9 +238,37 @@ internal sealed partial class PackageEditorPage
         {
             var d=EditorDialog("选择组",550,580);var p=new StackPanel();var kind=Choice(new[]{"priority","random","ranked"},old?["type"]?.ToString()??"priority");FieldRow(p,"选择方式",kind);
             var ids=editor.FunctionPaths().ToArray();var selected=(old?["functions"] as JsonArray)?.Select(x=>x is JsonObject o?o["id"]?.ToString()??"":x?.ToString()??"").ToList()??new List<string>();
+            var entries=(old?["functions"] as JsonArray)?.OfType<JsonObject>().GroupBy(x=>x["id"]?.ToString()??"").ToDictionary(x=>x.Key,x=>x.First().DeepClone().AsObject())??new Dictionary<string,JsonObject>();
+            JsonObject Entry(string id){if(!entries.TryGetValue(id,out var e))entries[id]=e=new JsonObject{["id"]=id,["priority"]=1,["weight"]=1d};return e;}
             var list=new StackPanel();p.Children.Add(list);
-            void Render(){list.Children.Clear();foreach(var id in selected.Concat(ids.Where(x=>!selected.Contains(x))).Distinct().ToArray()){var key=id;var check=new CheckBox{Content=editor.Functions[key]?["name"]?.ToString()??key,IsChecked=selected.Contains(key)};check.Click+=(_,_)=>{if(check.IsChecked==true&&!selected.Contains(key))selected.Add(key);else if(check.IsChecked!=true)selected.Remove(key);Render();};var b=new StackPanel{Orientation=Orientation.Horizontal};b.Children.Add(Ui.Light("↑",()=>{var i=selected.IndexOf(key);if(i<=0)return;selected.RemoveAt(i);selected.Insert(i-1,key);Render();}));b.Children.Add(Ui.Light("↓",()=>{var i=selected.IndexOf(key);if(i<0||i>=selected.Count-1)return;selected.RemoveAt(i);selected.Insert(i+1,key);Render();}));list.Children.Add(Ui.Pair(check,b));}}
-            Render();JsonObject? result=null;DialogBody(d,p,()=>{if(selected.Count==0)return;result=old?.DeepClone() as JsonObject??new JsonObject();result["type"]=kind.SelectedItem as string??"priority";var existing=(old?["functions"] as JsonArray)?.OfType<JsonObject>().ToDictionary(x=>x["id"]?.ToString()??"",x=>x);result["functions"]=new JsonArray(selected.Select(x=>existing!=null&&existing.TryGetValue(x,out var entry)?entry.DeepClone():JsonValue.Create(x)).ToArray());d.DialogResult=true;});return d.ShowDialog()==true?result:null;
+            void Render()
+            {
+                list.Children.Clear();var type=kind.SelectedItem as string??"priority";
+                foreach(var id in selected.Concat(ids.Where(x=>!selected.Contains(x))).Distinct().ToArray())
+                {
+                    var key=id;var check=new CheckBox{Content=editor.Functions[key]?["name"]?.ToString()??key,IsChecked=selected.Contains(key)};
+                    check.Click+=(_,_)=>{if(check.IsChecked==true&&!selected.Contains(key))selected.Add(key);else if(check.IsChecked!=true)selected.Remove(key);Render();};
+                    var row=new StackPanel{Orientation=Orientation.Horizontal};row.Children.Add(check);
+                    if(selected.Contains(key)&&type!="priority")
+                    {
+                        var entry=Entry(key);
+                        void Numeric(string field,string label,double fallback)
+                        {
+                            var value=Input(entry[field]?.ToString()??fallback.ToString(CultureInfo.InvariantCulture));value.Width=72;value.MinWidth=60;
+                            value.TextChanged+=(_,_)=>{if(double.TryParse(value.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)&&double.IsFinite(n)&&n>0)entry[field]=n;};
+                            row.Children.Add(Ui.Text(label));row.Children.Add(value);
+                        }
+                        if(type=="ranked")Numeric("priority","优先级",1);
+                        Numeric("weight","权重",1);
+                    }
+                    var b=new StackPanel{Orientation=Orientation.Horizontal};
+                    b.Children.Add(Ui.Light("↑",()=>{var i=selected.IndexOf(key);if(i<=0)return;selected.RemoveAt(i);selected.Insert(i-1,key);Render();}));
+                    b.Children.Add(Ui.Light("↓",()=>{var i=selected.IndexOf(key);if(i<0||i>=selected.Count-1)return;selected.RemoveAt(i);selected.Insert(i+1,key);Render();}));
+                    list.Children.Add(Ui.Pair(row,b));
+                }
+            }
+            kind.SelectionChanged+=(_,_)=>Render();Render();
+            JsonObject? result=null;DialogBody(d,p,()=>{if(selected.Count==0)return;result=old?.DeepClone() as JsonObject??new JsonObject();var type=kind.SelectedItem as string??"priority";result["type"]=type;result["functions"]=new JsonArray(selected.Select(x=>type=="priority"?(JsonNode?)JsonValue.Create(x):Entry(x).DeepClone()).ToArray());d.DialogResult=true;});return d.ShowDialog()==true?result:null;
         }
         Refresh();DialogBody(dialog,panel,()=>{editor.Document["rules"]=draft;Changed();dialog.DialogResult=true;});return dialog.ShowDialog()==true;
     }
