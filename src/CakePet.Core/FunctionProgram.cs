@@ -52,6 +52,23 @@ public sealed class FunctionProgram
         if(value.ValueKind==JsonValueKind.Object)
         {
             var reference=Text(Field(value,"var"));if(reference.Length>0)return read(reference);
+            var target=Field(value,"objectTarget");
+            if(target.ValueKind==JsonValueKind.Object)
+            {
+                var source=Text(Field(target,"source"));var match=Text(Field(target,"match"));var name=Text(Field(target,"value"));
+                var candidates=Objects(read("@query."+source)).Where(x=>
+                    (match!="name"||Equals(Fact(x,"name"),name))&&(match!="pack"||Equals(Fact(x,"packName"),name))&&
+                    (Field(target,"heldOnly").ValueKind!=JsonValueKind.True||Equals(Fact(x,"held"),true))&&
+                    (Field(target,"reachableOnly").ValueKind!=JsonValueKind.True||Equals(Fact(x,"inActivityRange"),true)));
+                return candidates.MinBy(x=>DistanceOf(x,"distancePx"));
+            }
+            var expression=Text(Field(value,"expression"));
+            if(expression.Length>0)
+            {
+                var parts=expression.Split('*');
+                if(parts.Length==2&&parts[0].Trim() is var key&&key.StartsWith('[')&&key.EndsWith(']')&&TryNumber(read(key[1..^1]),out var left)&&double.TryParse(parts[1].Trim(),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var right)&&double.IsFinite(left*right))return left*right;
+                return null;
+            }
             var calc=Field(value,"calc");if(calc.ValueKind==JsonValueKind.Object)value=calc;
             var op=Text(Field(value,"op"));
             if(op.Length>0&&TryNumber(Value(Field(value,"left"),read,random,depth+1),out var a)&&TryNumber(Value(Field(value,"right"),read,random,depth+1),out var b))
@@ -63,53 +80,130 @@ public sealed class FunctionProgram
         }
         return Literal(value);
     }
-    // Null means unsupported/invalid, not false: NOT must not turn unknown capabilities into matches.
-    internal bool? Match(JsonElement condition,string? evt,Func<string,object?> read,int depth=0)
+    internal static object? Fact(object? value,string key)=>value is IReadOnlyDictionary<string,object?> facts&&facts.TryGetValue(key,out var result)?result:null;
+    internal static object? Identity(object? value)=>Fact(value,"object")??value;
+    internal static IEnumerable<IReadOnlyDictionary<string,object?>> Objects(object? value)=>value as IEnumerable<IReadOnlyDictionary<string,object?>>??Array.Empty<IReadOnlyDictionary<string,object?>>();
+    internal static double DistanceOf(object? value,string key)=>TryNumber(Fact(value,key),out var d)?d:double.PositiveInfinity;
+    internal static object? ReadBound(IReadOnlyDictionary<string,object?> bindings,string key,Func<string,object?> fallback)
+    {
+        if(bindings.TryGetValue(key,out var exact))return exact;
+        var prefix=bindings.Keys.Where(k=>key.StartsWith(k+".",StringComparison.Ordinal)).OrderByDescending(k=>k.Length).FirstOrDefault();
+        if(prefix==null)return fallback(key);
+        object? result=bindings[prefix];
+        foreach(var part in key[(prefix.Length+1)..].Split('.'))result=Fact(result,part);
+        return result;
+    }
+    internal sealed class ConditionResult
+    {
+        public bool? Matched;
+        public bool EventMatched;
+        public Dictionary<string,object?> Bindings=new(StringComparer.Ordinal);
+        public Dictionary<string,object?> Writes=new(StringComparer.Ordinal);
+        public ConditionResult Fork()=>new(){Bindings=new(Bindings,StringComparer.Ordinal),Writes=new(Writes,StringComparer.Ordinal),EventMatched=EventMatched};
+        public void Commit(ConditionResult other){Bindings=other.Bindings;Writes=other.Writes;EventMatched=other.EventMatched;}
+        public void Stage(string name,object? value)
+        {
+            if(name.Length==0)return;
+            var key=name.StartsWith("self.vars.",StringComparison.Ordinal)?name[10..]:name;
+            Writes[key]=value;Bindings["self.vars."+key]=value;
+        }
+    }
+    internal ConditionResult Evaluate(JsonElement condition,string? evt,Func<string,object?> read)
+    {
+        var context=new ConditionResult();context.Matched=EvaluateNode(condition,evt,read,context,0);return context;
+    }
+    internal bool? Match(JsonElement condition,string? evt,Func<string,object?> read,int depth=0)=>Evaluate(condition,evt,read).Matched;
+    internal bool MatchedEvent(JsonElement condition,string evt,Func<string,object?> read,int depth=0)
+    {var r=Evaluate(condition,evt,read);return r.Matched==true&&r.EventMatched;}
+    private bool? EvaluateNode(JsonElement condition,string? evt,Func<string,object?> system,ConditionResult context,int depth)
     {
         if(depth>48||condition.ValueKind!=JsonValueKind.Object)return null;
+        object? Read(string key)=>ReadBound(context.Bindings,key,system);
+        bool? MatchChild(JsonElement child,ConditionResult branch)=>EvaluateNode(child,evt,system,branch,depth+1);
         var time=Field(condition,"timeRange");
-        if(time.ValueKind==JsonValueKind.Object&&TryNumber(Literal(Field(time,"start")),out var start)&&TryNumber(Literal(Field(time,"end")),out var end)&&TryNumber(read("self.timeMinute"),out var minute))
+        if(time.ValueKind==JsonValueKind.Object&&TryNumber(Literal(Field(time,"start")),out var start)&&TryNumber(Literal(Field(time,"end")),out var end)&&TryNumber(Read("self.timeMinute"),out var minute))
             return start<=end?minute>=start&&minute<=end:minute>=start||minute<=end;
-        var all=Field(condition,"all");var any=Field(condition,"any");
-        if(all.ValueKind==JsonValueKind.Array||any.ValueKind==JsonValueKind.Array)
+        var proximity=Field(condition,"proximity");
+        if(proximity.ValueKind==JsonValueKind.Object)
         {
-            bool conjunction=all.ValueKind==JsonValueKind.Array;
-            var results=Items(conjunction?all:any).Select(c=>Match(c,evt,read,depth+1)).ToArray();
-            if(results.Any(x=>x==null))return null;
-            return conjunction?results.All(x=>x==true):results.Any(x=>x==true);
+            var mode=Text(Field(proximity,"mode"));var unit=Text(Field(proximity,"unit"));if(unit.Length==0)unit="rw";
+            if(!TryNumber(Literal(Field(proximity,"distance")),out var distance)||distance<0||unit is not ("px" or "rw"))return null;
+            bool Accept(object? candidate)
+            {
+                var target=Value(Field(proximity,"target"),Read);
+                return Text(Field(proximity,"targetType")) switch
+                {"name"=>target is string&&Equals(Fact(candidate,"name"),target),"pack"=>target is string&&Equals(Fact(candidate,"packName"),target),"object"=>target!=null&&ReferenceEquals(Identity(candidate),Identity(target)),_=>true};
+            }
+            object? obj;
+            if(mode=="inside")obj=Objects(Read("@query.role")).Where(x=>Accept(x)&&DistanceOf(x,unit=="px"?"distancePx":"distance")<=distance).MinBy(x=>DistanceOf(x,"distancePx"));
+            else
+            {
+                if(mode is not ("enter" or "leave"))return null;
+                if(evt!=(mode=="leave"?"role.nearLeft":"role.nearEntered")||!Equals(Read("event.unit")??"rw",unit)||!TryNumber(Read("event.range"),out var range)||range!=distance)return false;
+                obj=Read("event.role");if(obj==null||!Accept(obj))return false;
+                context.EventMatched=true;
+            }
+            if(obj==null)return false;
+            context.Stage(Text(Field(proximity,"saveAs")),obj);return true;
+        }
+        var query=Field(condition,"query");
+        if(query.ValueKind==JsonValueKind.Object)
+        {
+            var source=Text(Field(query,"source"));var alias=Text(Field(query,"as"));var selector=Text(Field(query,"select"));
+            var where=Field(query,"where");if(alias.Length==0||where.ValueKind!=JsonValueKind.Object||selector.Length==0)return null;
+            var candidates=Objects(Read("@query."+source)).Where(x=>{var local=context.Fork();local.Bindings[alias]=x;return MatchChild(where,local)==true;}).ToArray();
+            if(candidates.Length==0)return false;
+            var selected=selector switch
+            {
+                "nearest"=>candidates.MinBy(x=>DistanceOf(x,"distancePx")),
+                "farthest"=>candidates.MaxBy(x=>DistanceOf(x,"distancePx")),
+                "first" or "any"=>candidates[0],
+                "random"=>candidates[Random.Shared.Next(candidates.Length)],
+                _=>null
+            };
+            if(selected==null)return false;
+            var output=Text(Field(query,"output"));if(output.Length>0)context.Bindings[output]=selected;
+            context.Stage(Text(Field(query,"saveAs")),selected);return true;
+        }
+        var all=Field(condition,"all");var any=Field(condition,"any");
+        if(all.ValueKind==JsonValueKind.Array)
+        {
+            var local=context.Fork();foreach(var child in Items(all)){var match=MatchChild(child,local);if(match!=true)return match;}
+            context.Commit(local);return true;
+        }
+        if(any.ValueKind==JsonValueKind.Array)
+        {
+            ConditionResult? winner=null;bool unknown=false;
+            foreach(var child in Items(any)){var local=context.Fork();var match=MatchChild(child,local);if(match==true){if(local.EventMatched){context.Commit(local);return true;}winner??=local;}else if(match==null)unknown=true;}
+            if(winner!=null){context.Commit(winner);return true;}return unknown?null:false;
         }
         var not=Field(condition,"not");
-        if(not.ValueKind==JsonValueKind.Object)return Match(not,evt,read,depth+1) is bool x?!x:null;
-        if(not.ValueKind==JsonValueKind.Array){var v=Items(not).Select(c=>Match(c,evt,read,depth+1)).ToArray();return v.Any(x=>x==null)?null:v.All(x=>x==false);}
+        if(not.ValueKind==JsonValueKind.Object)return MatchChild(not,context.Fork()) is bool x?!x:null;
+        if(not.ValueKind==JsonValueKind.Array){var v=Items(not).Select(c=>MatchChild(c,context.Fork())).ToArray();return v.Any(x=>x==true)?false:v.Any(x=>x==null)?null:true;}
         var compound=Text(Field(condition,"compound"));
-        if(compound.Length>0)return Compounds.TryGetValue(compound,out var definition)?Match(Field(definition,"conditions"),evt,read,depth+1):null;
+        if(compound.Length>0)return Compounds.TryGetValue(compound,out var definition)?MatchChild(Field(definition,"conditions"),context):null;
         var eventName=Text(Field(condition,"event"));
-        if(eventName.Length>0)return eventName==evt;
+        if(eventName.Length>0){bool match=eventName==evt||eventName=="input.doubleTap"&&evt=="input.clicks"&&TryNumber(Read("event.count"),out var count)&&count==2;if(match)context.EventMatched=true;return match;}
         var signal=Field(condition,"signal");
         if(signal.ValueKind==JsonValueKind.Object)
         {
             var id=Text(Field(signal,"event"));if(id.Length==0)return null;if(id!=evt)return false;
-            var filters=Items(Field(signal,"filters")).Select(c=>Match(c,evt,read,depth+1)).ToArray();
-            return filters.Any(x=>x==null)?null:filters.All(x=>x==true);
+            var local=context.Fork();foreach(var filter in Items(Field(signal,"filters"))){var match=MatchChild(filter,local);if(match!=true)return match;}
+            var capture=Field(signal,"capture");
+            if(capture.ValueKind==JsonValueKind.Object)foreach(var pair in capture.EnumerateObject()){var value=Read("event."+pair.Name);if(value!=null)local.Stage(Text(pair.Value),value);}
+            local.EventMatched=true;context.Commit(local);return true;
         }
         var compare=Items(Field(condition,"compare")).ToArray();
         if(compare.Length==3)
         {
-            var a=Value(compare[0],read);var b=Value(compare[2],read);var op=Text(compare[1]);
+            var a=Value(compare[0],Read);var b=Value(compare[2],Read);var op=Text(compare[1]);
             if(a==null||b==null)return null;
             if(TryNumber(a,out var n)&&TryNumber(b,out var m))return op switch{"=="=>n==m,"!="=>n!=m,">"=>n>m,">="=>n>=m,"<"=>n<m,"<="=>n<=m,_=>null};
+            if(Fact(a,"object")!=null&&Fact(b,"object")!=null)return op switch{"=="=>ReferenceEquals(Identity(a),Identity(b)),"!="=>!ReferenceEquals(Identity(a),Identity(b)),_=>null};
             if(a.GetType()!=b.GetType())return null;
             return op switch{"=="=>Equals(a,b),"!="=>!Equals(a,b),_=>null};
         }
         return null;
-    }
-    internal bool MatchedEvent(JsonElement condition,string evt,Func<string,object?> read,int depth=0)
-    {
-        if(depth>48||Match(condition,evt,read)!=true)return false;
-        if(Text(Field(condition,"event"))==evt||Text(Field(Field(condition,"signal"),"event"))==evt)return true;
-        var compound=Text(Field(condition,"compound"));
-        if(compound.Length>0&&Compounds.TryGetValue(compound,out var def))return MatchedEvent(Field(def,"conditions"),evt,read,depth+1);
-        return Items(Field(condition,"all")).Concat(Items(Field(condition,"any"))).Any(c=>MatchedEvent(c,evt,read,depth+1));
     }
     internal bool Guard(JsonElement action,string? evt,Func<string,object?> read)
     {var c=Field(action,"conditions");return c.ValueKind==JsonValueKind.Undefined||Match(c,evt,read)==true;}
