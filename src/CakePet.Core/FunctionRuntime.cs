@@ -13,6 +13,8 @@ public sealed class FunctionRuntime
     private readonly string? onlyFunction;
     private IReadOnlyDictionary<string,object?> currentData=new Dictionary<string,object?>();
     public bool IsEventDispatch {get;private set;}
+    public string? CurrentEvent {get;private set;}
+    public object? EventValue(string key)=>currentData.GetValueOrDefault(key);
     public long DispatchSerial {get;private set;}
     private readonly Dictionary<string,object?> values=new(StringComparer.Ordinal);
     private readonly Dictionary<string,long> timers=new(StringComparer.Ordinal);
@@ -99,7 +101,7 @@ public sealed class FunctionRuntime
     }
     private void Run(string? evt,IReadOnlyDictionary<string,object?> data,bool refresh)
     {
-        currentData=data;currentBindings=new Dictionary<string,object?>();IsEventDispatch=evt!=null;DispatchSerial++;
+        currentData=data;currentBindings=new Dictionary<string,object?>();IsEventDispatch=evt!=null;CurrentEvent=evt;DispatchSerial++;
         object? ReadValue(string key)=>Read(key,data);
         var snapshot=new Dictionary<string,object?>();
         object? ReadSnapshot(string key){if(!snapshot.TryGetValue(key,out var value))snapshot[key]=value=ReadValue(key);return value;}
