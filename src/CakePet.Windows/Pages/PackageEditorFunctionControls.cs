@@ -69,7 +69,7 @@ internal sealed partial class PackageEditorPage
             switch(kind.SelectedItem as string)
             {
                 case "事件":
-                    var events=new[]{"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended","input.doubleTap","input.holdReached","input.holdReleased","food.unreachable","movement.targetReached","movement.targetLost","physics.leapStarted","physics.throwStarted","physics.snapExited"};
+                    var events=new[]{"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended","input.doubleTap","input.holdReached","input.holdReleased","food.unreachable","movement.targetReached","movement.targetLost","physics.leapStarted","physics.rollEntered","physics.snapExited"};
                     var signal=old?["signal"] as JsonObject;var evt=Choice(events,signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap",true);
                     var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=Choice(new[]{"==","!=",">",">=","<","<="},(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
@@ -142,7 +142,7 @@ internal sealed partial class PackageEditorPage
                 collect=()=>{if(string.IsNullOrWhiteSpace(target.Text))return null;node["target"]=node["target"] is JsonNode previous&&(previous.ToString()==target.Text||previous.ToJsonString()==target.Text)?previous.DeepClone():Scalar(target.Text);return node;};
             }
             else if(type=="facing.set"){var direction=Choice(new[]{"left","right"},node["direction"]?.ToString()??"right");FieldRow(fields,"朝向",direction);collect=()=>{node["direction"]=direction.Text;return node;};}
-            else if(type=="food.name.set"){var value=Choice(VariableReferences(),node["value"]?.ToString()??"",true);FieldRow(fields,"名称",value);collect=()=>{node["value"]=Scalar(value.Text);return node;};}
+            else if(type=="food.name.set"){var value=Choice(VariableReferences(),node["name"]?.ToString()??"",true);FieldRow(fields,"名称",value);collect=()=>{node["name"]=Scalar(value.Text);return node;};}
             else if(type is "size.set" or "size.add" or "size.subtract" or "size.multiply" or "opacity.set")
             {
                 var val=Choice(VariableReferences(),node["value"]?.ToString()??"1",true);FieldRow(fields,"值或变量",val);collect=()=>{node["value"]=node["value"] is JsonNode previous&&previous.ToString()==val.Text?previous.DeepClone():Scalar(val.Text);return node;};
