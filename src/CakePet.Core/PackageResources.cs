@@ -53,6 +53,7 @@ public sealed partial class PackageEditor
     }
     public IReadOnlyList<string> DeleteImpact(string id)
     {
+        if(IsAuthored)return AuthoredActions().Where(x=>x.Action["type"]?.ToString()=="animation.set"&&(x.Action["modes"] as JsonArray)?.Any(m=>m?.ToString()==id)==true).Select(x=>x.Id).Distinct().ToArray();
         var preview=Preview();var affected=new List<string>();foreach(var path in FunctionPaths()){var pool=preview.Candidates(path);if(pool.Contains(id)&&pool.Count==1)affected.Add(path);}
         return affected;
     }

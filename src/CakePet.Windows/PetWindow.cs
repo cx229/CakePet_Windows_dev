@@ -27,6 +27,8 @@ internal sealed class PetWindow
     private readonly FoodWorld foodWorld;
     private readonly Stopwatch clock=Stopwatch.StartNew();
     private long lastMouse;
+    private int clickCount;
+    private long lastClick;
     private P pressedAt,previousMouse;
     private P pressedBody,velocity;
     private bool pressed,dragging,closed;
@@ -51,7 +53,7 @@ internal sealed class PetWindow
     internal event Action<Guid>? ClearRoleFood;
     internal Func<IReadOnlyList<NativeMenu.Item>>? BuildContextMenu;
     internal bool HasFreezes=>freezes.Count>0;
-    internal bool CanPat {get{var path=body.SnappedEdge==Edge.None?"pat_head/pat_head":"snap/pat_head/pat_head";return !closed&&role.Package.Supports(path)&&role.CanTrigger(path);}}
+    internal bool CanPat {get{var path=body.SnappedEdge==Edge.None?"pat_head/pat_head":"snap/pat_head/pat_head";return !closed&&(role.Functions!=null||role.Package.Supports(path))&&role.CanTrigger(path);}}
     internal bool CanFeed=>!closed&&engine.FeedingEnabled;
     internal bool CanMenuAnimation=>!closed&&role.CanTrigger("menu/pool");
     internal bool HasRoleFood=>foodWorld.Foods.Any(f=>f.Owner==engine);
@@ -80,7 +82,7 @@ internal sealed class PetWindow
         if(automatic!=foodWorld.IsAutomatic(engine)||(automatic&&(old.FoodMinSeconds!=settings.FoodMinSeconds||old.FoodMaxSeconds!=settings.FoodMaxSeconds)))foodWorld.SetAutomatic(engine,automatic,new Interval(settings.FoodMinSeconds*1000,settings.FoodMaxSeconds*1000),SpawnFood);
         foreach(var food in foodWorld.Foods.Where(f=>f.Owner==engine))food.Opacity=settings.FoodOpacity;
         if(!engine.FeedingEnabled)foodWorld.Clear(engine);
-        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);Render();
+        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);role.Initialize();Render();
     }
     private bool configured;
     private FoodInstance? SpawnFood()=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity);
@@ -135,6 +137,14 @@ internal sealed class PetWindow
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
+        engine.HostAction=action=>{
+            switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
+                case "size.reset":ResetSize();return true;
+                case "food.create":if(!CanFeed)return false;FeedNow();return true;
+                case "menu.open":OpenMenu();return true;
+                default:return false;
+            }
+        };
         engine.GrowOnFeed=true;engine.FeedGrowth=role.Package.AnchorRes*.03;engine.MaxDisplaySize=role.Package.AnchorRes*3;
         layer.Closed+=()=>{closed=true;ClearFreezes();debug?.Close();engine.Dispose();Closed?.Invoke(this,EventArgs.Empty);};
     }
@@ -171,7 +181,13 @@ internal sealed class PetWindow
     private void OnUp()
     {
         if(!pressed)return;pressed=false;layer.Release();
-        if(dragging)FinishDrag();else engine.PatHead();Render();
+        if(dragging){clickCount=0;FinishDrag();}else if(role.Functions==null)engine.PatHead();else{var now=clock.ElapsedMilliseconds;if(clickCount>0&&now-lastClick>300)FlushClicks();clickCount++;lastClick=now;}Render();
+    }
+    private void FlushClicks()
+    {
+        if(clickCount==0)return;int count=clickCount;clickCount=0;
+        if(count==1)role.Dispatch("input.tap");
+        role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
     }
     private void FinishDrag()
     {
@@ -201,7 +217,7 @@ internal sealed class PetWindow
     private void UpdateDebug()=>debug?.Refresh(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,CurrentScale,settings.Count);
     internal void Step(long dt)
     {
-        if(closed)return;var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
+        if(closed)return;if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }

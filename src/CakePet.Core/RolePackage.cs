@@ -16,7 +16,10 @@ public sealed record Function(IReadOnlyList<string> Modes, Thinking Thinking);
 
 public sealed class RolePackage
 {
-    public const string ContractVersion = "1.12";
+    public const string ContractVersion = "1.21";
+    public FunctionProgram? Authored {get;}
+    public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
+    public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
     public string Root { get; }
     public string Id { get; }
     public string Name { get; }
@@ -81,7 +84,7 @@ public sealed class RolePackage
             }
             foreach(var child in node.EnumerateObject()) if(child.Name!="thinking"&&child.Name!="modes")Walk(child.Value,path.Length==0?child.Name:path+"/"+child.Name);
         }
-        Walk(Prop(doc,"functions"),"");
+        if(FunctionProgram.IsAuthored(doc))Authored=new FunctionProgram(doc);else Walk(Prop(doc,"functions"),"");
         var t = Prop(doc,"thinkings");
         if(t.ValueKind==JsonValueKind.Object) foreach(var entry in t.EnumerateObject())
         {
@@ -89,7 +92,7 @@ public sealed class RolePackage
             if(!string.IsNullOrWhiteSpace(value)) texts[entry.Name]=value;
         }
         foreach(var key in modes.Keys) playable[key]=CheckChain(key);
-        if(requireStandby&&Candidates("standby/pool").Count==0) throw new InvalidDataException("待机池至少需要一个可播放的完整动画");
+        if(requireStandby&&PlayableModes.Count==0) throw new InvalidDataException("素材包没有可读取的动画资源。");
     }
     public static RolePackage Load(string root, Func<string,bool>? imageReady=null)
     {
@@ -129,13 +132,24 @@ public sealed class RolePackage
         }
         return true;
     }
-    public IReadOnlyList<string> Candidates(string path) => Functions.TryGetValue(path,out var f)
-        ? f.Modes.Where(x=>playable.GetValueOrDefault(x)).ToArray() : Array.Empty<string>();
+    public IReadOnlyList<string> Candidates(string path)
+    {
+        if(Authored==null)return Functions.TryGetValue(path,out var f)?f.Modes.Where(IsPlayable).ToArray():Array.Empty<string>();
+        string? scope=path switch{"feed/food"=>"food","menu/preview" or "menu/summoned" or "standby/static_pool" or "standby/pool"=>"preview","menu/pool" or "pat_head/pat_head" or "snap/pat_head/pat_head"=>"role",_=>null};
+        if(scope==null)return Array.Empty<string>();
+        var evt=path switch{"feed/food"=>"object.created","menu/pool"=>"menu.actionSelected","pat_head/pat_head" or "snap/pat_head/pat_head"=>"input.clicks",_=>null};
+        var style=path switch{"menu/summoned"=>"summoned","standby/static_pool"=>"static_pool",_=>"standby"};
+        object? Read(string key)=>key switch{
+            "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>2d,
+            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive"=>false,
+            "self.config.moveEnabled"=>style!="static_pool",_=>null};
+        return Authored.PresentationModes(scope,evt,Read).Where(IsPlayable).ToArray();
+    }
     public bool Supports(string path)=>Candidates(path).Count>0;
     public Thinking ResolveThinking(string mode,string function) =>
         Modes.TryGetValue(mode,out var m)&&m.Thinking is { Policy: not "inherit" } t ? t :
         Functions.TryGetValue(function,out var f)?f.Thinking:Thinking.Empty;
-    private static Thinking? ReadThinking(JsonElement e,List<string> warnings,string fallback="inherit")
+    internal static Thinking? ReadThinking(JsonElement e,List<string> warnings,string fallback="inherit")
     {
         if(e.ValueKind!=JsonValueKind.Object) return null;
         var policy=Str(e,"policy",fallback);

@@ -1,0 +1,165 @@
+using System.Text.Json;
+
+namespace CakePet.Core;
+
+// Platform-neutral authored function document. JSON is deliberately preserved as data:
+// the editor and runtime consume the same nodes rather than maintaining parallel enums.
+public sealed class FunctionProgram
+{
+    public IReadOnlyDictionary<string,JsonElement> Functions { get; }
+    public IReadOnlyDictionary<string,JsonElement> Variables { get; }
+    public IReadOnlyDictionary<string,JsonElement> Compounds { get; }
+    public IReadOnlyDictionary<string,JsonElement> Rules { get; }
+    public IReadOnlySet<string> DisabledGroups { get; }
+    public FunctionProgram(JsonElement root)
+    {
+        Functions=Map(Field(root,"functions"));
+        Variables=Map(Field(root,"variables"));
+        Compounds=Map(Field(root,"compoundConditions"));
+        Rules=Map(Field(root,"rules"));
+        DisabledGroups=Items(Field(root,"disabledFunctionGroups")).Select(Text).ToHashSet(StringComparer.Ordinal);
+    }
+    public static bool IsAuthored(JsonElement root)
+    {
+        if(Version.TryParse(Text(Field(root,"version")),out var version)&&version>=new Version(1,20))return true;
+        var functions=Field(root,"functions");
+        return functions.ValueKind==JsonValueKind.Object&&functions.EnumerateObject().Any(p=>Field(p.Value,"actions").ValueKind==JsonValueKind.Array);
+    }
+    public static JsonElement Field(JsonElement node,string name)=>node.ValueKind==JsonValueKind.Object&&node.TryGetProperty(name,out var v)?v:default;
+    public static string Text(JsonElement node)=>node.ValueKind==JsonValueKind.String?node.GetString()??"":"";
+    public static IEnumerable<JsonElement> Items(JsonElement node)=>node.ValueKind==JsonValueKind.Array?node.EnumerateArray().ToArray():Array.Empty<JsonElement>();
+    private static Dictionary<string,JsonElement> Map(JsonElement node)=>node.ValueKind==JsonValueKind.Object?node.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value.Clone(),StringComparer.Ordinal):new(StringComparer.Ordinal);
+    public static string Scope(JsonElement node)=>Text(Field(node,"scope")) is {Length:>0} scope?scope:"role";
+    public bool Enabled(JsonElement node)=>Field(node,"enabled").ValueKind!=JsonValueKind.False&&!Items(Field(node,"groups")).Select(Text).Any(DisabledGroups.Contains);
+    public static IEnumerable<JsonElement> Nodes(JsonElement array,int depth=0)
+    {
+        if(depth>48)yield break;
+        foreach(var action in Items(array)){yield return action;foreach(var child in Nodes(Field(action,"actions"),depth+1))yield return child;}
+    }
+    internal static bool TryNumber(object? value,out double number)
+    {
+        number=value switch{double n=>n,int n=>n,long n=>n,float n=>n,_=>double.NaN};return double.IsFinite(number);
+    }
+    internal static object? Literal(JsonElement value)=>value.ValueKind switch
+    {
+        JsonValueKind.Number when value.TryGetDouble(out var d)&&double.IsFinite(d)=>d,
+        JsonValueKind.True=>true,JsonValueKind.False=>false,JsonValueKind.String=>value.GetString(),_=>null
+    };
+    internal object? Value(JsonElement value,Func<string,object?> read,Random? random=null,int depth=0)
+    {
+        if(depth>32)return null;
+        if(value.ValueKind==JsonValueKind.String&&Text(value) is var t&&t.StartsWith('[')&&t.EndsWith(']'))return read(t[1..^1]);
+        if(value.ValueKind==JsonValueKind.Object)
+        {
+            var reference=Text(Field(value,"var"));if(reference.Length>0)return read(reference);
+            var op=Text(Field(value,"op"));
+            if(op.Length>0&&TryNumber(Value(Field(value,"left"),read,random,depth+1),out var a)&&TryNumber(Value(Field(value,"right"),read,random,depth+1),out var b))
+            {
+                double result=op switch{"+"=>a+b,"-"=>a-b,"*"=>a*b,"/" when b!=0=>a/b,_=>double.NaN};
+                return double.IsFinite(result)?result:null;
+            }
+            var range=Field(value,"random");if(random!=null&&range.ValueKind==JsonValueKind.Object&&TryNumber(Value(Field(range,"min"),read,random,depth+1),out var lo)&&TryNumber(Value(Field(range,"max"),read,random,depth+1),out var hi)&&lo<=hi)return lo+(hi-lo)*random.NextDouble();
+        }
+        return Literal(value);
+    }
+    // Null means unsupported/invalid, not false: NOT must not turn unknown capabilities into matches.
+    internal bool? Match(JsonElement condition,string? evt,Func<string,object?> read,int depth=0)
+    {
+        if(depth>48||condition.ValueKind!=JsonValueKind.Object)return null;
+        var all=Field(condition,"all");var any=Field(condition,"any");
+        if(all.ValueKind==JsonValueKind.Array||any.ValueKind==JsonValueKind.Array)
+        {
+            bool conjunction=all.ValueKind==JsonValueKind.Array;
+            var results=Items(conjunction?all:any).Select(c=>Match(c,evt,read,depth+1)).ToArray();
+            if(results.Any(x=>x==null))return null;
+            return conjunction?results.All(x=>x==true):results.Any(x=>x==true);
+        }
+        var not=Field(condition,"not");
+        if(not.ValueKind==JsonValueKind.Object)return Match(not,evt,read,depth+1) is bool x?!x:null;
+        if(not.ValueKind==JsonValueKind.Array){var v=Items(not).Select(c=>Match(c,evt,read,depth+1)).ToArray();return v.Any(x=>x==null)?null:v.All(x=>x==false);}
+        var compound=Text(Field(condition,"compound"));
+        if(compound.Length>0)return Compounds.TryGetValue(compound,out var definition)?Match(Field(definition,"conditions"),evt,read,depth+1):null;
+        var eventName=Text(Field(condition,"event"));
+        if(eventName.Length>0)return eventName==evt;
+        var signal=Field(condition,"signal");
+        if(signal.ValueKind==JsonValueKind.Object)
+        {
+            var id=Text(Field(signal,"event"));if(id.Length==0)return null;if(id!=evt)return false;
+            var filters=Items(Field(signal,"filters")).Select(c=>Match(c,evt,read,depth+1)).ToArray();
+            return filters.Any(x=>x==null)?null:filters.All(x=>x==true);
+        }
+        var compare=Items(Field(condition,"compare")).ToArray();
+        if(compare.Length==3)
+        {
+            var a=Value(compare[0],read);var b=Value(compare[2],read);var op=Text(compare[1]);
+            if(a==null||b==null)return null;
+            if(TryNumber(a,out var n)&&TryNumber(b,out var m))return op switch{"=="=>n==m,"!="=>n!=m,">"=>n>m,">="=>n>=m,"<"=>n<m,"<="=>n<=m,_=>null};
+            if(a.GetType()!=b.GetType())return null;
+            return op switch{"=="=>Equals(a,b),"!="=>!Equals(a,b),_=>null};
+        }
+        return null;
+    }
+    internal bool Guard(JsonElement action,string? evt,Func<string,object?> read)
+    {var c=Field(action,"conditions");return c.ValueKind==JsonValueKind.Undefined||Match(c,evt,read)==true;}
+    internal IEnumerable<KeyValuePair<string,JsonElement>> Eligible(string scope,string? evt,Func<string,object?> read)
+        =>Functions.Where(f=>Scope(f.Value)==scope&&Enabled(f.Value)&&Match(Field(f.Value,"conditions"),evt,read)==true).OrderBy(f=>f.Key,StringComparer.Ordinal);
+    internal static double Weight(JsonElement node,string field="weight",double fallback=1)
+        =>TryNumber(Literal(Field(node,field)),out var n)&&n>0?n:fallback;
+    internal static T Pick<T>(IReadOnlyList<T> items,Func<T,double> weight,Random random)
+    {
+        var max=items.Max(weight);var normalized=items.Select(x=>weight(x)/max).ToArray();var draw=random.NextDouble()*normalized.Sum();
+        for(int i=0;i<items.Count;i++){draw-=normalized[i];if(draw<0)return items[i];}
+        return items[^1];
+    }
+    // Rules operate on eligible functions only. A disabled candidate never occupies a slot.
+    internal List<string> Select(IEnumerable<string> eligible,string scope,string? evt,Func<string,object?> read,Random random)
+    {
+        var selected=eligible.Distinct().ToList();
+        var matching=Rules.Values.Where(r=>(Text(Field(r,"scope")).Length==0||Scope(r)==scope)&&Match(Field(r,"conditions"),evt,read)==true).ToArray();
+        // A conjunction adding facts to a broader conjunction overrides it.
+        HashSet<string> Facts(JsonElement c,int depth=0)
+        {
+            if(depth>48)return new();
+            var compound=Text(Field(c,"compound"));if(compound.Length>0&&Compounds.TryGetValue(compound,out var d))return Facts(Field(d,"conditions"),depth+1);
+            var all=Field(c,"all");return all.ValueKind==JsonValueKind.Array?Items(all).SelectMany(x=>Facts(x,depth+1)).ToHashSet():new(){c.GetRawText()};
+        }
+        var facts=matching.Select(r=>Facts(Field(r,"conditions"))).ToArray();
+        for(int k=0;k<matching.Length;k++)
+        {
+            if(facts.Where((x,i)=>i!=k).Any(x=>x.IsProperSupersetOf(facts[k])))continue;
+            var rule=matching[k];var exclude=Items(Field(rule,"exclude")).Select(Text).ToHashSet();
+            selected.RemoveAll(exclude.Contains);
+            foreach(var group in Items(Field(rule,"selection")))
+            {
+                var kind=Text(Field(group,"type"));
+                if(kind is not ("priority" or "random" or "ranked"))continue;
+                var entries=Items(Field(group,"functions")).Select(n=>(Id:n.ValueKind==JsonValueKind.String?Text(n):Text(Field(n,"id")),Node:n)).Where(x=>selected.Contains(x.Id)).DistinctBy(x=>x.Id).ToArray();
+                if(entries.Length==0)continue;
+                var pool=entries;
+                if(kind=="ranked"){var rank=entries.Min(x=>Weight(x.Node,"priority"));pool=entries.Where(x=>Weight(x.Node,"priority")==rank).ToArray();}
+                var winner=kind=="priority"?pool[0].Id:Pick(pool,x=>Weight(x.Node),random).Id;
+                selected.RemoveAll(x=>x!=winner&&entries.Any(e=>e.Id==x));
+            }
+            var order=Items(Field(rule,"order")).Select(Text).Where(selected.Contains).Distinct().ToArray();
+            var positions=Enumerable.Range(0,selected.Count).Where(i=>order.Contains(selected[i])).ToArray();
+            for(int i=0;i<positions.Length;i++)selected[positions[i]]=order[i];
+        }
+        return selected;
+    }
+    // These projections serve legacy host presentation entry points only. Role behavior
+    // is evaluated by FunctionRuntime, never projected into fixed role animation pools.
+    public IReadOnlyList<string> PresentationModes(string scope,string? evt,Func<string,object?> read)
+    {
+        IEnumerable<string> Visit(JsonElement actions,int depth=0)
+        {
+            if(depth>48)yield break;
+            foreach(var action in Items(actions))
+            {
+                if(!Guard(action,evt,read))continue;
+                if(Text(Field(action,"type"))=="animation.set")foreach(var mode in Items(Field(action,"modes")).Select(Text))yield return mode;
+                foreach(var mode in Visit(Field(action,"actions"),depth+1))yield return mode;
+            }
+        }
+        return Eligible(scope,evt,read).SelectMany(f=>Visit(Field(f.Value,"actions"))).Distinct().ToArray();
+    }
+}

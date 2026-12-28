@@ -185,8 +185,7 @@ try
  Assert(!editor.FunctionPaths().SelectMany(p=>editor.Function(p)["modes"]!.AsArray()).Any(x=>x?.ToString()==oldMode),"rename references");
  editor.Save();Assert(RolePackage.Load(root).Modes.ContainsKey("renamed"),"editor save");
  editor.SetPool("standby/pool",Array.Empty<string>());bool rejected=false;
- try{editor.Save();}catch(InvalidDataException){rejected=true;}
- Assert(rejected&&RolePackage.Load(root).Candidates("standby/pool").Count>0,"invalid save rollback");
+ editor.Save();Assert(RolePackage.Load(root).Candidates("standby/pool").Count==0,"optional standby mapping does not invalidate material");
  var archivePath=Path.Combine(root,"unsafe.zip");ArchiveIO.Zip(archivePath,z=>ArchiveIO.Text(z,"../escape.txt","bad"));
  rejected=false;try{ArchiveIO.Extract(archivePath,Path.Combine(root,"extract"));}catch(InvalidDataException){rejected=true;}Assert(rejected,"ZIP path traversal rejected");
  var regions=new[]{new ScreenRegion("L",new Bounds(-800,0,0,600),new Bounds(-800,0,0,560),new Bounds(-800,0,-100,460)),new ScreenRegion("R",new Bounds(0,0,800,600),new Bounds(0,0,800,560),new Bounds(0,0,700,460))};

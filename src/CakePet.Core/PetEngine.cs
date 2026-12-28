@@ -1,3 +1,5 @@
+using System.Text.Json;
+using static CakePet.Core.FunctionProgram;
 namespace CakePet.Core;
 
 // Platform-independent role orchestration. The platform supplies time, bounds and input;
@@ -18,6 +20,8 @@ public sealed class PetEngine : IDisposable
     public bool HorizontalWrap {get;private set;}
     private int? surfaceSegment;
     private bool startingLeap;
+    private long automaticDecision;
+    public Func<JsonElement,bool>? HostAction {get;set;}
     private Point? flightAnchorOffset;
     private Point? flightLaunchAnchor;
     public Point? FlightLaunchAnchor=>flightLaunchAnchor;
@@ -115,10 +119,35 @@ public sealed class PetEngine : IDisposable
         Role=role;Bounds=bounds;DisplaySize=displaySize;this.random=random??new Random();
         Body=new PhysicsBody(position){SnapEnabled=true,ThrowEnabled=true,MotionEnabled=!role.StaticStandby};
         Body.Constrain(bounds);
+        Role.SystemValue=ReadFunctionValue;Role.PlatformAction=ExecuteFunctionAction;
         Body.ProjectMotion=(from,next)=>ConnectedMotion?.Invoke(from,next);
         Role.FrameEntered+=OnFrame;
         Role.ChooseAutomaticFunction=()=> (CanForage&&ChooseForage?.Invoke()==true) || (CanStartLeap()&&this.random.NextDouble()<Math.Clamp(LeapProbability,0,1)&&TryStartLeap());
         ApplyFrameMotion(Role.Animation.Current);
+    }
+    private object? ReadFunctionValue(string key)=>key switch
+    {
+        "self.speed"=>Body.Velocity.Length,"self.vx"=>Body.Velocity.X,"self.vy"=>Body.Velocity.Y,
+        "self.relativeVy"=>Body.Velocity.Y/DisplaySize,"self.size"=>DisplaySize/Role.Package.AnchorRes,
+        "self.config.throwEnabled"=>Body.ThrowEnabled,"self.config.climbEnabled" or "self.config.wallClimb"=>ClimbEnabled,
+        "self.config.forageEnabled"=>AutoForageEnabled,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
+        "self.orientation"=>"landscape",_=>null
+    };
+    private bool ExecuteFunctionAction(JsonElement action)
+    {
+        var type=Text(Field(action,"type"));
+        if(type=="facing.randomize"){Facing=random.Next(2)==0?-1:1;return true;}
+        if(type=="physics.leap")return TryStartLeap();
+        if(type=="food.forageAbandon"){StopForage();return true;}
+        if(type is "size.set" or "size.add" or "size.multiply")
+        {
+            if(!TryNumber(Role.Functions?.Resolve(Field(action,"value")),out var value))return false;
+            var scale=DisplaySize/Role.Package.AnchorRes;
+            var next=type switch{"size.add"=>scale+value,"size.multiply"=>scale*value,_=>value};
+            if(!double.IsFinite(next)||next<=0)return false;
+            Resize(Math.Clamp(next*Role.Package.AnchorRes,1,Math.Max(1,MaxDisplaySize)));return true;
+        }
+        return HostAction?.Invoke(action)==true;
     }
     public void UpdateBounds(Bounds bounds)
     {
@@ -182,7 +211,7 @@ public sealed class PetEngine : IDisposable
     {forageTarget=null;if(Role.StateFunction==ForagePath)Role.EndSustained(resume);}
     public bool StartLure(Point target)
     {
-        if(!CanInteract||(!Role.Snapped&&CanForage)||!Role.Package.Supports(FeedPath("lure")))return false;
+        if(!CanInteract||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
         if(Role.FunctionPath is "snap/snap_head" or "feed/eat" or "snap/feed/eat")return false;
         if(IsLuring){if(Role.FunctionPath==Role.StateFunction)Face(target);return true;}
         Face(target);return Role.EnterSustained(FeedPath("lure"));
@@ -190,7 +219,7 @@ public sealed class PetEngine : IDisposable
     public void EndLure(bool failed)
     {
         if(!IsLuring)return;
-        if(failed&&CanInteract&&Role.FunctionPath==Role.StateFunction)Role.EndSustainedWithEvent(FeedPath("lure_fail"));
+        if(failed&&CanInteract&&(Role.Functions!=null||Role.FunctionPath==Role.StateFunction))Role.EndSustainedWithEvent(FeedPath("lure_fail"));
         else Role.EndSustained();
     }
     public bool Eat(Point target)
@@ -289,7 +318,7 @@ public sealed class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
-        if(Foraging||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
+        if(Role.UsesFallback||Foraging||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
         var local=new Point(frame.Dx*scale*Facing,frame.Dy*scale);
@@ -341,6 +370,12 @@ public sealed class PetEngine : IDisposable
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
         RefreshGeometry();AdvancePhysical(milliseconds/1000.0);
         if(Foraging){UpdateForageFacing();AdvanceForage(milliseconds/1000.0);}
+        if(Role.Functions!=null)
+        {
+            Role.AdvanceFunctions(milliseconds);
+            automaticDecision+=milliseconds;
+            if(automaticDecision>=1000){automaticDecision%=1000;if(Role.StateFunction==null)Role.ChooseAutomaticFunction?.Invoke();}
+        }
         Role.Advance(milliseconds);
         // Frame displacement can hit a wall during animation advancement. Finish that
         // flight now, after the cursor callback has unwound, without advancing time twice.

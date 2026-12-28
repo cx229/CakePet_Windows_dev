@@ -49,8 +49,7 @@ internal sealed partial class PackageEditorPage
     }
     private bool TrySetFunctionPool(string path,IEnumerable<string> ids)
     {
-        var result=ids.Distinct().ToArray();var pack=editor.Preview();
-        if(path=="standby/pool"&&!result.Any(id=>pack.Modes.ContainsKey(id)&&ValidChain(pack,id))){MessageBox.Show("待机池至少需要一个有效动画。");return false;}
+        var result=ids.Distinct().ToArray();
         editor.SetPool(path,result);Changed();return true;
     }
     private static bool ValidChain(RolePackage pack,string id)
@@ -59,10 +58,11 @@ internal sealed partial class PackageEditorPage
     }
     private string BoundFunctions(string id)
     {
-        var paths=editor.FunctionPaths().Where(path=>editor.Function(path)["modes"]!.AsArray().Any(x=>x?.ToString()==id)).Select(FunctionTitle).ToArray();return paths.Length==0?"未绑定":string.Join(" · ",paths);
+        var paths=editor.IsAuthored?editor.AuthoredActions().Where(x=>x.Action["type"]?.ToString()=="animation.set"&&(x.Action["modes"] as JsonArray)?.Any(m=>m?.ToString()==id)==true).Select(x=>editor.Function(x.Id)["name"]?.ToString()??x.Id).Distinct().ToArray():editor.FunctionPaths().Where(path=>editor.Function(path)["modes"]!.AsArray().Any(x=>x?.ToString()==id)).Select(FunctionTitle).ToArray();return paths.Length==0?"未绑定":string.Join(" · ",paths);
     }
     private bool EditFunctionBindings(string id)
     {
+        if(editor.IsAuthored){AuthoredFunctions();return false;}
         var paths=requiredPaths.Concat(editor.FunctionPaths()).Distinct().ToArray();var picked=paths.Where(path=>editor.Function(path)["modes"]!.AsArray().Any(x=>x?.ToString()==id)).ToHashSet();
         var dialog=EditorDialog("绑定到功能",600,620);var list=new StackPanel();var state=new HashSet<string>();
         foreach(var group in paths.GroupBy(x=>requiredPaths.Contains(x)?x.Split('/')[0]:"未定义"))
@@ -72,7 +72,7 @@ internal sealed partial class PackageEditorPage
         }
         DialogBody(dialog,list,()=>{
             var updates=paths.Where(requiredPaths.Contains).Select(path=>(Path:path,Old:editor.Function(path)["modes"]!.AsArray().Select(x=>x?.ToString()??"").ToArray())).Where(x=>x.Old.Contains(id)!=picked.Contains(x.Path)).Select(x=>(x.Path,Ids:picked.Contains(x.Path)?x.Old.Append(id).Distinct().ToArray():x.Old.Where(n=>n!=id).ToArray())).ToArray();
-            var pack=editor.Preview();if(updates.Any(x=>x.Path=="standby/pool"&&!x.Ids.Any(n=>ValidChain(pack,n)))){MessageBox.Show("待机池至少需要一个有效动画。");return;}
+
             var impact=updates.Where(x=>x.Ids.Length==0).Select(x=>FunctionTitle(x.Path)).ToArray();if(impact.Length>0&&MessageBox.Show("以下功能将失去所有绑定动画："+Environment.NewLine+string.Join(Environment.NewLine,impact),"确认解绑",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             foreach(var update in updates)editor.SetPool(update.Path,update.Ids);if(updates.Length>0)Changed();dialog.DialogResult=true;
         });return dialog.ShowDialog()==true;
