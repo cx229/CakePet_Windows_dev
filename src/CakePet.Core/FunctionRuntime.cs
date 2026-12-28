@@ -25,6 +25,10 @@ public sealed class FunctionRuntime
     private HashSet<string> exclusiveResources=new(StringComparer.Ordinal);
     private readonly Dictionary<string,string> resourceOwners=new(StringComparer.Ordinal);
     private readonly HashSet<string> presented=new(StringComparer.Ordinal);
+    private HashSet<string> restrictions=new(StringComparer.Ordinal);
+    private readonly HashSet<string> pendingRestrictions=new(StringComparer.Ordinal);
+    private static bool Restriction(string type)=>type is "food.forageSuppress" or "food.refreshSuppress";
+    public bool IsRestricted(string type)=>restrictions.Contains(type);
     public Action<bool,bool>? StatePresentationSelected {get;set;}
     public void ForgetObject(object identity){foreach(var key in values.Keys.ToArray())if(ReferenceEquals(values[key],identity))values[key]=null;}
     private bool running;
@@ -141,7 +145,7 @@ public sealed class FunctionRuntime
                 var context=guard.ValueKind==JsonValueKind.Undefined?null:program.Evaluate(guard,null,read);
                 if(context!=null&&context.Matched!=true)continue;
                 object? Bound(string key)=>context==null?read(key):ReadBound(context.Bindings,key,read);
-                if(Resource(Text(Field(action,"type"))) is string resource)yield return path+":"+resource;
+                var type=Text(Field(action,"type"));if(Resource(type) is string resource)yield return path+":"+resource;else if(Restriction(type))yield return path+":"+type;
                 foreach(var item in Inspect(Field(action,"actions"),path,Bound,depth+1))yield return item;
             }
         }
@@ -161,7 +165,7 @@ public sealed class FunctionRuntime
             return onlyFunction!=null||evt=="menu.actionSelected"||random.NextDouble()<probability;
         }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
         exclusiveResources=program.EffectiveRules(scope,evt,ReadSnapshot).SelectMany(rule=>Items(Field(rule,"exclusiveResources")).Select(Text)).ToHashSet(StringComparer.Ordinal);
-        resourceOwners.Clear();presented.Clear();
+        resourceOwners.Clear();presented.Clear();pendingRestrictions.Clear();
         int actionBudget=8192;
         foreach(var id in selected)
         {
@@ -173,7 +177,7 @@ public sealed class FunctionRuntime
             bool effects=evt!=null||rising.Contains(id);
             foreach(var action in Items(Field(program.Functions[id],"actions")))Execute(id,action,evt,ReadAction,effects,refresh,0,ref actionBudget);
         }
-        if(stateSelection)StatePresentationSelected?.Invoke(presented.Contains("animation"),presented.Contains("thinking"));
+        if(stateSelection){restrictions=new HashSet<string>(pendingRestrictions,StringComparer.Ordinal);StatePresentationSelected?.Invoke(presented.Contains("animation"),presented.Contains("thinking"));}
         currentBindings=new Dictionary<string,object?>();
     }
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
@@ -200,6 +204,7 @@ public sealed class FunctionRuntime
             foreach(var child in children){var success=Execute(id,child,evt,read,effects,refresh,depth+1,ref budget);done|=success;if(type=="actions.priority"&&success)break;}
             return done;
         }
+        if(Restriction(type)){if(evt==null)pendingRestrictions.Add(type);return evt==null;}
         if(crossPack&&(type is "animation.set" or "variable.set" or "variable.clear"||type=="thinking.set"&&Text(Field(action,"policy"))!="off"||PrivateReference(action)))return false;
         if(Resource(type) is string resource)
         {
