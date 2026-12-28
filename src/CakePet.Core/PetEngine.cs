@@ -22,6 +22,7 @@ public sealed class PetEngine : IDisposable
     private bool startingLeap;
     private long automaticDecision;
     public Func<JsonElement,Func<JsonElement,object?>,bool>? HostAction {get;set;}
+    public Func<string,object?>? ReadHostValue {get;set;}
     private Point? flightAnchorOffset;
     private Point? flightLaunchAnchor;
     public Point? FlightLaunchAnchor=>flightLaunchAnchor;
@@ -159,7 +160,7 @@ public sealed class PetEngine : IDisposable
         "self.relativeVy"=>Body.Velocity.Y/DisplaySize,"self.size"=>DisplaySize/Role.Package.AnchorRes,
         "self.config.throwEnabled"=>Body.ThrowEnabled,"self.config.climbEnabled" or "self.config.wallClimb"=>ClimbEnabled,
         "self.config.forageEnabled"=>AutoForageEnabled,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
-        "self.orientation"=>"landscape",_=>null
+        "self.orientation"=>"landscape",_=>ReadHostValue?.Invoke(key)
     };
     private bool ExecuteFunctionAction(JsonElement action)=>ExecuteExternalAction(action,expression=>Role.Functions?.Resolve(expression),Role.Package);
     public bool ExecuteExternalAction(JsonElement action,Func<JsonElement,object?> resolve,RolePackage source)
@@ -182,8 +183,8 @@ public sealed class PetEngine : IDisposable
             if(type=="facing.target"){Face(target);return true;}
             if(type=="physics.leapTo")
             {
-                if(!CanStartLeap()||Space==null||!Equals(Fact(facts,"inActivityRange"),true)||Space.Nearest(target,wrap:HorizontalWrap) is not BoundaryContact contact)return false;
-                StopTargetMovement();return TryDirectedLeap(contact,null);
+                if(!LeapEnabled||!ClimbEnabled||!CanInteract||Role.Snapped||Role.StaticStandby||Space==null||!Equals(Fact(facts,"inActivityRange"),true)||Space.Nearest(target,wrap:HorizontalWrap) is not BoundaryContact contact)return false;
+                StopTargetMovement();StopForage();EndLure(false);return TryDirectedLeap(contact,null);
             }
             if(!CanInteract||Role.StaticStandby||Role.Snapped)return false;
             var distance=TryNumber(resolve(Field(action,"distance")),out var d)?d:type=="movement.retreat"?2:.5;
@@ -220,7 +221,7 @@ public sealed class PetEngine : IDisposable
     public void SetStaticStandby(bool enabled,bool allowFallback=false)
     {
         if(Role.StaticStandby==enabled)return;
-        if(enabled)StopForage();
+        if(enabled){StopForage();StopTargetMovement();}
         if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
         if(enabled&&Body.State is PhysicalState.Throwing or PhysicalState.Flying)
         {Body.Reset(Body.Position,Bounds);Role.ResetToStandby();}
@@ -258,7 +259,7 @@ public sealed class PetEngine : IDisposable
     {AutoForageEnabled=enabled;if(!AutoForageEnabled)StopForage();}
     public bool StartForage(Point target,bool allowLeap=true)
     {
-        if(!CanForage)return false;
+        if(!CanForage||movementTarget!=null)return false;
         if(allowLeap&&ForageLeapEnabled&&Space!=null&&random.NextDouble()<ForageLeapProbability&&Space.Nearest(target,wrap:HorizontalWrap) is BoundaryContact destination&&TryDirectedLeap(destination,target))return true;
         forageTarget=target;TryAttachCurrent();
         if(Body.State!=PhysicalState.Climbing||!double.IsFinite(ForageDistance(target))){forageTarget=null;return false;}
@@ -282,7 +283,7 @@ public sealed class PetEngine : IDisposable
     {var was=forageTarget.HasValue;forageTarget=null;if(Role.StateFunction==ForagePath)Role.EndSustained(resume);else if(was&&resume&&Role.Functions!=null)Role.RefreshFunctions();}
     public bool StartLure(Point target)
     {
-        if(!CanInteract||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
+        if(!CanInteract||movementTarget!=null||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
         if(Role.Functions==null&&Role.FunctionPath is "snap/snap_head" or "feed/eat" or "snap/feed/eat")return false;
         if(IsLuring){if(Role.FunctionPath==Role.StateFunction)Face(target);return true;}
         Face(target);var started=Role.EnterSustained(FeedPath("lure"));if(started)Role.Dispatch("food.lureStarted");return started;
