@@ -71,7 +71,7 @@ public sealed class FoodWorld
         var selected=candidates[random.Next(candidates.Count)];
         string? definition=null;var foodName=owner.Role.Package.FoodName;
         var program=owner.Role.Package.Authored;
-        if(program!=null){var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>Weight(program.Functions[f.Id],"probability"),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
+        if(program!=null){var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)&&(!TryNumber(Literal(Field(program.Functions[f.Id],"probability")),out var probability)||probability>0)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>Weight(program.Functions[f.Id],"probability"),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
         var extent=dimensions?.Invoke(selected)??new FoodExtent(size,size);
         if(!double.IsFinite(extent.Width)||!double.IsFinite(extent.Height)||extent.Width<=0||extent.Height<=0||area.Right<=area.Left||area.Bottom<=area.Top)return null;
         var scale=Math.Min(1,Math.Min((area.Right-area.Left)/extent.Width,(area.Bottom-area.Top)/extent.Height));
