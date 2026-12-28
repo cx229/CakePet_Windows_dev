@@ -120,13 +120,13 @@ internal sealed class PetWindow
         engine.SetStaticStandby(!settings.Move,allowFallback:!featureLimits.Move);engine.SetClimbing(settings.Climb);engine.SetLeapEnabled(settings.Leap);engine.SetAutoForage(settings.Forage);
         engine.FeedingEnabled=settings.Feed;engine.GrowOnFeed=settings.Grow;
         var automatic=primary&&engine.FeedingEnabled&&settings.AutoFeed;
-        if(automatic!=foodWorld.IsAutomatic(engine)||(automatic&&(old.FoodMinSeconds!=settings.FoodMinSeconds||old.FoodMaxSeconds!=settings.FoodMaxSeconds)))foodWorld.SetAutomatic(engine,automatic,new Interval(settings.FoodMinSeconds*1000,settings.FoodMaxSeconds*1000),SpawnFood);
+        if(automatic!=foodWorld.IsAutomatic(engine)||(automatic&&(old.FoodMinSeconds!=settings.FoodMinSeconds||old.FoodMaxSeconds!=settings.FoodMaxSeconds)))foodWorld.SetAutomatic(engine,automatic,new Interval(settings.FoodMinSeconds*1000,settings.FoodMaxSeconds*1000),()=>SpawnFood());
         foreach(var food in foodWorld.Foods.Where(f=>f.Owner==engine))food.Opacity=settings.FoodOpacity;
         if(!engine.FeedingEnabled)foodWorld.Clear(engine);
         RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);role.Initialize();Render();
     }
     private bool configured;
-    private FoodInstance? SpawnFood()=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights);
+    private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
     private bool HitAt(P pointer)
     {
         var offset=pointer-body.Position;if(offset.X<0||offset.Y<0||offset.X>=Side||offset.Y>=Side)return false;
@@ -184,7 +184,7 @@ internal sealed class PetWindow
             switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
                 case "size.reset":ResetSize();return true;
                 case "opacity.set":if(resolve(CakePet.Core.FunctionProgram.Field(action,"value")) is double v&&double.IsFinite(v)){opacity=Math.Clamp(v,.05,1);return true;}return false;
-                case "food.create":if(!CanFeed)return false;FeedNow();return true;
+                case "food.create":if(!CanFeed)return false;var foodId=resolve(CakePet.Core.FunctionProgram.Field(action,"food")) as string;var spawned=SpawnFood(foodId);if(spawned==null)return false;foodWorld.ResetSpawnTimer(engine);return true;
                 case "menu.open":OpenMenu();return true;
                 default:return false;
             }
@@ -251,7 +251,7 @@ internal sealed class PetWindow
     internal void ClearFreezes(){foreach(var freeze in freezes.ToArray())freeze.Close();}
     internal void ReturnHome(){if(!closed){engine.ReturnHome();Render();}}
     internal void Pat(){if(!closed){engine.PatHead();Render();}}
-    internal void FeedNow(){if(CanFeed){SpawnFood();foodWorld.ResetSpawnTimer(engine);}}
+    internal void FeedNow(string? foodId=null){if(CanFeed&&SpawnFood(foodId)!=null)foodWorld.ResetSpawnTimer(engine);}
     internal void PlayMenuAnimation(string mode){if(!closed&&engine.MenuAction(mode))Render();}
     internal void Freeze()
     {
