@@ -34,7 +34,15 @@ internal static class RoleMenus
             items.Add(new("恢复大小",()=>Each(p=>p.ResetSize())));
             items.Add(new(null));
             items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat));
-            items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed));
+            var foodChoices=pack?.Authored?.Foods().Where(f=>f.Modes.Any(pack.IsPlayable)).ToArray();
+            if(foodChoices is {Length:>1})
+            {
+                var choices=new List<NativeMenu.Item>{TargetAction("随机投食",p=>p.FeedNow(),p=>p.CanFeed)};
+                choices.AddRange(foodChoices.Select(f=>TargetAction(f.Name.Replace("&","&&"),p=>p.FeedNow(f.Id),p=>p.CanFeed)));
+                items.Add(new("立即投食",Enabled:targets.Any(p=>p.CanFeed),Children:choices));
+            }
+            else if(foodChoices is {Length:1})items.Add(TargetAction("立即投食",p=>p.FeedNow(foodChoices[0].Id),p=>p.CanFeed));
+            else items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed));
             var animations=pack?.Candidates("menu/pool").Select(mode=>TargetAction(mode.Replace("&","&&"),p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation)).ToArray()??Array.Empty<NativeMenu.Item>();
             items.Add(new("菜单动画",Enabled:animations.Any(a=>a.Enabled),Children:animations));
         }
