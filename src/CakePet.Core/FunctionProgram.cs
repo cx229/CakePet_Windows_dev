@@ -253,7 +253,7 @@ public sealed class FunctionProgram
     {
         return n.ValueKind switch
         {
-            JsonValueKind.Object=>"{"+string.Join(",",n.EnumerateObject().Where(p=>p.Name is not ("capture" or "saveAs")).OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>JsonSerializer.Serialize(p.Name)+":"+Canonical(p.Value)))+"}",
+            JsonValueKind.Object=>"{"+string.Join(",",n.EnumerateObject().Where(p=>p.Name is not ("capture" or "saveAs")).OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>System.Text.Json.JsonEncodedText.Encode(p.Name).ToString()+":"+Canonical(p.Value)))+"}",
             JsonValueKind.Array=>"["+string.Join(",",Items(n).Select(Canonical))+"]",
             JsonValueKind.Undefined=>"",
             _=>n.GetRawText()
