@@ -19,6 +19,9 @@ public sealed class FunctionRuntime
     private readonly HashSet<string> active=new(StringComparer.Ordinal);
     private readonly Queue<(string? Event, IReadOnlyDictionary<string,object?> Data,bool Refresh)> queue=new();
     private string scene="";
+    private HashSet<string> exclusiveResources=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,string> resourceOwners=new(StringComparer.Ordinal);
+    public void ForgetObject(object identity){foreach(var key in values.Keys.ToArray())if(ReferenceEquals(values[key],identity))values[key]=null;}
     private bool running;
     public Func<string,object?> ReadSystem {get;set;}=_=>null;
     public Func<object?,IReadOnlyDictionary<string,object?>?>? LiveObject {get;set;}
@@ -114,6 +117,8 @@ public sealed class FunctionRuntime
             var p=Field(f.Function.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,k=>ReadBound(f.Context.Bindings,k,ReadValue),random),out var n)?Math.Clamp(n,0,1):0;
             return onlyFunction!=null||random.NextDouble()<probability;
         }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
+        exclusiveResources=program.EffectiveRules(scope,evt,ReadSnapshot).SelectMany(rule=>Items(Field(rule,"exclusiveResources")).Select(Text)).ToHashSet(StringComparer.Ordinal);
+        resourceOwners.Clear();
         int actionBudget=8192;
         foreach(var id in selected)
         {
@@ -129,7 +134,15 @@ public sealed class FunctionRuntime
     }
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
     {
-        if(depth>48||budget--<=0||!program.Guard(action,evt,read))return false;
+        if(depth>48||budget--<=0)return false;
+        var condition=Field(action,"conditions");
+        if(condition.ValueKind!=JsonValueKind.Undefined)
+        {
+            var guarded=program.Evaluate(condition,evt,read);
+            if(guarded.Matched!=true)return false;
+            foreach(var write in guarded.Writes)SetValue(write.Key,write.Value);
+            if(guarded.Bindings.Count>0){var bindings=currentBindings.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);foreach(var pair in guarded.Bindings)if(!pair.Key.StartsWith("self.vars.",StringComparison.Ordinal))bindings[pair.Key]=pair.Value;currentBindings=bindings;}
+        }
         var type=Text(Field(action,"type"));
         if(type is "actions.sequence" or "actions.priority" or "actions.random")
         {
@@ -140,7 +153,13 @@ public sealed class FunctionRuntime
             foreach(var child in children){var success=Execute(id,child,evt,read,effects,refresh,depth+1,ref budget);done|=success;if(type=="actions.priority"&&success)break;}
             return done;
         }
-        if(type is "animation.set" or "thinking.set")return ExecuteAction?.Invoke(id,action,refresh)==true;
+        if(Resource(type) is string resource)
+        {
+            if(exclusiveResources.Contains(resource)&&resourceOwners.TryGetValue(resource,out var owner)&&owner!=id)return false;
+            var success=ExecuteAction?.Invoke(id,action,refresh)==true;
+            if(success&&exclusiveResources.Contains(resource))resourceOwners[resource]=id;
+            return success;
+        }
         if(!effects)return false;
         if(type is "variable.set" or "variable.clear")
         {
