@@ -26,7 +26,7 @@ internal sealed partial class PackageEditorPage
     private static JsonArray StringNodes(IEnumerable<string> items)=>new(items.Select(x=>(JsonNode?)JsonValue.Create(x)).ToArray());
     private IEnumerable<string> VariableReferences()
     {
-        foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","event.count","event.timer"})yield return "["+name+"]";
+        foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.count","event.timer"})yield return "["+name+"]";
         if(editor.Document["variables"] is JsonObject vars)foreach(var v in vars)yield return "[self.vars."+v.Key+"]";
     }
     private JsonObject? EditConditionTree(string title,JsonNode? original)
@@ -63,7 +63,7 @@ internal sealed partial class PackageEditorPage
             switch(kind.SelectedItem as string)
             {
                 case "事件":
-                    var events=new[]{"role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended"};
+                    var events=new[]{"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended"};
                     var signal=old?["signal"] as JsonObject;var evt=Choice(events,signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap",true);
                     var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=Choice(new[]{"==","!=",">",">=","<","<="},(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);

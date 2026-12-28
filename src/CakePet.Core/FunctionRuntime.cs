@@ -115,7 +115,7 @@ public sealed class FunctionRuntime
                 next=operation switch{"add"=>a+b,"subtract"=>a-b,"multiply"=>a*b,"divide" when b!=0=>a/b,_=>double.NaN};
             }
             var kind=Text(Field(definition,"type"));
-            if(kind=="number"&&!TryNumber(next,out _)||kind=="boolean"&&next is not bool||kind=="string"&&next is not string||kind=="object"||next==null)return false;
+            if(kind=="number"&&!TryNumber(next,out _)||kind=="boolean"&&next is not bool||kind=="string"&&next is not string||next==null)return false;
             values[key]=next;return true;
         }
         if(type is "timer.start" or "timer.cancel")
