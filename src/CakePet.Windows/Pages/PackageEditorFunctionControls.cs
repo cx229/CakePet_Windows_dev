@@ -87,7 +87,7 @@ internal sealed partial class PackageEditorPage
                     FieldRow(fields,"查询对象（角色／食物）",source);FieldRow(fields,"筛选时的对象名称",alias);FieldRow(fields,"选择方式",selector);FieldRow(fields,"结果名称",output);FieldRow(fields,"保存对象到变量（可选）",saveQuery);
                     collect=()=>{if(string.IsNullOrWhiteSpace(alias.Text)||string.IsNullOrWhiteSpace(selector.Text))return null;var q=query?.DeepClone() as JsonObject??new JsonObject();q["source"]=source.Text;q["as"]=alias.Text.Trim();q["select"]=selector.Text;q["where"]=where.DeepClone();q["output"]=output.Text.Trim();if(string.IsNullOrWhiteSpace(saveQuery.Text))q.Remove("saveAs");else q["saveAs"]=saveQuery.Text.Trim();return new JsonObject{["query"]=q};};break;
                 case "变量比较":
-                    var comp=old?["compare"] as JsonArray;var a=Choice(VariableReferences(),comp?.FirstOrDefault()?.ToString(),true);var op=Choice(new[]{"==","!=",">",">=","<","<="},comp?.ElementAtOrDefault(1)?.ToString()??"==");var b=Choice(VariableReferences(),comp?.LastOrDefault()?.ToString()??"true",true);FieldRow(fields,"左侧变量",a);FieldRow(fields,"比较关系",op);FieldRow(fields,"右侧值或变量",b);collect=()=>new JsonObject{["compare"]=new JsonArray(Scalar(a.Text),JsonValue.Create(op.SelectedItem as string??"=="),Scalar(b.Text))};break;
+                    var comp=old?["compare"] as JsonArray;var leftValue=ExpressionControl(fields,"左侧表达式",comp?.FirstOrDefault());var compareOp=Choice(new[]{"==","!=",">",">=","<","<="},comp?.ElementAtOrDefault(1)?.ToString()??"==");FieldRow(fields,"比较关系",compareOp);var rightValue=ExpressionControl(fields,"右侧表达式",comp?.LastOrDefault()??JsonValue.Create(true));collect=()=>{var l=leftValue();var r=rightValue();return l==null||r==null?null:new JsonObject{["compare"]=new JsonArray(l,JsonValue.Create(compareOp.SelectedItem as string??"=="),r)};};break;
                 case "引用组合":
                     var compounds=editor.Document["compoundConditions"] as JsonObject;var c=Choice(compounds?.Select(x=>x.Key)??Array.Empty<string>(),old?["compound"]?.ToString(),true);FieldRow(fields,"组合名称",c);collect=()=>string.IsNullOrWhiteSpace(c.Text)?null:new JsonObject{["compound"]=c.Text};break;
                 case "系统时间":
@@ -147,7 +147,7 @@ internal sealed partial class PackageEditorPage
     }
     private JsonObject? EditActionVisual(JsonObject? old,string scope="role")
     {
-        var available=AuthoredCapabilities.Actions.Values.Where(x=>x.AppliesTo(scope)&&(x.Id is not ("variable.clear" or "timer.cancel")||old?["type"]?.ToString()==x.Id)).ToArray();
+        var available=AuthoredCapabilities.Actions.Values.Where(x=>x.AppliesTo(scope)&&(x.Id!="timer.cancel"||old?["type"]?.ToString()==x.Id)).ToArray();
         var types=available.Select(x=>x.Id).ToArray();var labels=available.Select(x=>x.Name).ToArray();
         var current=old?["type"]?.ToString()??types[0];var index=Array.IndexOf(types,current);
         if(index<0&&old!=null)return EditJsonNode("高级行为",old,true) as JsonObject;
