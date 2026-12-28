@@ -133,7 +133,7 @@ internal sealed class RoleSettingsPage:UserControl
         var forage=Card(motion,"自动觅食","沿屏幕边缘寻找并接近食物。",s.Forage,(r,v)=>r with{Forage=v},dependency:ClimbOn);
         forage.KeepDisabledRows=true;
         Flag(forage,"觅食飞跃","允许寻找食物时飞向目标边缘。",s.ForageLeap,(r,v)=>r with{ForageLeap=v});
-        Number(forage,"觅食飞跃概率","寻找食物时尝试飞跃的概率。",s.ForageLeapProbability*100,0,100,1,"%",(r,v)=>r with{ForageLeapProbability=v/100},"ForageLeapProbability",100);
+        Number(forage,"觅食飞跃概率","寻找食物时尝试飞跃的概率。",s.ForageLeapProbability,0,1,.01,"",(r,v)=>r with{ForageLeapProbability=v},"ForageLeapProbability",1);
         Number(forage,"觅食速度加成","加成后「"+petName+"」将飞速奔向食物",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
         var leap=Card(motion,"飞跃","角色可以从当前边缘飞向其他边缘。",s.Leap,(r,v)=>r with{Leap=v},dependency:ClimbOn);
         motion.Children.Remove(forage);motion.Children.Remove(leap);climb.AddChild(forage);climb.AddChild(leap);
@@ -152,6 +152,15 @@ internal sealed class RoleSettingsPage:UserControl
         var maxSize=Card(feeding,"角色大小上限","限制投食和素材包行为可达到的大小。",dependency:foodOn);Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
         Group(feeding,"随机掉落",FoodOn);var auto=Card(feeding,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported,dependency:foodOn);
         auto.Add(Ui.Pair(Ui.Caption("频率","「"+foodName+"」的刷新间隔（秒）"),new RangeSlider(1,3600,s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})),310));
+        if(pack?.Authored is {} program&&program.Foods().Count>0)
+        {
+            var weights=Card(feeding,"食物刷新权重","权重为 0 的食物不参加随机刷新；权重越大越容易出现。",dependency:foodOn);
+            foreach(var item in program.Foods())
+            {
+                var id=item.Id;
+                Number(weights,item.Name,"随机生成权重",Math.Clamp(s.FoodWeights?.GetValueOrDefault(id,1)??1,0,100),0,100,1,"",(r,v)=>{var map=new Dictionary<string,int>(r.FoodWeights??new());map[id]=(int)v;return r with{FoodWeights=map};});
+            }
+        }
         var limit=Card(feeding,"最大数量","手动投食与随机掉落共同遵守数量上限",dependency:foodOn);Number(limit,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
         Group(feeding,"自动过期",FoodOn);var expiry=Card(feeding,"自动过期","一段时间后「"+foodName+"」会消失",dependency:foodOn);
         Number(expiry,"过期时间","0 表示不会自动消失",s.FoodLifetimeSeconds,0,86400,1,"秒",(r,v)=>r with{FoodLifetimeSeconds=(int)v},"FoodLifetimeSeconds",1);
@@ -182,7 +191,7 @@ internal sealed class RoleSettingsPage:UserControl
             Group(limitsPage,group.Key);var limitsCard=Card(limitsPage,group.Key,"修改范围后，当前值会被限制在新范围内。",expanded:false);
             foreach(var spec in group)
             {
-                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ForageLeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
+                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
                 values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){MessageBox.Show("请输入有效范围："+spec.Min+"–"+spec.Max);return;}Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(selectedSection);}));
                 limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));
             }
