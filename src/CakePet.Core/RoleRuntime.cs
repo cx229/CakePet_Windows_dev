@@ -13,6 +13,10 @@ public sealed class RoleRuntime
     private Thinking? authoredThinking;
     private double relativeVx;
     private bool initialized;
+    private long functionScan;
+    private long animationDispatch=-1;
+    private bool eventReaction;
+    private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
     public bool UsesFallback {get;private set;}
     public ThinkingTimeline Thoughts { get; }
     public AnimationCursor Animation { get; private set; } = null!;
@@ -41,21 +45,27 @@ public sealed class RoleRuntime
     public void Initialize()
     {
         if(initialized||Functions==null)return;initialized=true;
-        RefreshFunctions(true);Functions.Dispatch("role.instanceCreated");Functions.Dispatch("role.initialized");
+        Functions.Dispatch("role.instanceCreated");Functions.Dispatch("role.initialized");RefreshFunctions(true);
     }
-    public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null)=>Functions?.Dispatch(evt,data);
-    public void RefreshFunctions(bool force=false)=>Functions?.Dispatch(refresh:force);
-    public void AdvanceFunctions(long milliseconds){Functions?.Advance(milliseconds);RefreshFunctions();}
+    public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null){if(initialized)Functions?.Dispatch(evt,data);}
+    public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
+    public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
     private bool ExecuteAuthored(string id,JsonElement action,bool refresh)
     {
         switch(Text(Field(action,"type")))
         {
             case "animation.set":
-                var candidates=Items(Field(action,"modes")).Select(Text).Where(Package.IsPlayable).ToArray();
+                var candidates=Items(Field(action,"modes")).Select(Text).Where(Package.IsPlayable).Distinct().ToArray();
                 if(candidates.Length==0)return false;
-                if(!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id)&&Field(action,"interrupt").ValueKind!=JsonValueKind.True)return true;
+                var explicitEvent=Functions!.IsEventDispatch;
+                var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
+                if(!explicitEvent&&!refresh&&eventReaction&&!Animation.Ended&&!interrupt)return false;
+                if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
-                return Play(id,candidates[random.Next(candidates.Length)]);
+                var mode=candidates[random.Next(candidates.Length)];
+                if(animationDispatch==Functions.DispatchSerial){pendingAnimations.Enqueue((id,mode));return true;}
+                animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;
+                return Play(id,mode);
             case "thinking.set":
                 authoredThinking=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
                 PublishContext();return true;
@@ -90,7 +100,7 @@ public sealed class RoleRuntime
     }
     private void Resume(bool natural=false)
     {
-        if(Functions!=null){RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
+        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
         if(StateFunction is string state&&Select(state))return;
         if(Snapped&&Select("snap/pool"))return;
         if(natural&&StateFunction==null&&ChooseAutomaticFunction?.Invoke()==true)return;
@@ -173,7 +183,7 @@ public sealed class RoleRuntime
     public bool TriggerMode(string path,string mode)
     {
         if(!CanTrigger(path)||!Package.Candidates(path).Contains(mode))return false;
-        if(Functions!=null)Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});
+        if(Functions!=null){Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});pendingAnimations.Clear();eventReaction=true;}
         return Play(path,mode);
     }
     public bool PhysicalEvent(string path)=>Functions==null?Select(path):false;

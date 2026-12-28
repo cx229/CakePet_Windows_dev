@@ -9,6 +9,7 @@ public sealed partial class PackageEditor
     public JsonObject Modes=>Object("modes");
     public JsonObject Functions=>Object("functions");
     public JsonObject Thinkings=>Object("thinkings");
+    public void UpgradeLegacy(){if(IsAuthored)return;PackageMigration.Upgrade(Document);}
     public bool IsAuthored=>System.Version.TryParse(Document["version"]?.ToString(),out var version)&&version>=new System.Version(1,20)||Functions.Any(x=>x.Value is JsonObject f&&f["actions"] is JsonArray);
     public IEnumerable<JsonObject> ActionNodes(JsonArray? actions){if(actions==null)yield break;foreach(var action in actions.OfType<JsonObject>()){yield return action;foreach(var child in ActionNodes(action["actions"] as JsonArray))yield return child;}}
     public IEnumerable<(string Id,JsonObject Action)> AuthoredActions()=>Functions.Where(x=>x.Value is JsonObject).SelectMany(x=>ActionNodes(x.Value?["actions"] as JsonArray).Select(a=>(x.Key,a)));

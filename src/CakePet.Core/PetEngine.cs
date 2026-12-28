@@ -212,7 +212,7 @@ public sealed class PetEngine : IDisposable
     public bool StartLure(Point target)
     {
         if(!CanInteract||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
-        if(Role.FunctionPath is "snap/snap_head" or "feed/eat" or "snap/feed/eat")return false;
+        if(Role.Functions==null&&Role.FunctionPath is "snap/snap_head" or "feed/eat" or "snap/feed/eat")return false;
         if(IsLuring){if(Role.FunctionPath==Role.StateFunction)Face(target);return true;}
         Face(target);return Role.EnterSustained(FeedPath("lure"));
     }

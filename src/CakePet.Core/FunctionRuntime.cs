@@ -9,6 +9,11 @@ public sealed class FunctionRuntime
 {
     private readonly FunctionProgram program;
     private readonly Random random;
+    private readonly string scope;
+    private readonly string? onlyFunction;
+    private IReadOnlyDictionary<string,object?> currentData=new Dictionary<string,object?>();
+    public bool IsEventDispatch {get;private set;}
+    public long DispatchSerial {get;private set;}
     private readonly Dictionary<string,object?> values=new(StringComparer.Ordinal);
     private readonly Dictionary<string,long> timers=new(StringComparer.Ordinal);
     private readonly HashSet<string> active=new(StringComparer.Ordinal);
@@ -18,9 +23,9 @@ public sealed class FunctionRuntime
     public Func<string,object?> ReadSystem {get;set;}=_=>null;
     public Func<string,JsonElement,bool,bool>? ExecuteAction {get;set;}
     public IReadOnlyDictionary<string,object?> Values=>values;
-    public FunctionRuntime(FunctionProgram program,Random random)
+    public FunctionRuntime(FunctionProgram program,Random random,string scope="role",string? onlyFunction=null)
     {
-        this.program=program;this.random=random;
+        this.program=program;this.random=random;this.scope=scope;this.onlyFunction=onlyFunction;
         foreach(var pair in program.Variables)values[pair.Key]=Literal(Field(pair.Value,"default"));
     }
     private object? Read(string key,IReadOnlyDictionary<string,object?> data)
@@ -55,12 +60,17 @@ public sealed class FunctionRuntime
     }
     private void Run(string? evt,IReadOnlyDictionary<string,object?> data,bool refresh)
     {
+        currentData=data;IsEventDispatch=evt!=null;DispatchSerial++;
         object? ReadValue(string key)=>Read(key,data);
-        var states=program.Eligible("role",null,ReadValue).ToArray();
+        var snapshot=new Dictionary<string,object?>();
+        object? ReadSnapshot(string key){if(!snapshot.TryGetValue(key,out var value))snapshot[key]=value=ReadValue(key);return value;}
+        bool Allowed(KeyValuePair<string,JsonElement> f)=>onlyFunction==null||f.Key==onlyFunction;
+        var states=program.Eligible(scope,null,ReadSnapshot).Where(Allowed).ToArray();
         var rising=states.Where(x=>!active.Contains(x.Key)).Select(x=>x.Key).ToHashSet();
-        var explicitEvents=evt==null?Array.Empty<KeyValuePair<string,JsonElement>>():program.Eligible("role",evt,ReadValue).Where(x=>program.Match(Field(x.Value,"conditions"),null,ReadValue)!=true).ToArray();
+        var explicitEvents=evt==null?Array.Empty<KeyValuePair<string,JsonElement>>():program.Eligible(scope,evt,ReadSnapshot).Where(Allowed).Where(x=>program.MatchedEvent(Field(x.Value,"conditions"),evt,ReadSnapshot)).ToArray();
         var presentation=states.SelectMany(f=>Nodes(Field(f.Value,"actions")).Where(a=>Text(Field(a,"type")) is "animation.set" or "thinking.set").Select((a,i)=>f.Key+":"+i+":"+program.Guard(a,null,ReadValue))).ToArray();
-        var signature=string.Join("|",states.Select(x=>x.Key).Concat(presentation));
+        var ruleSignature=program.Rules.Where(x=>program.Match(Field(x.Value,"conditions"),null,ReadSnapshot)==true).Select(x=>x.Key);
+        var signature=string.Join("|",states.Select(x=>x.Key).Concat(presentation).Concat(ruleSignature));
         var stateSelection=evt==null&&(refresh||signature!=scene);
         if(evt==null){scene=signature;active.Clear();active.UnionWith(states.Select(x=>x.Key));}
         var eligible=evt==null?states.Where(x=>rising.Contains(x.Key)||stateSelection):explicitEvents;
@@ -68,7 +78,7 @@ public sealed class FunctionRuntime
         {
             var p=Field(f.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,ReadValue,random),out var n)?Math.Clamp(n,0,1):0;
             return random.NextDouble()<probability;
-        }).Select(f=>f.Key),"role",evt,ReadValue,random);
+        }).Select(f=>f.Key),scope,evt,ReadSnapshot,random);
         int actionBudget=8192;
         foreach(var id in selected)
         {
@@ -82,9 +92,9 @@ public sealed class FunctionRuntime
         var type=Text(Field(action,"type"));
         if(type is "actions.sequence" or "actions.priority" or "actions.random")
         {
-            var children=Items(Field(action,"actions")).Where(a=>program.Guard(a,evt,read)).ToArray();
+            var children=Items(Field(action,"actions")).ToArray();
             if(children.Length==0)return false;
-            if(type=="actions.random")return Execute(id,Pick(children,a=>Weight(a),random),evt,read,effects,refresh,depth+1,ref budget);
+            if(type=="actions.random"){var choices=children.Where(a=>program.Guard(a,evt,read)).ToArray();return choices.Length>0&&Execute(id,Pick(choices,a=>Weight(a),random),evt,read,effects,refresh,depth+1,ref budget);}
             bool done=false;
             foreach(var child in children){var success=Execute(id,child,evt,read,effects,refresh,depth+1,ref budget);done|=success;if(type=="actions.priority"&&success)break;}
             return done;
@@ -117,5 +127,5 @@ public sealed class FunctionRuntime
         }
         return ExecuteAction?.Invoke(id,action,refresh)==true;
     }
-    public object? Resolve(JsonElement expression)=>program.Value(expression,k=>Read(k,new Dictionary<string,object?>()),random);
+    public object? Resolve(JsonElement expression)=>program.Value(expression,k=>Read(k,currentData),random);
 }

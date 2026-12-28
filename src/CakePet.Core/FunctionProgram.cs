@@ -52,13 +52,14 @@ public sealed class FunctionProgram
         if(value.ValueKind==JsonValueKind.Object)
         {
             var reference=Text(Field(value,"var"));if(reference.Length>0)return read(reference);
+            var calc=Field(value,"calc");if(calc.ValueKind==JsonValueKind.Object)value=calc;
             var op=Text(Field(value,"op"));
             if(op.Length>0&&TryNumber(Value(Field(value,"left"),read,random,depth+1),out var a)&&TryNumber(Value(Field(value,"right"),read,random,depth+1),out var b))
             {
                 double result=op switch{"+"=>a+b,"-"=>a-b,"*"=>a*b,"/" when b!=0=>a/b,_=>double.NaN};
                 return double.IsFinite(result)?result:null;
             }
-            var range=Field(value,"random");if(random!=null&&range.ValueKind==JsonValueKind.Object&&TryNumber(Value(Field(range,"min"),read,random,depth+1),out var lo)&&TryNumber(Value(Field(range,"max"),read,random,depth+1),out var hi)&&lo<=hi)return lo+(hi-lo)*random.NextDouble();
+            var range=Field(value,"random");if(random!=null&&range.ValueKind==JsonValueKind.Object&&TryNumber(Value(Field(range,"min"),read,random,depth+1),out var lo)&&TryNumber(Value(Field(range,"max"),read,random,depth+1),out var hi)&&lo<=hi){if(Field(range,"integer").ValueKind==JsonValueKind.True){lo=Math.Ceiling(lo);hi=Math.Floor(hi);if(lo>hi||lo< -9007199254740991d||hi>9007199254740991d)return null;return (double)random.NextInt64((long)lo,(long)hi+1);}var t=random.NextDouble();return lo*(1-t)+hi*t;}
         }
         return Literal(value);
     }
@@ -66,6 +67,9 @@ public sealed class FunctionProgram
     internal bool? Match(JsonElement condition,string? evt,Func<string,object?> read,int depth=0)
     {
         if(depth>48||condition.ValueKind!=JsonValueKind.Object)return null;
+        var time=Field(condition,"timeRange");
+        if(time.ValueKind==JsonValueKind.Object&&TryNumber(Literal(Field(time,"start")),out var start)&&TryNumber(Literal(Field(time,"end")),out var end)&&TryNumber(read("self.timeMinute"),out var minute))
+            return start<=end?minute>=start&&minute<=end:minute>=start||minute<=end;
         var all=Field(condition,"all");var any=Field(condition,"any");
         if(all.ValueKind==JsonValueKind.Array||any.ValueKind==JsonValueKind.Array)
         {
@@ -98,6 +102,14 @@ public sealed class FunctionProgram
             return op switch{"=="=>Equals(a,b),"!="=>!Equals(a,b),_=>null};
         }
         return null;
+    }
+    internal bool MatchedEvent(JsonElement condition,string evt,Func<string,object?> read,int depth=0)
+    {
+        if(depth>48||Match(condition,evt,read)!=true)return false;
+        if(Text(Field(condition,"event"))==evt||Text(Field(Field(condition,"signal"),"event"))==evt)return true;
+        var compound=Text(Field(condition,"compound"));
+        if(compound.Length>0&&Compounds.TryGetValue(compound,out var def))return MatchedEvent(Field(def,"conditions"),evt,read,depth+1);
+        return Items(Field(condition,"all")).Concat(Items(Field(condition,"any"))).Any(c=>MatchedEvent(c,evt,read,depth+1));
     }
     internal bool Guard(JsonElement action,string? evt,Func<string,object?> read)
     {var c=Field(action,"conditions");return c.ValueKind==JsonValueKind.Undefined||Match(c,evt,read)==true;}
@@ -160,6 +172,6 @@ public sealed class FunctionProgram
                 foreach(var mode in Visit(Field(action,"actions"),depth+1))yield return mode;
             }
         }
-        return Eligible(scope,evt,read).SelectMany(f=>Visit(Field(f.Value,"actions"))).Distinct().ToArray();
+        return Eligible(scope,evt,read).Where(f=>evt==null||MatchedEvent(Field(f.Value,"conditions"),evt,read)).SelectMany(f=>Visit(Field(f.Value,"actions"))).Distinct().ToArray();
     }
 }
