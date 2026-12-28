@@ -30,10 +30,139 @@ public sealed class FoodWorld
 {
     private readonly Random random;
     private readonly List<PetEngine> pets=new();
-    private readonly HashSet<(PetEngine Self,PetEngine Other)> nearby=new();
-    private static double Distance(PetEngine a,PetEngine b)=>Math.Max(0,(a.Center-b.Center).Length-(a.DisplaySize+b.DisplaySize)/2)/Math.Max(1,a.DisplaySize);
-    private static Dictionary<string,object?> RoleData(PetEngine a,PetEngine b)=>new(){["role"]=b,["role.name"]=b.Role.Package.Name,["role.packName"]=b.Role.Package.Name,["role.distance"]=Distance(a,b),["role.scale"]=b.DisplaySize/b.Role.Package.AnchorRes,["role.viewWidth"]=b.DisplaySize,["role.relativeX"]=b.Center.X-a.Center.X,["role.relativeY"]=b.Center.Y-a.Center.Y,["role.snapped"]=b.Role.Snapped,["role.dragging"]=b.Body.State==PhysicalState.Dragging,["role.throwing"]=b.Body.State==PhysicalState.Throwing,["role.flying"]=b.Body.State==PhysicalState.Flying,["role.climbing"]=b.Body.State==PhysicalState.Climbing,["range"]=.5};
-    private void UpdateNearby(){foreach(var a in pets.ToArray())foreach(var b in pets.ToArray()){if(a==b)continue;var pair=(a,b);var distance=Distance(a,b);if(distance<=.5&&nearby.Add(pair))a.Role.Dispatch("role.nearEntered",RoleData(a,b));else if(distance>.6&&nearby.Remove(pair))a.Role.Dispatch("role.nearLeft",RoleData(a,b));}}
+    private readonly record struct ProximityRange(string Unit,double Distance);
+    private readonly HashSet<(PetEngine Self,PetEngine Other,ProximityRange Range)> nearby=new();
+    private readonly Dictionary<PetEngine,ProximityRange[]> proximityRanges=new();
+    private readonly Dictionary<PetEngine,double[]> unreachableThresholds=new();
+    private readonly Dictionary<PetEngine,(FoodInstance Target,Point Position,double Seconds,HashSet<double> Emitted)> unreachable=new();
+    private readonly Dictionary<(PetEngine Pet,FoodInstance Food),Point> ignored=new();
+    private static IEnumerable<JsonElement> Walk(JsonElement node,int depth=0)
+    {
+        if(depth>64)yield break;
+        if(node.ValueKind==JsonValueKind.Object)
+        {
+            yield return node;
+            foreach(var p in node.EnumerateObject())foreach(var x in Walk(p.Value,depth+1))yield return x;
+        }
+        else if(node.ValueKind==JsonValueKind.Array)foreach(var p in node.EnumerateArray())foreach(var x in Walk(p,depth+1))yield return x;
+    }
+    private static IEnumerable<JsonElement> AuthoredNodes(PetEngine pet)
+    {
+        var program=pet.Role.Package.Authored;
+        if(program==null)return Array.Empty<JsonElement>();
+        return program.Functions.Values.Concat(program.Compounds.Values).Concat(program.Rules.Values).SelectMany(n=>Walk(n));
+    }
+    private static double Gap(PetEngine a,Point center,double width,double height)
+    {
+        var dx=Math.Max(0,Math.Abs(a.Center.X-center.X)-(a.DisplaySize+width)/2);
+        var dy=Math.Max(0,Math.Abs(a.Center.Y-center.Y)-(a.DisplaySize+height)/2);
+        return Math.Sqrt(dx*dx+dy*dy);
+    }
+    private static Dictionary<string,object?> RoleFacts(PetEngine a,PetEngine b)
+    {
+        var px=Gap(a,b.Center,b.DisplaySize,b.DisplaySize);
+        return new(){["object"]=b,["source"]="role",["name"]=b.InstanceName,["packName"]=b.Role.Package.Name,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["scale"]=b.DisplaySize/b.Role.Package.AnchorRes,["viewWidth"]=b.DisplaySize,["viewHeight"]=b.DisplaySize,["x"]=b.Center.X,["y"]=b.Center.Y,["relativeX"]=b.Center.X-a.Center.X,["relativeY"]=b.Center.Y-a.Center.Y,["snapped"]=b.Role.Snapped,["dragging"]=b.Body.State==PhysicalState.Dragging,["throwing"]=b.Body.State==PhysicalState.Throwing,["flying"]=b.Body.State==PhysicalState.Flying,["climbing"]=b.Body.State==PhysicalState.Climbing,["vx"]=b.Body.Velocity.X,["vy"]=b.Body.Velocity.Y,["facing"]=b.Facing<0?"left":"right",["inActivityRange"]=a.Space!=null?a.InActivitySpace(b.Center):b.Center.X>=a.Bounds.Left&&b.Center.X<=a.Bounds.Right+a.DisplaySize&&b.Center.Y>=a.Bounds.Top&&b.Center.Y<=a.Bounds.Bottom+a.DisplaySize};
+    }
+    private static Dictionary<string,object?> FoodFacts(PetEngine a,FoodInstance f)
+    {
+        var px=Gap(a,f.Center,f.Width,f.Height);
+        return new(){["object"]=f,["source"]="food",["name"]=f.Name,["ownerName"]=f.Owner.InstanceName,["packName"]=f.Owner.Role.Package.Name,["owner"]=f.Owner,["x"]=f.Center.X,["y"]=f.Center.Y,["relativeX"]=f.Center.X-a.Center.X,["relativeY"]=f.Center.Y-a.Center.Y,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["held"]=f.Held,["viewWidth"]=f.Width,["viewHeight"]=f.Height,["inActivityRange"]=InRange(a,f),["opacity"]=f.Opacity};
+    }
+    private static Dictionary<string,object?> RoleData(PetEngine a,PetEngine b)
+    {
+        var facts=RoleFacts(a,b);var result=new Dictionary<string,object?>{{"role",facts}};
+        foreach(var p in facts)result["role."+p.Key]=p.Value;
+        return result;
+    }
+    private static void EmitProximity(PetEngine a,PetEngine b,ProximityRange range,bool entering)
+    {
+        var data=RoleData(a,b);data["range"]=range.Distance;data["unit"]=range.Unit;
+        a.Role.Dispatch(entering?"role.nearEntered":"role.nearLeft",data);
+    }
+    private void UpdateNearby()
+    {
+        foreach(var a in pets.ToArray())foreach(var b in pets.ToArray())
+        {
+            if(a==b||!pets.Contains(a)||!pets.Contains(b))continue;
+            foreach(var range in proximityRanges.GetValueOrDefault(a)??Array.Empty<ProximityRange>())
+            {
+                var pair=(a,b,range);var px=Gap(a,b.Center,b.DisplaySize,b.DisplaySize);
+                var distance=range.Unit=="px"?px:px/Math.Max(1,a.DisplaySize);
+                var was=nearby.Contains(pair);var inside=distance<=range.Distance+(was?(range.Unit=="px"?2:.08):0);
+                if(was==inside)continue;
+                if(inside)nearby.Add(pair);else nearby.Remove(pair);
+                EmitProximity(a,b,range,inside);
+            }
+        }
+    }
+    private IEnumerable<IReadOnlyDictionary<string,object?>> Query(PetEngine pet,string source)=>source switch
+    {
+        "role"=>pets.Where(x=>x!=pet).Select(x=>(IReadOnlyDictionary<string,object?>)RoleFacts(pet,x)).ToArray(),
+        "food"=>foods.Select(x=>(IReadOnlyDictionary<string,object?>)FoodFacts(pet,x)).ToArray(),
+        _=>Array.Empty<IReadOnlyDictionary<string,object?>>()
+    };
+    private IReadOnlyDictionary<string,object?>? Live(PetEngine pet,object? raw)=>Identity(raw) switch
+    {
+        PetEngine target when pets.Contains(target)=>RoleFacts(pet,target),
+        FoodInstance food when foods.Contains(food)=>FoodFacts(pet,food),
+        _=>null
+    };
+    private void Configure(PetEngine pet)
+    {
+        var ranges=new HashSet<ProximityRange>();var thresholds=new HashSet<double>();
+        foreach(var node in AuthoredNodes(pet))
+        {
+            var p=Field(node,"proximity");var mode=Text(Field(p,"mode"));
+            if(mode is "enter" or "leave"&&TryNumber(Literal(Field(p,"distance")),out var distance)&&distance>=0)
+            {
+                var unit=Text(Field(p,"unit"));ranges.Add(new(unit=="px"?"px":"rw",distance));
+            }
+            if(Text(Field(node,"event")) is "role.nearEntered" or "role.nearLeft")ranges.Add(new("rw",1));
+            var signal=Field(node,"signal");var evt=Text(Field(signal,"event"));
+            if(Text(Field(node,"event"))=="food.unreachable")thresholds.Add(3);
+            if(evt=="food.unreachable")
+            {
+                var value=Items(Field(signal,"filters")).Select(x=>Items(Field(x,"compare")).ToArray()).FirstOrDefault(x=>x.Length==3&&Text(x[0])=="[event.seconds]");
+                var seconds=value!=null&&TryNumber(Literal(value[2]),out var n)?n:3;
+                if(seconds>=.1&&seconds<=3600)thresholds.Add(seconds);
+            }
+        }
+        proximityRanges[pet]=ranges.ToArray();unreachableThresholds[pet]=thresholds.OrderBy(x=>x).ToArray();
+        pet.QueryObjects=source=>Query(pet,source);
+        pet.ResolveObject=raw=>Live(pet,raw);
+        pet.AbandonForage=()=>Abandon(pet);
+        pet.ForageAvailable=()=>BestForage(pet)!=null;
+        if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=raw=>Live(pet,raw);
+    }
+    private void Abandon(PetEngine pet)
+    {
+        if(forage.Remove(pet,out var food))ignored[(pet,food)]=food.Center;
+        unreachable.Remove(pet);pet.StopForage();
+    }
+    private bool Ignored(PetEngine pet,FoodInstance food)=>ignored.TryGetValue((pet,food),out var position)&&(position-food.Center).Length<=3;
+    private void UpdateUnreachable(long milliseconds)
+    {
+        foreach(var key in ignored.Keys.ToArray())if(!foods.Contains(key.Food)||!Ignored(key.Pet,key.Food))ignored.Remove(key);
+        foreach(var pet in pets.ToArray())
+        {
+            if(!forage.TryGetValue(pet,out var food)||food.Held||!pet.Foraging||pet.ForageDistance(food.Center)>.5||pet.Contains(food.Center))
+            {unreachable.Remove(pet);continue;}
+            if(!unreachable.TryGetValue(pet,out var state)||state.Target!=food||(state.Position-food.Center).Length>3)
+                state=(food,food.Center,0,new HashSet<double>());
+            state.Seconds+=Math.Clamp(milliseconds,0,250)/1000d;unreachable[pet]=state;
+            if(pet.Role.PresentationProtected)continue;
+            foreach(var threshold in unreachableThresholds.GetValueOrDefault(pet)??Array.Empty<double>())
+            {
+                if(state.Seconds<threshold||!state.Emitted.Add(threshold))continue;
+                var data=FoodData(pet,food);data["seconds"]=threshold;pet.Role.Dispatch("food.unreachable",data);
+                if(!forage.TryGetValue(pet,out var current)||current!=food||pet.Role.PresentationProtected)break;
+            }
+        }
+    }
+    private static Dictionary<string,object?> FoodData(PetEngine pet,FoodInstance food)
+    {
+        var facts=FoodFacts(pet,food);return new(){["food"]=facts,["food.name"]=food.Name,["food.ownerName"]=food.Owner.InstanceName,["relativeX"]=food.Center.X-pet.Center.X,["relativeY"]=food.Center.Y-pet.Center.Y,["foodOwner.config.feedGrowEnabled"]=food.Owner.GrowOnFeed,["foodOwner.config.feedGrowFactor"]=food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes};
+    }
     private readonly Dictionary<PetEngine,Guid> owners=new();
     private Guid Group(PetEngine p)=>owners.GetValueOrDefault(p);
     private bool SameOwner(PetEngine a,PetEngine b)=>a==b||(Group(a)!=Guid.Empty&&Group(a)==Group(b));
@@ -59,12 +188,15 @@ public sealed class FoodWorld
     public void Add(PetEngine pet,Guid ownerId=default)
     {
         if(pets.Contains(pet))return;
-        pets.Add(pet);owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);
+        pets.Add(pet);owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
     }
     public void Remove(PetEngine pet)
     {
         if(!pets.Remove(pet))return;
-        foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)pair.Self.Role.Dispatch("role.nearLeft",RoleData(pair.Self,pet));}
+        foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
+        proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
+        foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
+        pet.QueryObjects=null;pet.ResolveObject=null;pet.AbandonForage=null;pet.ForageAvailable=null;if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=null;
         schedules.Remove(pet);owners.Remove(pet);foreach(var set in contacts.Values)set.Remove(pet);pet.ChooseForage=null;lures.Remove(pet);forage.Remove(pet);pet.EndLure(false);pet.StopForage();
         foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);
     }
@@ -87,13 +219,19 @@ public sealed class FoodWorld
         if(edge){if(owner.Space!=null){var position=owner.FindEdgeFoodPosition(extent.Width,extent.Height,random);if(position==null)return null;p=position.Value;}else {IReadOnlyList<Edge> sides=owner.HorizontalWrap?new[]{Edge.Bottom,Edge.Top}:SurfaceMotion.Sides; p=SurfaceMotion.OnEdge(p,b,sides[random.Next(sides.Count)]);}}
         var cursor=new AnimationCursor(owner.Role.Package,selected,new Random(random.Next()));
         var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs){StartMode=cursor.Mode.Id,Opacity=opacity,Name=foodName,DefinitionId=definition};
-        if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,_=>null}};food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
-        foods.Add(food);Spawned?.Invoke(food);return food;
+        foods.Add(food);
+        if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self"=>FoodFacts(owner,food),"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,"@query.role"=>Query(owner,"role"),"@query.food"=>Query(owner,"food"),_=>null},LiveObject=raw=>Live(owner,raw)};food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
+        Spawned?.Invoke(food);return food;
     }
     private bool ApplyFoodAction(FoodInstance food,JsonElement action,PetEngine? eater)
     {
         var type=Text(Field(action,"type"));
-        if(eater!=null)return eater.ExecuteExternalAction(action,expression=>food.Functions?.Resolve(expression),food.Owner.Role.Package);
+        if(eater!=null)
+        {
+            if(type=="food.consume")return ReferenceEquals(Identity(food.Functions?.Resolve(Field(action,"target"))),food);
+            return eater.ExecuteExternalAction(action,expression=>food.Functions?.Resolve(expression),food.Owner.Role.Package);
+        }
+        if(type=="food.name.set"&&food.Functions?.Resolve(Field(action,"name")) is string name&&!string.IsNullOrWhiteSpace(name)){food.Name=name;return true;}
         if(type=="opacity.set"&&TryNumber(food.Functions?.Resolve(Field(action,"value")),out var opacity)){food.Opacity=Math.Clamp(opacity,.05,1);return true;}
         // Initial animation was selected from this definition before its visual extent
         // and native window were created. It is not independently sampled again.
@@ -125,8 +263,10 @@ public sealed class FoodWorld
     {
         if(!foods.Remove(food))return;
         food.Held=false;contacts.Remove(food);
+        foreach(var key in ignored.Keys.Where(x=>x.Food==food).ToArray())ignored.Remove(key);
         foreach(var p in forage.Where(x=>x.Value==food).Select(x=>x.Key).ToArray())
-        {forage.Remove(p);p.StopForage();}
+        {forage.Remove(p);unreachable.Remove(p);p.StopForage();}
+        foreach(var p in lures.Where(x=>x.Value==food).Select(x=>x.Key).ToArray()){lures.Remove(p);p.EndLure(p.CanInteract);}
         Removed?.Invoke(food);
     }
     public void Clear(PetEngine? owner=null)
@@ -138,12 +278,12 @@ public sealed class FoodWorld
     private void Consume(FoodInstance food,PetEngine pet)
     {
         // Success clears lure/forage before the next state-pool selection, without a failure event.
-        lures.Remove(pet);forage.Remove(pet);
-        pet.Eat(food.Center);pet.StopForage(false);pet.EndLure(false);
+        lures.Remove(pet);forage.Remove(pet);unreachable.Remove(pet);
+        pet.Eat(food.Center,FoodData(pet,food));pet.StopForage(false);pet.EndLure(false);
         if(food.Functions!=null&&food.DefinitionId!=null&&food.Owner.Role.Package.Authored?.HasFoodConsumption(food.DefinitionId)==true)
         {
             food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
-            var data=RoleData(food.Owner,pet);data["food"]=food;data["food.name"]=food.Name;data["food.ownerName"]=food.Owner.Role.Package.Name;food.Functions.Dispatch("food.eaten",data);
+            var data=RoleData(food.Owner,pet);foreach(var p in FoodData(pet,food))data[p.Key]=p.Value;food.Functions.Dispatch("food.eaten",data);
         }
         else if(food.Owner.GrowOnFeed)pet.Grow(food.Owner.FeedGrowth);
         Remove(food);
@@ -154,13 +294,14 @@ public sealed class FoodWorld
         var b=pet.ActivityArea??new Bounds(pet.Bounds.Left,pet.Bounds.Top,pet.Bounds.Right+pet.DisplaySize,pet.Bounds.Bottom+pet.DisplaySize);
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
-    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))).MinBy(f=>pet.ForageDistance(f.Center));
+    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))).MinBy(f=>pet.ForageDistance(f.Center));
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage)return false;
-        var target=preferred!=null&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
+        pet.Role.Dispatch("food.forageRequested");
+        var target=preferred!=null&&!Ignored(pet,preferred)&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
         if(target==null||!pet.StartForage(target.Center))return false;
-        forage[pet]=target;return true;
+        forage[pet]=target;unreachable.Remove(pet);pet.Role.Dispatch("food.forageStarted",FoodData(pet,target));return true;
     }
     public void UpdateInteractions()
     {
@@ -170,11 +311,11 @@ public sealed class FoodWorld
             {
                 if(pet.ForageFlying&&foods.Contains(locked)&&pet.AutoForageEnabled){pet.SetForageTarget(locked.Center);continue;}
                 var target=pet.CanForage&&pet.Foraging&&foods.Contains(locked)&&InRange(pet,locked)?locked:null;
-                if(target==null){forage.Remove(pet);pet.StopForage();}
+                if(target==null){forage.Remove(pet);unreachable.Remove(pet);pet.StopForage();}
                 else
                 {
                     forage[pet]=target;pet.SetForageTarget(target.Center);
-                    if(pet.Foraging&&!target.Held&&FindPet(target.Center)==pet)Consume(target,pet);
+                    if(pet.Foraging&&!target.Held&&FindPet(target.Center)==pet){Consume(target,pet);continue;}
                 }
             }
             var held=pet.CanInteract&&(!pet.CanForage||pet.Role.Snapped)?foods.Where(f=>f.Held).MinBy(f=>(f.Center-pet.Center).Length):null;
@@ -208,6 +349,6 @@ public sealed class FoodWorld
             food.Functions?.Advance(milliseconds);food.Functions?.Dispatch();
             food.Animation.Advance(milliseconds);
         }
-        UpdateInteractions();UpdateNearby();
+        UpdateInteractions();UpdateUnreachable(milliseconds);UpdateNearby();
     }
 }
