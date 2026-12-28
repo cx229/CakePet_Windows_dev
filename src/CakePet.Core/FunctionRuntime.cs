@@ -21,6 +21,10 @@ public sealed class FunctionRuntime
     private string scene="";
     private bool running;
     public Func<string,object?> ReadSystem {get;set;}=_=>null;
+    public Func<object?,IReadOnlyDictionary<string,object?>?>? LiveObject {get;set;}
+    private IReadOnlyDictionary<string,object?> currentBindings=new Dictionary<string,object?>();
+    public bool IsTimerRunning(string name)=>timers.ContainsKey(name);
+    private readonly HashSet<string> pausedTimers=new(StringComparer.Ordinal);
     public Func<string,JsonElement,bool,bool>? ExecuteAction {get;set;}
     public IReadOnlyDictionary<string,object?> Values=>values;
     public FunctionRuntime(FunctionProgram program,Random random,string scope="role",string? onlyFunction=null)
@@ -30,19 +34,49 @@ public sealed class FunctionRuntime
     }
     private object? Read(string key,IReadOnlyDictionary<string,object?> data)
     {
-        if(key.StartsWith("self.vars.",StringComparison.Ordinal))return values.GetValueOrDefault(key[10..]);
+        if(key.StartsWith("self.vars.",StringComparison.Ordinal))
+        {
+            var name=key[10..];
+            if(values.TryGetValue(name,out var value))return ResolveLive(name,value);
+            var prefix=values.Keys.Where(x=>name.StartsWith(x+".",StringComparison.Ordinal)).OrderByDescending(x=>x.Length).FirstOrDefault();
+            if(prefix==null)return null;
+            var obj=ResolveLive(prefix,values[prefix]);return Fact(obj,name[(prefix.Length+1)..]);
+        }
+        if(key.StartsWith("self.timers.",StringComparison.Ordinal))
+        {
+            var parts=key[12..].Split('.',2);var exists=timers.TryGetValue(parts[0],out var remaining);
+            return parts.Length<2?exists:parts[1] switch{"running"=>exists&&!pausedTimers.Contains(parts[0]),"paused"=>exists&&pausedTimers.Contains(parts[0]),"remaining" or "remainingSeconds"=>exists?remaining/1000d:0d,_=>null};
+        }
         if(key.StartsWith("event.",StringComparison.Ordinal))return data.GetValueOrDefault(key[6..]);
         return ReadSystem(key);
+    }
+    private object? ResolveLive(string name,object? value)
+    {
+        if(value==null||LiveObject==null||!program.Variables.TryGetValue(name,out var definition)||Text(Field(definition,"type"))!="object")return value;
+        return LiveObject(value);
+    }
+    private bool SetValue(string key,object? value)
+    {
+        if(key.StartsWith("self.vars.",StringComparison.Ordinal))key=key[10..];
+        if(!program.Variables.TryGetValue(key,out var definition))return false;
+        var kind=Text(Field(definition,"type"));
+        if(kind=="object")
+        {
+            if(value!=null&&Fact(value,"object")==null&&value is not PetEngine&&value is not FoodInstance)return false;
+            values[key]=value==null?null:Identity(value);return true;
+        }
+        if(value==null||kind=="number"&&!TryNumber(value,out _)||kind=="boolean"&&value is not bool||kind=="string"&&value is not string)return false;
+        values[key]=value;return true;
     }
     public void Advance(long elapsed)
     {
         if(elapsed<=0)return;
         foreach(var id in timers.Keys.ToArray())
         {
-            if(!timers.TryGetValue(id,out var remaining))continue;
+            if(!timers.TryGetValue(id,out var remaining)||pausedTimers.Contains(id))continue;
             remaining-=elapsed;
             if(remaining>0)timers[id]=remaining;
-            else{timers.Remove(id);Dispatch("timer.ended",new Dictionary<string,object?>{{"timer",id}});}
+            else{timers.Remove(id);pausedTimers.Remove(id);Dispatch("timer.ended",new Dictionary<string,object?>{{"timer",id}});}
         }
     }
     public void Dispatch(string? evt=null,IReadOnlyDictionary<string,object?>? data=null,bool refresh=false)
@@ -60,31 +94,38 @@ public sealed class FunctionRuntime
     }
     private void Run(string? evt,IReadOnlyDictionary<string,object?> data,bool refresh)
     {
-        currentData=data;IsEventDispatch=evt!=null;DispatchSerial++;
+        currentData=data;currentBindings=new Dictionary<string,object?>();IsEventDispatch=evt!=null;DispatchSerial++;
         object? ReadValue(string key)=>Read(key,data);
         var snapshot=new Dictionary<string,object?>();
         object? ReadSnapshot(string key){if(!snapshot.TryGetValue(key,out var value))snapshot[key]=value=ReadValue(key);return value;}
         bool Allowed(KeyValuePair<string,JsonElement> f)=>onlyFunction==null||f.Key==onlyFunction;
-        var states=program.Eligible(scope,null,ReadSnapshot).Where(Allowed).ToArray();
-        var rising=states.Where(x=>!active.Contains(x.Key)).Select(x=>x.Key).ToHashSet();
-        var explicitEvents=evt==null?Array.Empty<KeyValuePair<string,JsonElement>>():program.Eligible(scope,evt,ReadSnapshot).Where(Allowed).Where(x=>program.MatchedEvent(Field(x.Value,"conditions"),evt,ReadSnapshot)).ToArray();
-        var presentation=states.SelectMany(f=>Nodes(Field(f.Value,"actions")).Where(a=>Text(Field(a,"type")) is "animation.set" or "thinking.set").Select((a,i)=>f.Key+":"+i+":"+program.Guard(a,null,ReadValue))).ToArray();
+        var candidates=program.Functions.Where(f=>Allowed(f)&&Scope(f.Value)==scope&&program.Enabled(f.Value)).OrderBy(f=>f.Key,StringComparer.Ordinal).ToArray();
+        var states=candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),null,ReadSnapshot))).Where(x=>x.Context.Matched==true).ToArray();
+        var rising=states.Where(x=>!active.Contains(x.Function.Key)).Select(x=>x.Function.Key).ToHashSet();
+        var explicitEvents=evt==null?states.Take(0).ToArray():candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),evt,ReadSnapshot))).Where(x=>x.Context.Matched==true&&x.Context.EventMatched).ToArray();
+        var presentation=states.SelectMany(f=>Nodes(Field(f.Function.Value,"actions")).Where(a=>Text(Field(a,"type")) is "animation.set" or "thinking.set").Select((a,i)=>f.Function.Key+":"+i+":"+program.Guard(a,null,k=>ReadBound(f.Context.Bindings,k,ReadValue)))).ToArray();
         var ruleSignature=program.Rules.Where(x=>program.Match(Field(x.Value,"conditions"),null,ReadSnapshot)==true).Select(x=>x.Key);
-        var signature=string.Join("|",states.Select(x=>x.Key).Concat(presentation).Concat(ruleSignature));
+        var signature=string.Join("|",states.Select(x=>x.Function.Key).Concat(presentation).Concat(ruleSignature));
         var stateSelection=evt==null&&(refresh||signature!=scene);
-        if(evt==null){scene=signature;active.Clear();active.UnionWith(states.Select(x=>x.Key));}
-        var eligible=evt==null?states.Where(x=>rising.Contains(x.Key)||stateSelection):explicitEvents;
+        if(evt==null){scene=signature;active.Clear();active.UnionWith(states.Select(x=>x.Function.Key));}
+        var eligible=evt==null?states.Where(x=>rising.Contains(x.Function.Key)||stateSelection).ToArray():explicitEvents;
         var selected=program.Select(eligible.Where(f=>
         {
-            var p=Field(f.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,ReadValue,random),out var n)?Math.Clamp(n,0,1):0;
+            var p=Field(f.Function.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,k=>ReadBound(f.Context.Bindings,k,ReadValue),random),out var n)?Math.Clamp(n,0,1):0;
             return onlyFunction!=null||random.NextDouble()<probability;
-        }).Select(f=>f.Key),scope,evt,ReadSnapshot,random);
+        }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
         int actionBudget=8192;
         foreach(var id in selected)
         {
+            var context=eligible.First(x=>x.Function.Key==id).Context;
+            foreach(var write in context.Writes)SetValue(write.Key,write.Value);
+            // Capture writes are committed only for the actual selected function.
+            currentBindings=context.Bindings.Where(x=>!x.Key.StartsWith("self.vars.",StringComparison.Ordinal)).ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);
+            object? ReadAction(string key)=>ReadBound(currentBindings,key,ReadValue);
             bool effects=evt!=null||rising.Contains(id);
-            foreach(var action in Items(Field(program.Functions[id],"actions")))Execute(id,action,evt,ReadValue,effects,refresh,0,ref actionBudget);
+            foreach(var action in Items(Field(program.Functions[id],"actions")))Execute(id,action,evt,ReadAction,effects,refresh,0,ref actionBudget);
         }
+        currentBindings=new Dictionary<string,object?>();
     }
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
     {
@@ -114,18 +155,18 @@ public sealed class FunctionRuntime
                 if(!TryNumber(current,out var a)||!TryNumber(next,out var b))return false;
                 next=operation switch{"add"=>a+b,"subtract"=>a-b,"multiply"=>a*b,"divide" when b!=0=>a/b,_=>double.NaN};
             }
-            var kind=Text(Field(definition,"type"));
-            if(kind=="number"&&!TryNumber(next,out _)||kind=="boolean"&&next is not bool||kind=="string"&&next is not string||next==null)return false;
-            values[key]=next;return true;
+            return SetValue(key,next);
         }
-        if(type is "timer.start" or "timer.cancel")
+        if(type is "timer.start" or "timer.cancel" or "timer.stop" or "timer.pause" or "timer.resume")
         {
             var name=Text(Field(action,"timer"));if(name.Length==0)return false;
-            if(type=="timer.cancel"){timers.Remove(name);return true;}
+            if(type is "timer.cancel" or "timer.stop"){timers.Remove(name);pausedTimers.Remove(name);return true;}
+            if(type=="timer.pause")return timers.ContainsKey(name)&&pausedTimers.Add(name);
+            if(type=="timer.resume")return pausedTimers.Remove(name);
             if(!TryNumber(program.Value(Field(action,"seconds"),read,random),out var seconds)||seconds<=0)return false;
-            timers[name]=(long)Math.Clamp(seconds*1000,1,86400000*365d);return true;
+            timers[name]=(long)Math.Clamp(seconds*1000,1,86400000*365d);pausedTimers.Remove(name);return true;
         }
         return ExecuteAction?.Invoke(id,action,refresh)==true;
     }
-    public object? Resolve(JsonElement expression)=>program.Value(expression,k=>Read(k,currentData),random);
+    public object? Resolve(JsonElement expression)=>program.Value(expression,k=>ReadBound(currentBindings,k,key=>Read(key,currentData)),random);
 }
