@@ -268,6 +268,8 @@ public sealed class FoodWorld
         foreach(var p in forage.Where(x=>x.Value==food).Select(x=>x.Key).ToArray())
         {forage.Remove(p);unreachable.Remove(p);p.StopForage();}
         foreach(var p in lures.Where(x=>x.Value==food).Select(x=>x.Key).ToArray()){lures.Remove(p);p.EndLure(p.CanInteract);}
+        foreach(var pet in pets)pet.Role.Functions?.ForgetObject(food);
+        foreach(var other in foods)other.Functions?.ForgetObject(food);
         Removed?.Invoke(food);
     }
     public void Clear(PetEngine? owner=null)
@@ -286,7 +288,7 @@ public sealed class FoodWorld
             food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
             var data=RoleData(food.Owner,pet);foreach(var p in FoodData(pet,food))data[p.Key]=p.Value;food.Functions.Dispatch("food.eaten",data);
         }
-        else if(food.Owner.GrowOnFeed)pet.Grow(food.Owner.FeedGrowth);
+        else if(food.Owner.GrowOnFeed)pet.Grow(pet.Role.Package.AnchorRes*food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes);
         Remove(food);
     }
     private static bool InRange(PetEngine pet,FoodInstance f)
