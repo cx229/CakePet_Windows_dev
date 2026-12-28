@@ -21,6 +21,8 @@ public sealed class FunctionRuntime
     private string scene="";
     private HashSet<string> exclusiveResources=new(StringComparer.Ordinal);
     private readonly Dictionary<string,string> resourceOwners=new(StringComparer.Ordinal);
+    private readonly HashSet<string> presented=new(StringComparer.Ordinal);
+    public Action<bool,bool>? StatePresentationSelected {get;set;}
     public void ForgetObject(object identity){foreach(var key in values.Keys.ToArray())if(ReferenceEquals(values[key],identity))values[key]=null;}
     private bool running;
     public Func<string,object?> ReadSystem {get;set;}=_=>null;
@@ -106,7 +108,20 @@ public sealed class FunctionRuntime
         var states=candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),null,ReadSnapshot))).Where(x=>x.Context.Matched==true).ToArray();
         var rising=states.Where(x=>!active.Contains(x.Function.Key)).Select(x=>x.Function.Key).ToHashSet();
         var explicitEvents=evt==null?states.Take(0).ToArray():candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),evt,ReadSnapshot))).Where(x=>x.Context.Matched==true&&x.Context.EventMatched).ToArray();
-        var presentation=states.SelectMany(f=>Nodes(Field(f.Function.Value,"actions")).Where(a=>Text(Field(a,"type")) is "animation.set" or "thinking.set").Select((a,i)=>f.Function.Key+":"+i+":"+program.Guard(a,null,k=>ReadBound(f.Context.Bindings,k,ReadValue)))).ToArray();
+        IEnumerable<string> Inspect(JsonElement actions,string prefix,Func<string,object?> read,int depth=0)
+        {
+            if(depth>48)yield break;int index=0;
+            foreach(var action in Items(actions))
+            {
+                var path=prefix+"."+index++;var guard=Field(action,"conditions");
+                var context=guard.ValueKind==JsonValueKind.Undefined?null:program.Evaluate(guard,null,read);
+                if(context!=null&&context.Matched!=true)continue;
+                object? Bound(string key)=>context==null?read(key):ReadBound(context.Bindings,key,read);
+                if(Resource(Text(Field(action,"type"))) is string resource)yield return path+":"+resource;
+                foreach(var item in Inspect(Field(action,"actions"),path,Bound,depth+1))yield return item;
+            }
+        }
+        var presentation=states.SelectMany(f=>Inspect(Field(f.Function.Value,"actions"),f.Function.Key,k=>ReadBound(f.Context.Bindings,k,ReadSnapshot))).ToArray();
         var ruleSignature=program.Rules.Where(x=>program.Match(Field(x.Value,"conditions"),null,ReadSnapshot)==true).Select(x=>x.Key);
         var signature=string.Join("|",states.Select(x=>x.Function.Key).Concat(presentation).Concat(ruleSignature));
         var stateSelection=evt==null&&(refresh||signature!=scene);
@@ -118,7 +133,7 @@ public sealed class FunctionRuntime
             return onlyFunction!=null||random.NextDouble()<probability;
         }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
         exclusiveResources=program.EffectiveRules(scope,evt,ReadSnapshot).SelectMany(rule=>Items(Field(rule,"exclusiveResources")).Select(Text)).ToHashSet(StringComparer.Ordinal);
-        resourceOwners.Clear();
+        resourceOwners.Clear();presented.Clear();
         int actionBudget=8192;
         foreach(var id in selected)
         {
@@ -130,6 +145,7 @@ public sealed class FunctionRuntime
             bool effects=evt!=null||rising.Contains(id);
             foreach(var action in Items(Field(program.Functions[id],"actions")))Execute(id,action,evt,ReadAction,effects,refresh,0,ref actionBudget);
         }
+        if(stateSelection)StatePresentationSelected?.Invoke(presented.Contains("animation"),presented.Contains("thinking"));
         currentBindings=new Dictionary<string,object?>();
     }
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
@@ -157,7 +173,7 @@ public sealed class FunctionRuntime
         {
             if(exclusiveResources.Contains(resource)&&resourceOwners.TryGetValue(resource,out var owner)&&owner!=id)return false;
             var success=ExecuteAction?.Invoke(id,action,refresh)==true;
-            if(success&&exclusiveResources.Contains(resource))resourceOwners[resource]=id;
+            if(success){presented.Add(resource);if(exclusiveResources.Contains(resource))resourceOwners[resource]=id;}
             return success;
         }
         if(!effects)return false;
