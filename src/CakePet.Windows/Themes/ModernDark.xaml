@@ -48,11 +48,11 @@
  <Style x:Key="ResourceFolderStyle" TargetType="Expander">
   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
-   <StackPanel><Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7" Background="{StaticResource Surface}" Padding="3,2">
+   <StackPanel><Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource Sidebar}" Padding="6,5">
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <ToggleButton x:Name="fold" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Focusable="False" Background="Transparent" BorderThickness="0" ToolTip="展开或收起"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" MinHeight="28"><Path x:Name="arrow" Data="M4,2 L9,7 L4,12" Width="9" Height="10" Stretch="Uniform" Stroke="{StaticResource Muted}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="arrow" Property="Data" Value="M2,4 L7,9 L12,4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
+     <ToggleButton x:Name="fold" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Focusable="False" Background="Transparent" BorderThickness="0" ToolTip="展开或收起"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" MinHeight="34"><Path x:Name="arrow" Data="M4,2 L9,7 L4,12" Width="9" Height="10" Stretch="Uniform" Stroke="{StaticResource Muted}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="arrow" Property="Data" Value="M2,4 L7,9 L12,4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
      <ContentPresenter Grid.Column="1" ContentSource="Header" HorizontalAlignment="Stretch"/>
-    </Grid></Border><ContentPresenter x:Name="body" ContentSource="Content" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
+    </Grid></Border><ContentPresenter x:Name="body" ContentSource="Content" Visibility="Collapsed" HorizontalAlignment="Stretch" Margin="0,3,0,1"/>
    </StackPanel><ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="body" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>

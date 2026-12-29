@@ -50,7 +50,7 @@ internal static class Program
         var panel=new StackPanel{Margin=new Thickness(24)};
         var status=new TextBlock{Text="正在连接桌宠…",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,16)};
         var retry=new Button{Content="重试",Width=100,HorizontalAlignment=HorizontalAlignment.Left,IsEnabled=false};
-        panel.Children.Add(status);panel.Children.Add(retry);loading.Content=panel;app.MainWindow=loading;
+        panel.Children.Add(status);panel.Children.Add(retry);AppWindowFrame.Attach(loading,panel);app.MainWindow=loading;
         loading.Closed+=(_,_)=>{if(launcher==null){startupCancel.Cancel();app.Shutdown();}};
         async Task Connect()
         {
@@ -313,7 +313,7 @@ internal sealed partial class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        navigationHost=new ContentControl();window!.Content=navigationHost;
+        navigationHost=new ContentControl();AppWindowFrame.Attach(window!,navigationHost);
         BuildHomePage();navigationHost.Content=homeShell;
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,14,true);t.Margin=new Thickness(4,global.Children.Count==0?0:18,0,6);global.Children.Add(t);}
@@ -529,7 +529,7 @@ internal sealed partial class Launcher : IDisposable
         var d=new Window{Title=edit?"创建素材包":"复制素材包",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=420,Height=190,Background=Ui.Brush("Canvas"),ResizeMode=ResizeMode.NoResize};
         var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Caption("素材包名称"));var input=new TextBox{Text=initial,Margin=new Thickness(0,8,0,12)};panel.Children.Add(input);
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(string.IsNullOrWhiteSpace(input.Text)||input.Text.Trim().Length>60){input.Focus();return;}d.DialogResult=true;}
-        row.Children.Add(Ui.Button("确定",Confirm,true));panel.Children.Add(row);d.Content=panel;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};if(d.ShowDialog()==true)_=RunImportAsync(source,edit,input.Text.Trim());
+        row.Children.Add(Ui.Button("确定",Confirm,true));panel.Children.Add(row);AppWindowFrame.Attach(d,panel);d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};if(d.ShowDialog()==true)_=RunImportAsync(source,edit,input.Text.Trim());
     }
     private Task RunImportAsync(string source,bool edit=false,string? name=null)
     {

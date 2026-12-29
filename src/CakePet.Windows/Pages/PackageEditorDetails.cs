@@ -125,7 +125,7 @@ internal sealed partial class PackageEditorPage
                     if(simple){AnimationRow(card,array,refs[0],title);card.Children.Add(Ui.Text("功能条件："+condition,11,true));}
                     else card.Children.Add(Ui.Caption(title,condition+" · "+(count==0?"未绑定":count+" 处引用")));
                     var nested=new StackPanel{Margin=new Thickness(8,0,0,0)};
-                    var details=new Expander{Header=simple?"其他绑定位置":"绑定位置",Content=nested,IsExpanded=expandedFunctions.Contains(key)};
+                    var details=new Expander{Style=(Style)Application.Current.FindResource("ResourceFolderStyle"),Header=Ui.Text(simple?"其他绑定位置":"绑定位置",13),Content=nested,IsExpanded=expandedFunctions.Contains(key),Margin=new Thickness(0,4,0,4)};
                     details.Expanded+=(_,e)=>{if(e.Source==details)expandedFunctions.Add(key);};details.Collapsed+=(_,e)=>{if(e.Source==details)expandedFunctions.Remove(key);};
                     LoadOnExpand(details,()=>{if(simple)NewAction(nested,array,fn);else Tree(nested,array,fn,0);});card.Children.Add(details);body.Children.Add(Ui.Card(card));
                 }});list.Children.Add(folder);

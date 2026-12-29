@@ -116,7 +116,7 @@ internal sealed class ThinkingPresenter:IDisposable
             if(style.Background)
             {
                 Gdi.Check(GdipCreateSolidFill(Alpha(style.BackgroundColor,style.BackgroundAlpha*fade),out background));
-                Gdi.Check(GdipFillRectangle(graphics,background,bx,by,bw,bh));
+                FillRounded(graphics,background,bx,by,bw,bh,(float)(6*dpi));
             }
             Gdi.Check(GdipCreateSolidFill(Alpha(style.Color,style.Alpha*fade),out brush));
             var layout=new RectF{X=bx+pad,Y=by+vertical,Width=Math.Max(1,bw-2*pad),Height=Math.Max(1,bh-2*vertical)};
@@ -128,6 +128,17 @@ internal sealed class ThinkingPresenter:IDisposable
             if(format!=0)GdipDeleteStringFormat(format);if(font!=0)GdipDeleteFont(font);
         }
     }
+    private static void FillRounded(nint graphics,nint brush,float x,float y,float w,float h,float radius)
+    {
+        float d=Math.Min(Math.Min(w,h),radius*2);if(d<1){Gdi.Check(GdipFillRectangle(graphics,brush,x,y,w,h));return;}
+        Gdi.Check(GdipCreatePath(0,out var path));try{Gdi.Check(GdipAddPathArc(path,x,y,d,d,180,90));Gdi.Check(GdipAddPathArc(path,x+w-d,y,d,d,270,90));Gdi.Check(GdipAddPathArc(path,x+w-d,y+h-d,d,d,0,90));Gdi.Check(GdipAddPathArc(path,x,y+h-d,d,d,90,90));Gdi.Check(GdipClosePathFigure(path));Gdi.Check(GdipSetSmoothingMode(graphics,4));Gdi.Check(GdipFillPath(graphics,brush,path));}finally{GdipDeletePath(path);}
+    }
+    [DllImport("gdiplus.dll")]private static extern int GdipCreatePath(int fillMode,out nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipAddPathArc(nint path,float x,float y,float w,float h,float start,float sweep);
+    [DllImport("gdiplus.dll")]private static extern int GdipClosePathFigure(nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipFillPath(nint graphics,nint brush,nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipDeletePath(nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipSetSmoothingMode(nint graphics,int mode);
     public void Dispose(){if(disposed)return;disposed=true;Clear();}
     [StructLayout(LayoutKind.Sequential)]private struct RectF{public float X,Y,Width,Height;}
     [DllImport("gdiplus.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]private static extern int GdipCreateFontFamilyFromName(string name,nint collection,out nint family);
