@@ -161,12 +161,15 @@ internal sealed partial class PackageEditorPage
         if(!editor.Modes.ContainsKey(id))return;var draft=editor.Mode(id).DeepClone().AsObject();var frames=draft["frames"] as JsonArray??new JsonArray();if(draft["frames"]==null)draft["frames"]=frames;
         var files=SnapshotImages();var dialog=EditorDialog("编辑动画 · "+id,860,720);var root=new DockPanel{Margin=new Thickness(12)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确定",()=>{if(frames.Count==0){MessageBox.Show("至少保留一帧。");return;}editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;},true));
-        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
-        var preview=AnimationLivePreview(id,()=>draft,OpenAnimationDetails);var previewAndSettings=new Grid();previewAndSettings.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});previewAndSettings.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});previewAndSettings.Children.Add(preview);var config=new StackPanel{Margin=new Thickness(8,0,0,0)};Grid.SetColumn(config,1);previewAndSettings.Children.Add(config);top.Children.Add(previewAndSettings);
+        var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(300),MinWidth=0});layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});layout.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+        var previewAndSettings=new StackPanel{Margin=new Thickness(0,0,10,0)};var leftScroll=new ScrollViewer{Content=previewAndSettings,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetRowSpan(leftScroll,2);layout.Children.Add(leftScroll);
+        var config=new StackPanel();AnimationPreviewPanel? preview=null;
+        preview=AnimationLivePreview(id,()=>draft,target=>{var revision=editorRevision;OpenAnimationDetails(target);if(revision!=editorRevision){DrawConfig();preview?.Reload();}});previewAndSettings.Children.Add(preview);previewAndSettings.Children.Add(config);
+        var right=new DockPanel();Grid.SetColumn(right,1);Grid.SetRowSpan(right,2);layout.Children.Add(right);var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);right.Children.Add(top);
         void DrawConfig(){config.Children.Clear();config.Children.Add(AnimationSetting("播放循环",PlaybackSummary(draft),()=>{if(EditPlayback(id,draft)){DrawConfig();preview.Reload();}}));if(PlaybackKind(draft)!="infinite")config.Children.Add(AnimationSetting("后续动画",SuccessorSummary(draft),()=>{var next=PickResources("动画",new[]{draft["nextMode"]?.ToString()??""},false);if(next==null)return;if(next.Count==0)draft.Remove("nextMode");else draft["nextMode"]=next[0];DrawConfig();preview.Reload();}));config.Children.Add(AnimationSetting("绑定功能",BoundFunctions(id),()=>{if(EditFunctionBindings(id))DrawConfig();}));config.Children.Add(AnimationSetting("碎碎念配置",AnimationThinkingSummary(draft),()=>{if(EditAnimationThinking(id,draft))DrawConfig();}));}DrawConfig();
         var count=Ui.Text("",16);top.Children.Add(Ui.Pair(count,Ui.Text("拖动排序",11,true)));
         var actions=new StackPanel{Orientation=Orientation.Horizontal};top.Children.Add(actions);
-        var bulk=new DockPanel{Margin=new Thickness(0,4,0,4)};DockPanel.SetDock(bulk,Dock.Bottom);root.Children.Add(bulk);
+        var bulk=new DockPanel{Margin=new Thickness(0,4,0,4)};DockPanel.SetDock(bulk,Dock.Bottom);right.Children.Add(bulk);
         var bulkCount=Ui.Text("",12);var bulkActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(bulkActions,Dock.Right);bulk.Children.Add(bulkActions);bulk.Children.Add(bulkCount);
         var list=new ListBox{SelectionMode=SelectionMode.Extended,HorizontalContentAlignment=HorizontalAlignment.Stretch,BorderThickness=new Thickness(0),Background=Brushes.Transparent};
         VirtualizingPanel.SetIsVirtualizing(list,true);VirtualizingPanel.SetVirtualizationMode(list,VirtualizationMode.Recycling);ScrollViewer.SetCanContentScroll(list,true);ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
@@ -179,7 +182,7 @@ internal sealed partial class PackageEditorPage
             // Only realized rows rebuild. Keep the original collection and scroll host.
             for(int i=0;i<next.Length;i++){if(i>=rows.Count)rows.Add(next[i]);else if(!ReferenceEquals(rows[i].Frame,next[i].Frame)||rows[i].Index!=i||changedFrames?.Contains(next[i].Frame)==true)rows[i]=next[i];}
             while(rows.Count>next.Length)rows.RemoveAt(rows.Count-1);
-            list.SelectedItems.Clear();foreach(var r in rows)if(selected.Contains(r.Frame))list.SelectedItems.Add(r);
+            foreach(var r in list.SelectedItems.OfType<AnimationFrameRow>().ToArray())if(!selected.Contains(r.Frame)||!rows.Contains(r))list.SelectedItems.Remove(r);foreach(var r in rows)if(selected.Contains(r.Frame)&&!list.SelectedItems.Contains(r))list.SelectedItems.Add(r);
             refreshing=false;count.Text="逐帧编辑 · "+frames.Count+" 帧";UpdateBulk();if(playback)preview.Reload();
         }
         list.SelectionChanged+=(_,_)=>{if(refreshing)return;selected.Clear();foreach(var item in list.SelectedItems.OfType<AnimationFrameRow>())selected.Add(item.Frame);UpdateBulk();};
@@ -200,7 +203,9 @@ internal sealed partial class PackageEditorPage
             check.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,new Binding("IsSelected"){RelativeSource=new RelativeSource(RelativeSourceMode.FindAncestor,typeof(ListBoxItem),1),Mode=BindingMode.OneWay});
             return card;
         }
-        var template=new DataTemplate(typeof(AnimationFrameRow));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding{Converter=new FrameRowConverter(DrawRow)});template.VisualTree=presenter;list.ItemTemplate=template;root.Children.Add(list);
+        var template=new DataTemplate(typeof(AnimationFrameRow));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding{Converter=new FrameRowConverter(DrawRow)});template.VisualTree=presenter;list.ItemTemplate=template;right.Children.Add(list);root.Children.Add(layout);
+        void Arrange(){var narrow=layout.ActualWidth>0&&layout.ActualWidth<650;layout.ColumnDefinitions[0].Width=narrow?new GridLength(1,GridUnitType.Star):new GridLength(300);layout.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);layout.RowDefinitions[0].Height=narrow?new GridLength(180):GridLength.Auto;Grid.SetRowSpan(leftScroll,narrow?1:2);Grid.SetColumn(right,narrow?0:1);Grid.SetRow(right,narrow?1:0);Grid.SetRowSpan(right,narrow?1:2);leftScroll.Margin=narrow?new Thickness(0,0,0,6):new Thickness(0);}
+        layout.SizeChanged+=(_,_)=>Arrange();
         actions.Children.Add(Ui.Button("＋ 添加帧",()=>Insert(frames.Count),true));actions.Children.Add(Ui.Button("GIF 覆盖",()=>{if(MessageBox.Show("使用 GIF 全部帧替换现有帧？原有帧属性会被替换，GIF 延迟保留。","GIF 覆盖",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Safe(()=>{var gif=ReadGifFrames(id);if(gif==null||gif.Count==0)return;frames.Clear();foreach(var frame in gif)frames.Add(frame);selected.Clear();Refresh();});}));
         bulkActions.Children.Add(Ui.Light("全选",()=>list.SelectAll()));bulkActions.Children.Add(Ui.Light("清空",()=>list.UnselectAll()));bulkActions.Children.Add(Ui.Button("编辑属性",()=>{var targets=Selected();if(EditAnimationFrameProperties(targets))Refresh(changedFrames:new HashSet<JsonObject>(targets,ReferenceEqualityComparer.Instance));}));bulkActions.Children.Add(Ui.Button("替换",()=>Replace(Selected())));bulkActions.Children.Add(Ui.Button("删除",()=>Delete(Selected())));
         Refresh(false);dialog.Content=root;var result=dialog.ShowDialog();if(result!=true)RemoveNewImages(files);refreshAnimationList?.Invoke();
@@ -232,10 +237,9 @@ internal sealed partial class PackageEditorPage
     private List<JsonObject>? ReadGifFrames(string id)
     {
         var picker=new OpenFileDialog{Filter="GIF 动画|*.gif"};if(picker.ShowDialog()!=true)return null;
-        using var stream=File.OpenRead(picker.FileName);var decoder=new GifBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);if(decoder.Frames.Count==0)return null;
+        using var stream=File.OpenRead(picker.FileName);var header=new byte[10];stream.ReadExactly(header);int screenWidth=header[6]|header[7]<<8,screenHeight=header[8]|header[9]<<8;stream.Position=0;var decoder=new GifBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);if(decoder.Frames.Count==0)return null;
         static int Meta(BitmapMetadata? metadata,string query,int fallback){try{return System.Convert.ToInt32(metadata?.GetQuery(query)??fallback,CultureInfo.InvariantCulture);}catch{return fallback;}}
-        var global=decoder.Metadata as BitmapMetadata;var first=decoder.Frames[0];
-        var width=Meta(global,"/logscrdesc/Width",first.PixelWidth);var height=Meta(global,"/logscrdesc/Height",first.PixelHeight);if(width<=0||height<=0||((long)width*height)>16000000)throw new InvalidDataException("GIF 尺寸无效或过大。");
+        var width=screenWidth;var height=screenHeight;if(width<=0||height<=0||((long)width*height)>16000000)throw new InvalidDataException("GIF 尺寸无效或过大。");
         var directory=System.IO.Path.Combine(editor.Root,"gif_"+Guid.NewGuid().ToString("N")[..10]);Directory.CreateDirectory(directory);var list=new List<JsonObject>();var data=new byte[checked(width*height*4)];
         try
         {
