@@ -333,12 +333,12 @@ internal sealed class Launcher : IDisposable
         importRow.Children.Add(Ui.Button("＋ 新建",()=>_ = RunImportAsync(defaultRoot,true),true));
         
         var materialsTitle=Ui.Pair(Ui.Caption("素材包管理","创建/导入/编辑 素材包"+"",true),importRow);((TextBlock)((StackPanel)materialsTitle.Children[0]).Children[0]).FontSize=26;materialsTitle.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(materialsTitle,Dock.Top);materials.Children.Add(materialsTitle);materials.Children.Add(new ScrollViewer{Content=packCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",26));
+        var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",24));
         void GlobalGroup(string name){var t=Ui.Text(name,12,true);t.Margin=new Thickness(2,14,0,7);global.Children.Add(t);}
         GlobalGroup("个性化");
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("用户习惯","新角色的设置与默认值"),Ui.Light("进入 ›",EditDefaults))));
-        GlobalGroup("功能总开关");
-        var gatesCard=new SettingCard("功能总开关","关闭时限制所有角色，重新允许后恢复各自设置。",collapsible:false);
+        
+        var gatesCard=new SettingCard("功能总开关","",initiallyExpanded:false);
         foreach(var feature in RoleMenus.Switches)
         {
             var sw=Ui.Switch(feature.Allowed(catalog.FeatureLimits));
@@ -348,7 +348,7 @@ internal sealed class Launcher : IDisposable
             gatesCard.Add(Ui.Pair(Ui.Caption(feature.Name,"允许角色按各自设置运行"),sw));
         }
         global.Children.Add(gatesCard);
-        GlobalGroup("碎碎念");
+        
         var thinkingCard=new SettingCard("碎碎念","控制所有角色和打字统计的显示方式。");
         var policies=new ComboBox{ItemsSource=new[]{"无","仅显示最新","重叠"},SelectedIndex=(int)catalog.ThinkingPolicy,Width=175};
         var policyNote=Ui.Caption("显示策略","新的碎碎念会隐藏此前显示的消息。");
@@ -370,8 +370,8 @@ internal sealed class Launcher : IDisposable
         locations.SelectionChanged+=(_,_)=>{if(locations.SelectedIndex<0||catalog.ThinkingLocation==(ThinkingLocation)locations.SelectedIndex)return;catalog.ThinkingLocation=(ThinkingLocation)locations.SelectedIndex;QueueSave();};
         thinkingCard.Add(Ui.Pair(policyNote,policies));thinkingCard.Add(Ui.Pair(Ui.Caption("显示位置","所有碎碎念共用的显示区域。"),locations));thinkingCard.Add(Ui.Pair(typingCaption,typingLink));global.Children.Add(thinkingCard);
         UpdateThinkingUi();
-        GlobalGroup("性能");
-        var performance=new SettingCard("运行频率","所有角色共用同一个运行频率，不改变动画播放速度。");
+        
+        var performance=new SettingCard("运行频率","",initiallyExpanded:false);
         performance.Add(Ui.NumberRow("刷新间隔","数值越小，移动越流畅，CPU 占用可能越高（默认 3ms）。",catalog.RefreshIntervalMs,1,50,1,"ms",v=>{catalog.RefreshIntervalMs=(int)v;QueueSave();}));
         global.Children.Add(performance);
         GlobalGroup("后台运行");
@@ -379,9 +379,9 @@ internal sealed class Launcher : IDisposable
         launch.Click+=(_,_)=>{catalog.AutoSummon=launch.IsChecked==true;QueueSave();};global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("启动时召唤角色","软件启动后自动召唤第一个角色"),launch)));
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("托盘图标","在 Windows 设置中选择让 CakePet 始终显示在任务栏通知区域。"),Ui.Light("打开系统设置 ›",OpenTraySettings))));
         GlobalGroup("数据与备份");
-        var backup=new SettingCard("备份与恢复","导出全部持久化数据；导入时只覆盖支持的内容。");backup.Add(Ui.Pair(Ui.Caption("导出软件备份","将软件设置与数据保存为备份文件"),Ui.Button("导出",ExportBackup)));backup.Add(Ui.Pair(Ui.Caption("导入软件备份","从备份文件恢复软件设置与数据"),Ui.Button("导入",ImportArchive)));backup.Add(Ui.Pair(Ui.Caption("重置软件","恢复首次安装状态"),Ui.Button("重置",ResetSoftware)));global.Children.Add(backup);
+        var backup=new SettingCard("备份与恢复","",collapsible:false);backup.Add(Ui.Pair(Ui.Caption("导出软件备份","将软件设置与数据保存为备份文件"),Ui.Button("导出",ExportBackup)));backup.Add(Ui.Pair(Ui.Caption("导入软件备份","从备份文件恢复软件设置与数据"),Ui.Button("导入",ImportArchive)));backup.Add(Ui.Pair(Ui.Caption("重置软件","恢复首次安装状态"),Ui.Button("重置",ResetSoftware)));global.Children.Add(backup);
         GlobalGroup("系统与调试");
-        global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("调试信息","查看内存占用、运行频率与运行状态。"),Ui.Light("进入 ›",OpenDiagnostics))));
+        global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("调试","测试与排查软件运行问题"),Ui.Light("进入 ›",OpenDiagnostics))));
         var cleanup=new SettingCard("清理桌面","不修改角色设置。");cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
         foreach(var item in new[]{("首页",(FrameworkElement)roles),("+/-",materials),("全局设置",new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto})}){int i=navItems.Count;var page=item.Item2;var b=Ui.Light(item.Item1,()=>Navigate(page,i));if(i==1)b.ToolTip="创建/导入/编辑 素材包和角色";navItems.Add(b);nav.Children.Add(b);}
         nav.Children.Add(Ui.Text(Version,11,true));Navigate(roles,0);RefreshCards();
@@ -401,7 +401,7 @@ internal sealed class Launcher : IDisposable
     {
         var notice=operationNotice??syncNotice;
         if(window!=null)window.Title="CakePet · "+Version+(closingRequested?" · 正在完成设置操作…":notice!=null?" · "+notice:"");
-        if(status!=null)status.Text=$"已召唤 {pets.Count} 个角色 · {foodCount} 条食物。右键角色可投食；拖动食物至角色松手。"+(notice==null?"":"\n"+notice);
+        if(status!=null)status.Text=$"已召唤 {pets.Count} 个角色"+(notice==null?"":"\n"+notice);
     }
     private void Tick()
     {
@@ -596,9 +596,9 @@ internal sealed class Launcher : IDisposable
         previews.Clear();roleCards.Children.Clear();packCards.Children.Clear();
         foreach(var r in catalog.Roles)
         {
-            var panel=new StackPanel{Width=230};
+            var panel=new StackPanel{Width=260};
             var header=new Grid();header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});var identity=Ui.Caption(r.Name,catalog.Packs.FirstOrDefault(p=>p.Id==r.PackId)?.Name??"缺失素材包",true);header.Children.Add(identity);panel.Children.Add(header);
-            var image=new Image{Width=200,Height=148,Stretch=System.Windows.Media.Stretch.Uniform};
+            var image=new Image{Width=230,Height=174,Stretch=System.Windows.Media.Stretch.Uniform};
             var previewArea=new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(9),Padding=new Thickness(10),Margin=new Thickness(0,12,0,10),Child=image};panel.Children.Add(previewArea);
             var active=pets.Any(p=>p.RoleId==r.Id);
             try{var pair=GetPack(r.PackId);var player=new PreviewPlayer(pair.Pack,active?"summoned":"static_pool");if(player.Cursor is {} cursor)image.Source=pair.Images.Get(cursor.Current);previews.Add((image,player,pair.Images));previewArea.MouseLeftButtonUp+=(_,_)=>{player.Tap();image.Source=player.Cursor is {} selected?pair.Images.Get(selected.Current):null;};}catch{}

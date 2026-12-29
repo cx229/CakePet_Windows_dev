@@ -66,10 +66,10 @@ internal sealed class RoleSettingsPage:UserControl
             c.Add(Ui.Pair(Ui.Caption(name,note),row));
         }
         var main=Section(defaults?"用户习惯":"主设置",defaults?"新角色的设置与默认值":entry.Name);Group(main,"显示");
-        var identity=Card(main,"角色信息",defaults?"这些设置只影响新建角色。":$"素材包 · {pack?.Name}",details:true);
+        var identity=Card(main,"角色信息",defaults?"新角色默认值":$"素材包 · {pack?.Name}",details:true,expanded:false);
         if(!defaults){var name=new TextBox{Text=entry.Name,Width=220};void Rename(){if(string.IsNullOrWhiteSpace(name.Text)){name.Text=current().Name;return;}change(r=>r with{Name=name.Text.Trim()});}name.LostKeyboardFocus+=(_,_)=>Rename();name.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Rename();e.Handled=true;}};identity.Add(Ui.Pair(Ui.Caption("名称","为角色取一个名字。"),name));}
         Number(identity,"召唤数量","同时出现在桌面上的实例数。",s.Count,1,30,1,"个",(r,v)=>r with{Count=(int)v},"Count",1);
-        var appearance=Card(main,"显示","调整桌面上「"+petName+"」的大小和透明度。");
+        var appearance=Card(main,"大小","「"+petName+"」可大可大可大",details:false);
         if(defaults||instances==null)Number(appearance,"大小","「"+petName+"」可大可大可大",s.Scale,.5,3,.05,"倍",(r,v)=>r with{Scale=v},"Scale",1);
         else
         {
@@ -78,17 +78,17 @@ internal sealed class RoleSettingsPage:UserControl
             var sizeHeader=new DockPanel{LastChildFill=true};
             var instancePanel=new StackPanel{Margin=new Thickness(24,4,0,0),Visibility=Visibility.Collapsed};
             bool expanded=false;
-            var fold=Ui.Light("›",()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
+            var fold=Ui.Fold(()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
             fold.Width=30;fold.Padding=new Thickness(4);fold.Margin=new Thickness(0,0,6,0);fold.Background=System.Windows.Media.Brushes.Transparent;
             DockPanel.SetDock(fold,Dock.Left);sizeHeader.Children.Add(fold);
-            var mainSize=Ui.NumberRow("大小","统一调整角色实例的基础大小",s.Scale,scaleLimit.Min,scaleLimit.Max,.05,"倍",v=>Set(r=>r with{Scale=v}));
+            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.05,"倍",v=>Set(r=>r with{Scale=v}));
             sizeHeader.Children.Add(mainSize);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
             var refreshRows=new List<Action>();Guid[] previous=Array.Empty<Guid>();double previousMax=-1;
             void RefreshInstances()
             {
                 var live=instances().ToArray();bool multi=live.Length>1;
                 fold.Visibility=multi?Visibility.Visible:Visibility.Collapsed;
-                fold.Content=expanded?"⌄":"›";instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
+                fold.Content=expanded?"▾":"▸";instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
                 var ids=live.Select(x=>x.InstanceId).ToArray();
                 double maximum=Math.Max(scaleLimit.Min,current().Settings.MaxScale);
                 if(!previous.SequenceEqual(ids)||previousMax!=maximum)

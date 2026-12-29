@@ -25,19 +25,20 @@ internal sealed partial class PackageEditorPage:UserControl
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
         var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
         var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Light("‹ 返回",()=>{if(ConfirmDiscard())back();}));
-        actions.Children.Add(Ui.More(("基本信息",Info),("保存素材包",Save)));
+        actions.Children.Add(Ui.More(("基本信息",()=>{if(CommitChanges())Info();})));
         top.Children.Add(Ui.Pair(title,actions));
         var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
         var pages=new (string,Action)[]{("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
-        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[0].Background=Ui.Brush("AccentSoft");
-        var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);var save=Ui.Button("保存",Save,true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Text="";footer.Children.Add(status);
+        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[0].Background=Ui.Brush("AccentSoft");
+        var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);var save=Ui.Button("确认修改",Save,true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Text="";footer.Children.Add(status);
         layout.Children.Add(host);Functions();
     }
     internal bool HasUnsavedChanges=>dirty;
-    internal bool ConfirmDiscard()=>!dirty||MessageBox.Show("放弃尚未保存的配置修改？已导入的图片文件会保留。","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+    internal bool ConfirmDiscard(){if(!dirty||CommitChanges())return true;return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;}
     private void Changed(){dirty=true;status.Text="有未保存的修改";}
     private void Safe(Action a){try{a();}catch(Exception e){MessageBox.Show(e.Message,"素材包编辑");}}
-    private void Save()=>Safe(()=>{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();if(pack.Warnings.Count>0)MessageBox.Show(string.Join(Environment.NewLine,pack.Warnings.Take(20)),"素材包警告");});
+    private bool CommitChanges(){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){MessageBox.Show(e.Message,"保存素材包");return false;}}
+    private void Save()=>CommitChanges();
     private StackPanel Page(string title,string note)
     {var p=new StackPanel{MaxWidth=900};var header=Ui.Caption(title,note,true);((TextBlock)header.Children[0]).FontSize=24;header.Margin=new Thickness(0,0,0,18);p.Children.Add(header);host.Content=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};return p;}
     private void Field(StackPanel panel,string label,string value,Action<string> set,bool multiline=false)
@@ -113,7 +114,7 @@ internal sealed partial class PackageEditorPage:UserControl
             var head=new DockPanel();if(group.Name!="未分组"){var more=Ui.Light("⋯",()=>{});var menu=new ContextMenu();foreach(var (label,action) in new (string,Action)[]{("上移",()=>editor.MoveGroup(thinking,group.Name,-1)),("下移",()=>editor.MoveGroup(thinking,group.Name,1)),("解散",()=>{if(MessageBox.Show("解散分组？资源会保留。","解散",MessageBoxButton.YesNo)==MessageBoxResult.Yes)editor.DissolveGroup(thinking,group.Name);})}){var item=new MenuItem{Header=label};item.Click+=(_,_)=>Safe(()=>{action();Changed();refresh();});menu.Items.Add(item);}more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;DockPanel.SetDock(more,Dock.Right);head.Children.Add(more);}
             
             var body=new StackPanel();var folder=ResourceFolder((thinking?"text:":"animation:")+group.Name,group.Name,group.Ids.Length+" 个",body,head,filter.Length>0);
-            LoadOnExpand(folder,()=>{foreach(var id in ids){var label=thinking?(editor.Thinkings[id]?["text"]?.ToString()??id):id;var res=thinking?null:editor.Frames(id).FirstOrDefault()?["res"]?.ToString();var button=ResourceRow(label,thinking?"":editor.Frames(id).Count+" 帧 · "+LoopTitle(editor.Mode(id)["loopMode"]?.ToString()),res==null?null:Thumbnail(editor,res,32),null,()=>{select(id);Highlight(list,id);});button.Tag=id;button.Background=Ui.Brush(id==(thinking?selectedText:selectedAnimation)?"AccentSoft":"Surface");body.Children.Add(button);}});
+            LoadOnExpand(folder,()=>{foreach(var id in ids){var label=thinking?(editor.Thinkings[id]?["text"]?.ToString()??id):id;var res=thinking?null:editor.Frames(id).FirstOrDefault()?["res"]?.ToString();var button=ResourceRow(thinking?label:label+" · "+editor.Frames(id).Count+"帧",thinking?"":LoopTitle(editor.Mode(id)["loopMode"]?.ToString())+(editor.Mode(id)["nextMode"] is JsonNode next?" · → "+next.ToString():""),res==null?null:Thumbnail(editor,res,64),null,()=>{select(id);Highlight(list,id);});button.Tag=id;button.Background=Ui.Brush(id==(thinking?selectedText:selectedAnimation)?"AccentSoft":"Surface");body.Children.Add(button);}});
             list.Children.Add(folder);
         }
     }
@@ -127,28 +128,28 @@ internal sealed partial class PackageEditorPage:UserControl
     }
     private void Animations()
     {
-        var layout=new DockPanel();var header=Ui.Caption("动画","选择动画，在右侧修改播放循环、后续动画与逐帧属性。",true);((TextBlock)header.Children[0]).FontSize=24;header.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(220),MinWidth=160});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        var left=new DockPanel{Margin=new Thickness(0,0,12,0)};var search=new TextBox{Margin=new Thickness(0,0,0,6),ToolTip="搜索动画"};DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
+        var layout=new DockPanel();var header=Ui.Caption("动画","",true);((TextBlock)header.Children[0]).FontSize=24;header.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);
+        var left=new DockPanel{MaxWidth=900};var search=new TextBox{Margin=new Thickness(0,0,0,6),ToolTip="搜索动画"};DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
         var toolbar=ResourceToolbar("动画",()=>Safe(()=>{var name=AskName("新建动画","动画名称");if(name==null)return;if(editor.Modes.ContainsKey(name))throw new InvalidDataException("动画名称重复。");var images=PickResources("图片",Array.Empty<string>(),false);if(images==null||images.Count==0)return;editor.AddMode(name,images[0]);selectedAnimation=name;Changed();Animations();}),()=>CreateGroup(false,Animations),()=>ChooseExternal("动画",(source,id)=>{selectedAnimation=editor.ImportAnimation(source,id,"导入");Changed();Animations();}));DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
-        animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});grid.Children.Add(left);
-        animationDetail=new ContentControl();Grid.SetColumn(animationDetail,1);grid.Children.Add(animationDetail);AddResourceSplitter(grid);layout.Children.Add(grid);host.Content=layout;
-        void RefreshList()=>GroupList(animationList,false,search.Text,selectedAnimation,Animation,Animations);
+        animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        animationDetail=new ContentControl();layout.Children.Add(left);host.Content=layout;
+        void OpenAnimation(string id){if(!CommitChanges())return;layout.Children.Remove(left);if(!layout.Children.Contains(animationDetail))layout.Children.Add(animationDetail);Animation(id);}
+        void RefreshList()=>GroupList(animationList,false,search.Text,selectedAnimation,OpenAnimation,Animations);
         search.TextChanged+=(_,_)=>RefreshList();
         if(selectedAnimation!=null&&!editor.Modes.ContainsKey(selectedAnimation))selectedAnimation=null;
-        RefreshList();if(selectedAnimation!=null)Animation(selectedAnimation);else animationDetail.Content=Ui.Text("展开左侧分组，选择动画。",14,true);
+        RefreshList();if(selectedAnimation!=null)OpenAnimation(selectedAnimation);
     }
     private void Animation(string id)
     {
         selectedAnimation=id;
         if(animationDetail==null){Animations();return;}
         if(animationList!=null)Highlight(animationList,id);
-        var p=new StackPanel();var heading=Ui.Caption("动画 · "+id,string.Join(" · ",editor.Membership(false,id)),true);heading.Margin=new Thickness(0,0,0,10);var moreHeader=Ui.Light("⋯",()=>{});var headerMenu=new ContextMenu();moreHeader.ContextMenu=headerMenu;moreHeader.Click+=(_,_)=>headerMenu.IsOpen=true;p.Children.Add(Ui.Pair(heading,moreHeader));animationDetail.Content=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var p=new StackPanel{MaxWidth=900};p.Children.Add(Ui.Light("‹ 返回动画",()=>{if(!CommitChanges())return;selectedAnimation=null;Animations();}));var heading=Ui.Caption(id,string.Join(" · ",editor.Membership(false,id)),true);heading.Margin=new Thickness(0,0,0,10);var moreHeader=Ui.Light("⋯",()=>{});var headerMenu=new ContextMenu();moreHeader.ContextMenu=headerMenu;moreHeader.Click+=(_,_)=>headerMenu.IsOpen=true;p.Children.Add(Ui.Pair(heading,moreHeader));animationDetail.Content=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         void AddHeaderAction(string name,Action action){var item=new MenuItem{Header=name};item.Click+=(_,_)=>Safe(action);headerMenu.Items.Add(item);}
         AddHeaderAction("重命名",()=>{var name=AskName("重命名动画","动画名称",id);if(name==null||name==id)return;editor.RenameMode(id,name);selectedAnimation=name;Changed();Animations();});
         AddHeaderAction("修改所属分组",()=>{var groups=editor.Groups(false);var chosen=editor.Membership(false,id).ToHashSet();var d=EditorDialog("修改所属分组",440,460);var list=new StackPanel();foreach(var group in groups){var c=ResourceCheck(chosen.Contains(group));c.Click+=(_,_)=>{if(c.IsChecked==true)chosen.Add(group);else chosen.Remove(group);};list.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(group),c)));}DialogBody(d,list,()=>d.DialogResult=true);if(d.ShowDialog()==true){editor.SetMembership(false,id,chosen);Changed();Animations();}});
         AddHeaderAction("删除动画",()=>{var impact=editor.DeleteImpact(id);var note=impact.Count==0?"删除动画并取消所有引用？":"删除后以下功能将失去唯一有效动画："+Environment.NewLine+string.Join(Environment.NewLine,impact.Select(FunctionTitle));if(MessageBox.Show(note,"删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){editor.DeleteMode(id);Changed();Animations();}});
-        var properties=new StackPanel();var previewGrid=new Grid();previewGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(190)});previewGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});p.Children.Add(previewGrid);Grid.SetColumn(properties,1);previewGrid.Children.Add(properties);previewGrid.SizeChanged+=(_,_)=>{bool narrow=previewGrid.ActualWidth<560;if(previewGrid.RowDefinitions.Count==0){previewGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});previewGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});}previewGrid.ColumnDefinitions[0].Width=narrow?new GridLength(1,GridUnitType.Star):new GridLength(190);previewGrid.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);Grid.SetColumn(properties,narrow?0:1);Grid.SetRow(properties,narrow?1:0);};
+        var properties=new StackPanel();var previewGrid=new Grid();previewGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(250)});previewGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});p.Children.Add(previewGrid);Grid.SetColumn(properties,1);previewGrid.Children.Add(properties);previewGrid.SizeChanged+=(_,_)=>{bool narrow=previewGrid.ActualWidth<560;if(previewGrid.RowDefinitions.Count==0){previewGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});previewGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});}previewGrid.ColumnDefinitions[0].Width=narrow?new GridLength(1,GridUnitType.Star):new GridLength(250);previewGrid.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);Grid.SetColumn(properties,narrow?0:1);Grid.SetRow(properties,narrow?1:0);};
 
         var preview=new FramePreview();var previewNote=Ui.Text("预览忽略帧位移",12,true);var previewPanel=new StackPanel();previewPanel.Children.Add(preview);previewPanel.Children.Add(previewNote);previewGrid.Children.Add(Ui.Card(previewPanel));
         var progress=new ProgressBar{Height=5,Minimum=0,Maximum=1,Foreground=Ui.Brush("Accent"),Background=Ui.Brush("Line"),Margin=new Thickness(0,5,0,5)};previewPanel.Children.Add(progress);
@@ -176,7 +177,7 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly Dictionary<string,BitmapSource> thumbnailCache=new(StringComparer.OrdinalIgnoreCase);
     private Image Thumbnail(PackageEditor source,string res,int size)
     {
-        var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,8,0)};try{var path=source.ResourcePath(res);var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;if(!thumbnailCache.TryGetValue(key,out var bitmap)){var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=128;b.UriSource=new Uri(path);b.EndInit();b.Freeze();bitmap=b;if(thumbnailCache.Count>=512)thumbnailCache.Clear();thumbnailCache[key]=bitmap;}image.Source=bitmap;}catch{}return image;
+        var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,8,0)};try{var path=source.ResourcePath(res);var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;if(!thumbnailCache.TryGetValue(key,out var bitmap)){var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=256;b.UriSource=new Uri(path);b.EndInit();b.Freeze();bitmap=b;if(thumbnailCache.Count>=512)thumbnailCache.Clear();thumbnailCache[key]=bitmap;}image.Source=bitmap;}catch{}return image;
     }
     private void Images()
     {
@@ -206,15 +207,14 @@ internal sealed partial class PackageEditorPage:UserControl
     private void Thinking()
     {
         animationDetail=null;animationList=null;
-        var layout=new DockPanel();var heading=Ui.Caption("碎碎念文本","按分组选择文本，在右侧修改内容和所属分组。",true);((TextBlock)heading.Children[0]).FontSize=24;DockPanel.SetDock(heading,Dock.Top);layout.Children.Add(heading);
-        var grid=new Grid{Margin=new Thickness(0,12,0,0)};grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(220),MinWidth=160});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});layout.Children.Add(grid);
-        var left=new DockPanel{Margin=new Thickness(0,0,12,0)};var search=new TextBox{ToolTip="搜索文本",Margin=new Thickness(0,0,0,6)};DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
+        var layout=new DockPanel();var heading=Ui.Caption("碎碎念","",true);((TextBlock)heading.Children[0]).FontSize=24;DockPanel.SetDock(heading,Dock.Top);layout.Children.Add(heading);
+        var left=new DockPanel{MaxWidth=900};var search=new TextBox{ToolTip="搜索文本",Margin=new Thickness(0,0,0,6)};DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
         var toolbar=ResourceToolbar("碎碎念",()=>{var text=AskName("新建碎碎念","文本内容");if(text==null)return;selectedText="t"+Guid.NewGuid().ToString("N").Substring(0,8);editor.Thinkings[selectedText]=new JsonObject{["text"]=text};Changed();Thinking();},()=>CreateGroup(true,Thinking),()=>ChooseExternal("碎碎念",(source,id)=>{selectedText=editor.ImportText(source,id);Changed();Thinking();}));DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
-        var list=new StackPanel();left.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});grid.Children.Add(left);
-        var detail=new ContentControl();Grid.SetColumn(detail,1);grid.Children.Add(detail);AddResourceSplitter(grid);host.Content=layout;
-        void Show(string id){selectedText=id;var node=editor.Thinkings[id]!.AsObject();var page=new StackPanel();page.Children.Add(Ui.Caption("碎碎念文本",id,true));Field(page,"文本",node["text"]?.ToString()??"",v=>node["text"]=v,true);MembershipEditor(page,true,id,Thinking);var refs=editor.ThinkingReferences(id).ToArray();var references=new SettingCard("引用位置",refs.Length+" 处引用",initiallyExpanded:false);foreach(var reference in refs){var check=new CheckBox{IsChecked=true,Style=(Style)Application.Current.FindResource("ResourceCheck")};var pool=(reference.Node["type"]?.ToString()=="thinking.set"?reference.Node["pool"]:reference.Node["thinking"]?["pool"])!.AsObject();var snapshot=pool[id]!.DeepClone();check.Click+=(_,_)=>{if(check.IsChecked==true)pool[id]=snapshot.DeepClone();else pool.Remove(id);Changed();};references.Add(Ui.Pair(Ui.Caption(reference.Label),check));}page.Children.Add(references);page.Children.Add(Ui.Light("删除文本",()=>{if(MessageBox.Show("删除文本并取消引用？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){editor.DeleteThinking(id);Changed();Thinking();}}));detail.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};}
+        var list=new StackPanel();left.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var detail=new ContentControl();layout.Children.Add(left);host.Content=layout;
+        void Show(string id){if(!CommitChanges())return;selectedText=id;var node=editor.Thinkings[id]!.AsObject();var page=new StackPanel{MaxWidth=900};page.Children.Add(Ui.Light("‹ 返回碎碎念",()=>{if(!CommitChanges())return;selectedText=null;Thinking();}));page.Children.Add(Ui.Caption("碎碎念","",true));Field(page,"文本",node["text"]?.ToString()??"",v=>node["text"]=v,true);MembershipEditor(page,true,id,Thinking);var refs=editor.ThinkingReferences(id).ToArray();var references=new SettingCard("引用位置",refs.Length+" 处引用",initiallyExpanded:false);foreach(var reference in refs){var check=new CheckBox{IsChecked=true,Style=(Style)Application.Current.FindResource("ResourceCheck")};var pool=(reference.Node["type"]?.ToString()=="thinking.set"?reference.Node["pool"]:reference.Node["thinking"]?["pool"])!.AsObject();var snapshot=pool[id]!.DeepClone();check.Click+=(_,_)=>{if(check.IsChecked==true)pool[id]=snapshot.DeepClone();else pool.Remove(id);Changed();};references.Add(Ui.Pair(Ui.Caption(reference.Label),check));}page.Children.Add(references);page.Children.Add(Ui.Light("删除文本",()=>{if(MessageBox.Show("删除文本并取消引用？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){editor.DeleteThinking(id);Changed();Thinking();}}));detail.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};if(layout.Children.Contains(left)){layout.Children.Remove(left);layout.Children.Add(detail);}}
         void Refresh()=>GroupList(list,true,search.Text,selectedText,Show,Thinking);
         if(selectedText!=null&&!editor.Thinkings.ContainsKey(selectedText))selectedText=null;
-        search.TextChanged+=(_,_)=>Refresh();Refresh();if(selectedText!=null)Show(selectedText);else detail.Content=Ui.Text("展开左侧分组，选择碎碎念文本。",14,true);
+        search.TextChanged+=(_,_)=>Refresh();Refresh();if(selectedText!=null)Show(selectedText);
     }
 }

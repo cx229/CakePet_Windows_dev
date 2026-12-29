@@ -31,13 +31,13 @@ internal sealed partial class PackageEditorPage
         if(actions!=null){DockPanel.SetDock(actions,Dock.Right);heading.Children.Add(actions);}
         var badge=Ui.Text(count,11,true);badge.Margin=new Thickness(6,0,4,0);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);
         var label=new StackPanel{Orientation=Orientation.Horizontal};var icon=new TextBlock{FontFamily=new FontFamily("Segoe MDL2 Assets"),Text="\uE8B7",Foreground=Ui.Brush("Muted"),FontSize=16,Margin=new Thickness(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};label.Children.Add(icon);label.Children.Add(Ui.Text(title,13));heading.Children.Add(label);
-        body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0,0,0,1),Margin=new Thickness(0,2,0,2)};
+        body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE838";if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE8B7";if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Text="\uE838";return exp;
     }
     private Window EditorDialog(string title,double width,double height)=>new(){Title=title,Width=width,Height=height,MinWidth=380,MinHeight=260,Background=Ui.Brush("Canvas"),Foreground=Ui.Brush("Ink"),Owner=Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner};
     private static void DialogBody(Window dialog,FrameworkElement body,Action confirm)
     {
-        var dock=new DockPanel{Margin=new Thickness(16)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        var dock=new DockPanel{Margin=new Thickness(20)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确认",confirm,true));DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});dialog.Content=dock;
     }
     private sealed record ResourceChoice(PackageEditor Source,string Id);

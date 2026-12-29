@@ -54,8 +54,8 @@ internal sealed partial class PackageEditorPage
                 buttons.Children.Add(box);buttons.Children.Add(Ui.Light("＋ 条件",()=>{if(EditConditionLeaf(null) is JsonObject c){node[group]!.AsArray().Add(c);Refresh();}}));
             }
             else buttons.Children.Add(Ui.Light("编辑",()=>{if(EditConditionLeaf(node) is JsonObject c)replace(c);}));
-            if(remove!=null)buttons.Children.Add(Ui.Light("移除",remove));
-            card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"组合":DescribeCondition(node)),buttons));panel.Children.Add(Ui.Card(card));
+            if(remove!=null)buttons.Children.Add(Ui.More(("删除条件",remove)));
+            card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"条件组合":"条件 · "+DescribeCondition(node)),buttons));panel.Children.Add(Ui.Card(card));
             if(group!=null){var array=node[group]!.AsArray();foreach(var child in array.OfType<JsonObject>().ToArray()){var item=child;Render(item,x=>{var i=array.IndexOf(item);if(i>=0)array[i]=x;Refresh();},()=>{array.Remove(item);Refresh();},depth+1);}}
         }
         Refresh();DialogBody(dialog,panel,()=>dialog.DialogResult=true);return dialog.ShowDialog()==true?draft:null;
