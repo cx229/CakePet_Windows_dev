@@ -19,7 +19,8 @@ jobs:
           $stamp = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yy.MM.dd.HH.mm', [Globalization.CultureInfo]::InvariantCulture)
           $version = "v1.$stamp"
           "version=$version" >> $env:GITHUB_OUTPUT
-          "artifact=CakePet_winx64-$version-gt" >> $env:GITHUB_OUTPUT
+          $channel = if ($env:GITHUB_REF_NAME -like 'dev/*') { 'dev' } elseif ($env:GITHUB_REF_NAME -eq 'main') { 'main' } else { 'gt' }
+          "artifact=CakePet_winx64-$version-$channel" >> $env:GITHUB_OUTPUT
           "CAKEPET_BUILD_VERSION=$version" >> $env:GITHUB_ENV
       - name: Copy original tray icon asset
         shell: pwsh

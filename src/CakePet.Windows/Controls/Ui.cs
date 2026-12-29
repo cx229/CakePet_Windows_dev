@@ -20,9 +20,14 @@ internal static class Ui
     }
     public static Brush Brush(string key){EnsureTheme();return (Brush)Application.Current.FindResource(key);}
     public static TextBlock Text(string text,double size=14,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap};
-    public static TextBlock CompactText(string text,double size=12,bool muted=false){var t=Text(text,size,muted);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;t.ToolTip=text;return t;}
-    public static Button BackButton(Action action){var b=Light("< 返回",action);b.MinHeight=34;b.Padding=new Thickness(8,4,8,4);return b;}
-    public static Button CloseButton(Action action){var b=Light("×",action);b.FontSize=24;b.Width=40;b.Height=36;b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.ToolTip="关闭";return b;}
+    public static TextBlock CompactText(string text,double size=12,bool muted=false)=>Ellipsis(text,size,muted);
+    public static Button BackButton(Action action){var button=Light("< 返回",action);button.MinHeight=34;button.Padding=new Thickness(8,4,8,4);return button;}
+    public static TextBlock Ellipsis(string value,double size=12,bool muted=true)
+    {var text=Text(value,size,muted);text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;text.ToolTip=value;return text;}
+    public static Button Help(string title,string help)
+    {var button=Light("?",()=>MessageBox.Show(string.IsNullOrWhiteSpace(help)?title:help,title));button.Content=Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);button.Width=22;button.Height=22;button.MinWidth=0;button.Padding=new Thickness(4);button.Margin=new Thickness(3,0,0,0);return button;}
+    public static Button CloseButton(Action close)
+    {var button=Light("×",close);button.FontSize=26;button.Width=44;button.Height=40;button.Padding=new Thickness(0);button.Margin=new Thickness(0);button.ToolTip="关闭";return button;}
     public static StackPanel Caption(string title,string note="",bool main=false)
     {
         var p=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var t=Text(title,main?16:14);if(main)t.FontWeight=FontWeights.SemiBold;p.Children.Add(t);
@@ -30,6 +35,15 @@ internal static class Ui
     }
     public static Border ContentPane(FrameworkElement child)=>new(){Child=child,Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(12),Margin=new Thickness(8,0,0,0)};
     public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
+    public static Border EditableCard(UIElement content,Action edit)
+    {
+        var card=Card(content);card.Cursor=System.Windows.Input.Cursors.Hand;
+        card.MouseLeftButtonUp+=(_,e)=>{
+            for(DependencyObject? source=e.OriginalSource as DependencyObject;source!=null&&source!=card;source=source is Visual||source is System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(source):LogicalTreeHelper.GetParent(source))
+                if(source is ButtonBase or TextBoxBase or ComboBox)return;
+            e.Handled=true;edit();
+        };return card;
+    }
     public static FrameworkElement Glyph(string data,double size=16)=>new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Stroke=Brush("Ink"),StrokeThickness=1.7,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Width=size,Height=size,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
     public static Button IconButton(string data,string tip,Action action){var b=Light("",action);b.Content=Glyph(data);b.ToolTip=tip;b.MinWidth=28;b.Padding=new Thickness(6);return b;}
     public static Button FoldHeader(string title,bool open,Action action){var b=Light("",action);b.HorizontalAlignment=HorizontalAlignment.Stretch;b.HorizontalContentAlignment=HorizontalAlignment.Left;var row=new StackPanel{Orientation=Orientation.Horizontal};row.Children.Add(Glyph(open?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11));var label=Text(title,14);label.Margin=new Thickness(8,0,0,0);label.FontWeight=FontWeights.SemiBold;row.Children.Add(label);b.Content=row;return b;}

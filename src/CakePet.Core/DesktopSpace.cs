@@ -289,6 +289,14 @@ public sealed class DesktopSpace
                 double target=hit==Edge.Left?right:left;
                 if(Math.Abs(p.X-(hit==Edge.Left?left:right))<Eps&&Contains(new Point(target,p.Y))){p=new Point(target,p.Y);wrapped=true;continue;}
             }
+            if(!stopAtHit&&(hit&(Edge.Left|Edge.Right))!=0&&(hit&(Edge.Top|Edge.Bottom))!=0)
+            {
+                var probe=1e-4/Math.Max(remaining.Length,1e-4);
+                bool slideX=Math.Abs(remaining.X)>Eps&&Contains(p+new Point(remaining.X*probe,0));
+                bool slideY=Math.Abs(remaining.Y)>Eps&&Contains(p+new Point(0,remaining.Y*probe));
+                if(slideX&&(!slideY||Math.Abs(remaining.X)>=Math.Abs(remaining.Y)))hit&=~(Edge.Left|Edge.Right);
+                else if(slideY)hit&=~(Edge.Top|Edge.Bottom);
+            }
             if(stopAtHit){var actual=hit&~(ignoreStopAt?.Invoke(p)??Edge.None);if(actual!=Edge.None)return new(p,actual,wrapped);}
             else hits|=hit;
             if((hit&(Edge.Left|Edge.Right))!=0)remaining=remaining with{X=0};if((hit&(Edge.Top|Edge.Bottom))!=0)remaining=remaining with{Y=0};

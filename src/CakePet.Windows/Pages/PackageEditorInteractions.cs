@@ -38,7 +38,7 @@ internal sealed partial class PackageEditorPage
     private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title){PreferredWidth=width};
     private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action? confirm)
     {
-        var dock=new DockPanel{Margin=new Thickness(16),MaxWidth=Math.Max(360,dialog.PreferredWidth),HorizontalAlignment=HorizontalAlignment.Stretch};
+        var dock=new DockPanel{Margin=new Thickness(16),HorizontalAlignment=HorizontalAlignment.Stretch};
         var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));
         if(confirm!=null)footer.Children.Add(Ui.Button("确定",confirm,true));
@@ -82,6 +82,7 @@ internal sealed partial class PackageEditorPage
             var focus=System.Windows.Input.Keyboard.FocusedElement;
             var inset=Math.Min(48,12*root.Children.Count);
             ((Border)overlay.Children[0]).Margin=new Thickness(inset);
+            ((Border)overlay.Children[0]).MaxWidth=PreferredWidth;
             if(parent!=null)parent.IsEnabled=false;
             frame=new System.Windows.Threading.DispatcherFrame();
             root.Children.Add(overlay);overlay.Focus();

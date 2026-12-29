@@ -77,8 +77,7 @@ internal sealed class PetWindow
     private nint lastInputHandle;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
-    private PetEngine.RenderGeometry? displayedGeometry;
-    private double Side=>engine.DisplaySize;
+    private double Side=>engine.RenderSize;
     internal PetEngine Engine=>engine;
     internal NativeSpriteCache NativeImages=>images;
 #if !NATIVE_HOST
@@ -144,7 +143,7 @@ internal sealed class PetWindow
     private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
     private bool HitAt(P pointer)
     {
-        var snapshot=displayedGeometry??engine.CaptureRenderGeometry();var origin=new P(Math.Round(snapshot.Origin.X),Math.Round(snapshot.Origin.Y));var offset=pointer-origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
+        var snapshot=engine.RenderGeometry;var offset=pointer-snapshot.Origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
         var local=AnchorGeometry.Inverse(offset,snapshot.Size,snapshot.Edge,snapshot.Facing);
         var g=snapshot.Geometry;var scale=(double)snapshot.Size/role.Package.AnchorRes;
         return images.OpaqueAt(snapshot.Frame,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height);
@@ -182,7 +181,8 @@ internal sealed class PetWindow
         var b=DesktopGeometry.Fit(monitor.Work,160,160);engine=new PetEngine(role,b,160,new P(Math.Clamp((b.Left+b.Right)/2+index*30,b.Left,b.Right),b.Bottom));
         RefreshDesktopSpace();
         engine.SetActivityArea(monitor.Work,frameGeometry!);
-        engine.ReturnHome(index*30);
+        engine.ReturnHome();
+        engine.OffsetInitialPosition(new P(index*30,0));
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
@@ -273,7 +273,7 @@ internal sealed class PetWindow
     internal void Freeze()
     {
         if(closed)return;
-        var snapshot=displayedGeometry??engine.CaptureRenderGeometry();
+        var snapshot=engine.RenderGeometry;
         var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry);
         var freeze=new FreezeWindow(bitmap,snapshot.Origin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
     }
@@ -294,7 +294,7 @@ internal sealed class PetWindow
     {
         if(closed)return;
         engine.RefreshGeometry();
-        var snapshot=engine.CaptureRenderGeometry();var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
+        var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         if(rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
         {
             var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry);
@@ -302,7 +302,6 @@ internal sealed class PetWindow
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
         else layer.Place(snapshot.Origin.X,snapshot.Origin.Y,opacity);
-        displayedGeometry=snapshot;
         ApplyInputStyle();
     }
 }

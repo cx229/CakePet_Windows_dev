@@ -23,3 +23,7 @@ public static class AnchorGeometry
         return new Bounds(left,top,Math.Max(left,right),Math.Max(top,bottom));
     }
 }
+
+// One immutable publication supplies placement, rendering and pointer hit testing.
+public readonly record struct PetRenderGeometry(Frame Frame,int Size,int Facing,Edge Edge,FrameGeometry Geometry,Point AnchorOffset,Point Origin)
+{public Point Offset=>AnchorOffset;}

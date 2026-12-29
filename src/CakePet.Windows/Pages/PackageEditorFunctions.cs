@@ -269,7 +269,7 @@ internal sealed partial class PackageEditorPage
             var inner=new StackPanel{Margin=new Thickness(depth<3?7:0,3,0,0)};foreach(var child in children!.OfType<JsonObject>().ToArray())AddActionRow(inner,child,children,refresh,depth+1,scope,type=="actions.random");
             inner.Children.Add(Ui.Light("＋ 行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){children.Add(action);Changed();refresh();}}));box.Children.Add(inner);
         }
-        var card=Ui.Card(box);card.Padding=new Thickness(7,5,4,5);card.Margin=new Thickness(0,3,0,2);card.CornerRadius=new CornerRadius(7);panel.Children.Add(card);
+        var card=Ui.EditableCard(box,EditItem);card.Padding=new Thickness(7,5,4,5);card.Margin=new Thickness(0,3,0,2);card.CornerRadius=new CornerRadius(7);panel.Children.Add(card);
     }
     private string ActionParameterSummary(JsonObject node)
     {

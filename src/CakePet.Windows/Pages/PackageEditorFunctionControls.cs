@@ -108,7 +108,7 @@ internal sealed partial class PackageEditorPage
         var kind=new[]{"all","any","not"}.FirstOrDefault(item.ContainsKey);
         var card=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};
         var label=kind switch{"all"=>"同时满足","any"=>"任一满足","not"=>"不满足",_=>DescribeCondition(item,false)};
-        void EditLeaf(){if(EditConditionLeaf(item,scope) is JsonObject next){replace(next);changed();}}
+        void EditLeaf(){var next=kind==null?EditConditionLeaf(item,scope):EditConditionTree("编辑条件",item,scope);if(next!=null){replace(next);changed();}}
         var operations=new List<(string Label,Action Run)>();
         if(kind!=null)
         {
@@ -122,7 +122,7 @@ internal sealed partial class PackageEditorPage
         else operations.Add(("替换条件",()=>{if(EditConditionLeaf(null,scope) is JsonObject next){replace(next);changed();}}));
         if(duplicate!=null)operations.Add(("复制",duplicate));
         if(remove!=null)operations.Add(("删除",()=>{remove();changed();}));
-        var header=kind==null?ClickableEditorBody(TaggedLabel(label,ConditionNotice(item)),EditLeaf):Ui.FoldHeader(label,!collapsed.Contains(item),()=>{if(!collapsed.Add(item))collapsed.Remove(item);redraw();});
+        var header=new DockPanel();if(kind!=null){var fold=Ui.Fold(()=>{if(!collapsed.Add(item))collapsed.Remove(item);redraw();});fold.Content=Ui.Glyph(collapsed.Contains(item)?"M7,4 L13,10 L7,16":"M4,7 L10,13 L16,7",11);DockPanel.SetDock(fold,Dock.Left);header.Children.Add(fold);}header.Children.Add(ClickableEditorBody(TaggedLabel(label,ConditionNotice(item)),EditLeaf));
         card.Children.Add(Ui.Pair(header,Ui.More(operations.ToArray())));
         if(kind!=null&&collapsed.Contains(item))card.Children.Add(Ui.CompactText(DescribeCondition(item),12,true));
         else if(kind!=null)
@@ -139,7 +139,7 @@ internal sealed partial class PackageEditorPage
                 else card.Children.Add(Ui.Light("＋ 添加条件",()=>{if(EditConditionLeaf(null,scope) is JsonObject next){item[kind]=next;changed();}}));
             }
         }
-        var plate=Ui.Card(card);plate.Padding=new Thickness(8,5,5,5);plate.Margin=new Thickness(0,3,0,2);plate.CornerRadius=new CornerRadius(7);parent.Children.Add(plate);
+        var plate=Ui.EditableCard(card,EditLeaf);plate.Padding=new Thickness(8,5,5,5);plate.Margin=new Thickness(0,3,0,2);plate.CornerRadius=new CornerRadius(7);parent.Children.Add(plate);
     }
     private JsonObject? EditConditionTree(string title,JsonNode? original,string scope="role")
     {
@@ -383,7 +383,6 @@ internal sealed partial class PackageEditorPage
     private JsonObject? PickAuthored(string title,IEnumerable<PickerEntry> entries,string[] order,string[] expanded,Func<PickerEntry,JsonObject?> edit)
     {
         var dialog=EditorDialog(title,670,680);var panel=new StackPanel();var search=Input();FieldRow(panel,"搜索",search);var body=new StackPanel();panel.Children.Add(body);JsonObject? result=null;
-        var opened=new HashSet<string>();var forced=expanded.ToHashSet();
         void Draw()
         {
             body.Children.Clear();var keyword=search.Text.Trim();
@@ -391,37 +390,37 @@ internal sealed partial class PackageEditorPage
             FrameworkElement Row(PickerEntry item)
             {
                 var tag=item.Node["type"] is JsonNode type?ActionCompatibility(type.ToString()):ConditionNotice(item.Node);
+                // Synthetic picker entries are expanded into known actions/conditions by their own editor.
                 if(item.Node.ContainsKey("newUserVariable")||item.Node["type"]?.ToString() is "size.modify" or "facing.modify" or "leap.modify")tag=null;
-                void Select(){if(tag!=null){ShowCompatibility(item.Label,tag);return;}var next=edit(item);if(next==null)return;result=next;dialog.DialogResult=true;}
-                var row=new DockPanel{LastChildFill=true};var indicator=Ui.Light(item.Immediate?"○":"›",Select);indicator.FontSize=18;indicator.Width=32;indicator.Padding=new Thickness(2);indicator.ToolTip=item.Immediate?"直接选择":"进入参数设置";DockPanel.SetDock(indicator,Dock.Right);row.Children.Add(indicator);
-                var label=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};label.Children.Add(ClickableEditorBody(TaggedLabel(item.Label,tag),Select));
-                if(tag==null){var help=Ui.IconButton("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18","帮助",()=>MessageBox.Show(string.IsNullOrWhiteSpace(item.Help)?item.Label:item.Help,item.Label));help.Content=Ui.Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);help.MinWidth=18;help.Padding=new Thickness(3);help.Margin=new Thickness(4,0,0,0);label.Children.Add(help);}
-                row.Children.Add(label);row.Background=System.Windows.Media.Brushes.Transparent;row.MouseLeftButtonUp+=(_,e)=>{if(!e.Handled){e.Handled=true;Select();}};row.Cursor=System.Windows.Input.Cursors.Hand;
-                var card=Ui.Card(row);card.Padding=new Thickness(7,3,4,3);card.Margin=new Thickness(0,2,0,2);return card;
+                void Choose(){if(tag!=null){ShowCompatibility(item.Label,tag);return;}var next=edit(item);if(next==null)return;result=next;dialog.DialogResult=true;}
+                var label=Ui.Text(item.Label,13);label.VerticalAlignment=VerticalAlignment.Center;
+                label.Inlines.Add(new System.Windows.Documents.InlineUIContainer(tag==null?Ui.Help(item.Label,item.Help):CompatibilityBadge(tag)){BaselineAlignment=BaselineAlignment.Center});
+                var entry=Ui.Light(item.Immediate?"○":"›",Choose);entry.Width=32;entry.MinWidth=0;entry.Margin=new Thickness(0);entry.FontSize=item.Immediate?18:22;entry.ToolTip=item.Immediate?"直接确认选择":"打开详细设置";
+                var card=Ui.EditableCard(Ui.Pair(label,entry),Choose);card.Padding=new Thickness(6,4,4,4);card.Margin=new Thickness(0,2,0,2);return card;
             }
-            FrameworkElement Section(string key,string name,string summary,Func<FrameworkElement> content,bool always=false)
+            FrameworkElement Group(string key,string name,IEnumerable<PickerEntry> items,StackPanel children,bool initiallyOpen=false)
             {
-                var open=always||keyword.Length>0||opened.Contains(key);var box=new StackPanel();
-                if(always){var heading=Ui.Text(name,14);heading.FontWeight=FontWeights.SemiBold;heading.Margin=new Thickness(8,5,0,5);box.Children.Add(heading);}else box.Children.Add(Ui.FoldHeader(name,open,()=>{if(keyword.Length>0)return;if(!opened.Add(key))opened.Remove(key);Draw();}));
-                if(open)box.Children.Add(content());else box.Children.Add(Ui.CompactText(summary,12,true));
-                var plate=Ui.Card(box);plate.Padding=new Thickness(8,5,8,5);plate.Margin=new Thickness(0,3,0,3);return plate;
+                bool open=keyword.Length>0||expandedFolders.Contains(key)||initiallyOpen;var section=new StackPanel();
+                var heading=Ui.FoldHeader(name,open,()=>{if(!expandedFolders.Add(key))expandedFolders.Remove(key);Draw();});
+                section.Children.Add(Ui.Pair(heading,Ui.Text(items.Count()+" 项",11,true)));
+                if(open)section.Children.Add(children);else section.Children.Add(Ui.Ellipsis(string.Join(" · ",items.Take(3).Select(x=>x.Label))));
+                return Ui.Card(section);
             }
             foreach(var group in groups)
             {
-                body.Children.Add(Section(group.Key,group.Key,CompactActionList(group.Select(x=>x.Label)),()=>{
-                    var list=new StackPanel();
-                    foreach(var topic in group.GroupBy(x=>string.IsNullOrEmpty(x.Topic)?"#"+x.Label:x.Topic))
-                    {
-                        if(topic.Count()==1){list.Children.Add(Row(topic.First()));continue;}
-                        list.Children.Add(Section(group.Key+":"+topic.Key,topic.Key,CompactActionList(topic.Select(x=>x.Label)),()=>{var children=new StackPanel{Margin=new Thickness(10,0,0,0)};foreach(var item in topic)children.Children.Add(Row(item));return children;}));
-                    }
-                    return list;
-                },forced.Contains(group.Key)));
+                var list=new StackPanel();
+                foreach(var topic in group.GroupBy(x=>string.IsNullOrEmpty(x.Topic)?"#"+x.Label:x.Topic))
+                {
+                    if(topic.Count()==1){list.Children.Add(Row(topic.First()));continue;}
+                    var children=new StackPanel();foreach(var item in topic)children.Children.Add(Row(item));
+                    list.Children.Add(Group("picker:"+title+":"+group.Key+":"+topic.Key,topic.Key,topic,children));
+                }
+                var key="picker:"+title+":"+group.Key;body.Children.Add(Group(key,group.Key,group,list));
             }
         }
+        foreach(var group in expanded)expandedFolders.Add("picker:"+title+":"+group);
         search.TextChanged+=(_,_)=>Draw();Draw();DialogBody(dialog,panel,null);return dialog.ShowDialog()==true?result:null;
     }
-
     private static JsonObject Comparison(string id,string type)=>new(){["compare"]=new JsonArray(JsonValue.Create("["+id+"]"),JsonValue.Create(type=="object"?"!=":"=="),type switch{"boolean"=>JsonValue.Create(true),"number"=>JsonValue.Create(0),"object"=>null,_=>JsonValue.Create("")})};
     private static JsonObject SignalFilter(string field,JsonNode? value,string op="==")=>new(){["compare"]=new JsonArray(JsonValue.Create("[event."+field+"]"),JsonValue.Create(op),value?.DeepClone())};
     private static JsonObject SignalNode(string id)=>new(){["signal"]=new JsonObject{["event"]=id}};
