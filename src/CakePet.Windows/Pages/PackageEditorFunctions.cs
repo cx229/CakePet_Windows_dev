@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CakePet.Core;
 
 namespace CakePet.Windows;
@@ -10,47 +11,99 @@ internal sealed partial class PackageEditorPage
     private void AuthoredFunctions(string? selected=null,bool creating=false)
     {
         animationDetail=null;animationList=null;
-        var layout=new DockPanel();var tools=new StackPanel{Orientation=Orientation.Horizontal};tools.Children.Add(Ui.More(("变量管理",()=>{EditVariables();CommitChanges();AuthoredFunctions();}),("功能分组",()=>{if(EditFunctionGroups()){CommitChanges();AuthoredFunctions();}}),("条件组合规则",()=>{if(EditRules()){CommitChanges();AuthoredFunctions();}})));var create=Ui.Button("＋ 新建",()=>{});tools.Children.Add(create);var header=Ui.Pair(Ui.Caption("功能","条件与行为",true),tools);
-        create.Click+=(_,_)=>{
-            if(!CommitChanges())return;
-            var id=Guid.NewGuid().ToString("N");editor.Functions[id]=new JsonObject{["name"]="新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray()};
-            Changed();AuthoredFunctions(id,true);
-        };
-        DockPanel.SetDock(header,Dock.Top);header.Margin=new Thickness(0,0,0,12);layout.Children.Add(header);
-        var list=new StackPanel{MaxWidth=900};var listView=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        layout.Children.Add(listView);host.Content=layout;
-        var ids=editor.FunctionPaths().ToArray();var buttons=new Dictionary<string,Button>();
-        var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);var grouped=ids.GroupBy(id=>(editor.Function(id)["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"未分组").ToDictionary(x=>x.Key,x=>x.ToArray());var disabledGroups=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").ToHashSet();
-        foreach(var group in declared.Concat(grouped.Keys).Distinct())
+        var layout=new Grid();
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=220});
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var left=new DockPanel{Margin=new Thickness(0,0,8,0)};
+        var detail=new ContentControl{Margin=new Thickness(8,0,0,0)};
+        var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};
+        Grid.SetColumn(splitter,1);Grid.SetColumn(detail,2);layout.Children.Add(left);layout.Children.Add(splitter);layout.Children.Add(detail);host.Content=layout;
+        var list=new StackPanel();var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var tools=new StackPanel{Orientation=Orientation.Horizontal};
+        tools.Children.Add(Ui.Light("＋",()=>Create(null)));
+        tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
+        var header=Ui.Pair(Ui.Caption("功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);left.Children.Add(scroll);
+        var buttons=new List<(string Id,Button Row)>();
+        string? active=null;JsonObject? snapshot=null;HashSet<string>? images=null;bool pendingNew=false;
+        Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)> scopeDrafts=new();
+        bool conditionsOpen=false,actionsOpen=true;
+        void Manage(Func<bool> edit){if(!FinishFunctionEdit())return;if(edit())CommitChanges();RefreshList();}
+        void Create(string? group)
         {
-            var body=new StackPanel();
-            foreach(var id in grouped.GetValueOrDefault(group)??Array.Empty<string>())
-            {
-                var node=editor.Function(id);var name=node["name"]?.ToString()??id;
-                var note=node["enabled"]?.ToString()=="false"?"已禁用":(node["groups"] as JsonArray??new()).Any(x=>disabledGroups.Contains(x?.ToString()??""))?"分组已禁用":DescribeCondition(node["conditions"])+" · "+(node["actions"] as JsonArray??new()).Count+" 项行为";var button=ResourceRow(name,note,null,null,()=>Open(id));buttons[id]=button;var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{var next=enabled.IsChecked==true;if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){enabled.IsChecked=!next;return;}node["enabled"]=next;Changed();CommitChanges();AuthoredFunctions();};body.Children.Add(Ui.Card(Ui.Pair(button,enabled)));
-            }
-            list.Children.Add(ResourceFolder("authored:"+group,group+(disabledGroups.Contains(group)?"（已禁用）":""),(grouped.GetValueOrDefault(group)?.Length??0)+" 项",body));
+            if(!FinishFunctionEdit()||!CommitChanges())return;
+            snapshot=editor.Document.DeepClone().AsObject();images=SnapshotImages();pendingNew=true;
+            var id=Guid.NewGuid().ToString("N");editor.Functions[id]=new JsonObject{["name"]="新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray(),["groups"]=StringNodes(group==null?Array.Empty<string>():new[]{group})};
+            Changed();Begin(id);
         }
-        if(selected!=null&&ids.Contains(selected))Open(selected);
+        string ActionSummary(JsonObject node)=>string.Join(" · ",(node["actions"] as JsonArray??new()).OfType<JsonObject>().Select(a=>AuthoredCapabilities.ActionName(a["type"]?.ToString()??"")));
+        void RefreshList()
+        {
+            var offset=scroll.VerticalOffset;list.Children.Clear();buttons.Clear();
+            var ids=editor.FunctionPaths().ToArray();
+            var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);
+            var groups=new[]{"全部"}.Concat(declared).Concat(ids.SelectMany(id=>(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()??""))).Append("未分组").Where(x=>x.Length>0).Distinct();
+            foreach(var group in groups)
+            {
+                var members=ids.Where(id=>{var gs=(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()).ToArray();return group=="全部"||(group=="未分组"?gs.Length==0:gs.Contains(group));}).ToArray();
+                var body=new StackPanel();
+                foreach(var id in members)
+                {
+                    var node=editor.Function(id);var name=node["name"]?.ToString()??id;
+                    var labels=new StackPanel();labels.Children.Add(Ui.Text(name,14));
+                    labels.Children.Add(Ui.Text("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),12,true));
+                    labels.Children.Add(Ui.Text("行为："+ActionSummary(node),12,true));
+                    if(node["enabled"]?.ToString()=="false")labels.Children.Add(Ui.Text("已禁用",11,true));
+                    var row=Ui.Nav(name,()=>Open(id));row.Content=labels;row.Background=Ui.Brush(id==active?"AccentSoft":"Surface");row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                    buttons.Add((id,row));
+                    var more=Ui.More(("编辑",()=>Open(id)),("启用／禁用",()=>{if(!FinishFunctionEdit())return;var n=editor.Function(id);n["enabled"]=n["enabled"]?.ToString()=="false";Changed();CommitChanges();RefreshList();}));
+                    body.Children.Add(Ui.Card(Ui.Pair(row,more)));
+                }
+                var add=Ui.Light("＋",()=>Create(group is "全部" or "未分组"?null:group));
+                list.Children.Add(ResourceFolder("authored:"+group,group,members.Length+"项",body,add,search:group=="全部"&&!expandedFolders.Any(k=>k.StartsWith("authored:"))));
+            }
+            scroll.ScrollToVerticalOffset(offset);
+        }
+        void Clear(){active=null;snapshot=null;images=null;pendingNew=false;finishFunctionEdit=null;detail.Content=null;RefreshList();}
+        void Cancel(){if(snapshot!=null)RestoreDocument(snapshot);if(images!=null)RemoveNewImages(images);Clear();}
+        bool Accept(){if(!CommitChanges())return false;Clear();return true;}
         void Open(string id)
         {
-            if(!(creating&&id==selected)&&!CommitChanges())return;
-            var snapshot=editor.Document.DeepClone().AsObject();var originalFiles=SnapshotImages();var wasDirty=dirty;var previousStatus=status.Text;
-            if(creating&&id==selected)snapshot["functions"]?.AsObject().Remove(id);
-            var dialog=EditorDialog("功能",820,720);var scopeDrafts=new Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)>();
-            void Show(string targetId)
-            {
-            foreach(var pair in buttons)pair.Value.Background=Ui.Brush(pair.Key==id?"AccentSoft":"Sidebar");
-            var node=editor.Function(id);var panel=new StackPanel{MaxWidth=900};
-            var name=new TextBox{Text=node["name"]?.ToString()??id,FontSize=19,MinHeight=32};name.LostFocus+=(_,_)=>{if(!string.IsNullOrWhiteSpace(name.Text)&&name.Text!=node["name"]?.ToString()){node["name"]=name.Text.Trim();Changed();}};
-            panel.Children.Add(Ui.Pair(name,Ui.More(("删除功能",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;var deletionSnapshot=editor.Document.DeepClone().AsObject();editor.Functions.Remove(id);Changed();if(CommitChanges())dialog.DialogResult=true;else{RestoreDocument(deletionSnapshot);Changed();Show(id);}}))));
-            var scope=node["scope"]?.ToString()??"role";var scopes=new[]{"role","food","preview"};var scopeBox=new ComboBox{ItemsSource=new[]{"角色","食物","首页预览"},SelectedIndex=Math.Max(0,Array.IndexOf(scopes,scope)),Width=140};scopeBox.SelectionChanged+=(_,_)=>{if(scopeBox.SelectedIndex<0)return;var next=scopes[scopeBox.SelectedIndex];if(next==scope)return;scopeDrafts[(id,scope)]=(node["conditions"]?.DeepClone(),node["actions"]?.DeepClone(),node["foodLifecycle"]?.DeepClone());scopeDrafts.TryGetValue((id,next),out var draft);node["conditions"]=draft.Conditions?.DeepClone()??new JsonObject{["all"]=new JsonArray()};node["actions"]=draft.Actions?.DeepClone()??new JsonArray();node.Remove("foodLifecycle");if(draft.Lifecycle!=null)node["foodLifecycle"]=draft.Lifecycle.DeepClone();node["scope"]=next;if(next=="food"&&draft.Actions==null)FoodLifecycle.Prepare(node,false);Changed();Show(id);};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("适用对象"),scopeBox)));var memberships=(node["groups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0).ToArray();panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("所属分组",memberships.Length==0?"未分组":string.Join(" · ",memberships)),Ui.Light("选择 ›",()=>{if(EditFunctionMembership(node)){Changed();Show(id);}}))));
-            var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{node["enabled"]=enabled.IsChecked==true;Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("启用"),enabled)));
+            if(active==id)return;if(!FinishFunctionEdit()||!CommitChanges())return;
+            snapshot=editor.Document.DeepClone().AsObject();images=SnapshotImages();pendingNew=false;Begin(id);
+        }
+        void Begin(string id)
+        {
+            active=id;scopeDrafts.Clear();conditionsOpen=pendingNew;actionsOpen=true;
+            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}var choice=MessageBox.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
+            RefreshList();Render();
+        }
+        void Render()
+        {
+            if(active==null)return;var id=active;var node=editor.Function(id);
+            var panel=new DockPanel();var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
+            var name=new TextBox{Text=node["name"]?.ToString()??id,FontSize=19,BorderThickness=new Thickness(0,0,0,1),Background=Brushes.Transparent};
+            name.TextChanged+=(_,_)=>{if(!string.IsNullOrWhiteSpace(name.Text)){node["name"]=name.Text.Trim();Changed();}};
+            var scope=node["scope"]?.ToString()??"role";var scopes=new[]{"role","food","preview"};var scopeBox=new ComboBox{ItemsSource=new[]{"桌面角色","食物","首页预览"},SelectedIndex=Math.Max(0,Array.IndexOf(scopes,scope)),Width=110};scopeBox.SelectionChanged+=(_,_)=>{if(scopeBox.SelectedIndex<0)return;var next=scopes[scopeBox.SelectedIndex];if(next==scope)return;scopeDrafts[(id,scope)]=(node["conditions"]?.DeepClone(),node["actions"]?.DeepClone(),node["foodLifecycle"]?.DeepClone());scopeDrafts.TryGetValue((id,next),out var draft);node["conditions"]=draft.Conditions?.DeepClone()??new JsonObject{["all"]=new JsonArray()};node["actions"]=draft.Actions?.DeepClone()??new JsonArray();node.Remove("foodLifecycle");if(draft.Lifecycle!=null)node["foodLifecycle"]=draft.Lifecycle.DeepClone();node["scope"]=next;if(next=="food"&&draft.Actions==null)FoodLifecycle.Prepare(node,false);Changed();Render();};
+            var titleRow=Ui.Pair(name,scopeBox);top.Children.Add(titleRow);
+            var memberships=(node["groups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0).ToArray();
+            var settings=new StackPanel{Orientation=Orientation.Horizontal};
+            var enabled=Ui.Light(node["enabled"]?.ToString()=="false"?"禁用 ▾":"启用 ▾",()=>{node["enabled"]=node["enabled"]?.ToString()=="false";Changed();Render();});
+            settings.Children.Add(enabled);
+            settings.Children.Add(Ui.More(("删除功能",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
+            top.Children.Add(Ui.Pair(Ui.Light("所属分组："+(memberships.Length==0?"未分组":string.Join(" · ",memberships)),()=>{if(EditFunctionMembership(node)){Changed();Render();}}),settings));
+            var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+            footer.Children.Add(Ui.Button("取消",Cancel));footer.Children.Add(Ui.Button("确定",()=>Accept(),true));DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
+            var columns=new Grid{Margin=new Thickness(0,8,0,8)};
+            columns.ColumnDefinitions.Add(new ColumnDefinition{Width=scope=="food"?new GridLength(0):new GridLength(1,GridUnitType.Star)});
+            columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            var condition=new StackPanel{Margin=new Thickness(0,0,5,0)};var behavior=new StackPanel{Margin=new Thickness(5,0,0,0)};
+            var cs=new ScrollViewer{Content=condition,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};var bs=new ScrollViewer{Content=behavior,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetColumn(bs,1);columns.Children.Add(cs);columns.Children.Add(bs);panel.Children.Add(columns);
             if(scope=="food")
             {
                 if(!FoodLifecycle.IsLifecycle(node)||FoodLifecycle.Stage(node,FoodLifecycle.Created)==null)
                 {
-                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("食物行为","将食物展示转换为出现和被吃两个阶段，保留原动画和旧投食变大设置。"),Ui.Light("编辑食物",()=>{FoodLifecycle.Prepare(node,true);Changed();Show(id);}))));
+                    behavior.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("食物行为","将食物展示转换为出现和被吃两个阶段，保留原动画和旧投食变大设置。"),Ui.Light("编辑食物",()=>{FoodLifecycle.Prepare(node,true);Changed();Render();}))));
                 }
                 else
                 {
@@ -58,32 +111,45 @@ internal sealed partial class PackageEditorPage
                     {
                         var card=new StackPanel();card.Children.Add(Ui.Caption(title,note,true));
                         var children=FoodLifecycle.EnsureStage(node,phase);var actionScope=phase==FoodLifecycle.Created?"food":"role";
-                        foreach(var action in children.OfType<JsonObject>().ToArray())AddActionRow(card,action,children,()=>Show(id),0,actionScope);
-                        card.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null,actionScope) is JsonObject action){children.Add(action);Changed();Show(id);}}));
-                        panel.Children.Add(Ui.Card(card));
+                        foreach(var action in children.OfType<JsonObject>().ToArray())AddActionRow(card,action,children,()=>Render(),0,actionScope);
+                        card.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null,actionScope) is JsonObject action){children.Add(action);Changed();Render();}}));
+                        behavior.Children.Add(Ui.Card(card));
                     }
                     AddPhase(FoodLifecycle.Created,"食物出现时","编辑食物自身的动画、名称和属性。");
                     AddPhase(FoodLifecycle.Eaten,"食物被吃时","对吃到食物的角色执行行为。");
                 }
             }
+
             else
             {
-                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Caption("条件",DescribeCondition(node["conditions"]),true));
-                conditionCard.Children.Add(Ui.Light("编辑条件 ›",()=>{if(EditConditionTree("编辑条件",node["conditions"]) is JsonObject edited){node["conditions"]=edited;Changed();Show(id);}}));
-                panel.Children.Add(Ui.Card(conditionCard));
-                var actions=new StackPanel();actions.Children.Add(Ui.Caption("行为","按顺序执行",true));
+                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Pair(Ui.Light((conditionsOpen?"▾ ":"▸ ")+"条件",()=>{conditionsOpen=!conditionsOpen;Render();}),Ui.Light("＋",()=>{if(EditConditionLeaf(null) is JsonObject added){var current=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(current["all"] is JsonArray all)all.Add(added);else node["conditions"]=new JsonObject{["all"]=new JsonArray(current.DeepClone(),added)};if(node["conditions"]==null)node["conditions"]=current;Changed();conditionsOpen=true;Render();}})));
+                if(conditionsOpen)
+                {
+                    var root=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};
+                    void Tree(StackPanel parent,JsonObject item,int depth)
+                    {
+                        if(depth>32)return;
+                        var kind=new[]{"all","any","not"}.FirstOrDefault(k=>item.ContainsKey(k));
+                        var card=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};
+                        card.Children.Add(Ui.Pair(Ui.Caption(kind switch{"all"=>"同时满足","any"=>"任一满足","not"=>"不满足",_=>DescribeCondition(item)}),Ui.Light("⋯",()=>{if(EditConditionTree("编辑条件",root) is JsonObject edited){node["conditions"]=edited;Changed();Render();}})));
+                        if(kind!=null&&item[kind] is JsonArray children)foreach(var child in children.OfType<JsonObject>())Tree(card,child,depth+1);
+                        else if(kind=="not"&&item[kind] is JsonObject child)Tree(card,child,depth+1);
+                        parent.Children.Add(Ui.Card(card));
+                    }
+                    Tree(conditionCard,root,0);
+                    conditionCard.Children.Add(Ui.Light("条件组合规则 ›",()=>{if(EditRules())Render();}));
+                }
+                else conditionCard.Children.Add(Ui.Text(DescribeCondition(node["conditions"]),12,true));
+                condition.Children.Add(Ui.Card(conditionCard));
+                var actions=new StackPanel();actions.Children.Add(Ui.Pair(Ui.Light((actionsOpen?"▾ ":"▸ ")+"行为",()=>{actionsOpen=!actionsOpen;Render();}),Ui.Light("＋",()=>{if(EditActionVisual(null,scope) is JsonObject action){if(node["actions"] is not JsonArray a){a=new JsonArray();node["actions"]=a;}a.Add(action);Changed();actionsOpen=true;Render();}})));
                 if(node["actions"] is not JsonArray array){array=new JsonArray();node["actions"]=array;}
-                foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,()=>Show(id),0,scope);
-                actions.Children.Add(Ui.Light("＋ 添加行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){array.Add(action);Changed();Show(id);}}));
-                panel.Children.Add(Ui.Card(actions));
+                if(actionsOpen)foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,Render,0,scope);else actions.Children.Add(Ui.Text(ActionSummary(node),12,true));
+                behavior.Children.Add(Ui.Card(actions));
             }
-            var rule=Ui.Card(Ui.Pair(Ui.Caption("条件组合规则","编辑素材包中的执行关系"),Ui.Light("查看 ›",()=>{if(EditRules()){Show(id);}})));panel.Children.Add(rule);
-            DialogBody(dialog,panel,()=>{if(CommitChanges())dialog.DialogResult=true;});
-            }
-            Show(id);
-            if(dialog.ShowDialog()!=true){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();RemoveNewImages(originalFiles);dirty=creating&&id==selected?false:wasDirty;status.Text=dirty?previousStatus:"";}
-            AuthoredFunctions();
+            detail.Content=panel;
         }
+        RefreshList();
+        if(selected!=null&&editor.FunctionPaths().Contains(selected))Open(selected);
     }
     private bool EditFunctionMembership(JsonObject function)
     {

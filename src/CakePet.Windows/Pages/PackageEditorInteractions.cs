@@ -34,11 +34,66 @@ internal sealed partial class PackageEditorPage
         body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE838";if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE8B7";if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Text="\uE838";return exp;
     }
-    private Window EditorDialog(string title,double width,double height)=>new(){Title=title,Width=width,Height=height,MinWidth=380,MinHeight=260,Background=Ui.Brush("Canvas"),Foreground=Ui.Brush("Ink"),Owner=Application.Current.Windows.OfType<Window>().FirstOrDefault(w=>w.IsActive)??Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner};
-    private static void DialogBody(Window dialog,FrameworkElement body,Action confirm)
+    private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title);
+    private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action confirm)
     {
-        var dock=new DockPanel{Margin=new Thickness(20)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
-        var cancel=Ui.Button("取消",()=>dialog.DialogResult=false);cancel.IsCancel=true;footer.Children.Add(cancel);var ok=Ui.Button("确认",confirm,true);footer.Children.Add(ok);DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});dialog.Content=dock;
+        var dock=new DockPanel{Margin=new Thickness(16)};
+        var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));
+        footer.Children.Add(Ui.Button("确定",confirm,true));
+        DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);
+        dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        dialog.Content=dock;
+    }
+    // Preserve existing synchronous editor call sites while hosting all layers inside the same window.
+    private sealed class InlineEditorDialog
+    {
+        private readonly Grid root;
+        private readonly Grid overlay=new();
+        private readonly ContentControl content=new();
+        private readonly TextBlock heading=Ui.Text("",18);
+        private System.Windows.Threading.DispatcherFrame? frame;
+        private bool? result;
+        public double MinWidth {get;set;}
+        public string Title {get=>heading.Text;set=>heading.Text=value;}
+        public object? Content {get=>content.Content;set=>content.Content=value;}
+        public event RoutedEventHandler? Loaded;
+        public bool? DialogResult {get=>result;set{result=value;if(frame!=null)frame.Continue=false;}}
+        public InlineEditorDialog(Grid root,string title)
+        {
+            this.root=root;Title=title;heading.FontWeight=FontWeights.SemiBold;
+            overlay.Background=new SolidColorBrush(Color.FromArgb(34,0,0,0));
+            var shell=new DockPanel();
+            var header=new DockPanel{Margin=new Thickness(16,12,16,10)};
+            var close=Ui.Light("×",()=>DialogResult=false);DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
+            DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
+            overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell});
+            overlay.Focusable=true;
+            overlay.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;DialogResult=false;}};
+        }
+        public bool? ShowDialog()
+        {
+            var parent=root.Children.OfType<FrameworkElement>().LastOrDefault();
+            var focus=System.Windows.Input.Keyboard.FocusedElement;
+            var inset=Math.Min(48,12*root.Children.Count);
+            ((Border)overlay.Children[0]).Margin=new Thickness(inset);
+            if(parent!=null)parent.IsEnabled=false;
+            frame=new System.Windows.Threading.DispatcherFrame();
+            root.Children.Add(overlay);overlay.Focus();
+            try
+            {
+                Loaded?.Invoke(this,new RoutedEventArgs());
+                if(result==null)System.Windows.Threading.Dispatcher.PushFrame(frame);
+                return result;
+            }
+            finally
+            {
+                root.Children.Remove(overlay);if(parent!=null)parent.IsEnabled=true;
+                if(focus!=null)System.Windows.Input.Keyboard.Focus(focus);
+                frame=null;
+            }
+        }
+        public void Close()=>DialogResult=false;
     }
     private sealed record ResourceChoice(PackageEditor Source,string Id);
     private List<string>? PickResources(string type,IEnumerable<string> initial,bool multi,string? imageFolder=null,string? excluded=null)

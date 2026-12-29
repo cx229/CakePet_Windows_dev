@@ -14,27 +14,28 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly PackageEditor editor;
     private readonly Action saved,back;
     private readonly ContentControl host=new();
-    private StackPanel? animationList;private ContentControl? animationDetail;private string? selectedAnimation;private Window? animationDialog;private JsonObject? resourceCreationSnapshot;private HashSet<string>? resourceCreationImages;
+    private readonly Grid editorLayers=new();
+    private Func<bool>? finishFunctionEdit;
+    private bool FinishFunctionEdit()=>finishFunctionEdit?.Invoke()??true;
+    private StackPanel? animationList;private ContentControl? animationDetail;private string? selectedAnimation;private InlineEditorDialog? animationDialog;private JsonObject? resourceCreationSnapshot;private HashSet<string>? resourceCreationImages;
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
     public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null)
     {
         editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
-        var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=layout;
+        var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
         var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Light("‹ 返回",()=>{if(ConfirmDiscard())back();}));
-        actions.Children.Add(Ui.More(("基本信息",()=>{if(CommitChanges())Info();})));
-        top.Children.Add(Ui.Pair(title,actions));
+        var heading=new DockPanel();var returnButton=Ui.Light("‹ 返回",()=>{if(ConfirmDiscard())back();});DockPanel.SetDock(returnButton,Dock.Left);heading.Children.Add(returnButton);heading.Children.Add(title);top.Children.Add(heading);
         var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
-        var pages=new (string,Action)[]{("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
-        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[0].Background=Ui.Brush("AccentSoft");
+        var pages=new (string,Action)[]{("基本信息",Info),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
+        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[1].Background=Ui.Brush("AccentSoft");
         var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);status.Text="";footer.Children.Add(status);
         layout.Children.Add(host);Functions();
     }
     internal bool HasUnsavedChanges=>dirty;
-    internal bool ConfirmDiscard(){if(!dirty||CommitChanges())return true;return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;}
+    internal bool ConfirmDiscard(){if(!FinishFunctionEdit())return false;if(!dirty||CommitChanges())return true;return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;}
     private void Changed(){dirty=true;status.Text="有未保存的修改";}
     private void Safe(Action a){try{a();}catch(Exception e){MessageBox.Show(e.Message,"素材包编辑");}}
     private bool CommitChanges(){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){MessageBox.Show(e.Message,"保存素材包");return false;}}
