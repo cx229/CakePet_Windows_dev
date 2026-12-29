@@ -48,7 +48,7 @@ internal sealed class NativeDebugWindow
     }
     private static string Format(PetEngine e,string monitor,double dpi,int foodCount,bool pass,bool pixel,Guid instanceId,int number,double baseScale,double actualScale,int count)
     {
-        var r=e.Role;var a=r.Animation;var b=e.Body;var f=a.Current;var p=b.Position;var v=b.Velocity;var box=e.Bounds;var anchor=e.AnchorOffset;
+        var r=e.Role;var a=r.Animation;var b=e.Body;var f=a.Current;var p=e.AnchorWorld;var v=b.Velocity;var box=e.Bounds;var anchor=e.AnchorOffset;
         return $"实例：{number}/{count} · {instanceId.ToString("N")[..8]} · 基础 {baseScale:F2} / 当前 {actualScale:F2} 倍\n"+
             $"素材包：{r.Package.Name} · {r.Package.Version}\n"+
             $"功能：{r.FunctionPath}\n持续功能：{r.StateFunction??"—"}\n"+

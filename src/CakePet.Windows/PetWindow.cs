@@ -143,10 +143,10 @@ internal sealed class PetWindow
     private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
     private bool HitAt(P pointer)
     {
-        var offset=pointer-body.Position;if(offset.X<0||offset.Y<0||offset.X>=Side||offset.Y>=Side)return false;
-        var local=AnchorGeometry.Inverse(offset,Side,engine.RenderEdge,engine.Facing);
-        var g=images.Geometry(role.Animation.Current);var scale=Side/role.Package.AnchorRes;
-        return images.OpaqueAt(role.Animation.Current,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height);
+        var snapshot=engine.CaptureRenderGeometry();var origin=new P(Math.Round(snapshot.Origin.X),Math.Round(snapshot.Origin.Y));var offset=pointer-origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
+        var local=AnchorGeometry.Inverse(offset,snapshot.Size,snapshot.Edge,snapshot.Facing);
+        var g=snapshot.Geometry;var scale=(double)snapshot.Size/role.Package.AnchorRes;
+        return images.OpaqueAt(snapshot.Frame,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height);
     }
     private DesktopScreen Monitor=>DesktopPlatform.Resolve(monitorId,engine.Center);
     internal Bounds ActivityArea=>AreaOf(Monitor);
@@ -279,9 +279,9 @@ internal sealed class PetWindow
     internal void Freeze()
     {
         if(closed)return;
-        var pixels=Math.Max(1,(int)Math.Round(Side));
-        var bitmap=images.Get(role.Animation.Current,pixels,engine.Facing,engine.RenderEdge,false);
-        var freeze=new FreezeWindow(bitmap,body.Position,Side);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
+        var snapshot=engine.CaptureRenderGeometry();
+        var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry);
+        var freeze=new FreezeWindow(bitmap,snapshot.Origin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
     }
     internal void ToggleDebug()
     {
@@ -300,14 +300,14 @@ internal sealed class PetWindow
     {
         if(closed)return;
         engine.RefreshGeometry();
-        var size=Math.Max(1,(int)Math.Round(Side));var frame=role.Animation.Current;var facing=engine.Facing;var edge=engine.RenderEdge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
+        var snapshot=engine.CaptureRenderGeometry();var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         if(rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
         {
-            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit);
-            layer.Paint(renderedPixels,size,size,body.Position.X,body.Position.Y,opacity);
+            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry);
+            layer.Paint(renderedPixels,size,size,snapshot.Origin.X,snapshot.Origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
-        else layer.Place(body.Position.X,body.Position.Y,opacity);
+        else layer.Place(snapshot.Origin.X,snapshot.Origin.Y,opacity);
         ApplyInputStyle();
     }
 }

@@ -58,7 +58,7 @@ internal sealed class NativeSpriteCache:IDisposable
         while(foodBytes>8L*1024*1024&&foodFrames.Count>1&&foodRecent.First is {} oldest){foodBytes-=foodFrames[oldest.Value].Pixels.LongLength;foodFrames.Remove(oldest.Value);foodRecent.RemoveFirst();}
         return pixels;
     }
-    public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit)
+    public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit,FrameGeometry? geometry=null)
     {
         var key=new Key(frame,side,facing,edge,canvasHit);
         if(frames.TryGetValue(key,out var hit)){recent.Remove(hit.Node);recent.AddLast(hit.Node);return hit.Pixels;}
@@ -68,7 +68,7 @@ internal sealed class NativeSpriteCache:IDisposable
             surfaces[side]=surface=new GdiSurface(side);
         }
         var image=images.Get(frame);
-        surface.Draw(image.Handle,images.Geometry(frame),pack.AnchorRes,facing,edge,canvasHit);
+        surface.Draw(image.Handle,geometry??images.Geometry(frame),pack.AnchorRes,facing,edge,canvasHit);
         var pixels=surface.CopyPixels();frames.Add(key,(pixels,recent.AddLast(key)));bytes+=pixels.LongLength;
         while(bytes>Budget&&frames.Count>1&&recent.First is {} oldest){bytes-=frames[oldest.Value].Pixels.LongLength;frames.Remove(oldest.Value);recent.RemoveFirst();}
         return pixels;
