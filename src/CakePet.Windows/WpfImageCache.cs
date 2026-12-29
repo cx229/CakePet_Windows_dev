@@ -19,7 +19,7 @@ internal sealed class WpfImageCache(RolePackage pack)
     internal long CachedImageBytes=>imageBytes;
     internal long CachedFoodBytes=>foodBytes;
     private readonly LinkedList<string> recentFood=new();
-    public void Clear(){native?.Dispose();native=null;cache.Clear();recent.Clear();imageBytes=0;foodVisuals.Clear();recentFood.Clear();foodBytes=0;alpha=new();}
+    public void Clear(){native?.Dispose();native=null;cache.Clear();recent.Clear();geometries.Clear();sourceSizes.Clear();imageBytes=0;foodVisuals.Clear();recentFood.Clear();foodBytes=0;alpha=new();}
     private static long Bytes(BitmapSource b)=>(long)b.PixelWidth*b.PixelHeight*4;
     private static long Bytes(FoodVisual v)=>v.Frames.Values.Sum(Bytes);
     private void TrimImages()
@@ -58,8 +58,8 @@ internal sealed class WpfImageCache(RolePackage pack)
         RenderTargetBitmap Draw(Frame frame,int width,int height,int offsetX,int offsetY)
         {
             var bitmap=Get(frame);
-            var (w,h)=frame.Transform is "rotate90" or "rotate270"?(bitmap.PixelHeight,bitmap.PixelWidth):(bitmap.PixelWidth,bitmap.PixelHeight);
-            var g=FrameGeometry.Calculate(w,h,canvasSide,frame);
+            var (w,h)=SourceSize(frame.Resource);
+            var g=FrameGeometry.Calculate(w,h,canvasSide,frame,pack.SourceRes);
             var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawImage(bitmap,new Rect(g.Left-offsetX,g.Top-offsetY,g.Width,g.Height));
             var target=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);target.Render(visual);target.Freeze();return target;
         }
@@ -80,11 +80,19 @@ internal sealed class WpfImageCache(RolePackage pack)
     }
     private readonly Dictionary<Frame,FrameGeometry> geometries=new();
     private System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource,byte[]> alpha=new();
+    private readonly Dictionary<string,(int W,int H)> sourceSizes=new(StringComparer.Ordinal);
+    private (int W,int H) SourceSize(string resource)
+    {
+        if(sourceSizes.TryGetValue(resource,out var size))return size;
+        using var input=File.OpenRead(pack.ResolveAsset(resource));
+        var metadata=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand).Frames[0];
+        return sourceSizes[resource]=(metadata.PixelWidth,metadata.PixelHeight);
+    }
     public FrameGeometry Geometry(Frame frame)
     {
         if(geometries.TryGetValue(frame,out var g))return g;
-        var bitmap=Get(frame);var (w,h)=frame.Transform is "rotate90" or "rotate270"?(bitmap.PixelHeight,bitmap.PixelWidth):(bitmap.PixelWidth,bitmap.PixelHeight);
-        return geometries[frame]=FrameGeometry.Calculate(w,h,pack.AnchorRes,frame);
+        var (w,h)=SourceSize(frame.Resource);
+        return geometries[frame]=FrameGeometry.Calculate(w,h,pack.AnchorRes,frame,pack.SourceRes);
     }
     public bool OpaqueAt(Frame frame,double u,double v)
     {
@@ -103,17 +111,12 @@ internal sealed class WpfImageCache(RolePackage pack)
         var key=(frame.Resource,frame.Transform);
         if(cache.TryGetValue(key,out var cached)){recent.Remove(cached.Node);recent.AddLast(cached.Node);return cached.Bitmap;}
         var path=pack.ResolveAsset(frame.Resource);
-        int w,h;
-        using(var input=File.OpenRead(path))
-        {
-            var metadata=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand).Frames[0];
-            w=metadata.PixelWidth;h=metadata.PixelHeight;
-        }
+        var (w,h)=SourceSize(frame.Resource);
         using var stream=File.OpenRead(path);
         var image=new BitmapImage();
         image.BeginInit();
         image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=stream;
-        if(pack.DecodeTarget>0&&Math.Max(w,h)>pack.DecodeTarget){if(w>=h)image.DecodePixelWidth=pack.DecodeTarget;else image.DecodePixelHeight=pack.DecodeTarget;}
+        if(pack.DecodeTarget>0){double ratio=(double)pack.DecodeTarget/pack.SourceRes;if(ratio<1){if(w>=h)image.DecodePixelWidth=Math.Max(1,(int)Math.Round(w*ratio));else image.DecodePixelHeight=Math.Max(1,(int)Math.Round(h*ratio));}}
         image.EndInit();image.Freeze();
         Transform? transform=frame.Transform switch {
             "flipX"=>new ScaleTransform(-1,1),"flipY"=>new ScaleTransform(1,-1),

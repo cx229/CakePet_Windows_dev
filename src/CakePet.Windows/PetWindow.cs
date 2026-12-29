@@ -238,11 +238,11 @@ internal sealed class PetWindow
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
         if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
-        if(!dragging){dragging=true;engine.BeginDrag();}
+        if(!dragging){dragging=true;engine.BeginDrag();pressedBody=body.Position;}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
-        monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;
+        monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
         engine.DragTo(pressedBody+new P(dx,dy),velocity.X);Render();
     }
     private void OnUp()

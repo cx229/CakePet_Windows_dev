@@ -241,7 +241,7 @@ public sealed class DesktopSpace
         if(!IsWalkable(segment,wrap))throw new ArgumentException("Cannot walk an open boundary.",nameof(segment));
         int i=segment;double along=edges[i].Along(position);int direction=distance>=0?1:-1;double left=Math.Abs(distance);
         // Modulo closed-loop length prevents excessive iteration on large frame displacements.
-        double length=0;int j=i;do{length+=edges[j].Length;j=forward[j];}while(j>=0&&j!=i);
+        double length=0;int j=i;int count=0;do{length+=edges[j].Length;j=forward[j];}while(j>=0&&j!=i&&++count<edges.Length);
         if(j==i&&length>0)left%=length;
         for(int guard=0;guard<=edges.Length&&left>Eps;guard++)
         {
@@ -256,8 +256,8 @@ public sealed class DesktopSpace
         var links=wrap?wrapNext:next;
         var destination=Nearest(target,wrap:wrap);if(destination==null||!SameLoop(segment,destination.Value.Segment,wrap))return null;
         double start=edges[segment].Along(position),end=edges[destination.Value.Segment].Along(destination.Value.Position);
-        double forward=0,total=0;int i=segment;bool found=false;
-        do{if(i==destination.Value.Segment&&!found){forward=total+end-start;found=true;}total+=edges[i].Length;i=links[i];}while(i>=0&&i!=segment);
+        double forward=0,total=0;int i=segment;bool found=false;int guard=0;
+        do{if(i==destination.Value.Segment&&!found){forward=total+end-start;found=true;}total+=edges[i].Length;i=links[i];}while(i>=0&&i!=segment&&++guard<edges.Length);
         if(!found||total<=Eps||i!=segment)return null;forward=(forward%total+total)%total;var backward=total-forward;return forward<=backward?(1,forward):(-1,backward);
     }
     // Swept point movement: find the first outward crossing, never tunnel across a missing screen.

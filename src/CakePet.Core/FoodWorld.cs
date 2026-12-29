@@ -145,7 +145,7 @@ public sealed class FoodWorld
         foreach(var key in ignored.Keys.ToArray())if(!foods.Contains(key.Food)||!Ignored(key.Pet,key.Food))ignored.Remove(key);
         foreach(var pet in pets.ToArray())
         {
-            if(!forage.TryGetValue(pet,out var food)||food.Held||!pet.Foraging||pet.ForageDistance(food.Center)>.5||pet.Contains(food.Center))
+            if(!forage.TryGetValue(pet,out var food)||food.Held||!pet.ForageDriving||pet.ForageDistance(food.Center)>.5||pet.Contains(food.Center))
             {unreachable.Remove(pet);continue;}
             if(!unreachable.TryGetValue(pet,out var state)||state.Target!=food||(state.Position-food.Center).Length>3)
                 state=(food,food.Center,0,new HashSet<double>());
@@ -327,7 +327,7 @@ public sealed class FoodWorld
                 else
                 {
                     forage[pet]=target;pet.SetForageTarget(target.Center);
-                    if(pet.Foraging&&!target.Held&&FindPet(target.Center)==pet){Consume(target,pet);continue;}
+                    if(pet.ForageDriving&&!target.Held&&FindPet(target.Center)==pet){Consume(target,pet);continue;}
                 }
             }
             var held=pet.CanInteract&&(!pet.CanForage||pet.Role.Snapped)?foods.Where(f=>f.Held).MinBy(f=>(f.Center-pet.Center).Length):null;

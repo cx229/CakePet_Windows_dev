@@ -28,6 +28,7 @@ public sealed class RolePackage
     public string FoodName { get; }
     public string Version { get; }
     public int AnchorRes { get; }
+    public int SourceRes { get; }
     public int DecodeTarget { get; }
     public IReadOnlyDictionary<string, Mode> Modes { get; }
     public IReadOnlyDictionary<string, Function> Functions { get; }
@@ -39,7 +40,7 @@ public sealed class RolePackage
     {
         Root = root;
         Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName",Name);FoodName=Str(doc,"foodName","食物");
-        Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128));
+        Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
         var modes = new Dictionary<string, Mode>(StringComparer.Ordinal);

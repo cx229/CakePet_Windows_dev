@@ -19,6 +19,7 @@ public sealed class RoleRuntime
     private long animationDispatch=-1;
     private bool eventReaction;
     public bool PresentationProtected=>eventReaction&&!Animation.Ended;
+    public bool StateAnimationActive=>stateAnimationOwned&&!PresentationProtected;
     private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
     public bool UsesFallback {get;private set;}
     public ThinkingTimeline Thoughts { get; }
@@ -70,7 +71,7 @@ public sealed class RoleRuntime
                 var explicitEvent=Functions!.IsEventDispatch;
                 if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
                 var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
-                if(!explicitEvent&&!refresh&&eventReaction&&!Animation.Ended&&!interrupt)return false;
+                if(!explicitEvent&&PresentationProtected)return false;
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
                 var mode=candidates[random.Next(candidates.Length)];
@@ -148,6 +149,7 @@ public sealed class RoleRuntime
             _=>snapped?"snap/pool":null};
         if(Snapped==snapped&&Physics==state&&StateFunction==stateFunction)return;
         Snapped=snapped;Physics=state;StateFunction=stateFunction;
+        if(previous!=state||enteringSnap||exitingSnap){eventReaction=false;pendingAnimations.Clear();}
         if(Functions!=null){RefreshFunctions();if(enteringSnap)Dispatch("physics.snapEntered");if(exitingSnap)Dispatch("physics.snapExited");if(previous!=state){if(state==PhysicalState.Dragging)Dispatch("input.dragStart");if(state==PhysicalState.Throwing)Dispatch("physics.rollEntered");if(state==PhysicalState.Flying)Dispatch("physics.leapStarted");}return;}
         if(enteringSnap&&Select("snap/snap_head"))return;
         Resume();
