@@ -35,7 +35,7 @@ internal sealed partial class PackageEditorPage
         void Open(string id)
         {
             if(!(creating&&id==selected)&&!CommitChanges())return;
-            var snapshot=editor.Document.DeepClone().AsObject();var wasDirty=dirty;var previousStatus=status.Text;
+            var snapshot=editor.Document.DeepClone().AsObject();var originalFiles=SnapshotImages();var wasDirty=dirty;var previousStatus=status.Text;
             if(creating&&id==selected)snapshot["functions"]?.AsObject().Remove(id);
             var dialog=EditorDialog("功能",820,720);var scopeDrafts=new Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)>();
             void Show(string targetId)
@@ -81,7 +81,7 @@ internal sealed partial class PackageEditorPage
             DialogBody(dialog,panel,()=>{if(CommitChanges())dialog.DialogResult=true;});
             }
             Show(id);
-            if(dialog.ShowDialog()!=true){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();dirty=creating&&id==selected?false:wasDirty;status.Text=dirty?previousStatus:"";}
+            if(dialog.ShowDialog()!=true){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();RemoveNewImages(originalFiles);dirty=creating&&id==selected?false:wasDirty;status.Text=dirty?previousStatus:"";}
             AuthoredFunctions();
         }
     }

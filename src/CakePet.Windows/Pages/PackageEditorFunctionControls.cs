@@ -35,7 +35,7 @@ internal sealed partial class PackageEditorPage
     }
     private int ReferenceCount(string key)
     {
-        int Visit(JsonNode? n){if(n is JsonObject o)return o.Sum(x=>Visit(x.Value));if(n is JsonArray a)return a.Sum(Visit);if(n is JsonValue v&&v.TryGetValue<string>(out var s))return s==key||s=="["+key+"]"||s.StartsWith("["+key+".",StringComparison.Ordinal)?1:0;return 0;}
+        int Visit(JsonNode? n,string field=""){if(n is JsonObject o)return o.Sum(x=>Visit(x.Value,x.Key));if(n is JsonArray a)return a.Sum(x=>Visit(x,field));if(n is JsonValue v&&v.TryGetValue<string>(out var s)){if(s==key||s=="["+key+"]"||s.StartsWith("["+key+".",StringComparison.Ordinal)||s.StartsWith(key+".",StringComparison.Ordinal))return 1;if(key.StartsWith("self.vars.")&&(field=="variable"||field=="saveAs")&&s==key[10..])return 1;}return 0;}
         return editor.Document.Where(x=>x.Key!="variables").Sum(x=>Visit(x.Value));
     }
     private IEnumerable<string> VariableReferences()
@@ -77,10 +77,10 @@ internal sealed partial class PackageEditorPage
     {
         var kinds=new[]{"事件","变量比较","角色距离","对象查询","引用组合","系统时间","同时满足","任一满足","不满足","高级配置"};
         var initial=old==null?"事件":old.ContainsKey("event")||old.ContainsKey("signal")?"事件":old.ContainsKey("compare")?"变量比较":old.ContainsKey("proximity")?"角色距离":old.ContainsKey("query")?"对象查询":old.ContainsKey("compound")?"引用组合":old.ContainsKey("timeRange")?"系统时间":old.ContainsKey("all")?"同时满足":old.ContainsKey("any")?"任一满足":old.ContainsKey("not")?"不满足":"高级配置";
-        var dialog=EditorDialog("条件",600,570);var panel=new StackPanel();var kind=Choice(kinds,initial);FieldRow(panel,"条件类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
+        var dialog=EditorDialog("条件",600,570);var panel=new StackPanel();var kind=Choice(kinds,initial);var picker=new StackPanel();panel.Children.Add(picker);var selectedCondition=Ui.Caption("当前条件",initial);panel.Children.Add(Ui.Card(selectedCondition));var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
         void Refresh()
         {
-            fields.Children.Clear();
+            fields.Children.Clear();((TextBlock)selectedCondition.Children[1]).Text=kind.SelectedItem as string??"";
             switch(kind.SelectedItem as string)
             {
                 case "事件":
@@ -111,6 +111,10 @@ internal sealed partial class PackageEditorPage
                 default:
                     fields.Children.Add(Ui.Caption("高级配置","用于保留或编辑其他平台的条件。"));collect=()=>EditJsonNode("高级条件",old,true) as JsonObject;break;
             }
+        }
+        foreach(var (group,items) in new (string,string[])[]{("逻辑组合",new[]{"同时满足","任一满足","不满足","引用组合"}),("变量与状态",new[]{"变量比较"}),("交互与引擎事件",new[]{"事件"}),("对象与查询",new[]{"角色距离","对象查询"}),("时间",new[]{"系统时间"}),("其他",new[]{"高级配置"})})
+        {
+            var body=new StackPanel();foreach(var item in items){var help=item switch{"变量比较"=>"比较两个值或表达式。","角色距离"=>"根据目标角色与自身的距离判断。","对象查询"=>"查找符合条件的角色或食物。","事件"=>"在指定事件发生时触发。","系统时间"=>"判断当前时间是否位于指定范围。","同时满足"=>"全部子条件都满足。","任一满足"=>"至少一个子条件满足。","不满足"=>"对子条件取反。","引用组合"=>"引用已经定义的条件组合。",_=>"编辑原始条件配置。"};body.Children.Add(Ui.Pair(Ui.Nav(item,()=>kind.SelectedItem=item),Ui.Light("?",()=>MessageBox.Show(help,item))));}picker.Children.Add(ResourceFolder("condition-picker:"+group,group,items.Length+" 项",body,search:items.Contains(initial)));
         }
         kind.SelectionChanged+=(_,_)=>Refresh();Refresh();JsonObject? result=null;
         DialogBody(dialog,panel,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else if(kind.SelectedItem as string!="高级配置")MessageBox.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
@@ -164,13 +168,13 @@ internal sealed partial class PackageEditorPage
         var types=available.Select(x=>x.Id).ToArray();var labels=available.Select(x=>x.Name).ToArray();
         var current=old?["type"]?.ToString()??types[0];var index=Array.IndexOf(types,current);
         if(index<0&&old!=null)return EditJsonNode("高级行为",old,true) as JsonObject;
-        var dialog=EditorDialog("行为",650,600);var panel=new StackPanel();var kind=Choice(labels,labels[Math.Max(0,index)]);var categories=new StackPanel();panel.Children.Add(categories);FieldRow(panel,"行为类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
+        var dialog=EditorDialog("行为",650,600);var panel=new StackPanel();var kind=Choice(labels,labels[Math.Max(0,index)]);var categories=new StackPanel();panel.Children.Add(categories);var selectedLabel=Ui.Caption("当前行为",labels[Math.Max(0,index)]);panel.Children.Add(Ui.Card(selectedLabel));var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
         void Refresh()
         {
             fields.Children.Clear();var type=types[Math.Max(0,kind.SelectedIndex)];var node=type==current?old?.DeepClone() as JsonObject??new JsonObject():new JsonObject();node["type"]=type;
             if(old?["conditions"] is JsonNode cond)node["conditions"]=cond.DeepClone();
             collect=()=>node;
-            var capability=AuthoredCapabilities.Actions[type];fields.Children.Add(Ui.Pair(Ui.Caption(capability.Name),Ui.Light("帮助",()=>MessageBox.Show(capability.Help,capability.Name))));
+            var capability=AuthoredCapabilities.Actions[type];((TextBlock)selectedLabel.Children[1]).Text=capability.Name;fields.Children.Add(Ui.Pair(Ui.Caption(capability.Name),Ui.Light("帮助",()=>MessageBox.Show(capability.Help,capability.Name))));
             if(type=="config.set")
             {
                 var entries=RoleSettingCapabilities.Entries.Values.ToArray();
