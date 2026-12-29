@@ -87,7 +87,7 @@ internal sealed class Launcher : IDisposable
     private RoleCatalog catalog=>storage.Catalog;
     private Window? window;
     internal Dispatcher Dispatcher {get;}=System.Windows.Threading.Dispatcher.CurrentDispatcher;
-    private bool IsVisible=>window?.IsVisible==true;
+    private bool IsVisible=>window is {IsVisible:true} visible&&visible.WindowState!=WindowState.Minimized;
     private WrapPanel roleCards=null!;
     private ContentControl navigationHost=null!;
     private FrameworkElement? homeShell;private Action? openGlobalPage;
@@ -260,12 +260,9 @@ internal sealed class Launcher : IDisposable
         var iconPath=Path.Combine(AppContext.BaseDirectory,"..","assets","CakePet.ico");
         if(File.Exists(iconPath)){using var stream=File.OpenRead(iconPath);next.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(stream,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);}
         window=next;Application.Current.MainWindow=next;
-        next.StateChanged+=(_,_)=>{
-            if(next.WindowState!=WindowState.Minimized||shuttingDown)return;
-            if(saving||commandBusy||dirty){next.Hide();UpdateTickRate();return;}
-            if(navigationHost?.Content is PackageEditorPage editor&&editor.HasUnsavedChanges){next.Hide();UpdateTickRate();}
-            else Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(window,next)&&next.WindowState==WindowState.Minimized)next.Close();}));
-        };
+        // Minimizing preserves the window, navigation stack and uncommitted editor state.
+        // Closing alone runs the save/discard and resource-release path.
+        next.StateChanged+=(_,_)=>{lastTick=clock.ElapsedMilliseconds;UpdateTickRate();};
         next.Closing+=(_,e)=>{
             if(shuttingDown||closeApproved)return;
             if(closingRequested){e.Cancel=true;return;}
@@ -397,7 +394,7 @@ internal sealed class Launcher : IDisposable
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
     internal void StartResident(){if(started)return;started=true;lastPoll=lastTick=clock.ElapsedMilliseconds;UpdateTickRate();}
     internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();navigationHost.Content=homeShell;openGlobalPage?.Invoke();}
-    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();window!.WindowState=WindowState.Normal;window.Show();window.Activate();UpdateTickRate();}
+    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();if(window!.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(window);window.Show();window.Activate();UpdateTickRate();}
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
     {
