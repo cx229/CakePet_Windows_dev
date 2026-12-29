@@ -111,8 +111,13 @@ public sealed class PetEngine : IDisposable
     {if(ActivityArea==area&&geometryProvider==geometry)return;ActivityArea=area;geometryProvider=geometry;RefreshGeometry();}
     public void RefreshGeometry()
     {
+        SyncAnchor();
         if(ActivityArea is Bounds area&&geometryProvider!=null)
-            {SyncAnchor();var limits=AnchorGeometry.WindowBounds(area,DisplaySize,AnchorOffset,RenderEdge);UpdateBounds(Space!=null?limits:ConnectedLimits?.Invoke(limits)??limits);if(Space!=null)ReconcileSpace();}
+        {
+            var limits=AnchorGeometry.WindowBounds(area,DisplaySize,AnchorOffset,RenderEdge);
+            UpdateBounds(Space!=null?limits:ConnectedLimits?.Invoke(limits)??limits);
+        }
+        if(Space!=null)ReconcileSpace();
     }
     public string InstanceName {get;set;}="";
     public Func<string,IEnumerable<IReadOnlyDictionary<string,object?>>>? QueryObjects {get;set;}
@@ -359,6 +364,7 @@ public sealed class PetEngine : IDisposable
         var offset=Body.State is PhysicalState.Dragging or PhysicalState.Throwing?default:RenderEdge switch
         {Edge.Left=>new Point(0,-diff/2),Edge.Right=>new Point(-diff,-diff/2),Edge.Top=>new Point(-diff/2,0),_=>new Point(-diff/2,-diff)};
         DisplaySize=size;
+        if(Space!=null){RefreshGeometry();return;}
         if(geometryProvider!=null&&ActivityArea!=null)
         {
             if(Space==null)Body.SetPosition(old+(Body.State is PhysicalState.Dragging or PhysicalState.Throwing?default:oldAnchor-AnchorAt(size)));
