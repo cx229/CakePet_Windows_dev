@@ -133,7 +133,7 @@ internal sealed partial class PackageEditorPage
         buttons.Children.Add(Ui.Light("条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Changed();refresh();}}));
         buttons.Children.Add(Ui.More(("上移",()=>{var i=parent.IndexOf(node);if(i<=0)return;parent.RemoveAt(i);parent.Insert(i-1,node);Changed();refresh();}),("下移",()=>{var i=parent.IndexOf(node);if(i<0||i>=parent.Count-1)return;parent.RemoveAt(i);parent.Insert(i+1,node);Changed();refresh();}),("删除",()=>{parent.Remove(node);Changed();refresh();})));
         box.Children.Add(Ui.Pair(Ui.Caption("行为 · "+title,summary),buttons));
-        var issue=AuthoredCapabilities.ActionIssue(node,editor.Document,scope);if(issue!=null)box.Children.Add(Ui.Caption("异常",issue));
+        if(!AuthoredCapabilities.Actions.ContainsKey(type))box.Children.Add(Ui.Caption("平台兼容性","当前 Windows 不支持此行为；保留原配置。"));else{var issue=AuthoredCapabilities.ActionIssue(node,editor.Document,scope);if(issue!=null)box.Children.Add(Ui.Caption("异常",issue));}
         if(node["actions"] is JsonArray children){foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1,scope);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){children.Add(action);Changed();refresh();}}));}
         panel.Children.Add(Ui.Card(box));
     }
@@ -148,8 +148,8 @@ internal sealed partial class PackageEditorPage
         if(o["compound"] is JsonNode c)return "组合条件："+c;
         if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"]?.ToString()??"任意角色");
         if(o["query"] is JsonObject query)return "查询"+(query["source"]?.ToString()=="food"?"食物":"角色")+" · "+query["select"]+" · "+DescribeCondition(query["where"]);
-        if(o["compare"] is JsonArray compare)return string.Join(" ",compare.Select(x=>x?.ToString()));
-        return o.ToJsonString();
+        if(o["compare"] is JsonArray compare)return string.Join(" ",compare.Select((x,i)=>i==1?x?.ToString():ExpressionLabel(x)));
+        return "其他平台或高级条件";
     }
     private JsonNode? EditJsonNode(string title,JsonNode? value,bool objectRequired)
     {

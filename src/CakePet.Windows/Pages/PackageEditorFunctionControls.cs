@@ -9,8 +9,17 @@ namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage
 {
     private static readonly Dictionary<string,string> EventLabels=new(){
-        ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标"};
+        ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标",["role.reset"]="角色被召回时",["input.dragStart"]="开始拖动",["input.dragEnd"]="松开角色",["food.lureStarted"]="开始食物吸引",["food.forageRequested"]="尝试寻找食物",["food.forageStarted"]="开始觅食",["config.changed"]="角色设置变更",["config.movementChanged"]="移动开关变更"};
+    private static readonly string[] SupportedEvents={"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
     private static string EventLabel(string id)=>EventLabels.GetValueOrDefault(id,id);
+    private static bool IsUnlistedEvent(string id)=>id.Length>0&&!SupportedEvents.Contains(id,StringComparer.Ordinal);
+    private static string? ConditionNotice(JsonObject node)
+    {
+        var id=node["event"]?.ToString()??node["signal"]?["event"]?.ToString()??"";
+        if(IsUnlistedEvent(id))return "当前 Windows 事件列表未收录："+id;
+        if(!new[]{"event","signal","compare","proximity","query","compound","timeRange","all","any","not"}.Any(node.ContainsKey))return "当前编辑器没有对应的可视化条件";
+        return null;
+    }
     private static ComboBox LabeledChoice(IEnumerable<string> ids,Func<string,string> label,string? selected)
     {
         var values=ids.Distinct().ToArray();if(selected!=null&&!values.Contains(selected))values=values.Append(selected).ToArray();
@@ -78,7 +87,7 @@ internal sealed partial class PackageEditorPage
             }
             else buttons.Children.Add(Ui.Light("编辑",()=>{if(EditConditionLeaf(node) is JsonObject c)replace(c);}));
             if(remove!=null)buttons.Children.Add(Ui.More(("删除条件",remove)));
-            card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"条件组合":"条件 · "+DescribeCondition(node)),buttons));panel.Children.Add(Ui.Card(card));
+            card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"条件组合":"条件 · "+DescribeCondition(node)),buttons));if(ConditionNotice(node) is string notice)card.Children.Add(Ui.Caption("兼容性",notice+"；保留原配置。"));panel.Children.Add(Ui.Card(card));
             if(group!=null){var array=node[group]!.AsArray();foreach(var child in array.OfType<JsonObject>().ToArray()){var item=child;Render(item,x=>{var i=array.IndexOf(item);if(i>=0)array[i]=x;Refresh();},()=>{array.Remove(item);Refresh();},depth+1);}}
         }
         Refresh();DialogBody(dialog,panel,()=>dialog.DialogResult=true);return dialog.ShowDialog()==true?draft:null;
@@ -94,11 +103,11 @@ internal sealed partial class PackageEditorPage
             switch(kind.SelectedItem as string)
             {
                 case "事件":
-                    var events=new[]{"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended","input.doubleTap","input.holdReached","input.holdReleased","food.unreachable","movement.targetReached","movement.targetLost","physics.leapStarted","physics.rollEntered","physics.snapExited"};
-                    var signal=old?["signal"] as JsonObject;var evt=LabeledChoice(events,EventLabel,signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap");
+                    var events=SupportedEvents;
+                    var signal=old?["signal"] as JsonObject;var evt=LabeledChoice(events,id=>EventLabel(id)+(IsUnlistedEvent(id)?"（当前平台未收录）":""),signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap");
                     var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=Choice(new[]{"==","!=",">",">=","<","<="},(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
-                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(string.IsNullOrWhiteSpace(filterKey.Text))return new JsonObject{["event"]=e};var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;return new JsonObject{["signal"]=new JsonObject{["event"]=e,["filters"]=all}};};break;
+                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(IsUnlistedEvent(e)&&old!=null)return old.DeepClone().AsObject();if(string.IsNullOrWhiteSpace(filterKey.Text)){if(signal!=null){var copy=old!.DeepClone().AsObject();copy["signal"]!["event"]=e;if(filters?.Count>0){var rest=filters.DeepClone().AsArray();rest.RemoveAt(0);copy["signal"]!["filters"]=rest;}return copy;}return new JsonObject{["event"]=e};}var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;var result=signal!=null?old!.DeepClone().AsObject():new JsonObject{["signal"]=new JsonObject()};result["signal"]!["event"]=e;result["signal"]!["filters"]=all;return result;};break;
                 case "角色距离":
                     var prox=old?["proximity"] as JsonObject;var mode=LabeledChoice(new[]{"inside","enter","leave"},id=>id switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"范围内"},prox?["mode"]?.ToString()??"inside");var unit=LabeledChoice(new[]{"rw","px"},id=>id=="rw"?"角色宽度":"像素",prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
                     var targetType=LabeledChoice(new[]{"any","name","pack","object"},id=>id switch{"name"=>"指定名称","pack"=>"指定素材包","object"=>"对象变量",_=>"任意角色"},prox?["targetType"]?.ToString()??"any");var target=Choice(VariableReferences(),prox?["target"]?.ToString()??"",true);var save=Choice(ObjectVariableIds(),prox?["saveAs"]?.ToString()??"",true);
