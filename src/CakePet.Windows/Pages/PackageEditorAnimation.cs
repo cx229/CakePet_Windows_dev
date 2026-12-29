@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -42,6 +43,8 @@ internal sealed partial class PackageEditorPage
         private readonly ProgressBar primary=new(){Minimum=0,Maximum=1,Height=5,Margin=new Thickness(0,4,0,2)},secondary=new(){Minimum=0,Maximum=1,Height=3,Foreground=Brushes.Goldenrod};
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(50)};
         private readonly Dictionary<string,Button> chainButtons=new();
+        private readonly Dictionary<string,(int Width,int Height)> sourceSizes=new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<Frame,FrameGeometry> geometryCache=new();
         private AnimationCursor? cursor;private RolePackage? pack;private WpfImageCache? cache;private Frame? displayed;
         private long dx,dy,last;private int refX,refY;private bool reference,completedCycle,started;private string? highlighted;
         public AnimationPreviewPanel(PackageEditorPage owner,string id,Func<JsonObject> read,Action<string> open)
@@ -56,16 +59,16 @@ internal sealed partial class PackageEditorPage
             Unloaded+=(_,_)=>{timer.Stop();};
             IsVisibleChanged+=(_,_)=>Resume();IsEnabledChanged+=(_,_)=>Resume();
         }
-        public void Reload(){timer.Stop();pack=null;cache=null;Replay();}
+        public void Reload(){timer.Stop();pack=null;geometryCache.Clear();Replay();}
         private void Resume(){if(!IsLoaded||!IsVisible||!IsEnabled||cursor==null||cursor.Ended)timer.Stop();else{last=Environment.TickCount64;timer.Start();}}
         private void Replay()
         {
             timer.Stop();try
             {
-                if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache=new WpfImageCache(pack);DrawChain();}
+                if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache??=new WpfImageCache(pack);DrawChain();}
                 cursor=new AnimationCursor(pack,id,new Random());dx=cursor.Current.Dx;dy=cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
-                var oldIndex=cursor.FrameIndex;var oldMode=cursor.Mode.Id;
-                cursor.FrameEntered+=f=>{dx+=f.Dx;dy+=f.Dy;if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldIndex=cursor.FrameIndex;oldMode=cursor.Mode.Id;};
+                var oldMode=cursor.Mode.Id;
+                cursor.FrameEntered+=f=>{dx+=f.Dx;dy+=f.Dy;if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
                 Render();Resume();
             }
             catch(Exception){cursor=null;image.Source=null;state.Text="无法播放";info.Text="当前动画没有可播放的图片";primary.Value=secondary.Value=0;}
@@ -82,16 +85,31 @@ internal sealed partial class PackageEditorPage
             try{var now=Environment.TickCount64;cursor.Advance(Math.Clamp(now-last,0,150));last=now;Render();if(cursor.Ended)timer.Stop();}
             catch(Exception){timer.Stop();state.Text="无法播放";}
         }
+        // Android preview uses a pack-wide sourceRes ratio, not "fit each
+        // image to its own longest edge". Metadata stays cached across replay.
+        private FrameGeometry Geometry(Frame frame)
+        {
+            if(geometryCache.TryGetValue(frame,out var result))return result;
+            if(!sourceSizes.TryGetValue(frame.Resource,out var size))
+            {
+                using var input=File.OpenRead(owner.editor.ResourcePath(frame.Resource));var bitmap=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand).Frames[0];
+                size=(bitmap.PixelWidth,bitmap.PixelHeight);sourceSizes[frame.Resource]=size;
+            }
+            var ratio=(double)pack!.AnchorRes/Math.Max(1,ReadInt(owner.editor.Document["sourceRes"],1000));
+            int Scale(int n)=>(int)Math.Floor(n*ratio+.5);
+            var w=Math.Max(1,Scale(size.Width));var h=Math.Max(1,Scale(size.Height));if(frame.Transform is "rotate90" or "rotate270")(w,h)=(h,w);
+            return geometryCache[frame]=new FrameGeometry(0,0,w,h,frame.AnchorX<0?w/2:Scale(frame.AnchorX),h-Scale(frame.AnchorY??0));
+        }
         private void Render()
         {
             if(cursor==null||cache==null||pack==null)return;
-            var frame=cursor.Current;var geometry=cache.Geometry(frame);if(!reference){refX=geometry.AnchorX;refY=geometry.AnchorY;reference=true;}
+            var frame=cursor.Current;var geometry=Geometry(frame);if(!reference){refX=geometry.AnchorX;refY=geometry.AnchorY;reference=true;}
             const double side=155;var scale=side/pack.AnchorRes;var left=(420-side)/2+dx*scale;var top=(210-side)/2+dy*scale;
             var px=(refX-geometry.AnchorX)*scale;var py=(refY-geometry.AnchorY)*scale;
             if(displayed!=frame){image.Source=cache.Get(frame);image.Width=pictureGuide.Width=geometry.Width*scale;image.Height=pictureGuide.Height=geometry.Height*scale;displayed=frame;}
             canvasGuide.Width=canvasGuide.Height=side;Canvas.SetLeft(canvasGuide,left);Canvas.SetTop(canvasGuide,top);
-            Canvas.SetLeft(image,left+geometry.Left*scale+px);Canvas.SetTop(image,top+geometry.Top*scale+py);
-            Canvas.SetLeft(pictureGuide,left+geometry.Left*scale+px);Canvas.SetTop(pictureGuide,top+geometry.Top*scale+py);
+            Canvas.SetLeft(image,left+px);Canvas.SetTop(image,top+py);
+            Canvas.SetLeft(pictureGuide,left+px);Canvas.SetTop(pictureGuide,top+py);
             var x=left+refX*scale;var y=top+refY*scale;h.X1=x-8;h.X2=x+8;h.Y1=h.Y2=y;v.X1=v.X2=x;v.Y1=y-8;v.Y2=y+8;
             coordinates.Text="锚点：("+geometry.AnchorX+", "+geometry.AnchorY+")　位移：("+dx+", "+dy+")";
             var current=cursor.Mode.Id;if(highlighted!=current){foreach(var pair in chainButtons)pair.Value.Background=Ui.Brush(pair.Key==current?"AccentSoft":"Surface");highlighted=current;}
@@ -153,25 +171,27 @@ internal sealed partial class PackageEditorPage
         var list=new ListBox{SelectionMode=SelectionMode.Extended,HorizontalContentAlignment=HorizontalAlignment.Stretch,BorderThickness=new Thickness(0),Background=Brushes.Transparent};
         VirtualizingPanel.SetIsVirtualizing(list,true);VirtualizingPanel.SetVirtualizationMode(list,VirtualizationMode.Recycling);ScrollViewer.SetCanContentScroll(list,true);ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
         var factory=new FrameworkElementFactory(typeof(VirtualizingStackPanel));list.ItemsPanel=new ItemsPanelTemplate(factory);
-        var selected=new HashSet<JsonObject>(ReferenceEqualityComparer.Instance);bool refreshing=false;
+        var selected=new HashSet<JsonObject>(ReferenceEqualityComparer.Instance);var rows=new ObservableCollection<AnimationFrameRow>();list.ItemsSource=rows;bool refreshing=false;
         void UpdateBulk(){bulkCount.Text="已选择 "+selected.Count+" 帧";bulk.Visibility=selected.Count>0?Visibility.Visible:Visibility.Collapsed;}
-        void Refresh(bool playback=true)
+        void Refresh(bool playback=true,HashSet<JsonObject>? changedFrames=null)
         {
-            refreshing=true;var old=list.ItemsSource as AnimationFrameRow[];var first=list.SelectedItem as AnimationFrameRow;
-            var rows=frames.OfType<JsonObject>().Select((f,i)=>new AnimationFrameRow(f,i)).ToArray();selected.RemoveWhere(x=>!rows.Any(r=>ReferenceEquals(r.Frame,x)));list.ItemsSource=rows;
-            foreach(var r in rows)if(selected.Contains(r.Frame))list.SelectedItems.Add(r);
+            refreshing=true;var next=frames.OfType<JsonObject>().Select((f,i)=>new AnimationFrameRow(f,i)).ToArray();var present=next.Select(x=>x.Frame).ToHashSet(ReferenceEqualityComparer.Instance);selected.RemoveWhere(x=>!present.Contains(x));
+            // Only realized rows rebuild. Keep the original collection and scroll host.
+            for(int i=0;i<next.Length;i++){if(i>=rows.Count)rows.Add(next[i]);else if(!ReferenceEquals(rows[i].Frame,next[i].Frame)||rows[i].Index!=i||changedFrames?.Contains(next[i].Frame)==true)rows[i]=next[i];}
+            while(rows.Count>next.Length)rows.RemoveAt(rows.Count-1);
+            list.SelectedItems.Clear();foreach(var r in rows)if(selected.Contains(r.Frame))list.SelectedItems.Add(r);
             refreshing=false;count.Text="逐帧编辑 · "+frames.Count+" 帧";UpdateBulk();if(playback)preview.Reload();
         }
         list.SelectionChanged+=(_,_)=>{if(refreshing)return;selected.Clear();foreach(var item in list.SelectedItems.OfType<AnimationFrameRow>())selected.Add(item.Frame);UpdateBulk();};
         void Insert(int index){var picked=PickResources("图片",Array.Empty<string>(),true);if(picked==null||picked.Count==0)return;foreach(var res in picked)frames.Insert(index++,NewAnimationFrame(res));Refresh();}
-        void Replace(JsonObject[] targets){var picked=PickResources("图片",Array.Empty<string>(),targets.Length>1);if(picked==null||picked.Count==0)return;if(picked.Count!=1&&picked.Count!=targets.Length){MessageBox.Show("请选择一张图片，或选择与帧数相同的图片。");return;}for(int i=0;i<targets.Length;i++)targets[i]["res"]=picked[picked.Count==1?0:i];Refresh();}
+        void Replace(JsonObject[] targets){var picked=PickResources("图片",Array.Empty<string>(),targets.Length>1);if(picked==null||picked.Count==0)return;if(picked.Count!=1&&picked.Count!=targets.Length){MessageBox.Show("请选择一张图片，或选择与帧数相同的图片。");return;}for(int i=0;i<targets.Length;i++)targets[i]["res"]=picked[picked.Count==1?0:i];Refresh(changedFrames:new HashSet<JsonObject>(targets,ReferenceEqualityComparer.Instance));}
         void Delete(JsonObject[] targets){if(targets.Length==0)return;if(frames.Count-targets.Length<1){MessageBox.Show("至少保留一帧。");return;}if(MessageBox.Show("确认删除选中的 "+targets.Length+" 帧？","删除帧",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;foreach(var frame in targets)frames.Remove(frame);selected.Clear();Refresh();}
         JsonObject[] Selected()=>frames.OfType<JsonObject>().Where(selected.Contains).ToArray();
         void Toggle(AnimationFrameRow row,bool value){if(value)list.SelectedItems.Add(row);else list.SelectedItems.Remove(row);}
         FrameworkElement DrawRow(AnimationFrameRow row)
         {
             var f=row.Frame;var index=row.Index;var thumb=AnimationThumbnail(f,54);var labels=Ui.Caption("帧 "+(index+1)+" · "+AnimationFrameNote(f),f["res"]?.ToString()??"");var center=new DockPanel();DockPanel.SetDock(thumb,Dock.Left);center.Children.Add(thumb);center.Children.Add(labels);
-            var menu=Ui.More(("编辑",()=>{if(EditAnimationFrameProperties(new[]{f}))Refresh();}),("替换",()=>Replace(new[]{f})),("在上方插入",()=>Insert(frames.IndexOf(f))),("在下方插入",()=>Insert(frames.IndexOf(f)+1)),("删除",()=>Delete(new[]{f})));
+            var menu=Ui.More(("编辑",()=>{if(EditAnimationFrameProperties(new[]{f}))Refresh(changedFrames:new HashSet<JsonObject>(new[]{f},ReferenceEqualityComparer.Instance));}),("替换",()=>Replace(new[]{f})),("在上方插入",()=>Insert(frames.IndexOf(f))),("在下方插入",()=>Insert(frames.IndexOf(f)+1)),("删除",()=>Delete(new[]{f})));
             var check=ResourceCheck(selected.Contains(f));check.VerticalAlignment=VerticalAlignment.Center;check.Click+=(_,_)=>Toggle(row,check.IsChecked==true);
             var grip=Ui.Light("⋮⋮",()=>{});grip.ToolTip="拖动排序";grip.PreviewMouseLeftButtonDown+=(_,e)=>{if(selected.Count>0)return;DragDrop.DoDragDrop(grip,new DataObject("CakePetFrame",f),DragDropEffects.Move);e.Handled=true;};
             var dock=new DockPanel();DockPanel.SetDock(check,Dock.Left);dock.Children.Add(check);DockPanel.SetDock(grip,Dock.Left);dock.Children.Add(grip);DockPanel.SetDock(menu,Dock.Right);dock.Children.Add(menu);dock.Children.Add(ClickableEditorBody(center,()=>{if(selected.Count>0)Toggle(row,!selected.Contains(f));else{menu.ContextMenu!.PlacementTarget=menu;menu.ContextMenu.IsOpen=true;}}));
@@ -182,7 +202,7 @@ internal sealed partial class PackageEditorPage
         }
         var template=new DataTemplate(typeof(AnimationFrameRow));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding{Converter=new FrameRowConverter(DrawRow)});template.VisualTree=presenter;list.ItemTemplate=template;root.Children.Add(list);
         actions.Children.Add(Ui.Button("＋ 添加帧",()=>Insert(frames.Count),true));actions.Children.Add(Ui.Button("GIF 覆盖",()=>{if(MessageBox.Show("使用 GIF 全部帧替换现有帧？原有帧属性会被替换，GIF 延迟保留。","GIF 覆盖",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Safe(()=>{var gif=ReadGifFrames(id);if(gif==null||gif.Count==0)return;frames.Clear();foreach(var frame in gif)frames.Add(frame);selected.Clear();Refresh();});}));
-        bulkActions.Children.Add(Ui.Light("全选",()=>list.SelectAll()));bulkActions.Children.Add(Ui.Light("清空",()=>list.UnselectAll()));bulkActions.Children.Add(Ui.Button("编辑属性",()=>{if(EditAnimationFrameProperties(Selected()))Refresh();}));bulkActions.Children.Add(Ui.Button("替换",()=>Replace(Selected())));bulkActions.Children.Add(Ui.Button("删除",()=>Delete(Selected())));
+        bulkActions.Children.Add(Ui.Light("全选",()=>list.SelectAll()));bulkActions.Children.Add(Ui.Light("清空",()=>list.UnselectAll()));bulkActions.Children.Add(Ui.Button("编辑属性",()=>{var targets=Selected();if(EditAnimationFrameProperties(targets))Refresh(changedFrames:new HashSet<JsonObject>(targets,ReferenceEqualityComparer.Instance));}));bulkActions.Children.Add(Ui.Button("替换",()=>Replace(Selected())));bulkActions.Children.Add(Ui.Button("删除",()=>Delete(Selected())));
         Refresh(false);dialog.Content=root;var result=dialog.ShowDialog();if(result!=true)RemoveNewImages(files);refreshAnimationList?.Invoke();
     }
     private bool EditAnimationFrameProperties(JsonObject[] targets)
