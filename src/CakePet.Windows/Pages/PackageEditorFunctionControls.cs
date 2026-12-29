@@ -100,15 +100,15 @@ internal sealed partial class PackageEditorPage
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
                     collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(string.IsNullOrWhiteSpace(filterKey.Text))return new JsonObject{["event"]=e};var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;return new JsonObject{["signal"]=new JsonObject{["event"]=e,["filters"]=all}};};break;
                 case "角色距离":
-                    var prox=old?["proximity"] as JsonObject;var mode=Choice(new[]{"inside","enter","leave"},prox?["mode"]?.ToString()??"inside");var unit=Choice(new[]{"rw","px"},prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
-                    var targetType=Choice(new[]{"any","name","pack","object"},prox?["targetType"]?.ToString()??"any");var target=Choice(VariableReferences(),prox?["target"]?.ToString()??"",true);var save=Choice(ObjectVariableIds(),prox?["saveAs"]?.ToString()??"",true);
+                    var prox=old?["proximity"] as JsonObject;var mode=LabeledChoice(new[]{"inside","enter","leave"},id=>id switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"范围内"},prox?["mode"]?.ToString()??"inside");var unit=LabeledChoice(new[]{"rw","px"},id=>id=="rw"?"角色宽度":"像素",prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
+                    var targetType=LabeledChoice(new[]{"any","name","pack","object"},id=>id switch{"name"=>"指定名称","pack"=>"指定素材包","object"=>"对象变量",_=>"任意角色"},prox?["targetType"]?.ToString()??"any");var target=Choice(VariableReferences(),prox?["target"]?.ToString()??"",true);var save=Choice(ObjectVariableIds(),prox?["saveAs"]?.ToString()??"",true);
                     FieldRow(fields,"状态（范围内／进入／离开）",mode);FieldRow(fields,"距离单位（角色宽度／像素）",unit);FieldRow(fields,"距离",distance);FieldRow(fields,"目标类型（任意／名称／素材包／对象）",targetType);FieldRow(fields,"目标",target);FieldRow(fields,"保存对象到变量（可选）",save);
-                    collect=()=>{if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)||!double.IsFinite(n)||n<0)return null;var p=prox?.DeepClone() as JsonObject??new JsonObject();p["mode"]=mode.Text;p["unit"]=unit.Text;p["distance"]=n;p["targetType"]=targetType.Text;if(targetType.Text!="any")p["target"]=Scalar(target.Text);else p.Remove("target");if(string.IsNullOrWhiteSpace(save.Text))p.Remove("saveAs");else p["saveAs"]=save.Text.Trim();return new JsonObject{["proximity"]=p};};break;
+                    collect=()=>{if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)||!double.IsFinite(n)||n<0)return null;var p=prox?.DeepClone() as JsonObject??new JsonObject();p["mode"]=mode.SelectedValue as string??"inside";p["unit"]=unit.SelectedValue as string??"rw";p["distance"]=n;p["targetType"]=targetType.SelectedValue as string??"any";if((targetType.SelectedValue as string)!="any")p["target"]=Scalar(target.Text);else p.Remove("target");if(string.IsNullOrWhiteSpace(save.Text))p.Remove("saveAs");else p["saveAs"]=save.Text.Trim();return new JsonObject{["proximity"]=p};};break;
                 case "对象查询":
-                    var query=old?["query"] as JsonObject;var source=Choice(new[]{"role","food"},query?["source"]?.ToString()??"role");var alias=Input(query?["as"]?.ToString()??"candidate");var selector=Choice(new[]{"nearest","farthest","first","random"},query?["select"]?.ToString()??"nearest",true);var output=Input(query?["output"]?.ToString()??"target");var saveQuery=Choice(ObjectVariableIds(),query?["saveAs"]?.ToString()??"",true);
+                    var query=old?["query"] as JsonObject;var source=LabeledChoice(new[]{"role","food"},id=>id=="food"?"食物":"角色",query?["source"]?.ToString()??"role");var alias=Input(query?["as"]?.ToString()??"candidate");var selector=LabeledChoice(new[]{"nearest","farthest","first","random"},id=>id switch{"farthest"=>"最远","first"=>"第一个","random"=>"随机",_=>"最近"},query?["select"]?.ToString()??"nearest");var output=Input(query?["output"]?.ToString()??"target");var saveQuery=Choice(ObjectVariableIds(),query?["saveAs"]?.ToString()??"",true);
                     var where=query?["where"]?.DeepClone() as JsonObject??new JsonObject{["all"]=new JsonArray()};var desc=Ui.Caption("筛选条件",DescribeCondition(where));fields.Children.Add(Ui.Pair(desc,Ui.Light("编辑筛选",()=>{var next=EditConditionTree("查询筛选（如 [candidate.name]）",where);if(next!=null){where=next;desc.ToolTip=DescribeCondition(where);}})));
                     FieldRow(fields,"查询对象（角色／食物）",source);FieldRow(fields,"筛选时的对象名称",alias);FieldRow(fields,"选择方式",selector);FieldRow(fields,"结果名称",output);FieldRow(fields,"保存对象到变量（可选）",saveQuery);
-                    collect=()=>{if(string.IsNullOrWhiteSpace(alias.Text)||string.IsNullOrWhiteSpace(selector.Text))return null;var q=query?.DeepClone() as JsonObject??new JsonObject();q["source"]=source.Text;q["as"]=alias.Text.Trim();q["select"]=selector.Text;q["where"]=where.DeepClone();q["output"]=output.Text.Trim();if(string.IsNullOrWhiteSpace(saveQuery.Text))q.Remove("saveAs");else q["saveAs"]=saveQuery.Text.Trim();return new JsonObject{["query"]=q};};break;
+                    collect=()=>{if(string.IsNullOrWhiteSpace(alias.Text)||selector.SelectedValue==null)return null;var q=query?.DeepClone() as JsonObject??new JsonObject();q["source"]=source.SelectedValue as string??"role";q["as"]=alias.Text.Trim();q["select"]=selector.SelectedValue as string??"nearest";q["where"]=where.DeepClone();q["output"]=output.Text.Trim();if(string.IsNullOrWhiteSpace(saveQuery.Text))q.Remove("saveAs");else q["saveAs"]=saveQuery.Text.Trim();return new JsonObject{["query"]=q};};break;
                 case "变量比较":
                     var comp=old?["compare"] as JsonArray;var leftValue=ExpressionControl(fields,"左侧表达式",comp?.FirstOrDefault());var compareOp=Choice(new[]{"==","!=",">",">=","<","<="},comp?.ElementAtOrDefault(1)?.ToString()??"==");FieldRow(fields,"比较关系",compareOp);var rightValue=ExpressionControl(fields,"右侧表达式",comp?.LastOrDefault()??JsonValue.Create(true));collect=()=>{var l=leftValue();var r=rightValue();return l==null||r==null?null:new JsonObject{["compare"]=new JsonArray(l,JsonValue.Create(compareOp.SelectedItem as string??"=="),r)};};break;
                 case "引用组合":
@@ -193,23 +193,23 @@ internal sealed partial class PackageEditorPage
                 void BindSetting()
                 {
                     options.Children.Clear();var selected=entries[Math.Max(0,setting.SelectedIndex)];options.Children.Add(Ui.Text(RoleSettingCapabilities.Help(selected.Key,true),12,true));
-                    var op=Choice(selected.Type=="boolean"?new[]{"set","toggle","reset"}:new[]{"set","add","subtract","multiply","divide","reset"},node["operation"]?.ToString()??"set");
+                    var op=LabeledChoice(selected.Type=="boolean"?new[]{"set","toggle","reset"}:new[]{"set","add","subtract","multiply","divide","reset"},OperationLabel,node["operation"]?.ToString()??"set");
                     if(op.SelectedIndex<0)op.SelectedIndex=0;FieldRow(options,"操作",op);
                     var value=ExpressionControl(options,"表达式",node["value"]??(selected.Type=="boolean"?JsonValue.Create(true):JsonValue.Create(1)));
-                    collect=()=>{node["setting"]=selected.Key;node["operation"]=op.Text;node["value"]=value();return node;};
+                    collect=()=>{node["setting"]=selected.Key;node["operation"]=op.SelectedValue as string??"set";node["value"]=value();return node;};
                 }
                 setting.SelectionChanged+=(_,_)=>BindSetting();BindSetting();
             }
             else if(type=="physics.leap")
             {
-                var target=Choice(new[]{"randomOtherWall","bottom","left","right","top"},node["target"]?.ToString()??"randomOtherWall");FieldRow(fields,"目标边缘",target);collect=()=>{node["target"]=target.Text;return node;};
+                var target=LabeledChoice(new[]{"randomOtherWall","bottom","left","right","top"},id=>id switch{"bottom"=>"下","left"=>"左","right"=>"右","top"=>"上",_=>"随机其他边缘"},node["target"]?.ToString()??"randomOtherWall");FieldRow(fields,"目标边缘",target);collect=()=>{node["target"]=target.SelectedValue as string??"randomOtherWall";return node;};
             }
             else if(type=="thinking.set")
             {
-                var policy=Choice(new[]{"off","hold","cycle"},node["policy"]?.ToString()??"cycle");FieldRow(fields,"播放策略",policy);
+                var policy=LabeledChoice(new[]{"off","hold","cycle"},id=>id switch{"off"=>"不播放","hold"=>"持续",_=>"轮播"},node["policy"]?.ToString()??"cycle");FieldRow(fields,"播放策略",policy);
                 var draft=new JsonObject{["thinking"]=new JsonObject{["policy"]="cycle",["pool"]=node["pool"]?.DeepClone()??new JsonObject()}};
                 var count=Ui.Caption("候选文本",(draft["thinking"]?["pool"] as JsonObject)?.Count+" 条");fields.Children.Add(Ui.Pair(count,Ui.Light("选择文本及播放时间",()=>{if(EditThinkingPool(draft))count.ToolTip=(draft["thinking"]?["pool"] as JsonObject)?.Count+" 条";})));
-                collect=()=>{node["policy"]=policy.SelectedItem as string??"cycle";node["pool"]=draft["thinking"]?["pool"]?.DeepClone()??new JsonObject();return node;};
+                collect=()=>{node["policy"]=policy.SelectedValue as string??"cycle";node["pool"]=draft["thinking"]?["pool"]?.DeepClone()??new JsonObject();return node;};
             }
             else if(type=="animation.set")
             {
@@ -221,9 +221,9 @@ internal sealed partial class PackageEditorPage
             }
             else if(type.StartsWith("variable."))
             {
-                var vars=editor.Document["variables"] as JsonObject;var variable=LabeledChoice(vars?.Select(x=>x.Key)??Array.Empty<string>(),id=>vars?[id]?["name"]?.ToString()??id,node["variable"]?.ToString());FieldRow(fields,"将",variable);
+                var vars=editor.Document["variables"] as JsonObject;var variable=LabeledChoice(vars?.Select(x=>x.Key)??Array.Empty<string>(),id=>vars?[id]?["name"]?.ToString()??id,node["variable"]?.ToString());
                 var op=LabeledChoice(new[]{"set","add","subtract","multiply","divide","toggle","reset"},OperationLabel,node["operation"]?.ToString()??"set");Func<JsonNode?> val=()=>null;
-                if(type=="variable.set"){FieldRow(fields,"进行",op);val=ExpressionControl(fields,"表达式",node["value"]);}
+                var assignment=new WrapPanel{Margin=new Thickness(0,8,0,8)};assignment.Children.Add(Ui.Text("将",13));assignment.Children.Add(variable);if(type=="variable.set"){assignment.Children.Add(Ui.Text("进行",13));assignment.Children.Add(op);}fields.Children.Add(Ui.Card(assignment));if(type=="variable.set")val=ExpressionControl(fields,"表达式",node["value"]);
                 collect=()=>{if(variable.SelectedValue is not string variableId||string.IsNullOrWhiteSpace(variableId))return null;node["variable"]=variableId; if(type=="variable.set"){node["operation"]=op.SelectedValue as string??"set";var expression=val();if(expression==null)return null;node["value"]=expression;}return node;};
             }
             else if(type is "physics.leapTo" or "movement.approach" or "movement.retreat" or "facing.target")
@@ -241,7 +241,7 @@ internal sealed partial class PackageEditorPage
                 }
                 collect=()=>{if(string.IsNullOrWhiteSpace(target.Text))return null;node["target"]=node["target"] is JsonNode previous&&(previous.ToString()==target.Text||previous.ToJsonString()==target.Text)?previous.DeepClone():Scalar(target.Text);if(distanceUnit!=null){node["distance"]=distance();node["distanceUnit"]=distanceUnit.Text;node["speed"]=speed();node["speedUnit"]=speedUnit!.Text;}return node;};
             }
-            else if(type=="facing.set"){var direction=Choice(new[]{"left","right"},node["direction"]?.ToString()??"right");FieldRow(fields,"朝向",direction);collect=()=>{node["direction"]=direction.Text;return node;};}
+            else if(type=="facing.set"){var direction=LabeledChoice(new[]{"left","right"},id=>id=="left"?"左":"右",node["direction"]?.ToString()??"right");FieldRow(fields,"朝向",direction);collect=()=>{node["direction"]=direction.SelectedValue as string??"right";return node;};}
             else if(type=="food.name.set"){var value=Choice(VariableReferences(),node["name"]?.ToString()??"",true);FieldRow(fields,"名称",value);collect=()=>{node["name"]=Scalar(value.Text);return node;};}
             else if(type is "size.set" or "size.add" or "size.subtract" or "size.multiply" or "opacity.set")
             {
