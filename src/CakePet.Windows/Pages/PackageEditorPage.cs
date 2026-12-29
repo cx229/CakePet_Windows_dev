@@ -158,7 +158,7 @@ internal sealed partial class PackageEditorPage:UserControl
     {
         var split=new Grid();split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=220});split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         var left=new DockPanel();var search=Input();search.ToolTip="搜索动画";search.Margin=new Thickness(0,0,0,6);DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
-        var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>CreateGroup(false,()=>refreshAnimationList?.Invoke()),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
+        var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>Safe(()=>{var n=AskName("新建动画组","动画组名称");if(n==null)return;if(n=="全部"||n=="未分组"||!ValidAnimationName(n)||editor.Groups(false).Contains(n))throw new InvalidDataException("动画组名称不合法或已存在。");editor.AddGroup(false,n);Changed();refreshAnimationList?.Invoke();}),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
         DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
         animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);Grid.SetColumn(animationDetail,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(animationDetail);host.Content=split;
@@ -172,7 +172,7 @@ internal sealed partial class PackageEditorPage:UserControl
                 if(groupName!="全部")buttons.Children.Add(Ui.Light("＋",()=>NewAnimation(groupName=="未分组"?null:groupName)));
                 if(groupName!="全部"&&groupName!="未分组")
                 {
-                    buttons.Children.Add(Ui.More(("重命名",()=>Safe(()=>{var name=AskName("重命名动画组","动画组名称",groupName);if(name==null||name==groupName)return;if(name=="全部"||name=="未分组"||!ValidAnimationName(name)||editor.Groups(false).Contains(name))throw new InvalidDataException("动画组名称不合法或已存在。");var groups=editor.Groups(false).Select(x=>x==groupName?name:x);editor.Document["modeGroups"]=StringNodes(groups);foreach(var id in editor.Modes.Select(x=>x.Key).ToArray())if(editor.Membership(false,id).Contains(groupName))editor.SetMembership(false,id,editor.Membership(false,id).Select(x=>x==groupName?name:x));Changed();refreshAnimationList?.Invoke();})),("上移",()=>{editor.MoveGroup(false,groupName,-1);Changed();refreshAnimationList?.Invoke();}),("下移",()=>{editor.MoveGroup(false,groupName,1);Changed();refreshAnimationList?.Invoke();}),("解散",()=>{if(MessageBox.Show("确认解散动画组？组内动画不会删除。","解散动画组",MessageBoxButton.YesNo)==MessageBoxResult.Yes){editor.DissolveGroup(false,groupName);Changed();refreshAnimationList?.Invoke();}})));
+                    buttons.Children.Add(Ui.More(("重命名",()=>Safe(()=>{var name=AskName("重命名动画组","动画组名称",groupName);if(name==null||name==groupName)return;if(name=="全部"||name=="未分组"||!ValidAnimationName(name)||editor.Groups(false).Contains(name))throw new InvalidDataException("动画组名称不合法或已存在。");var renamedGroups=editor.Groups(false).Select(x=>x==groupName?name:x);editor.Document["modeGroups"]=StringNodes(renamedGroups);foreach(var id in editor.Modes.Select(x=>x.Key).ToArray())if(editor.Membership(false,id).Contains(groupName))editor.SetMembership(false,id,editor.Membership(false,id).Select(x=>x==groupName?name:x));Changed();refreshAnimationList?.Invoke();})),("上移",()=>{editor.MoveGroup(false,groupName,-1);Changed();refreshAnimationList?.Invoke();}),("下移",()=>{editor.MoveGroup(false,groupName,1);Changed();refreshAnimationList?.Invoke();}),("解散",()=>{if(MessageBox.Show("确认解散动画组？组内动画不会删除。","解散动画组",MessageBoxButton.YesNo)==MessageBoxResult.Yes){editor.DissolveGroup(false,groupName);Changed();refreshAnimationList?.Invoke();}})));
                 }
                 var body=new StackPanel();var folder=ResourceFolder("animation:"+groupName,groupName,group.Ids.Length+" 个动画",body,buttons,filter.Length>0);
                 LoadOnExpand(folder,()=>{
@@ -182,7 +182,7 @@ internal sealed partial class PackageEditorPage:UserControl
                         if(PlaybackKind(mode)!="infinite"&&mode["nextMode"]!=null)note+="\n"+string.Join(" > ",ModeChainNames(id));
                         if(first==null||string.IsNullOrWhiteSpace(first["res"]?.ToString()))note+="\n动画异常";
                         var thumb=first==null?null:AnimationThumbnail(first,54);
-                        var row=ResourceRow(id+" · "+frames.Count+"帧",note,thumb,null,()=>OpenAnimation(id));row.Tag=id;row.Background=Ui.Brush(id==selectedAnimation?"AccentSoft":"Surface");if(thumb!=null){thumb.Width=54;thumb.Height=54;}
+                        var row=ResourceRow(id+" · "+frames.Count+"帧",note,thumb,null,()=>OpenAnimation(id));if(row.Content is Grid rg&&rg.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel labels)foreach(var line in labels.Children.OfType<TextBlock>()){line.TextWrapping=TextWrapping.Wrap;line.TextTrimming=TextTrimming.None;line.FontSize=line==labels.Children[0]?13:10;}row.Tag=id;row.Background=Ui.Brush(id==selectedAnimation?"AccentSoft":"Surface");if(thumb!=null){thumb.Width=54;thumb.Height=54;}
                         var more=Ui.More(("详情 / 编辑",()=>OpenAnimation(id)),("复制动画",()=>CopyAnimation(id)),("动画组",()=>EditAnimationMembership(id)),("删除动画",()=>DeleteAnimation(id)));more.Width=30;
                         body.Children.Add(Ui.Pair(row,more));
                     }
@@ -226,7 +226,10 @@ internal sealed partial class PackageEditorPage:UserControl
         DialogBody(dialog,panel,()=>{editor.Document["modeGroups"]=StringNodes(groups);editor.SetMembership(false,id,chosen);Changed();dialog.DialogResult=true;});
         if(dialog.ShowDialog()==true){refreshAnimationList?.Invoke();if(selectedAnimation==id)OpenAnimation(id);}
     }
-    private FrameworkElement AnimationSetting(string title,string note,Action click)=>ClickableEditorBody(Ui.Card(Ui.Pair(Ui.Caption(title,note),Ui.Text("›",20,true))),click);
+    private FrameworkElement AnimationSetting(string title,string note,Action click)
+    {
+        var card=Ui.Card(Ui.Pair(Ui.Caption(title,note),Ui.Text("›",20,true)));card.Padding=new Thickness(10,7,10,7);card.Margin=new Thickness(0,0,0,6);return ClickableEditorBody(card,click);
+    }
     private void BuildAnimationDetail(StackPanel panel,string id,Action redraw,bool heading)
     {
         var mode=editor.Mode(id);
@@ -245,7 +248,7 @@ internal sealed partial class PackageEditorPage:UserControl
         settings.Children.Add(Ui.Card(playback));
         settings.Children.Add(AnimationSetting("绑定功能",BoundFunctions(id),()=>{if(EditFunctionBindings(id))redraw();}));
         settings.Children.Add(AnimationSetting("碎碎念配置",AnimationThinkingSummary(mode),()=>{if(EditAnimationThinking(id,mode)){Changed();redraw();}}));
-        panel.Children.Add(Ui.Button("编辑动画 · "+editor.Frames(id).Count+"帧",()=>{EditAnimationFrames(id);redraw();},true));
+        var edit=Ui.Button("编辑动画 · "+editor.Frames(id).Count+"帧",()=>{EditAnimationFrames(id);redraw();},true);edit.HorizontalAlignment=HorizontalAlignment.Stretch;panel.Children.Add(edit);
     }
     private void OpenAnimationDetails(string id)
     {
