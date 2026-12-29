@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
             var id=Guid.NewGuid().ToString("N");editor.Functions[id]=new JsonObject{["name"]="新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray(),["groups"]=StringNodes(group==null?Array.Empty<string>():new[]{group})};
             Changed();Begin(id);
         }
-        string ActionSummary(JsonObject node)=>string.Join(" · ",(node["actions"] as JsonArray??new()).OfType<JsonObject>().Select(a=>AuthoredCapabilities.ActionName(a["type"]?.ToString()??"")));
+        string ActionSummary(JsonObject node){var items=(node["actions"] as JsonArray??new()).OfType<JsonObject>().ToArray();var labels=new List<string>();foreach(var group in items.GroupBy(a=>a["type"]?.ToString()??"")){if(group.Key=="animation.set")labels.Add("动画 "+group.Sum(a=>(a["modes"] as JsonArray)?.Count??0)+" 项");else if(group.Key=="thinking.set")labels.Add("碎碎念 "+group.Sum(a=>(a["pool"] as JsonObject)?.Count??0)+" 条");else labels.Add(AuthoredCapabilities.ActionName(group.Key)+(group.Count()>1?" "+group.Count()+" 项":""));}return labels.Count==0?"无行为":string.Join("、",labels.Take(4))+(labels.Count>4?" 等":"");}
         void RefreshList()
         {
             var offset=scroll.VerticalOffset;list.Children.Clear();buttons.Clear();
@@ -123,7 +123,7 @@ internal sealed partial class PackageEditorPage
 
             else
             {
-                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Pair(Ui.Light((conditionsOpen?"▾ ":"▸ ")+"条件",()=>{conditionsOpen=!conditionsOpen;Render();}),Ui.Light("＋",()=>{if(EditConditionLeaf(null) is JsonObject added){var current=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(current["all"] is JsonArray all)all.Add(added);else node["conditions"]=new JsonObject{["all"]=new JsonArray(current.DeepClone(),added)};if(node["conditions"]==null)node["conditions"]=current;Changed();conditionsOpen=true;Render();}})));
+                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Pair(Ui.FoldHeader("条件",conditionsOpen,()=>{conditionsOpen=!conditionsOpen;Render();}),Ui.Light("＋",()=>{if(EditConditionLeaf(null) is JsonObject added){var current=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(current["all"] is JsonArray all)all.Add(added);else node["conditions"]=new JsonObject{["all"]=new JsonArray(current.DeepClone(),added)};if(node["conditions"]==null)node["conditions"]=current;Changed();conditionsOpen=true;Render();}})));
                 if(conditionsOpen)
                 {
                     var root=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};
@@ -135,7 +135,7 @@ internal sealed partial class PackageEditorPage
                         var label=kind switch{"all"=>"同时满足","any"=>"任一满足","not"=>"不满足",_=>DescribeCondition(item)};
                         var operations=new List<(string Label,Action Run)>{("编辑",()=>{var edited=kind==null?EditConditionLeaf(item):EditConditionTree("编辑条件",item);if(edited!=null){replace(edited);Changed();Render();}})};
                         if(remove!=null)operations.Add(("删除",()=>{remove();Changed();Render();}));
-                        card.Children.Add(Ui.Pair(Ui.Caption(label),Ui.More(operations.ToArray())));
+                        card.Children.Add(Ui.Pair(Ui.Caption((kind==null?"条件 · ":"")+label),Ui.More(operations.ToArray())));if(ConditionNotice(item) is string notice)card.Children.Add(Ui.Text(notice,12,true));
                         if(kind!=null&&item[kind] is JsonArray children)
                         {
                             foreach(var child in children.OfType<JsonObject>().ToArray())Tree(card,child,depth+1,v=>{var i=children.IndexOf(child);if(i>=0)children[i]=v;},()=>children.Remove(child));
@@ -149,7 +149,7 @@ internal sealed partial class PackageEditorPage
                 }
                 else conditionCard.Children.Add(Ui.Text(DescribeCondition(node["conditions"]),12,true));
                 condition.Children.Add(Ui.Card(conditionCard));
-                var actions=new StackPanel();actions.Children.Add(Ui.Pair(Ui.Light((actionsOpen?"▾ ":"▸ ")+"行为",()=>{actionsOpen=!actionsOpen;Render();}),Ui.Light("＋",()=>{if(EditActionVisual(null,scope) is JsonObject action){if(node["actions"] is not JsonArray a){a=new JsonArray();node["actions"]=a;}a.Add(action);Changed();actionsOpen=true;Render();}})));
+                var actions=new StackPanel();actions.Children.Add(Ui.Pair(Ui.FoldHeader("行为",actionsOpen,()=>{actionsOpen=!actionsOpen;Render();}),Ui.Light("＋",()=>{if(EditActionVisual(null,scope) is JsonObject action){if(node["actions"] is not JsonArray a){a=new JsonArray();node["actions"]=a;}a.Add(action);Changed();actionsOpen=true;Render();}})));
                 if(node["actions"] is not JsonArray array){array=new JsonArray();node["actions"]=array;}
                 if(actionsOpen)foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,Render,0,scope);else actions.Children.Add(Ui.Text(ActionSummary(node),12,true));
                 behavior.Children.Add(Ui.Card(actions));
@@ -198,7 +198,7 @@ internal sealed partial class PackageEditorPage
         var type=node["type"]?.ToString()??"未知行为";
         var title=AuthoredCapabilities.ActionName(type);
         var summary=type=="animation.set"?string.Join(" · ",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString())):type=="variable.set"?ReferenceLabel("[self.vars."+(node["variable"]?.ToString()??"")+"]")+" · "+OperationLabel(node["operation"]?.ToString()??"set")+" "+ExpressionLabel(node["value"]):DescribeCondition(node["conditions"]);
-        var box=new StackPanel{Margin=new Thickness(depth==0?0:12,3,0,3)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
+        var box=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         buttons.Children.Add(Ui.Light("编辑",()=>{
             if(type=="animation.set"){var modes=PickResources("动画",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??""),true);if(modes==null)return;node["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray());}
             else{if(EditActionVisual(node,scope) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
@@ -206,7 +206,7 @@ internal sealed partial class PackageEditorPage
         }));
         buttons.Children.Add(Ui.Light("条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Changed();refresh();}}));
         buttons.Children.Add(Ui.More(("上移",()=>{var i=parent.IndexOf(node);if(i<=0)return;parent.RemoveAt(i);parent.Insert(i-1,node);Changed();refresh();}),("下移",()=>{var i=parent.IndexOf(node);if(i<0||i>=parent.Count-1)return;parent.RemoveAt(i);parent.Insert(i+1,node);Changed();refresh();}),("删除",()=>{parent.Remove(node);Changed();refresh();})));
-        box.Children.Add(Ui.Pair(Ui.Caption("行为 · "+title,summary),buttons));
+        box.Children.Add(Ui.Pair(Ui.Caption("行为 · "+title,summary),buttons));if(node["conditions"] is JsonObject executionCondition)box.Children.Add(Ui.Text("执行条件："+DescribeCondition(executionCondition),12,true));
         if(!AuthoredCapabilities.Actions.ContainsKey(type))box.Children.Add(Ui.Caption("平台兼容性","当前 Windows 不支持此行为；保留原配置。"));else{var issue=AuthoredCapabilities.ActionIssue(node,editor.Document,scope);if(issue!=null)box.Children.Add(Ui.Caption("异常",issue));}
         if(node["actions"] is JsonArray children){foreach(var child in children.OfType<JsonObject>().ToArray())AddActionRow(box,child,children,refresh,depth+1,scope);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){children.Add(action);Changed();refresh();}}));}
         panel.Children.Add(Ui.Card(box));
@@ -219,8 +219,8 @@ internal sealed partial class PackageEditorPage
         if(o["not"] is JsonNode not)return "不满足："+DescribeCondition(not);
         if(o["event"] is JsonNode evt)return "事件："+EventLabel(evt.ToString());
         if(o["signal"] is JsonObject signal)return "事件："+EventLabel(signal["event"]?.ToString()??"")+" "+string.Join("；",(signal["filters"] as JsonArray??new()).Select(DescribeCondition));
-        if(o["compound"] is JsonNode c)return "组合条件："+c;
-        if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"]?.ToString()??"任意角色");
+        if(o["compound"] is JsonNode c)return "组合条件："+(editor.Document["compoundConditions"]?[c.ToString()]?["name"]?.ToString()??"已定义的组合");
+        if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"] is JsonNode target?ExpressionLabel(target):"任意角色");
         if(o["query"] is JsonObject query)return "查询"+(query["source"]?.ToString()=="food"?"食物":"角色")+" · "+(query["select"]?.ToString() switch{"nearest"=>"最近","farthest"=>"最远","first"=>"第一个","random"=>"随机",_=>"查询对象"})+" · "+DescribeCondition(query["where"]);
         if(o["compare"] is JsonArray compare)return string.Join(" ",compare.Select((x,i)=>i==1?x?.ToString():ExpressionLabel(x)));
         return "其他平台或高级条件";
