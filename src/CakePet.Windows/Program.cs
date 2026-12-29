@@ -562,6 +562,7 @@ internal sealed partial class Launcher : IDisposable
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
     },OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
+    private void ResetRoleSettings(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();EditAt(catalog.Roles.Single(x=>x.Id==id),0);});
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
     private void EditAt(RoleEntry entry,int section)=>Safe(()=>{
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
@@ -570,7 +571,7 @@ internal sealed partial class Launcher : IDisposable
             var old=catalog.Roles.Single(x=>x.Id==entry.Id);var next=patch(old);if(next==old)return;if(!old.Settings.RandomMode.Enabled&&next.Settings.RandomMode.Enabled)next=next with{Settings=next.Settings.RandomMode.Apply(next.Settings,Random.Shared)};if(old.Settings.RandomMode!=next.Settings.RandomMode)randomSchedule.Forget(entry.Id);catalog.Update(next);QueueSave();var latest=catalog.Roles.Single(x=>x.Id==entry.Id);
             // Debounced save sends the changed catalog to the resident host, which reconciles live instances.
             if(!old.Settings.RandomMode.Enabled&&latest.Settings.RandomMode.Enabled&&navigationHost.Content is RoleSettingsPage page){int selected=page.SelectedSection;Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(navigationHost?.Content,page))EditAt(latest,selected);}));}
-        }),BackHome,false,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,initialSection:section,reopen:i=>EditAt(catalog.Roles.Single(r=>r.Id==entry.Id),i),instances:()=>pets.Where(p=>p.RoleId==entry.Id).ToArray(),debugInstance:id=>_ = RunCommandAsync(new("debug-instance",entry.Id,id)),globalLimits:()=>catalog.FeatureLimits);
+        }),BackHome,false,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,initialSection:section,reopen:i=>EditAt(catalog.Roles.Single(r=>r.Id==entry.Id),i),instances:()=>pets.Where(p=>p.RoleId==entry.Id).ToArray(),debugInstance:id=>_ = RunCommandAsync(new("debug-instance",entry.Id,id)),globalLimits:()=>catalog.FeatureLimits,importRole:()=>{if(FindRole(entry.Id) is {} r){ImportRole(r);EditAt(catalog.Roles.Single(x=>x.Id==entry.Id),0);}},exportRole:()=>{if(FindRole(entry.Id) is {} r)ExportRole(r);},renameRole:()=>{RenameHomeRole(entry.Id);if(FindRole(entry.Id) is {} r)EditAt(r,0);},editMaterial:()=>{if(FindPack(entry.PackId) is {} p)EditPack(p);},resetRole:()=>ResetRoleSettings(entry.Id),deleteRole:()=>{DeleteHomeRole(entry.Id);if(FindRole(entry.Id)==null)BackHome();});
     });
     private void RefreshCards()
     {

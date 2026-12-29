@@ -55,7 +55,7 @@ internal static class Ui
     }
     public static TextBox NumericBox(double value,double width=68)=>new(){Text=value.ToString("0.###",CultureInfo.InvariantCulture),Width=width,Padding=new Thickness(5,4,5,4),MinHeight=26,HorizontalContentAlignment=HorizontalAlignment.Right,VerticalContentAlignment=VerticalAlignment.Center};
     public static CheckBox Switch(bool value,bool enabled=true)=>new(){IsChecked=value,IsEnabled=enabled,Width=44,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null)
+    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false)
     {
         var right=new Grid();right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(68)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var box=NumericBox(value,68);box.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -66,7 +66,14 @@ internal static class Ui
         slider.ValueChanged+=(_,_)=>{if(syncing)return;syncing=true;box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();};
         void Commit(){if(syncing)return;syncing=true;if(double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v))slider.Value=Math.Clamp(v,min,max);box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();}
         box.LostKeyboardFocus+=(_,_)=>Commit();box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};
-        var row=SettingsRow(title,note,right,360,300);
+        FrameworkElement row;
+        if(androidLayout)
+        {
+            right.Children.Remove(slider);right.ColumnDefinitions.Clear();right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            Grid.SetColumn(box,0);if(right.Children.Count>1)Grid.SetColumn(right.Children[1],1);box.Width=72;box.FontSize=16;box.HorizontalContentAlignment=HorizontalAlignment.Center;slider.Margin=new Thickness(0,2,0,0);slider.Height=24;
+            var vertical=new StackPanel();vertical.Children.Add(Pair(Caption(title,note),right));vertical.Children.Add(slider);row=vertical;
+        }
+        else row=SettingsRow(title,note,right,360,300);
         if(liveValue!=null&&registerRefresh!=null)registerRefresh(()=>{
             if(box.IsKeyboardFocusWithin||slider.IsMouseCaptureWithin||slider.IsKeyboardFocusWithin)return;
             double actual=liveValue();if(!double.IsFinite(actual))return;
@@ -78,23 +85,63 @@ internal static class Ui
 internal sealed class SettingCard:Border
 {
     private readonly StackPanel body=new();private readonly StackPanel content=new();private readonly TextBlock remark;private readonly TextBlock heading;private readonly Button? arrow;private readonly CheckBox? master;private bool expanded;private bool requestedExpanded;private bool permitted=true;private bool forcedOn;private readonly bool collapsible;private string? warning;
-    public SettingCard(string title,string note,bool? enabled=null,Action<bool>? toggle=null,bool available=true,bool collapsible=true,bool initiallyExpanded=true)
+    private readonly bool androidLayout,headerless;private readonly Grid header;private readonly List<FrameworkElement> following=new();private int depth;
+    public SettingCard(string title,string note,bool? enabled=null,Action<bool>? toggle=null,bool available=true,bool collapsible=true,bool initiallyExpanded=true,bool androidLayout=false,bool headerless=false)
     {
-        this.collapsible=collapsible;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
+        this.androidLayout=androidLayout;this.headerless=headerless;this.collapsible=collapsible&&!headerless;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
         var label=Ui.Caption(title,note,true);heading=(TextBlock)label.Children[0];if(label.Children.Count==1)label.Children.Add(Ui.Text("",12,true));remark=(TextBlock)label.Children[1];
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);if(!KeepDisabledRows)requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
-        if(collapsible){arrow=Ui.Fold(()=>SetExpanded(!expanded));}
-        var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);var header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};content.Children.Add(header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
+        if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);if(!androidLayout&&!KeepDisabledRows)requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
+        if(this.collapsible){arrow=Ui.Fold(()=>SetExpanded(!expanded));}
+        if(androidLayout)
+        {
+            Padding=new Thickness(0,8,0,8);Margin=new Thickness(0,0,0,8);
+            heading.FontSize=14;heading.FontWeight=FontWeights.SemiBold;remark.FontSize=12;
+            header=Ui.Pair(label,controls);header.Margin=new Thickness(20,0,20,0);header.MinHeight=44;
+            if(arrow!=null){arrow.Width=18;arrow.Margin=new Thickness(-20,0,0,0);arrow.HorizontalAlignment=HorizontalAlignment.Left;arrow.VerticalAlignment=VerticalAlignment.Center;Panel.SetZIndex(arrow,1);header.Children.Add(arrow);}
+            if(headerless)header.Visibility=Visibility.Collapsed;
+            header.Background=Brushes.Transparent;header.Cursor=this.collapsible?System.Windows.Input.Cursors.Hand:System.Windows.Input.Cursors.Arrow;
+            header.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");e.Handled=true;}else if(this.collapsible){SetExpanded(!expanded);e.Handled=true;}};
+        }
+        else
+        {
+            var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;
+            label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(this.collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};
+        }
+        content.Children.Add(header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
     }
-    public void Add(FrameworkElement row){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);}
-    public void AddChild(SettingCard card){card.Margin=new Thickness(16,0,0,0);card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);}
-    public void AddGroup(FrameworkElement label){label.Margin=new Thickness(16,8,0,4);body.Children.Add(label);}
+    public bool IsExpanded=>expanded;
+    public void Add(FrameworkElement row)
+    {
+        if(!androidLayout){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);return;}
+        var insetRow=new Border{Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};
+        if(body.Children.Count>0||!headerless)insetRow.BorderThickness=new Thickness(0,1,0,0);
+        insetRow.BorderBrush=Ui.Brush("Line");body.Children.Add(insetRow);
+    }
+    private void SetDepth(int value)
+    {
+        depth=value;if(!androidLayout)return;header.Margin=new Thickness(20+depth*10,0,20,0);
+        foreach(var item in body.Children){if(item is SettingCard nested)nested.SetDepth(depth+1);else if(item is Border row&&Equals(row.Tag,"setting-row"))row.Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8);}
+    }
+    public void AddChild(SettingCard card)
+    {
+        if(androidLayout&&card.androidLayout){card.SetDepth(depth+1);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0,1,0,0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);body.Children.Add(card);return;}
+        card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);
+    }
+    public void AddGroup(FrameworkElement label){label.Margin=androidLayout?new Thickness(20+(depth+1)*10,12,0,6):new Thickness(16,8,0,4);body.Children.Add(label);}
+    // Android master rows fold later modules, not their outer card boundaries.
+    public void AttachFollowing(FrameworkElement group){following.Add(group);UpdateFold();}
     private bool keepDisabledRows;
     public bool KeepDisabledRows {get=>keepDisabledRows;set{keepDisabledRows=value;UpdateFold();}}
     public bool CanExpand=>permitted&&(master==null||forcedOn||master.IsChecked==true);
-    public void SetExpanded(bool value){if(value&&!CanExpand&&!KeepDisabledRows)return;requestedExpanded=value;UpdateFold();}
-    private void UpdateFold(){expanded=(CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;body.IsEnabled=CanExpand;if(arrow!=null){arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
+    public void SetExpanded(bool value){if(value&&!(androidLayout?permitted:CanExpand||KeepDisabledRows))return;requestedExpanded=value;UpdateFold();}
+    private void UpdateFold()
+    {
+        expanded=(androidLayout?permitted:CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
+        body.IsEnabled=androidLayout||CanExpand;body.Opacity=androidLayout&&!CanExpand?.48:1;
+        foreach(var group in following){group.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;group.Opacity=CanExpand?1:.48;}
+        if(arrow!=null){if(androidLayout){arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16");arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";arrow.IsEnabled=permitted;}else{arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
+    }
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
     public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;remark.Foreground=Brushes.IndianRed;remark.Text=message;}
     public void SetMasterState(bool value,bool available,string note,string? restriction=null)

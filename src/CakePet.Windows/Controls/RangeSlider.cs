@@ -11,7 +11,7 @@ internal sealed class RangeSlider:Grid
     private readonly Border rail=new(){Height=5,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Line")};
     private readonly Border fill=new(){Height=5,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Accent")};
     private readonly Thumb lower=Handle(),upper=Handle();
-    private readonly TextBox lowBox=new(),highBox=new();
+    private readonly TextBox lowBox=new(),highBox=new();private readonly StackPanel values;
     private readonly double min,max,step;private double lo,hi,dragValue;private bool dragLow;private readonly Action<double,double> changed;
     private static Thumb Handle()=>new(){Width=18,Height=18,Cursor=System.Windows.Input.Cursors.SizeWE,Template=(ControlTemplate)Application.Current.FindResource("RangeThumb")};
     public RangeSlider(double min,double max,double low,double high,Action<double,double> changed,string unit="秒",double step=1)
@@ -19,13 +19,17 @@ internal sealed class RangeSlider:Grid
         this.min=min;this.max=Math.Max(min,max);this.step=Math.Max(.000001,step);lo=Math.Clamp(low,min,this.max);hi=Math.Clamp(high,lo,this.max);this.changed=changed;
         ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         track.Children.Add(rail);track.Children.Add(fill);track.Children.Add(lower);track.Children.Add(upper);Children.Add(track);
-        var values=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        values=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
         foreach(var box in new[]{lowBox,highBox}){box.Width=64;box.Padding=new Thickness(5,4,5,4);box.MinHeight=26;box.HorizontalContentAlignment=HorizontalAlignment.Right;}values.Children.Add(lowBox);values.Children.Add(Ui.Text(" — "));values.Children.Add(highBox);values.Children.Add(Ui.Text(" "+unit,12,true));SetColumn(values,1);Children.Add(values);
         track.SizeChanged+=(_,_)=>Draw();lower.DragStarted+=(_,_)=>StartDrag(true);upper.DragStarted+=(_,_)=>StartDrag(false);lower.DragDelta+=(_,e)=>Move(e.HorizontalChange);upper.DragDelta+=(_,e)=>Move(e.HorizontalChange);lower.GotKeyboardFocus+=(_,_)=>Panel.SetZIndex(lower,2);upper.GotKeyboardFocus+=(_,_)=>{Panel.SetZIndex(lower,0);Panel.SetZIndex(upper,2);};
         lower.KeyDown+=(_,e)=>Key(true,e);upper.KeyDown+=(_,e)=>Key(false,e);
         lower.Focusable=upper.Focusable=true;lowBox.LostKeyboardFocus+=(_,_)=>Commit(true);highBox.LostKeyboardFocus+=(_,_)=>Commit(false);
         lowBox.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit(true);e.Handled=true;}};highBox.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit(false);e.Handled=true;}};
         Draw();
+    }
+    public FrameworkElement SettingsRow(string title,string note)
+    {
+        Children.Remove(values);ColumnDefinitions.Clear();ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});SetColumn(values,0);values.Margin=new Thickness(0);var p=new StackPanel();p.Children.Add(Ui.Pair(Ui.Caption(title,note),values));p.Children.Add(this);return p;
     }
     private double WidthOfTrack=>Math.Max(1,track.ActualWidth-18);
     private double X(double v)=>9+(v-min)/Math.Max(.000001,max-min)*WidthOfTrack;
