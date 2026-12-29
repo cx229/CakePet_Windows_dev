@@ -45,24 +45,21 @@ public sealed class PetEngine : IDisposable
     private Point ClampDragOrigin(Point origin)
     {
         if(Space==null)return new Point(Math.Clamp(origin.X,Bounds.Left,Bounds.Right),Math.Clamp(origin.Y,Bounds.Top,Bounds.Bottom));
-        var anchor=AnchorOffset;var g=geometryProvider?.Invoke(Role.Animation.Current);
-        if(g==null)return Space.Clamp(origin+anchor)-anchor;
-        double scale=DisplaySize/Role.Package.AnchorRes;
-        var corners=new[]{new Point(g.Value.Left*scale,g.Value.Top*scale),new Point((g.Value.Left+g.Value.Width)*scale,g.Value.Top*scale),new Point(g.Value.Left*scale,(g.Value.Top+g.Value.Height)*scale),new Point((g.Value.Left+g.Value.Width)*scale,(g.Value.Top+g.Value.Height)*scale)}.Select(x=>AnchorGeometry.Transform(x,DisplaySize,RenderEdge,Facing)).ToArray();
-        var inset=new Bounds(Math.Max(0,anchor.X-corners.Min(x=>x.X)),Math.Max(0,anchor.Y-corners.Min(x=>x.Y)),Math.Max(0,corners.Max(x=>x.X)-anchor.X),Math.Max(0,corners.Max(x=>x.Y)-anchor.Y));
-        if(!ReferenceEquals(dragSpaceSource,Space)||dragInsets!=inset){dragSpaceSource=Space;dragInsets=inset;dragSpace=Space.WithOffsets(inset.Left,inset.Right,inset.Top,inset.Bottom);}
-        return (dragSpace??Space).Clamp(origin+anchor)-anchor;
+        // Stable canvas constraints: animation frames must not change the drag range.
+        var inset=new Bounds(0,DisplaySize,0,DisplaySize);
+        if(!ReferenceEquals(dragSpaceSource,Space)||dragInsets!=inset){dragSpaceSource=Space;dragInsets=inset;dragSpace=Space.WithOffsets(0,DisplaySize,0,DisplaySize);}
+        return (dragSpace??Space).Clamp(origin);
     }
     public void SetDesktopSpace(DesktopSpace? space,bool wrap)
     {
         if(ReferenceEquals(Space,space)&&HorizontalWrap==wrap)return;
-        var world=AnchorWorld;Space=space;HorizontalWrap=wrap;surfaceSegment=null;surfacePosition=null;dragSpaceSource=null;dragSpace=null;Body.UseDesktopSpace=space!=null;Body.SpaceMotionProject=space==null?null:ProjectSpace;Body.FlightContacts=space==null?null:q=>LaunchContactAt(q+AnchorOffset);
+        var world=AnchorWorld;Space=space;HorizontalWrap=wrap;surfaceSegment=null;surfacePosition=null;dragSpaceSource=null;dragSpace=null;Body.UseDesktopSpace=space!=null;Body.SpaceMotionProject=space==null?null:ProjectSpace;Body.FlightContacts=space==null?null:q=>LaunchContactAt(q+(committedAnchorOffset??AnchorOffset));
         if(space!=null){PlaceAnchor(world);if(Body.State!=PhysicalState.Dragging)ReconcileSpace();else Body.SetPosition(ClampDragOrigin(Body.Position));}else committedAnchorOffset=null;
     }
     private Edge LaunchContactAt(Point point)=>Space!=null&&flightLaunchAnchor is Point start?Space.LaunchContacts(start,point,HorizontalWrap):Edge.None;
     private SpaceMotion ProjectSpace(Point from,Point next)
     {
-        var anchor=AnchorOffset;var flying=Body.State==PhysicalState.Flying;
+        var anchor=committedAnchorOffset??AnchorOffset;var flying=Body.State==PhysicalState.Flying;
         var result=Space!.Move(from+anchor,next-from,HorizontalWrap,stopAtHit:flying,ignoreStopAt:flying?q=>LaunchContactAt(q)&Body.LeapLaunchEdges:null);
         return result with{Position=result.Position-anchor};
     }
@@ -540,7 +537,7 @@ public sealed class PetEngine : IDisposable
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
         elapsedSinceAppeared+=milliseconds;elapsedSinceInteraction+=milliseconds;
         RefreshGeometry();if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
-        if(ForageDriving){UpdateForageFacing();if(Role.Functions==null||ForagePathSetting=="track")AdvanceForage(milliseconds/1000.0);}
+        if(ForageDriving&&!Role.PresentationProtected){UpdateForageFacing();if(Role.Functions==null||ForagePathSetting=="track")AdvanceForage(milliseconds/1000.0);}
         AdvanceTargetMovement(milliseconds/1000d);
         if(Role.Functions!=null)
         {
