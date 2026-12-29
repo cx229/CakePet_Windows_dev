@@ -236,11 +236,16 @@ internal sealed partial class PackageEditorPage
             }
             else if(type=="animation.set")
             {
-                var key="modes";var resource="动画";
-                var selected=(node[key] as JsonArray)?.Select(x=>x?.ToString()??"").ToList()??new List<string>();
-                var label=Ui.Caption(resource,string.Join(" · ",selected));fields.Children.Add(Ui.Pair(label,Ui.Light("选择 ›",()=>{var picked=PickResources(resource,selected,true);if(picked==null)return;selected=picked;node[key]=StringNodes(selected);UpdateCaption(label,string.Join(" · ",selected));})));
-                void RefreshResource(){fields.Children.Clear();fields.Children.Add(Ui.Caption(resource,string.Join(" · ",selected)));fields.Children.Add(Ui.Light("重新选择",()=>{var picked=PickResources(resource,selected,true);if(picked==null)return;selected=picked;node[key]=StringNodes(selected);RefreshResource();}));}
-                collect=()=>{node[key]=StringNodes(selected);return node;};
+                var selected=(node["modes"] as JsonArray)?.Select(v=>v?.ToString()??"").ToList()??new List<string>();
+                var pool=new StackPanel();fields.Children.Add(Ui.Card(pool));
+                void DrawPool(){pool.Children.Clear();pool.Children.Add(Ui.Pair(Ui.Caption("动画",selected.Count+" 项"),Ui.Light("＋",()=>{var picked=PickResources("动画",selected,true);if(picked==null)return;selected=picked;DrawPool();})));
+                    foreach(var mode in selected.ToArray()){var row=new DockPanel();var res=editor.Frames(mode).FirstOrDefault()?["res"]?.ToString();if(res!=null){var image=Thumbnail(editor,res,44);image.Margin=new Thickness(0,0,5,0);DockPanel.SetDock(image,Dock.Left);row.Children.Add(image);}var remove=Ui.Light("−",()=>{selected.Remove(mode);DrawPool();});DockPanel.SetDock(remove,Dock.Right);row.Children.Add(remove);row.Children.Add(Ui.Caption(mode));pool.Children.Add(row);}}
+                DrawPool();
+                var options=new StackPanel();
+                var interrupt=new CheckBox{Content="是否打断",IsChecked=node["interrupt"]?.GetValue<bool>()??true};
+                var avoid=new CheckBox{Content="避免重复",IsChecked=node["avoidCurrent"]?.GetValue<bool>()??false};
+                options.Children.Add(interrupt);options.Children.Add(Ui.Text("允许打断当前正在播放的动画。",12,true));options.Children.Add(avoid);options.Children.Add(Ui.Text("有其他动画可选时，避免再次选中当前动画。",12,true));fields.Children.Add(Ui.Card(options));
+                collect=()=>{node["modes"]=StringNodes(selected);node["interrupt"]=interrupt.IsChecked==true;node["avoidCurrent"]=avoid.IsChecked==true;return node;};
             }
             else if(type.StartsWith("variable."))
             {
@@ -275,6 +280,9 @@ internal sealed partial class PackageEditorPage
                 var name=Input(node["timer"]?.ToString()??"计时器");FieldRow(fields,"计时器名称",name);Func<JsonNode?> seconds=()=>null;if(type=="timer.start")seconds=ExpressionControl(fields,"秒数",node["seconds"]??JsonValue.Create(10));collect=()=>{if(string.IsNullOrWhiteSpace(name.Text))return null;node["timer"]=name.Text;if(type=="timer.start"){var duration=seconds();if(duration==null)return null;node["seconds"]=duration;}return node;};
             }
             else if(type.StartsWith("actions.")){if(node["actions"] is not JsonArray)node["actions"]=new JsonArray();fields.Children.Add(Ui.Caption("行为组合","确认后在组合中添加子行为。"));}
+            var guard=new StackPanel();fields.Children.Add(Ui.Card(guard));
+            void DrawGuard(){guard.Children.Clear();guard.Children.Add(ClickableEditorBody(Ui.Caption("行为执行条件",node["conditions"] is JsonObject condition?DescribeCondition(condition):"无条件"),()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject edited){node["conditions"]=edited;DrawGuard();}}));if(node["conditions"]!=null)guard.Children.Add(Ui.Light("移除执行条件",()=>{node.Remove("conditions");DrawGuard();}));}
+            DrawGuard();
         }
         string Category(string id)=>id.StartsWith("animation.")||id.StartsWith("thinking.")?"动画与碎碎念":id.StartsWith("actions.")?"逻辑组合":id.StartsWith("variable.")?"自定义变量":id.StartsWith("config.")?"角色设置":id.StartsWith("size.")||id.StartsWith("opacity.")?"角色属性":id.StartsWith("timer.")?"倒计时":id.StartsWith("food.")?"食物":id.StartsWith("physics.")||id.StartsWith("movement.")||id.StartsWith("facing.")?"移动物理":"其他";
         foreach(var group in available.GroupBy(x=>Category(x.Id)).OrderBy(g=>Array.IndexOf(new[]{"动画与碎碎念","逻辑组合","自定义变量","移动物理","食物","角色属性","角色设置","倒计时","其他"},g.Key)))

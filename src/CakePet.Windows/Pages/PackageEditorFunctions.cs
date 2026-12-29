@@ -141,9 +141,10 @@ internal sealed partial class PackageEditorPage
                         var kind=new[]{"all","any","not"}.FirstOrDefault(k=>item.ContainsKey(k));
                         var card=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};
                         var label=kind switch{"all"=>"同时满足","any"=>"任一满足","not"=>"不满足",_=>DescribeCondition(item)};
-                        var operations=new List<(string Label,Action Run)>{("编辑",()=>{var edited=kind==null?EditConditionLeaf(item):EditConditionTree("编辑条件",item);if(edited!=null){replace(edited);Changed();Render();}})};
+                        void EditItem(){var edited=kind==null?EditConditionLeaf(item):EditConditionTree("编辑条件",item);if(edited!=null){replace(edited);Changed();Render();}}
+                        var operations=new List<(string Label,Action Run)>();if(kind!=null)operations.Add(("编辑",EditItem));
                         if(remove!=null)operations.Add(("删除",()=>{remove();Changed();Render();}));
-                        card.Children.Add(Ui.Pair(kind==null?(FrameworkElement)Ui.Caption(label):Ui.FoldHeader(label,!collapsedConditions.Contains(item),()=>{if(!collapsedConditions.Add(item))collapsedConditions.Remove(item);Render();}),Ui.More(operations.ToArray())));if(ConditionNotice(item) is string notice)card.Children.Add(Ui.Text(notice,12,true));
+                        card.Children.Add(Ui.Pair(kind==null?(FrameworkElement)ClickableEditorBody(Ui.Caption(label),EditItem):Ui.FoldHeader(label,!collapsedConditions.Contains(item),()=>{if(!collapsedConditions.Add(item))collapsedConditions.Remove(item);Render();}),Ui.More(operations.ToArray())));if(ConditionNotice(item) is string notice)card.Children.Add(Ui.Text(notice,12,true));
                         if(kind!=null&&collapsedConditions.Contains(item))card.Children.Add(Ui.Text(DescribeCondition(item),12,true));else if(kind!=null&&item[kind] is JsonArray children)
                         {
                             foreach(var child in children.OfType<JsonObject>().ToArray())Tree(card,child,depth+1,v=>{var i=children.IndexOf(child);if(i>=0)children[i]=v;},()=>children.Remove(child));
@@ -208,18 +209,24 @@ internal sealed partial class PackageEditorPage
         var title=AuthoredCapabilities.ActionName(type);
         var summary=type=="animation.set"?"已选 "+((node["modes"] as JsonArray)?.Count??0)+" 个动画":type=="variable.set"?ReferenceLabel("[self.vars."+(node["variable"]?.ToString()??"")+"]")+" · "+OperationLabel(node["operation"]?.ToString()??"set")+" "+ExpressionLabel(node["value"]):DescribeCondition(node["conditions"]);
         var box=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
-        buttons.Children.Add(Ui.Light("编辑",()=>{
-            if(type=="animation.set"){var modes=PickResources("动画",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??""),true);if(modes==null)return;node["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray());}
-            else{if(EditActionVisual(node,scope) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;}
-            Changed();refresh();
-        }));
-        buttons.Children.Add(Ui.Light("条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Changed();refresh();}}));
+        void EditItem(){if(EditActionVisual(node,scope) is not JsonObject edited)return;var i=parent.IndexOf(node);if(i<0)return;parent[i]=edited;Changed();refresh();}
+        if(node["actions"] is JsonArray)buttons.Children.Add(Ui.Light("编辑",EditItem));
         buttons.Children.Add(Ui.More(("上移",()=>{var i=parent.IndexOf(node);if(i<=0)return;parent.RemoveAt(i);parent.Insert(i-1,node);Changed();refresh();}),("下移",()=>{var i=parent.IndexOf(node);if(i<0||i>=parent.Count-1)return;parent.RemoveAt(i);parent.Insert(i+1,node);Changed();refresh();}),("删除",()=>{parent.Remove(node);Changed();refresh();})));
-        box.Children.Add(Ui.Pair(node["actions"] is JsonArray?(FrameworkElement)Ui.FoldHeader(title,!collapsedActionNodes.Contains(node),()=>{if(!collapsedActionNodes.Add(node))collapsedActionNodes.Remove(node);refresh();}):Ui.Caption(title,summary),buttons));if(type=="animation.set"){var previews=new WrapPanel();foreach(var mode in (node["modes"] as JsonArray??new()).Select(m=>m?.ToString()).Where(m=>!string.IsNullOrEmpty(m))){var res=editor.Frames(mode!).FirstOrDefault()?["res"]?.ToString();if(res!=null){var preview=new StackPanel{Margin=new Thickness(0,4,8,4)};preview.Children.Add(Thumbnail(editor,res,80));var caption=Ui.Text(mode!,11,true);caption.MaxWidth=100;caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;caption.ToolTip=mode;preview.Children.Add(caption);previews.Children.Add(preview);}}if(previews.Children.Count>0)box.Children.Add(previews);}if(node["conditions"] is JsonObject executionCondition)box.Children.Add(Ui.Text("执行条件："+DescribeCondition(executionCondition),12,true));
+        var body=Ui.Caption(title,summary);
+        if(node["conditions"] is JsonObject executionCondition)body.Children.Add(Ui.Text("执行条件："+DescribeCondition(executionCondition),10,true));
+        FrameworkElement editBody=body;
+        if(type=="animation.set"){
+            var row=new DockPanel();var modes=(node["modes"] as JsonArray??new()).Select(m=>m?.ToString()).Where(m=>!string.IsNullOrEmpty(m)).ToArray();
+            var res=modes.SelectMany(m=>editor.Frames(m!)).Select(f=>f?["res"]?.ToString()).FirstOrDefault(v=>!string.IsNullOrEmpty(v));
+            if(res!=null){var preview=Thumbnail(editor,res,44);preview.Margin=new Thickness(0,0,5,0);DockPanel.SetDock(preview,Dock.Left);row.Children.Add(preview);}
+            row.Children.Add(body);editBody=row;
+        }
+        box.Children.Add(Ui.Pair(node["actions"] is JsonArray?(FrameworkElement)Ui.FoldHeader(title,!collapsedActionNodes.Contains(node),()=>{if(!collapsedActionNodes.Add(node))collapsedActionNodes.Remove(node);refresh();}):ClickableEditorBody(editBody,EditItem),buttons));
         if(!AuthoredCapabilities.Actions.ContainsKey(type))box.Children.Add(Ui.Caption("平台兼容性","当前 Windows 不支持此行为；保留原配置。"));else{var issue=AuthoredCapabilities.ActionIssue(node,editor.Document,scope);if(issue!=null)box.Children.Add(Ui.Caption("异常",issue));}
         if(node["actions"] is JsonArray children&&collapsedActionNodes.Contains(node))box.Children.Add(Ui.Text(children.Count+" 项子行为",12,true));else if(node["actions"] is JsonArray expandedChildren){foreach(var child in expandedChildren.OfType<JsonObject>().ToArray())AddActionRow(box,child,expandedChildren,refresh,depth+1,scope);box.Children.Add(Ui.Light("＋ 添加子行为",()=>{if(EditActionVisual(null,scope) is JsonObject action){expandedChildren.Add(action);Changed();refresh();}}));}
         panel.Children.Add(Ui.Card(box));
     }
+    private static FrameworkElement ClickableEditorBody(FrameworkElement body,Action edit){var button=new Button{Content=body,Background=System.Windows.Media.Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(0),HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand};button.Click+=(_,_)=>edit();return button;}
     private string DescribeCondition(JsonNode? node)
     {
         if(node is not JsonObject o)return "无附加条件";
