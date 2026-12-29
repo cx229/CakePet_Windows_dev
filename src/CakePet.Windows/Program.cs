@@ -370,20 +370,20 @@ internal sealed partial class Launcher : IDisposable
     private void ReleaseLauncherUi()
     {
         if(navigationHost!=null)navigationHost.Content=null;
-        homeShell=null;materialShell=null;globalShell=null;openGlobalPage=null;homeViews.Clear();materialViews.Clear();globalGateRefresh.Clear();
+        homeShell=null;materialShell=null;globalShell=null;openGlobalPage=null;homeViews.Clear();materialViews.Clear();materialMetadata.Clear();homeScroll=null;materialScroll=null;globalGateRefresh.Clear();
         roleCards=null!;packCards=null!;navigationHost=null!;status=null;
         ReleaseIdleImages();UpdateTickRate();
     }
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
     internal void StartResident(){if(started)return;started=true;lastPoll=lastTick=clock.ElapsedMilliseconds;UpdateTickRate();}
     internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();openGlobalPage?.Invoke();}
-    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();if(window!.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(window);window.Show();window.Activate();UpdateTickRate();}
+    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();if(window!.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(window);window.Show();window.Activate();UpdateTickRate();RefreshCards();}
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
     {
         var notice=operationNotice??syncNotice;
         if(window!=null)window.Title="CakePet · "+Version+(closingRequested?" · 正在完成设置操作…":notice!=null?" · "+notice:"");
-        if(status!=null)status.Text=$"已召唤 {pets.Count} 个角色"+(notice==null?"":"\n"+notice);
+        if(status!=null){status.Text=notice??"";status.Visibility=string.IsNullOrWhiteSpace(notice)?Visibility.Collapsed:Visibility.Visible;}
     }
     private void Tick()
     {
