@@ -321,12 +321,7 @@ internal sealed partial class Launcher : IDisposable
         FrameworkElement LinkRow(string title,string note,Action action){var b=Ui.Nav("",action);b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Glyph("M7,4 L13,10 L7,16"));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;return b;}
         GlobalGroup("个性化");
         var personal=GlobalCard();personal.Add(LinkRow("用户习惯","新角色的设置与默认值",EditDefaults));
-        personal.Add(LinkRow("个性化设置","软件界面的显示主题",()=>{
-            var content=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var theme=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
-            var choice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=175};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0||choice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(choice.SelectedIndex);MessageBox.Show("主题将在下次启动软件时生效。","主题");});};
-            theme.Add(Ui.Pair(Ui.Caption("主题","选择软件界面的显示主题"),choice));content.Children.Add(theme);navigationHost.Content=LauncherSubPage("个性化设置",content,OpenGlobalSettings);
-        }));
-        
+        personal.Add(LinkRow("个性化设置","首页与角色预览",OpenPersonalizationPage));
         GlobalGroup("功能总开关");var gatesCard=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
         foreach(var feature in RoleMenus.Switches)
         {
@@ -586,4 +581,18 @@ internal sealed partial class Launcher : IDisposable
         else if(materialShell!=null&&navigationHost?.Content==materialShell)RefreshMaterialCards();
         Refresh();
     }
+    private void OpenLinkedPack(PackEntry pack,string scope,string? id,string command,Action returnTo)=>Safe(()=>{
+        var root=storage.Resolve(pack);var doc=new PackageEditor(root);
+        if(!doc.IsAuthored){ShowMessage("请先在素材包编辑器中升级功能配置。","编辑功能");EditPack(pack,returnTo);return;}
+        if(command is "delete" or "toggle")
+        {
+            if(id==null||doc.Functions[id] is not System.Text.Json.Nodes.JsonObject node||node["scope"]?.ToString()!=scope)return;
+            var name=node["name"]?.ToString()??id;bool enable=node["enabled"]?.ToString()=="false";var verb=command=="delete"?"删除":enable?"启用":"禁用";
+            if(MessageBox.Show(window!,verb+"「"+name+"」？",verb,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            if(command=="delete")doc.Functions.Remove(id);else node["enabled"]=enable;
+            doc.Save(WpfImageCache.IsReadable);if(packages.Remove(root,out var old))old.Images.Clear();_=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);returnTo();return;
+        }
+        navigationHost.Content=new PackageEditorPage(root,()=>{if(packages.Remove(root,out var old))old.Images.Clear();_=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);},returnTo,catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),scope,id,command);
+    });
+
 }

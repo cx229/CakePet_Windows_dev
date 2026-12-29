@@ -8,7 +8,7 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private void AuthoredFunctions(string? selected=null,bool creating=false)
+    private void AuthoredFunctions(string? selected=null,bool creating=false,string? linkedScope=null,string? linkedCommand=null)
     {
         animationDetail=null;animationList=null;
         var layout=new Grid();
@@ -28,20 +28,23 @@ internal sealed partial class PackageEditorPage
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(Ui.Light("＋",()=>Create(null)));
         tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
-        var header=Ui.Pair(Ui.Caption("功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);left.Children.Add(scroll);
+        var header=Ui.Pair(Ui.Caption(linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);left.Children.Add(scroll);
         void Manage(Func<bool> edit){if(!FinishFunctionEdit())return;if(edit())CommitChanges();RefreshList();}
-        void Create(string? group)
+        void Create(string? group,string? copyFrom=null)
         {
             if(!FinishFunctionEdit()||!CommitChanges())return;
             snapshot=editor.Document.DeepClone().AsObject();images=SnapshotImages();pendingNew=true;
-            var id=Guid.NewGuid().ToString("N");editor.Functions[id]=new JsonObject{["name"]="新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray(),["groups"]=StringNodes(group==null?Array.Empty<string>():new[]{group})};
-            Changed();Begin(id);
+            var id=Guid.NewGuid().ToString("N");
+            var node=copyFrom!=null?editor.Function(copyFrom).DeepClone().AsObject():new JsonObject{["name"]=linkedScope=="food"?"新食物":"新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray(),["groups"]=StringNodes(group==null?Array.Empty<string>():new[]{group})};
+            if(copyFrom!=null)node["name"]=(node["name"]?.ToString()??copyFrom)+" 副本";
+            if(linkedScope!=null){node["scope"]=linkedScope;if(linkedScope=="food"&&copyFrom==null)FoodLifecycle.Prepare(node,false);}
+            editor.Functions[id]=node;Changed();Begin(id);
         }
         string ActionSummary(JsonObject node){var items=(node["actions"] as JsonArray??new()).OfType<JsonObject>().ToArray();var labels=new List<string>();foreach(var group in items.GroupBy(a=>a["type"]?.ToString()??"")){if(group.Key=="animation.set")labels.Add("动画 "+group.Sum(a=>(a["modes"] as JsonArray)?.Count??0)+" 项");else if(group.Key=="thinking.set")labels.Add("碎碎念 "+group.Sum(a=>(a["pool"] as JsonObject)?.Count??0)+" 条");else labels.Add(AuthoredCapabilities.ActionName(group.Key)+(group.Count()>1?" "+group.Count()+" 项":""));}return labels.Count==0?"无行为":string.Join("、",labels.Take(4))+(labels.Count>4?" 等":"");}
         void RefreshList()
         {
             var offset=scroll.VerticalOffset;list.Children.Clear();buttons.Clear();
-            var ids=editor.FunctionPaths().ToArray();
+            var ids=editor.FunctionPaths().Where(id=>linkedScope==null||(editor.Function(id)["scope"]?.ToString()??"role")==linkedScope).ToArray();
             var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);
             var groups=new[]{"全部"}.Concat(declared).Concat(ids.SelectMany(id=>(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()??""))).Append("未分组").Where(x=>x.Length>0).Distinct();
             foreach(var group in groups)
@@ -166,7 +169,14 @@ internal sealed partial class PackageEditorPage
             detail.Content=panel;
         }
         RefreshList();
-        if(selected!=null&&editor.FunctionPaths().Contains(selected))Open(selected);
+        if(creating)Create(null,linkedCommand=="copy"?selected:null);
+        else if(selected!=null&&editor.FunctionPaths().Contains(selected))Open(selected);
+        else if(linkedScope=="preview")
+        {
+            var candidate=editor.FunctionPaths().Where(id=>editor.Function(id)["scope"]?.ToString()=="preview").FirstOrDefault(id=>{
+                var node=editor.Function(id);bool tap=(node["conditions"]?.ToJsonString()??"").Contains("input.tap",StringComparison.Ordinal);return tap==(linkedCommand=="interaction");});
+            if(candidate!=null)Open(candidate);
+        }
     }
     private bool EditFunctionMembership(JsonObject function)
     {

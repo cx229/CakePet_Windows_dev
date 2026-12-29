@@ -111,6 +111,10 @@ public sealed class RoleCatalog
     public long TypingToday {get;set;}
     public ThinkingLocation ThinkingLocation {get;set;}=ThinkingLocation.PrimaryBottom;
     public bool AutoSummon {get;set;}=true;
+    public string PreviewSource {get;set;}="static_pool";
+    public bool PreviewPat {get;set;}=true;
+    public string HomePreviewMode {get;set;}="dynamic";
+    public string SummonPosition {get;set;}="bottom_center";
     public const int DefaultRefreshIntervalMs=3;
     public int RefreshIntervalMs {get;set;}=DefaultRefreshIntervalMs;
     public RoleSettings Defaults {get;set;}=new();
@@ -125,6 +129,9 @@ public sealed class RoleCatalog
         var data=JsonSerializer.Deserialize(json,CoreJson.Default.RoleCatalog)??throw new InvalidDataException("Invalid catalog.");
         if(data.Packs==null||data.Roles==null||data.Packs.Select(x=>x.Id).Distinct().Count()!=data.Packs.Count||data.Roles.Select(x=>x.Id).Distinct().Count()!=data.Roles.Count||data.Roles.Any(x=>x.Settings==null||!data.Packs.Any(p=>p.Id==x.PackId)))throw new InvalidDataException("Invalid role references.");
         data.FeatureLimits??=new();
+        if(data.PreviewSource is not ("standby" or "static_pool" or "blank"))data.PreviewSource="static_pool";
+        if(data.HomePreviewMode is not ("always" or "dynamic"))data.HomePreviewMode="dynamic";
+        if(data.SummonPosition is not ("bottom_center" or "random"))data.SummonPosition="bottom_center";
         data.RefreshIntervalMs=Math.Clamp(data.RefreshIntervalMs,1,50);
         data.Defaults=SettingLimits.Clamp((data.Defaults??new()).Normalize());for(int i=0;i<data.Roles.Count;i++)data.Roles[i]=data.Roles[i] with{Settings=SettingLimits.Clamp(data.Roles[i].Settings.Normalize())};
         return data;

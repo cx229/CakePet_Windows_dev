@@ -255,6 +255,13 @@ public sealed class PetEngine : IDisposable
         Role.ResetToStandby();RefreshGeometry();
         Body.Reset(new Point((Bounds.Left+Bounds.Right)/2,Bounds.Bottom),Bounds);TryAttachCurrent();RefreshGeometry();
     }
+    public void RandomizeInitialPosition()
+    {
+        StopTargetMovement();surfaceSegment=null;surfacePosition=null;forageTarget=null;
+        var position=new Point(Bounds.Left+Random.Shared.NextDouble()*(Bounds.Right-Bounds.Left),Bounds.Top+Random.Shared.NextDouble()*(Bounds.Bottom-Bounds.Top));
+        Body.Reset(position,Bounds);if(Space!=null)Body.SetPosition(Space.Clamp(AnchorWorld)-AnchorOffset);
+        Role.SetEnvironment(false,Body.State);RefreshGeometry();TryAttachCurrent();
+    }
     public bool PatHead(){elapsedSinceInteraction=0;return Role.Trigger(Body.SnappedEdge==Edge.None?"pat_head/pat_head":"snap/pat_head/pat_head");}
     public void RegisterInteraction()=>elapsedSinceInteraction=0;
     public bool MenuAction(string mode)=>Role.TriggerMode("menu/pool",mode);

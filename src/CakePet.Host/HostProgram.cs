@@ -158,7 +158,7 @@ internal sealed class ResidentHost:IDisposable
             created.Add(pet);
         }
         for(int i=0;i<existing.Count;i++)existing[i].ApplySettings(settings,i==0,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,catalog.FeatureLimits);
-        foreach(var pet in created)pet.Show();
+        foreach(var pet in created){if(catalog.SummonPosition=="random")pet.Engine.RandomizeInitialPosition();pet.Show();}
     }
     private void OpenSettings(Guid? id=null,bool global=false)
     {

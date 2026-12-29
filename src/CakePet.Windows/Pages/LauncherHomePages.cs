@@ -25,6 +25,7 @@ internal sealed partial class Launcher
         public RolePackage? Pack;
         public WpfImageCache? Cache;
         public PreviewPlayer? Player;
+        public string PreviewStyle="";public bool PreviewTap;
         public bool? Active;
     }
     private readonly Dictionary<Guid,LauncherCard> homeViews=new(),materialViews=new();
@@ -110,7 +111,7 @@ internal sealed partial class Launcher
         var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(recall,1);actions.Children.Add(summon);actions.Children.Add(recall);
         var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions};
-        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.Active!=true){view.Player?.Tap();RenderPreview(view);}e.Handled=true;};
+        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
         var menu=new ContextMenu();
         AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
         card.ContextMenu=menu;AttachCardDrag(card,id,false);
@@ -125,7 +126,7 @@ internal sealed partial class Launcher
         more.VerticalAlignment=VerticalAlignment.Center;foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"删除")))item.Foreground=Brushes.IndianRed;var row=new DockPanel();DockPanel.SetDock(more,Dock.Right);row.Children.Add(more);DockPanel.SetDock(imageBox,Dock.Left);row.Children.Add(imageBox);row.Children.Add(labels);
         var card=Ui.Card(row);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Count=count,Warning=warning,PackId=id};
-        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{view.Player?.Tap();RenderPreview(view);e.Handled=true;};
+        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
         card.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;more.ContextMenu!.PlacementTarget=more;more.ContextMenu.IsOpen=true;e.Handled=true;};
         AttachCardDrag(card,id,true);return view;
     }
@@ -158,9 +159,12 @@ internal sealed partial class Launcher
         {
             if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Author="";view.Active=active;return;}
             var root=storage.Resolve(pack);var pair=GetPack(pack.Id);var authors=MaterialIdentity(pack).Authors;
-            if(view.PackId==pack.Id&&view.Root==root&&ReferenceEquals(view.Cache,pair.Images)&&view.Active==active&&view.Player!=null){view.Author=authors;return;}
-            view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.Author=authors;view.Active=active;
-            view.Player=new PreviewPlayer(pair.Pack,active?"summoned":"static_pool");RenderPreview(view);
+            var style=catalog.PreviewSource=="blank"?"blank":active&&catalog.HomePreviewMode=="dynamic"?"summoned":catalog.PreviewSource;
+            bool tap=catalog.PreviewPat&&style!="blank"&&style!="summoned";
+            view.Active=active;view.Author=authors;
+            if(view.PackId==pack.Id&&view.Root==root&&ReferenceEquals(view.Cache,pair.Images)&&view.PreviewStyle==style&&view.PreviewTap==tap&&(style=="blank"||view.Player!=null))return;
+            view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.PreviewStyle=style;view.PreviewTap=tap;
+            view.Player=style=="blank"?null:new PreviewPlayer(pair.Pack,style,tap);RenderPreview(view);
         }
         catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;}
     }
@@ -204,4 +208,43 @@ internal sealed partial class Launcher
             try{var bounds=view.Card.TransformToAncestor(scroll).TransformBounds(new Rect(0,0,view.Card.ActualWidth,view.Card.ActualHeight));if(!bounds.IntersectsWith(viewport))continue;view.Player.Advance(dt);RenderPreview(view);}catch{}
         }
     }
+    private void OpenPersonalizationPage()
+    {
+        var content=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};
+        SettingCard Module(string title)
+        {
+            var label=Ui.Text(title,14,true);label.Margin=new Thickness(4,content.Children.Count==0?0:18,0,6);content.Children.Add(label);
+            var card=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);content.Children.Add(card);return card;
+        }
+        ComboBox Choose(string[] choices,int selected,Action<int> changed)
+        {
+            var box=new ComboBox{ItemsSource=choices,SelectedIndex=selected,Width=168,MinHeight=34};box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0){changed(box.SelectedIndex);QueueSave();}};return box;
+        }
+        var home=Module("首页");home.Add(Ui.Pair(Ui.Caption("召唤位置","每次召唤角色的初始位置"),Choose(new[]{"底部中间","随机位置"},catalog.SummonPosition=="random"?1:0,i=>catalog.SummonPosition=i==1?"random":"bottom_center")));
+        var previews=Module("角色预览");var sources=new[]{"standby","static_pool","blank"};var patRow=new Grid();var modeRow=new Grid();var displayLink=Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页展示",false));
+        void RefreshRows(){bool visible=catalog.PreviewSource!="blank";patRow.Visibility=modeRow.Visibility=displayLink.Visibility=visible?Visibility.Visible:Visibility.Collapsed;}
+        FrameworkElement CaptionLink(string title,string note,Button link)
+        {
+            var p=new StackPanel();var heading=new WrapPanel();heading.Children.Add(Ui.Text(title,14));link.Padding=new Thickness(5,0,0,0);link.Margin=new Thickness(4,0,0,0);heading.Children.Add(link);p.Children.Add(heading);p.Children.Add(Ui.Text(note,12,true));return p;
+        }
+        var source=Choose(new[]{"普通","静止","空白"},Math.Max(0,Array.IndexOf(sources,catalog.PreviewSource)),i=>{catalog.PreviewSource=sources[i];RefreshRows();});
+        previews.Add(Ui.Pair(CaptionLink("首页展示","选择首页角色卡片的展示方式",displayLink),source));
+        patRow.Children.Add(Ui.Pair(CaptionLink("预览交互","点击预览角色触发摸摸头",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页点击反应",true))),Choose(new[]{"开启","关闭"},catalog.PreviewPat?0:1,i=>catalog.PreviewPat=i==0)));
+        modeRow.Children.Add(Ui.Pair(CaptionLink("召唤后","召唤后首页的预览方式",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页展示",false))),Choose(new[]{"保持展示","切换为已召唤展示"},catalog.HomePreviewMode=="dynamic"?1:0,i=>catalog.HomePreviewMode=i==1?"dynamic":"always")));
+        patRow.Margin=modeRow.Margin=new Thickness(10,0,0,0);previews.Add(patRow);previews.Add(modeRow);RefreshRows();
+        var theme=Module("主题");var choice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=168};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0||choice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(choice.SelectedIndex);MessageBox.Show("主题将在下次启动软件时生效。","主题");});};theme.Add(Ui.Pair(Ui.Caption("主题","选择软件界面的显示主题"),choice));
+        navigationHost.Content=LauncherSubPage("个性化设置",new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},OpenGlobalSettings);
+    }
+    private void OpenPreviewFunctionPicker(string title,bool interaction)
+    {
+        var content=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};
+        foreach(var pack in catalog.Packs)
+        {
+            var id=pack.Id;var button=Ui.Nav("",()=>{if(FindPack(id) is {} latest)OpenLinkedPack(latest,"preview",null,interaction?"interaction":"display",OpenPersonalizationPage);});
+            button.Content=Ui.Pair(Ui.Caption(MaterialIdentity(pack).Name),Ui.Glyph("M7,4 L13,10 L7,16"));button.HorizontalContentAlignment=HorizontalAlignment.Stretch;content.Children.Add(Ui.Card(button));
+        }
+        if(catalog.Packs.Count==0)content.Children.Add(Ui.Text("暂无素材包",12,true));
+        navigationHost.Content=LauncherSubPage(title,new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},OpenPersonalizationPage);
+    }
+
 }

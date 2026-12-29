@@ -21,7 +21,7 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null)
     {
         editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
@@ -32,7 +32,8 @@ internal sealed partial class PackageEditorPage:UserControl
         var pages=new (string,Action)[]{("基本信息",Info),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
         var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[1].Background=Ui.Brush("AccentSoft");
         var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);status.Text="";footer.Children.Add(status);
-        layout.Children.Add(host);Functions();
+        layout.Children.Add(host);
+        if(linkedScope!=null&&editor.IsAuthored)AuthoredFunctions(linkedId,linkedCommand is "new" or "copy",linkedScope,linkedCommand);else Functions();
     }
     internal bool HasUnsavedChanges=>dirty;
     internal bool ConfirmDiscard(){if(!FinishFunctionEdit())return false;if(!dirty||CommitChanges())return true;return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;}
