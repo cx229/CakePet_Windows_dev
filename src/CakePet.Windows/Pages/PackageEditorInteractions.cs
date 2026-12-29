@@ -38,7 +38,7 @@ internal sealed partial class PackageEditorPage
     private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title);
     private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action confirm)
     {
-        var dock=new DockPanel{Margin=new Thickness(16)};
+        var dock=new DockPanel{Margin=new Thickness(16),MaxWidth=780};
         var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));
         footer.Children.Add(Ui.Button("确定",confirm,true));
@@ -68,7 +68,7 @@ internal sealed partial class PackageEditorPage
             overlay.Background=new SolidColorBrush(Color.FromArgb(34,0,0,0));
             var shell=new DockPanel();
             var header=new DockPanel{Margin=new Thickness(16,12,16,10)};
-            var close=Ui.Light("×",()=>DialogResult=false);DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
+            var close=Ui.Light("×",()=>DialogResult=false);close.FontSize=24;close.Width=40;close.Height=36;close.Padding=new Thickness(0);close.Margin=new Thickness(0);close.ToolTip="关闭";DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
             DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
             overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell});
             if(embedded!=null){((Border)overlay.Children[0]).Child=null;overlay.Children.Clear();embedded.Content=shell;}

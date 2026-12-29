@@ -370,8 +370,7 @@ internal sealed partial class PackageEditorPage
                 // Synthetic picker entries are expanded into known actions/conditions by their own editor.
                 if(item.Node.ContainsKey("newUserVariable")||item.Node["type"]?.ToString() is "size.modify" or "facing.modify" or "leap.modify")tag=null;
                 var caption=Ui.Nav("",()=>{if(tag!=null){ShowCompatibility(item.Label,tag);return;}var next=edit(item);if(next==null)return;result=next;dialog.DialogResult=true;});
-                caption.Content=TaggedLabel(item.Label,tag);caption.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                var card=Ui.Card(Ui.Pair(caption,tag==null?Ui.Light("?",()=>MessageBox.Show(string.IsNullOrWhiteSpace(item.Help)?item.Label:item.Help,item.Label)):new Button{Visibility=Visibility.Collapsed}));card.Padding=new Thickness(4,3,4,3);card.Margin=new Thickness(0,2,0,2);return card;
+                caption.Content=item.Immediate?"＋":"›";caption.HorizontalContentAlignment=HorizontalAlignment.Center;caption.MinWidth=30;var label=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};label.Children.Add(TaggedLabel(item.Label,tag));if(tag==null){var help=Ui.Light("?",()=>MessageBox.Show(string.IsNullOrWhiteSpace(item.Help)?item.Label:item.Help,item.Label));help.Content=Ui.Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);help.Padding=new Thickness(3);help.Margin=new Thickness(4,0,0,0);label.Children.Add(help);}var card=Ui.Card(Ui.Pair(label,caption));card.Padding=new Thickness(4,3,4,3);card.Margin=new Thickness(0,2,0,2);return card;
             }
             foreach(var group in groups)
             {
@@ -798,8 +797,8 @@ internal sealed partial class PackageEditorPage
                 }
                 collect=()=>{foreach(var p in readers){var value=p.Value();if(value==null&&capability.Parameters.Any(x=>x.Id==p.Key&&x.Required))return null;node[p.Key]=value;}if(type=="movement.position"&&!node.ContainsKey("speedUnit"))node["speedUnit"]="rw/s";return node;};
             }
-            var guard=new StackPanel();fields.Children.Add(Ui.Card(guard));
-            void DrawGuard(){guard.Children.Clear();guard.Children.Add(ClickableEditorBody(Ui.Caption("行为执行条件",node["conditions"] is JsonObject condition?DescribeCondition(condition):"无条件"),()=>{if(EditConditionTree("行为执行条件",node["conditions"],scope) is JsonObject edited){node["conditions"]=edited;DrawGuard();}}));if(node["conditions"]!=null)guard.Children.Add(Ui.Light("移除执行条件",()=>{node.Remove("conditions");DrawGuard();}));}
+            var guard=new StackPanel();fields.Children.Insert(0,Ui.Card(guard));bool guardOpen=false;
+            void DrawGuard(){guard.Children.Clear();guard.Children.Add(Ui.FoldHeader("行为执行条件",guardOpen,()=>{guardOpen=!guardOpen;DrawGuard();}));var summary=Ui.Text(node["conditions"] is JsonObject condition?DescribeCondition(condition):"无条件",12,true);summary.Margin=new Thickness(12,2,0,4);if(!guardOpen){summary.TextWrapping=TextWrapping.NoWrap;summary.TextTrimming=TextTrimming.CharacterEllipsis;summary.ToolTip=summary.Text;}guard.Children.Add(summary);if(!guardOpen)return;guard.Children.Add(Ui.Light(node["conditions"]==null?"＋ 添加条件":"编辑条件",()=>{if(EditConditionTree("行为执行条件",node["conditions"],scope) is JsonObject edited){node["conditions"]=edited;DrawGuard();}}));if(node["conditions"]!=null)guard.Children.Add(Ui.Light("移除执行条件",()=>{node.Remove("conditions");DrawGuard();}));}
             DrawGuard();
 
         JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else MessageBox.Show("请检查行为参数。");});return dialog.ShowDialog()==true?result:null;

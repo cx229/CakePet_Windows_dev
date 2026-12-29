@@ -51,7 +51,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             menuActions.Add(("默认值与阈值",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
-        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.IconButton("M15,4 L7,12 L15,20 M7,12 L21,12","返回",back);DockPanel.SetDock(backButton,Dock.Left);topBar.Children.Add(backButton);
+        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.Light("< 返回",back);DockPanel.SetDock(backButton,Dock.Left);topBar.Children.Add(backButton);
         var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=System.Windows.Media.Brushes.IndianRed;
         var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);root.Children.Add(columns);
         StackPanel Section(string name,string note)

@@ -1,23 +1,23 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
- <SolidColorBrush x:Key="Ink" Color="#D8D8DC"/>
- <SolidColorBrush x:Key="Muted" Color="#B0B3BC"/>
- <SolidColorBrush x:Key="Accent" Color="#FFFFFF"/>
- <SolidColorBrush x:Key="Primary" Color="#555963"/>
- <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF"/>
- <SolidColorBrush x:Key="CheckFill" Color="#D8D8DC"/>
- <SolidColorBrush x:Key="OnCheck" Color="#222222"/>
- <SolidColorBrush x:Key="AccentSoft" Color="#44454A"/>
- <SolidColorBrush x:Key="Surface" Color="#2E2F33"/>
- <SolidColorBrush x:Key="Canvas" Color="#191B20"/>
- <SolidColorBrush x:Key="Line" Color="#414550"/>
- <SolidColorBrush x:Key="Sidebar" Color="#303238"/>
- <SolidColorBrush x:Key="Control" Color="#3A3B40"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#303238"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#D8D8DC"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#3A3B40"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#D8D8DC"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#44454A"/>
- <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#D8D8DC"/>
+ <SolidColorBrush x:Key="Ink" Color="#F0F2F7"/>
+ <SolidColorBrush x:Key="Muted" Color="#B0B9CB"/>
+ <SolidColorBrush x:Key="Accent" Color="#A9C7FF"/>
+ <SolidColorBrush x:Key="Primary" Color="#A9C7FF"/>
+ <SolidColorBrush x:Key="OnPrimary" Color="#142B50"/>
+ <SolidColorBrush x:Key="CheckFill" Color="#A9C7FF"/>
+ <SolidColorBrush x:Key="OnCheck" Color="#142B50"/>
+ <SolidColorBrush x:Key="AccentSoft" Color="#405373"/>
+ <SolidColorBrush x:Key="Surface" Color="#252C38"/>
+ <SolidColorBrush x:Key="Canvas" Color="#171D27"/>
+ <SolidColorBrush x:Key="Line" Color="#465367"/>
+ <SolidColorBrush x:Key="Sidebar" Color="#202734"/>
+ <SolidColorBrush x:Key="Control" Color="#384558"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#202734"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#F0F2F7"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#384558"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#F0F2F7"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#405373"/>
+ <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#F0F2F7"/>
  <Style TargetType="ContextMenu"><Setter Property="Background" Value="{StaticResource Sidebar}"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="Padding" Value="4"/></Style>
  <Style TargetType="MenuItem"><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="{StaticResource Sidebar}"/><Setter Property="Padding" Value="10,5"/><Style.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{StaticResource AccentSoft}"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{StaticResource Muted}"/></Trigger></Style.Triggers></Style>
  <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="{StaticResource Sidebar}"/><Setter Property="Padding" Value="8,5"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="plate" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="plate" Property="Background" Value="{StaticResource AccentSoft}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="plate" Property="Background" Value="{StaticResource AccentSoft}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
