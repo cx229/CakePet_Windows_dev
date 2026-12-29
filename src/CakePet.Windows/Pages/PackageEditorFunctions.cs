@@ -64,8 +64,9 @@ internal sealed partial class PackageEditorPage
                     var more=Ui.More(("编辑",()=>Open(id)),("复制",()=>{if(!FinishFunctionEdit())return;var copy=editor.Function(id).DeepClone().AsObject();copy["name"]=(copy["name"]?.ToString()??id)+" 副本";editor.Functions[Guid.NewGuid().ToString("N")]=copy;Changed();CommitChanges();RefreshList();}),("启用／禁用",()=>{if(!FinishFunctionEdit())return;var n=editor.Function(id);var next=n["enabled"]?.ToString()=="false";if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;n["enabled"]=next;Changed();CommitChanges();RefreshList();}));
                     more.Width=24;more.Margin=new Thickness(2,0,0,0);more.Padding=new Thickness(2);var itemGrid=new Grid();itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});itemGrid.Children.Add(row);Grid.SetColumn(more,1);itemGrid.Children.Add(more);var itemCard=Ui.Card(itemGrid);itemCard.Padding=new Thickness(5,3,3,3);itemCard.Margin=new Thickness(0,0,0,3);itemCard.CornerRadius=new CornerRadius(6);body.Children.Add(itemCard);
                 }
-                var add=Ui.Light("＋",()=>Create(group is "全部" or "未分组"?null:group));
-                list.Children.Add(ResourceFolder("authored:"+group,group,members.Length+"项",body,add,search:false));
+                var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>Create(group is "全部" or "未分组"?null:group));add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
+                var groupMore=Ui.More(("分组管理",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())));groupMore.Width=24;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);
+                list.Children.Add(ResourceFolder("authored:"+group,group,members.Length+"项",body,groupActions,search:false));
             }
             scroll.ScrollToVerticalOffset(offset);
         }
