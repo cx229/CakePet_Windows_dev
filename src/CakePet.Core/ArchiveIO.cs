@@ -50,6 +50,8 @@ public static class ArchiveIO
             try{_ = node.Deserialize(CoreJson.Indented.RoleSettings)??throw new JsonException();}
             catch(JsonException){node[key]=old;}catch(NotSupportedException){node[key]=old;}
         }
+        // A legacy import may carry only the duration. Infer its old switch state rather than inheriting an unrelated current switch.
+        if(fields.Any(x=>string.Equals(x.Key,"FoodLifetimeSeconds",StringComparison.OrdinalIgnoreCase))&&!fields.Any(x=>string.Equals(x.Key,"FoodAutoExpire",StringComparison.OrdinalIgnoreCase)))node["FoodAutoExpire"]=null;
         return SettingLimits.Clamp((node.Deserialize(CoreJson.Indented.RoleSettings)??original).Normalize());
     }
 }

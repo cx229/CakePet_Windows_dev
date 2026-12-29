@@ -48,9 +48,9 @@ public static class RoleSettingCapabilities
         Num("feedingFishScale","食物大小","投食","FoodScale",1,s=>s.FoodScale,(s,v)=>s with{FoodScale=v}),
         Num("feedingFishAlpha","食物透明度","投食","FoodOpacity",1,s=>s.FoodOpacity,(s,v)=>s with{FoodOpacity=v}),
         Num("feedingMaxCount","食物数量上限","投食","FoodLimit",1,s=>s.FoodLimit,(s,v)=>s with{FoodLimit=(int)Math.Round(v)}),
-        Num("feedingExpireTime","食物过期时间","投食","FoodLifetimeSeconds",1,s=>s.FoodLifetimeSeconds,(s,v)=>s with{FoodLifetimeSeconds=(int)Math.Round(v)}),
+        Num("feedingExpireTime","食物过期时间","投食","FoodLifetimeSeconds",1,s=>s.FoodLifetimeSeconds,(s,v)=>s with{FoodAutoExpire=s.FoodExpires,FoodLifetimeSeconds=(int)Math.Round(v)}),
         Num("feedGrowFactor","投食变大系数","投食","FeedGrowth",1,s=>s.FeedGrowth,(s,v)=>s with{FeedGrowth=v}),
-        Bool("feedingAutoExpire","食物自动过期","投食",s=>s.FoodLifetimeSeconds>0,(s,v)=>s with{FoodLifetimeSeconds=v?(s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:60):0}),
+        Bool("feedingAutoExpire","食物自动过期","投食",s=>s.FoodExpires,(s,v)=>s.WithFoodExpiry(v)),
     }.ToDictionary(x=>x.Key,StringComparer.Ordinal);
     public static object? Read(RoleSettings settings,string key)=>Entries.TryGetValue(key,out var entry)?entry.Read(settings):null;
     public static bool TryApply(RoleSettings settings,string key,string operation,object? raw,out RoleSettings result)

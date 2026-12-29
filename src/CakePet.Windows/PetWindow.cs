@@ -139,7 +139,7 @@ internal sealed class PetWindow
         }
     }
     private bool configured;
-    private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,settings.FoodLifetimeSeconds==0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
+    private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
     private bool HitAt(P pointer)
     {
         var offset=pointer-body.Position;if(offset.X<0||offset.Y<0||offset.X>=Side||offset.Y>=Side)return false;

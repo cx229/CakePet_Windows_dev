@@ -47,6 +47,10 @@ public sealed record RoleSettings
     public int FoodMinSeconds {get;init;}=30;
     public int FoodMaxSeconds {get;init;}=120;
     public int FoodLifetimeSeconds {get;init;}=60;
+    // Null preserves the legacy zero-means-off representation in old catalogs.
+    public bool? FoodAutoExpire {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] public bool FoodExpires=>FoodAutoExpire??(FoodLifetimeSeconds>0);
+    public RoleSettings WithFoodExpiry(bool enabled)=>this with{FoodAutoExpire=enabled,FoodLifetimeSeconds=FoodLifetimeSeconds>0?FoodLifetimeSeconds:60};
     public int FoodLimit {get;init;}=3;
     public double FoodScale {get;init;}=.5;
     public double FoodOpacity {get;init;}=.7;

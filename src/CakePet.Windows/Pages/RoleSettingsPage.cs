@@ -187,8 +187,10 @@ internal sealed class RoleSettingsPage:UserControl
                 Number(weights,item.Name,"随机生成权重",Math.Clamp(s.FoodWeights?.GetValueOrDefault(id,1)??1,0,100),0,100,1,"",(r,v)=>{var map=new Dictionary<string,int>(r.FoodWeights??new());map[id]=(int)v;return r with{FoodWeights=map};});
             }
         }
-        Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"","",details:false,plain:true);
-        Number(expiry,"过期时间","「"+foodName+"」消失的时间（秒），0 表示不自动过期",s.FoodLifetimeSeconds,0,86400,1,"秒",(r,v)=>r with{FoodLifetimeSeconds=(int)v},"FoodLifetimeSeconds",1);
+        Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"自动过期","一段时间后「"+foodName+"」会消失",s.FoodExpires,(r,v)=>r.WithFoodExpiry(v),expanded:false);
+        var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
+        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true);
+        expiry.Add(expiryRow);void RefreshExpiry(){expiryRow.IsEnabled=current().Settings.FoodExpires;}dependencies.Add(RefreshExpiry);RefreshExpiry();
         var thinking=Section("底部消息","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
         var thinkingSwitch=Card(thinking,"底部消息","屏幕底部显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
         var thinkingDetails=new StackPanel();thinking.Children.Add(thinkingDetails);thinkingSwitch.AttachFollowing(thinkingDetails);

@@ -31,6 +31,7 @@ public static class SettingLimits
     {
         if(!Specs.Any(s=>s.Key==key))return target;
         var dest=System.Text.Json.JsonSerializer.SerializeToNode(target,CoreJson.Indented.RoleSettings)!.AsObject();var src=System.Text.Json.JsonSerializer.SerializeToNode(source,CoreJson.Indented.RoleSettings)!.AsObject();
+        if(key=="FoodLifetimeSeconds")dest["FoodAutoExpire"]=target.FoodExpires;
         Parent(dest,key)[Leaf(key)]=Parent(src,key)[Leaf(key)]?.DeepClone();var limits=new Dictionary<string,SettingLimit>(target.Limits??new());limits.Remove(key);if(source.Limits?.TryGetValue(key,out var limit)==true)limits[key]=limit;
         dest["Limits"]=System.Text.Json.JsonSerializer.SerializeToNode(limits,CoreJson.Indented.DictionaryStringSettingLimit);return Clamp(dest.DeserializeRole().Normalize());
     }
@@ -44,7 +45,7 @@ public static class SettingLimits
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
-            "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","Grow","FeedGrowth","MaxScale"},
+            "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","Grow","FeedGrowth","MaxScale"},
             "碎碎念"=>new[]{"Thinking","ThoughtStyle","ThoughtRestMin","ThoughtRestMax"},
             "屏幕适应"=>new[]{"MonitorId","ScreenConnect","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "随机模式"=>new[]{"RandomMode"},_=>Array.Empty<string>()};
