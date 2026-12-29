@@ -238,7 +238,7 @@ internal sealed class PetWindow
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
         if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
-        if(!dragging){dragging=true;engine.BeginDrag();pressedBody=body.Position;}
+        if(!dragging){dragging=true;engine.BeginDrag();pressedBody=body.Position;pressedAt=p;dx=0;dy=0;}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
@@ -299,6 +299,7 @@ internal sealed class PetWindow
     internal void Render()
     {
         if(closed)return;
+        engine.RefreshGeometry();
         var size=Math.Max(1,(int)Math.Round(Side));var frame=role.Animation.Current;var facing=engine.Facing;var edge=engine.RenderEdge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         if(rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
         {
