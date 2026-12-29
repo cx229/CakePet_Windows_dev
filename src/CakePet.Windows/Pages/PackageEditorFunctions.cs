@@ -53,8 +53,8 @@ internal sealed partial class PackageEditorPage
                     var node=editor.Function(id);var name=node["name"]?.ToString()??id;
                     TextBlock CompactLine(string value,double size,bool muted){var line=Ui.Text(value,size,muted);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;return line;}
                     var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var title=CompactLine(name+(node["enabled"]?.ToString()=="false"?"（已禁用）":""),14,false);title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
-                    labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),10,true));
-                    labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
+                    labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),8,true));
+                    labels.Children.Add(CompactLine("行为："+ActionSummary(node),8,true));
                     var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
                     var cardContent=new Grid();cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(44)});cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
                     var preview=new Border{Width=40,Height=40,Background=Ui.Brush("Sidebar"),CornerRadius=new CornerRadius(4),VerticalAlignment=VerticalAlignment.Center};cardContent.Children.Add(preview);
