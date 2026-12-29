@@ -23,7 +23,7 @@ internal sealed class DiagnosticsPage:ScrollViewer
         this.memoryOnly=memoryOnly;
         VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
         var panel=new StackPanel{MaxWidth=850,Margin=new Thickness(22)};Content=panel;
-        panel.Children.Add(Ui.Light("‹ 返回",back));
+        panel.Children.Add(Ui.BackButton(back));
         var header=Ui.Caption(memoryOnly?"内存占用":"调试信息",memoryOnly?"分别查看常驻进程与设置进程的内存占用。":"查看运行状态与实际更新频率。",true);header.Margin=new Thickness(0,16,0,16);panel.Children.Add(header);
         var resident=new SettingCard("常驻进程","桌宠实际运行的进程。",collapsible:false);
         if(memoryOnly)

@@ -402,7 +402,7 @@ internal sealed partial class PackageEditorPage
             FrameworkElement Section(string key,string name,string summary,Func<FrameworkElement> content,bool always=false)
             {
                 var open=always||keyword.Length>0||opened.Contains(key);var box=new StackPanel();
-                var header=Ui.FoldHeader(name,open,()=>{if(always||keyword.Length>0)return;if(!opened.Add(key))opened.Remove(key);Draw();});if(always)header.ToolTip="始终展开";box.Children.Add(header);
+                if(always){var heading=Ui.Text(name,14);heading.FontWeight=FontWeights.SemiBold;heading.Margin=new Thickness(8,5,0,5);box.Children.Add(heading);}else box.Children.Add(Ui.FoldHeader(name,open,()=>{if(keyword.Length>0)return;if(!opened.Add(key))opened.Remove(key);Draw();}));
                 if(open)box.Children.Add(content());else box.Children.Add(Ui.CompactText(summary,12,true));
                 var plate=Ui.Card(box);plate.Padding=new Thickness(8,5,8,5);plate.Margin=new Thickness(0,3,0,3);return plate;
             }
@@ -430,7 +430,7 @@ internal sealed partial class PackageEditorPage
     private IEnumerable<PickerEntry> ConditionEntries(string scope)
     {
         foreach(var (id,label) in new[]{("all","同时满足"),("any","任一满足"),("not","不满足")})
-            yield return new("逻辑组合",label,label,new JsonObject{[id]=id=="not"?(JsonNode)new JsonObject():new JsonArray()});
+            yield return new("逻辑组合",label,id switch{"all"=>"组合中的所有条件均满足时成立。","any"=>"组合中任一条件满足时成立。",_=>"选定条件不满足时成立。"},new JsonObject{[id]=id=="not"?(JsonNode)new JsonObject():new JsonArray()},Immediate:true);
         if(editor.Document["variables"] is JsonObject vars)foreach(var pair in vars)
         {
             var id="self.vars."+pair.Key;var name=ReferenceLabel(id);var type=pair.Value?["type"]?.ToString()??"number";
