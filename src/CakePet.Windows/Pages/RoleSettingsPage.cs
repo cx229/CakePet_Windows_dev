@@ -25,7 +25,7 @@ internal sealed class RoleSettingsPage:UserControl
         bool ClimbOn()=>MoveOn()&&Limits().Climb&&current().Settings.Climb;
         var root=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=root;
         var nav=new StackPanel();
-        var host=new ContentControl();root.Children.Add(host);
+        var host=new ContentControl();var overviewHost=new ContentControl();var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);Grid.SetColumn(host,2);columns.Children.Add(overviewHost);columns.Children.Add(divider);columns.Children.Add(host);root.Children.Add(columns);
         if(defaults&&applyHabits!=null)
         {
             var more=Ui.Light("用户习惯 ⋯",()=>{});var menu=new ContextMenu();
@@ -34,12 +34,12 @@ internal sealed class RoleSettingsPage:UserControl
             more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;nav.Children.Add(more);
         }
         int selectedSection=0;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();
-        void Select(int index){selectedSection=index;SelectedSection=index;host.Content=sections[index];}
+        void Select(int index){selectedSection=index;SelectedSection=index;host.Content=index==0?null:sections[index];columns.ColumnDefinitions[0].Width=index==0?new GridLength(1,GridUnitType.Star):new GridLength(320);columns.ColumnDefinitions[1].Width=index==0?new GridLength(0):new GridLength(6);columns.ColumnDefinitions[2].Width=index==0?new GridLength(0):new GridLength(1,GridUnitType.Star);}
         StackPanel Section(string name,string note)
         {
-            var panel=new StackPanel{MaxWidth=760};var heading=Ui.Caption(name,note,true);((TextBlock)heading.Children[0]).FontSize=24;heading.Margin=new Thickness(0,0,0,16);
+            var panel=new StackPanel{MaxWidth=indexWidth()};double indexWidth()=>sections.Count==0?760:double.PositiveInfinity;var heading=Ui.Caption(name,note,true);((TextBlock)heading.Children[0]).FontSize=24;heading.Margin=new Thickness(0,0,0,16);
             var layout=new DockPanel();int index=sections.Count;
-            var top=new StackPanel{MaxWidth=760};top.Children.Add(Ui.Light("‹ 返回",()=>{if(index==0)back();else Select(0);}));
+            var top=new StackPanel();if(index==0)top.Children.Add(Ui.Light("‹ 返回",back));
             var habitGroup=name switch{"用户习惯"=>"全部","底部消息"=>"碎碎念",_=>name};var header=defaults&&applyHabits!=null&&name!="设置阈值"&&name!="调试"?Ui.Pair(heading,Ui.Light(index==0?"应用全部":"应用本项到已有角色",()=>applyHabits(habitGroup))):(FrameworkElement)heading;top.Children.Add(header);DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             sections.Add(layout);var b=Ui.Nav(name,()=>Select(index));buttons.Add(b);return panel;
         }
@@ -251,6 +251,6 @@ internal sealed class RoleSettingsPage:UserControl
             feedMaster.SetMasterState(raw.Feed&&foodSupported,g.Feed&&foodSupported,"桌面上刷新食物，可以拖动喂给「"+petName+"」",!g.Feed?"全局投食已关闭，原设置保留":!foodSupported?"素材包缺少食物动画":null);
         }
         refreshLimits=RefreshRestrictions;RefreshRestrictions();
-        Select(Math.Clamp(initialSection,0,sections.Count-1));
+        overviewHost.Content=sections[0];Select(Math.Clamp(initialSection,0,sections.Count-1));
     }
 }

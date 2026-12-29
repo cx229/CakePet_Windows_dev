@@ -23,7 +23,7 @@ internal static class Ui
     }
     public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
     public static Button More(params (string Label,Action Run)[] actions){var b=Light("⋮",()=>{});b.Background=Brushes.Transparent;b.Width=32;b.MinWidth=0;b.Padding=new Thickness(3);b.Margin=new Thickness(4,0,0,0);b.ToolTip="更多操作";var menu=new ContextMenu();foreach(var (label,run) in actions){var item=new MenuItem{Header=label};item.Click+=(_,_)=>run();menu.Items.Add(item);}b.ContextMenu=menu;b.Click+=(_,_)=>{menu.PlacementTarget=b;menu.IsOpen=true;};return b;}
-    public static Button Fold(Action action){var b=Light("▸",action);b.Width=24;b.MinWidth=0;b.Padding=new Thickness(0);b.Margin=new Thickness(0,0,6,0);b.Background=Brushes.Transparent;b.BorderThickness=new Thickness(0);b.FontSize=15;return b;}
+    public static Button Fold(Action action){var b=Light("›",action);b.Width=24;b.MinWidth=0;b.Padding=new Thickness(0);b.Margin=new Thickness(0,0,6,0);b.Background=Brushes.Transparent;b.BorderThickness=new Thickness(0);b.FontSize=15;return b;}
     public static Button Button(string text,Action action,bool primary=false)
     {var b=new Button{Content=text,Margin=new Thickness(0,0,8,0),HorizontalAlignment=HorizontalAlignment.Left,HorizontalContentAlignment=HorizontalAlignment.Center};if(primary)b.Style=(Style)Application.Current.FindResource("PrimaryButton");b.Click+=(_,_)=>action();return b;}
     public static Button Nav(string text,Action action){var b=Button(text,action);b.Style=(Style)Application.Current.FindResource("NavButton");b.HorizontalAlignment=HorizontalAlignment.Stretch;b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Margin=new Thickness(0,2,0,2);return b;}
@@ -87,7 +87,7 @@ internal sealed class SettingCard:Border
     public bool KeepDisabledRows {get=>keepDisabledRows;set{keepDisabledRows=value;UpdateFold();}}
     public bool CanExpand=>permitted&&(master==null||forcedOn||master.IsChecked==true);
     public void SetExpanded(bool value){if(value&&!CanExpand&&!KeepDisabledRows)return;requestedExpanded=value;UpdateFold();}
-    private void UpdateFold(){expanded=(CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;body.IsEnabled=CanExpand;if(arrow!=null){arrow.Content=expanded?"▾":"▸";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
+    private void UpdateFold(){expanded=(CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;body.IsEnabled=CanExpand;if(arrow!=null){arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
     public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;remark.Foreground=Brushes.IndianRed;remark.Text=message;}
     public void SetMasterState(bool value,bool available,string note,string? restriction=null)
