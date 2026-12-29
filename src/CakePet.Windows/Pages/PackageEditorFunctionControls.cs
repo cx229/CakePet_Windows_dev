@@ -13,12 +13,12 @@ internal sealed partial class PackageEditorPage
     private static readonly string[] SupportedEvents={"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
     private static string EventLabel(string id)=>AndroidEvents.FirstOrDefault(x=>x.Id==id)?.Name??EventLabels.GetValueOrDefault(id,"条件");
     private static string? EventCompatibility(string id)=>SupportedEvents.Contains(id,StringComparer.Ordinal)?null:AndroidEvents.Any(x=>x.Id==id)?"安卓":"未知";
-    private static string? ActionCompatibility(string id)=>AuthoredCapabilities.Actions.ContainsKey(id)?null:AndroidActions.Any(x=>x.Id==id)?"安卓":"未知";
+    private static string? ActionCompatibility(string id)=>AuthoredCapabilities.Actions.ContainsKey(id)||id is "size.modify" or "facing.modify" or "leap.modify"?null:AndroidActions.Any(x=>x.Id==id)?"安卓":"未知";
     private static string? VariableCompatibility(string key)
     {
         key=key.Trim('[',']');if(key.StartsWith("self.vars.")||key.StartsWith("event.")||key.StartsWith("candidate."))return null;
         if(key.StartsWith("self.config."))return RoleSettingCapabilities.Entries.ContainsKey(key[12..])?null:AndroidVariables.Any(x=>x.Id==key)?"安卓":"未知";
-        if(key.StartsWith("self.app")||key is "self.orientation" or "self.battery" or "self.charging" or "self.keyboardVisible" or "self.screenOn")return "安卓";
+        if(key.StartsWith("self.app")||key is "self.orientation" or "self.battery" or "self.charging" or "self.keyboard" or "self.keyboardVisible" or "self.screenOn")return "安卓";
         return AndroidVariables.Any(x=>x.Id==key)||VariableLabels.ContainsKey(key)?null:"未知";
     }
     private static string? ConditionNotice(JsonObject node)
@@ -74,7 +74,7 @@ internal sealed partial class PackageEditorPage
         if(VariableLabels.TryGetValue(key,out var label))return label;
         if(key.StartsWith("self.vars.")){var parts=key[10..].Split('.');var name=editor.Document["variables"]?[parts[0]]?["name"]?.ToString()??"未找到的变量";return parts.Length==1?name:name+" · "+(parts[1] switch{"name"=>"名称","packName"=>"素材包","distance"=>"距离","distancePx"=>"距离（像素）","x"=>"横坐标","y"=>"纵坐标","held"=>"持有状态","scale"=>"大小",_=>"属性"});}
         if(key.StartsWith("self.config.")&&RoleSettingCapabilities.Entries.TryGetValue(key[12..],out var setting))return setting.Name;
-        var fallback=AuthoredCapabilities.VariableName(reference);return fallback==reference||fallback==key?"未收录的变量":fallback;
+        var fallback=AuthoredCapabilities.VariableName(reference);return fallback==reference||fallback==key?"未知":fallback;
     }
     private static string CompareDisplay(string? value)=>value switch{"*"=>"×","/"=>"÷","-"=>"−","=="=>"=","!="=>"≠",">="=>"≥","<="=>"≤",_=>value??""};
     private static string LiteralDisplay(string value)=>value.ToLowerInvariant() switch{"true"=>"是","false"=>"否",_=>value};
@@ -119,7 +119,7 @@ internal sealed partial class PackageEditorPage
             }
             else buttons.Children.Add(Ui.Light("编辑",()=>{if(EditConditionLeaf(node,scope) is JsonObject c)replace(c);}));
             if(remove!=null)buttons.Children.Add(Ui.More(("删除条件",remove)));
-            card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"条件组合":"条件 · "+DescribeCondition(node)),buttons));if(ConditionNotice(node) is string notice)card.Children.Add(CompatibilityBadge(notice));panel.Children.Add(Ui.Card(card));
+            card.Children.Add(Ui.Pair(TaggedLabel(group!=null?"条件组合":DescribeCondition(node,false),ConditionNotice(node)),buttons));panel.Children.Add(Ui.Card(card));
             if(group!=null&&node[group] is JsonArray array){foreach(var child in array.OfType<JsonObject>().ToArray()){var item=child;Render(item,x=>{var i=array.IndexOf(item);if(i>=0)array[i]=x;Refresh();},()=>{array.Remove(item);Refresh();},depth+1);}}else if(group=="not"&&node[group] is JsonObject child&&child.Count>0)Render(child,x=>{node[group]=x;Refresh();},()=>{node[group]=new JsonObject();Refresh();},depth+1);
         }
         Refresh();DialogBody(dialog,panel,()=>dialog.DialogResult=true);return dialog.ShowDialog()==true?draft:null;

@@ -327,6 +327,9 @@ internal sealed partial class PackageEditorPage
         if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"] is JsonNode target?ExpressionLabel(target):"任意角色");
         if(o["query"] is JsonObject query)return "查询"+(query["source"]?.ToString()=="food"?"食物":"角色")+" · "+(query["select"]?.ToString() switch{"nearest"=>"最近","farthest"=>"最远","first"=>"第一个","random"=>"随机",_=>"查询对象"})+" · "+DescribeCondition(query["where"]);
         if(o["compare"] is JsonArray compare)return string.Join(" ",compare.Select((x,i)=>i==1?CompareDisplay(x?.ToString()):ExpressionLabel(x)));
+        if(o["timeRange"] is JsonObject time)return "当前时间 · "+MinuteText(time["start"],0)+" ～ "+MinuteText(time["end"],0);
+        if(o["timerState"] is JsonObject timer)return "倒计时状态 · "+(timer["name"]?.ToString()??"");
+        if(o["edgeDistance"] is JsonObject distance)return "边缘距离";
         return "条件 · 未知";
     }
     private JsonNode? EditJsonNode(string title,JsonNode? value,bool objectRequired){ShowCompatibility(title,"未知");return null;}
