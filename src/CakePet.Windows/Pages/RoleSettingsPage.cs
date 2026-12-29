@@ -27,7 +27,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         var root=new DockPanel{Margin=new Thickness(16,8,16,12)};Content=root;
         var nav=new StackPanel();var host=new ContentControl();var overview=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,6,0)};
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
-        var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);Grid.SetColumn(host,2);columns.Children.Add(overview);columns.Children.Add(divider);columns.Children.Add(host);
+        var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);var pane=Ui.ContentPane(host);Grid.SetColumn(pane,2);columns.Children.Add(overview);columns.Children.Add(divider);columns.Children.Add(pane);
         int selectedSection=0,lastContentSection=0;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
         void Select(int index)
         {
@@ -125,7 +125,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             {
                 var live=instances().ToArray();bool multi=live.Length>1;
                 fold.Visibility=multi?Visibility.Visible:Visibility.Collapsed;
-                if(drawnSizeFold!=expanded){drawnSizeFold=expanded;fold.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16");}instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
+                if(drawnSizeFold!=expanded){drawnSizeFold=expanded;fold.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);}instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
                 var ids=live.Select(x=>x.InstanceId).ToArray();
                 double maximum=Math.Max(scaleLimit.Min,current().Settings.MaxScale);
                 if(!previous.SequenceEqual(ids)||previousMax!=maximum)

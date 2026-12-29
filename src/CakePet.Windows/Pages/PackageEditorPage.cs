@@ -50,9 +50,19 @@ internal sealed partial class PackageEditorPage:UserControl
     {var box=new TextBox{Text=value,AcceptsReturn=multiline,TextWrapping=TextWrapping.Wrap,MinHeight=multiline?75:32};box.TextChanged+=(_,_)=>{set(box.Text);Changed();};panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(label),box,300)));}
     private void Info()
     {
-        animationDetail=null;animationList=null;var p=Page("基本信息","修改素材包自身的信息，不改变已创建角色的名称。");
-        foreach(var key in new[]{"name","shortName","id","note","usage"}){var k=key;var label=k switch{"name"=>"素材包名称","shortName"=>"简称","id"=>"标识","note"=>"备注",_=>"使用说明"};Field(p,label,editor.Document[k]?.ToString()??"",v=>editor.Document[k]=v,k is "note" or "usage");}
-        p.Children.Add(Ui.Card(Ui.Caption("素材包版本",editor.Document["version"]?.ToString()??"1.12",true)));
+        animationDetail=null;animationList=null;var p=Page("基本信息","");p.MaxWidth=680;p.Margin=new Thickness(32,8,32,12);
+        var form=new StackPanel();var card=Ui.Card(form);card.Padding=new Thickness(20,12,20,12);p.Children.Add(card);
+        void Row(string label,string value,Action<string>? set,bool multi=false)
+        {
+            var grid=new Grid{Margin=new Thickness(0,7,0,7)};grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(112)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            var text=Ui.Text(label);text.VerticalAlignment=multi?VerticalAlignment.Top:VerticalAlignment.Center;text.Margin=new Thickness(0,multi?8:0,12,0);grid.Children.Add(text);
+            FrameworkElement field;if(set==null)field=Ui.Text(value,13,true);else{var input=new TextBox{Text=value,AcceptsReturn=multi,TextWrapping=TextWrapping.Wrap,MinHeight=multi?90:34,VerticalScrollBarVisibility=multi?ScrollBarVisibility.Auto:ScrollBarVisibility.Disabled};input.TextChanged+=(_,_)=>{set(input.Text);Changed();};field=input;}
+            Grid.SetColumn(field,1);grid.Children.Add(field);form.Children.Add(grid);
+        }
+        foreach(var key in new[]{"name","shortName","id"}){var k=key;Row(k switch{"name"=>"素材包名称","shortName"=>"简称",_=>"标识"},editor.Document[k]?.ToString()??"",v=>editor.Document[k]=v);}
+        var authors=editor.Document["authors"] as JsonArray;Row("作者",authors!=null?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document["author"]?.ToString()??"",v=>editor.Document["authors"]=StringNodes(v.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0)),true);
+        Row("备注",editor.Document["note"]?.ToString()??"",v=>editor.Document["note"]=v,true);Row("使用说明",editor.Document["usage"]?.ToString()??"",v=>editor.Document["usage"]=v,true);
+        Row("素材包版本",editor.Document["version"]?.ToString()??"1.12",null);
         if(!editor.IsAuthored)p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("升级功能配置","保留动画、文本和原有绑定，将固定功能转换为条件与行为。"),Ui.Button("升级至 1.21",()=>Safe(()=>{editor.UpgradeLegacy();Changed();Functions();})))));
     }
     private static string LoopTitle(string? key)=>key switch{"timed"=>"定时循环","infinite"=>"无限循环",_=>"播放一次"};
@@ -162,7 +172,7 @@ internal sealed partial class PackageEditorPage:UserControl
         var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>Safe(()=>{var n=AskName("新建动画组","动画组名称");if(n==null)return;if(n=="全部"||n=="未分组"||!ValidAnimationName(n)||editor.Groups(false).Contains(n))throw new InvalidDataException("动画组名称不合法或已存在。");editor.AddGroup(false,n);Changed();refreshAnimationList?.Invoke();}),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
         DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
         animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);Grid.SetColumn(animationDetail,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(animationDetail);host.Content=split;
+        animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);animationDetail.Margin=new Thickness(0);var pane=Ui.ContentPane(animationDetail);Grid.SetColumn(pane,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(pane);host.Content=split;
         refreshAnimationList=()=>{
             if(!ReferenceEquals(host.Content,split)||animationList==null)return;
             var list=animationList;list.Children.Clear();var filter=search.Text.Trim();var imageExists=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);bool ImageExists(string? res){if(string.IsNullOrWhiteSpace(res))return false;if(imageExists.TryGetValue(res,out var ok))return ok;try{return imageExists[res]=File.Exists(editor.ResourcePath(res));}catch{return imageExists[res]=false;}}var groups=new[]{(Name:"全部",Ids:editor.Modes.Select(x=>x.Key).ToArray())}.Concat(editor.Grouped(false));

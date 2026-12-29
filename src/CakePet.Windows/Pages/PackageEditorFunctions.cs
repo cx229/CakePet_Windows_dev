@@ -18,7 +18,7 @@ internal sealed partial class PackageEditorPage
         var left=new DockPanel{Margin=new Thickness(0,0,8,0)};
         var detail=new ContentControl{Margin=new Thickness(8,0,0,0)};
         var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};
-        Grid.SetColumn(splitter,1);Grid.SetColumn(detail,2);layout.Children.Add(left);layout.Children.Add(splitter);layout.Children.Add(detail);host.Content=layout;
+        Grid.SetColumn(splitter,1);detail.Margin=new Thickness(0);var pane=Ui.ContentPane(detail);Grid.SetColumn(pane,2);layout.Children.Add(left);layout.Children.Add(splitter);layout.Children.Add(pane);host.Content=layout;
         var list=new StackPanel();var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var buttons=new List<(string Id,Button Row)>();
         string? active=null;JsonObject? snapshot=null;HashSet<string>? images=null;bool pendingNew=false;

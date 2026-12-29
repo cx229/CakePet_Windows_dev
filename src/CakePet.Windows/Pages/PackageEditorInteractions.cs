@@ -27,11 +27,12 @@ internal sealed partial class PackageEditorPage
     }
     private Expander ResourceFolder(string key,string title,string count,StackPanel body,FrameworkElement? actions=null,bool search=false,HashSet<string>? state=null)
     {
-        var states=state??expandedFolders;var heading=new DockPanel{LastChildFill=true,Margin=new Thickness(0,2,0,2)};
+        var states=state??expandedFolders;var heading=new DockPanel{LastChildFill=true,Margin=new Thickness(0,2,0,2),HorizontalAlignment=HorizontalAlignment.Stretch};
         if(actions!=null){actions.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(actions,Dock.Right);heading.Children.Add(actions);}
         var badge=Ui.Text(count,11,true);badge.Margin=new Thickness(5,0,4,0);badge.VerticalAlignment=VerticalAlignment.Center;
-        var label=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var icon=(System.Windows.Shapes.Path)Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");icon.Margin=new Thickness(0,0,7,0);label.Children.Add(icon);var titleText=Ui.Text(title,13);titleText.VerticalAlignment=VerticalAlignment.Center;titleText.TextWrapping=TextWrapping.NoWrap;label.Children.Add(titleText);label.Children.Add(badge);heading.Children.Add(label);
-        body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
+        var label=new DockPanel{LastChildFill=true,VerticalAlignment=VerticalAlignment.Center,Background=Brushes.Transparent};var icon=(System.Windows.Shapes.Path)Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");icon.Margin=new Thickness(0,0,7,0);DockPanel.SetDock(icon,Dock.Left);label.Children.Add(icon);DockPanel.SetDock(badge,Dock.Right);label.Children.Add(badge);var titleText=Ui.Text(title,13);titleText.VerticalAlignment=VerticalAlignment.Center;titleText.TextWrapping=TextWrapping.NoWrap;titleText.TextTrimming=TextTrimming.CharacterEllipsis;label.Children.Add(titleText);heading.Children.Add(label);
+        body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Style=(Style)Application.Current.FindResource("ResourceFolderStyle"),Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
+        label.MouseLeftButtonUp+=(_,e)=>{exp.IsExpanded=!exp.IsExpanded;e.Handled=true;};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");return exp;
     }
     private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title);
