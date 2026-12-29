@@ -62,7 +62,7 @@ internal static class Program
                 launcher=new Launcher(root,initial);
                 launcher.StartResident();
                 if(args.Length>1&&Guid.TryParse(args[1],out var role))launcher.OpenRole(role);
-                else launcher.ShowLauncher();
+                else if(args.Length>1&&args[1]=="global")launcher.OpenGlobalSettings();else launcher.ShowLauncher();
                 loading.Close();
             }
             catch(OperationCanceledException) when(startupCancel.IsCancellationRequested){}
@@ -90,7 +90,7 @@ internal sealed class Launcher : IDisposable
     private bool IsVisible=>window?.IsVisible==true;
     private WrapPanel roleCards=null!;
     private ContentControl navigationHost=null!;
-    private FrameworkElement? homeShell;
+    private FrameworkElement? homeShell;private Action? openGlobalPage;
     private readonly List<(Image Image,PreviewPlayer Player,WpfImageCache Cache)> previews=new();
     private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
     private bool dirty,saving,commandBusy;
@@ -373,28 +373,29 @@ internal sealed class Launcher : IDisposable
         
         var performance=new SettingCard("运行频率","",initiallyExpanded:false);
         performance.Add(Ui.NumberRow("刷新间隔","数值越小，移动越流畅，CPU 占用可能越高（默认 3ms）。",catalog.RefreshIntervalMs,1,50,1,"ms",v=>{catalog.RefreshIntervalMs=(int)v;QueueSave();}));
-        global.Children.Add(performance);
         GlobalGroup("数据与备份");
         var backup=new SettingCard("备份与恢复","",collapsible:false);backup.Add(Ui.Pair(Ui.Caption("导出软件备份","将软件设置与数据保存为备份文件"),Ui.Button("导出",ExportBackup)));backup.Add(Ui.Pair(Ui.Caption("导入软件备份","从备份文件恢复软件设置与数据"),Ui.Button("导入",ImportArchive)));backup.Add(Ui.Pair(Ui.Caption("重置软件","恢复首次安装状态"),Ui.Button("重置",ResetSoftware)));global.Children.Add(backup);
         GlobalGroup("后台运行");
         var launch=Ui.Switch(catalog.AutoSummon);launch.IsVisibleChanged+=(_,_)=>launch.IsChecked=catalog.AutoSummon;
         launch.Click+=(_,_)=>{catalog.AutoSummon=launch.IsChecked==true;QueueSave();};global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("启动时召唤角色","软件启动后自动召唤第一个角色"),launch)));
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("托盘图标","在 Windows 设置中选择让 CakePet 始终显示在任务栏通知区域。"),Ui.Light("打开系统设置 ›",OpenTraySettings))));
-        GlobalGroup("系统与调试");
+        GlobalGroup("系统与调试");global.Children.Add(performance);
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("调试","测试与排查软件运行问题"),Ui.Light("进入 ›",OpenDiagnostics))));
         var cleanup=new SettingCard("清理桌面","不修改角色设置。");cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        foreach(var item in new[]{("首页",(FrameworkElement)roles),("+/-",materials),("全局设置",new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto})}){int i=navItems.Count;var page=item.Item2;var b=Ui.Light(item.Item1,()=>Navigate(page,i));if(i==1)b.ToolTip="创建/导入/编辑 素材包和角色";navItems.Add(b);nav.Children.Add(b);}
+        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};openGlobalPage=()=>Navigate(globalPage,2);
+        foreach(var item in new[]{("首页",(FrameworkElement)roles),("+/-",materials),("全局设置",globalPage)}){int i=navItems.Count;var page=item.Item2;var b=Ui.Light(item.Item1,()=>Navigate(page,i));if(i==1)b.ToolTip="创建/导入/编辑 素材包和角色";navItems.Add(b);nav.Children.Add(b);}
         nav.Children.Add(Ui.Text(Version,11,true));Navigate(roles,0);RefreshCards();
     }
     private void ReleaseLauncherUi()
     {
         if(navigationHost!=null)navigationHost.Content=null;
-        homeShell=null;previews.Clear();globalGateRefresh.Clear();
+        homeShell=null;openGlobalPage=null;previews.Clear();globalGateRefresh.Clear();
         roleCards=null!;packCards=null!;navigationHost=null!;status=null;
         ReleaseIdleImages();UpdateTickRate();
     }
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
     internal void StartResident(){if(started)return;started=true;lastPoll=lastTick=clock.ElapsedMilliseconds;UpdateTickRate();}
+    internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();navigationHost.Content=homeShell;openGlobalPage?.Invoke();}
     internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();window!.WindowState=WindowState.Normal;window.Show();window.Activate();UpdateTickRate();}
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
@@ -435,7 +436,7 @@ internal sealed class Launcher : IDisposable
             var signal=HostConnection.SettingsSignalPath;if(!File.Exists(signal))return;
             var claimed=signal+".reading";
             File.Move(signal,claimed,true);
-            try{var value=File.ReadAllText(claimed);if(Guid.TryParse(value,out var id))OpenRole(id);else ShowLauncher();}
+            try{var value=File.ReadAllText(claimed);if(Guid.TryParse(value,out var id))OpenRole(id);else if(value=="global")OpenGlobalSettings();else ShowLauncher();}
             finally{File.Delete(claimed);}
         }
         catch(Exception e){LogSyncError("activation",e);}

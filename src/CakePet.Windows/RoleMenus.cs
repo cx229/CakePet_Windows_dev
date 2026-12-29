@@ -29,8 +29,8 @@ internal static class RoleMenus
         }
         if(active)
         {
-            items.Add(new("召回",recall));
             items.Add(new("归位",()=>Each(p=>p.ReturnHome())));
+            items.Add(new("召回",recall));
             items.Add(new("恢复大小",()=>Each(p=>p.ResetSize())));
             items.Add(new(null));
             items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat));

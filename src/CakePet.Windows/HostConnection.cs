@@ -81,7 +81,7 @@ internal static class HostConnection
         catch(Exception){return null;}
     }
     internal static string SettingsSignalPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","settings-activation.txt");
-    internal static void SignalSettings(Guid? role){CakePet.Core.ArchiveIO.Write(SettingsSignalPath,role?.ToString()??"home");}
+    internal static void SignalSettings(Guid? role,bool global=false){CakePet.Core.ArchiveIO.Write(SettingsSignalPath,role?.ToString()??(global?"global":"home"));}
 }
 internal static class IpcLog
 {

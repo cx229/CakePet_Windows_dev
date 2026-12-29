@@ -38,6 +38,8 @@ public static class SettingLimits
     {
         var keys=group switch{
             "显示与交互"=>new[]{"Count","Scale","Opacity","ClickThrough","PixelHit"},
+            "显示-交互"=>new[]{"Opacity","PixelHit","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
+            "显示-适应"=>new[]{"MonitorId","ScreenConnect"},
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
@@ -47,7 +49,7 @@ public static class SettingLimits
             "随机模式"=>new[]{"RandomMode"},_=>Array.Empty<string>()};
         var dest=System.Text.Json.JsonSerializer.SerializeToNode(target,CoreJson.Indented.RoleSettings)!.AsObject();var src=System.Text.Json.JsonSerializer.SerializeToNode(source,CoreJson.Indented.RoleSettings)!.AsObject();
         foreach(var key in keys)dest[key]=src[key]?.DeepClone();
-        var limits=new Dictionary<string,SettingLimit>(target.Limits??new());foreach(var spec in Specs.Where(x=>x.Group==group)){limits.Remove(spec.Key);if(source.Limits?.TryGetValue(spec.Key,out var value)==true)limits[spec.Key]=value;}
+        var limits=new Dictionary<string,SettingLimit>(target.Limits??new());foreach(var spec in Specs.Where(x=>x.Group==group||keys.Contains(x.Key))){limits.Remove(spec.Key);if(source.Limits?.TryGetValue(spec.Key,out var value)==true)limits[spec.Key]=value;}
         dest["Limits"]=System.Text.Json.JsonSerializer.SerializeToNode(limits,CoreJson.Indented.DictionaryStringSettingLimit);
         return Clamp(dest.DeserializeRole().Normalize());
     }

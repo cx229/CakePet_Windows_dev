@@ -40,7 +40,7 @@ internal sealed class RoleSettingsPage:UserControl
             var panel=new StackPanel{MaxWidth=760};var heading=Ui.Caption(name,note,true);((TextBlock)heading.Children[0]).FontSize=24;heading.Margin=new Thickness(0,0,0,16);
             var layout=new DockPanel();int index=sections.Count;
             var top=new StackPanel{MaxWidth=760};top.Children.Add(Ui.Light("‹ 返回",()=>{if(index==0)back();else Select(0);}));
-            var habitGroup=name switch{"用户习惯"=>"全部","底部消息"=>"碎碎念","显示-适应"=>"屏幕适应","显示-交互"=>"显示与交互",_=>name};var header=defaults&&applyHabits!=null&&name!="设置阈值"&&name!="调试"?Ui.Pair(heading,Ui.Light(index==0?"应用全部":"应用本项到已有角色",()=>applyHabits(habitGroup))):(FrameworkElement)heading;top.Children.Add(header);DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+            var habitGroup=name switch{"用户习惯"=>"全部","底部消息"=>"碎碎念",_=>name};var header=defaults&&applyHabits!=null&&name!="设置阈值"&&name!="调试"?Ui.Pair(heading,Ui.Light(index==0?"应用全部":"应用本项到已有角色",()=>applyHabits(habitGroup))):(FrameworkElement)heading;top.Children.Add(header);DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             sections.Add(layout);var b=Ui.Nav(name,()=>Select(index));buttons.Add(b);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}
@@ -178,13 +178,13 @@ internal sealed class RoleSettingsPage:UserControl
         rest.Add(Ui.Pair(Ui.Caption("频率","每次休息的最短与最长时间。"),new RangeSlider(1,300,s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi})),310));
         ThinkingStyleSettings.Add(thinking,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null);
         foreach(var child in thinking.Children.OfType<FrameworkElement>().Where(x=>!ReferenceEquals(x,thinkingSwitch)).ToArray()){thinking.Children.Remove(child);if(child is SettingCard setting)thinkingSwitch.AddChild(setting);else thinkingSwitch.AddGroup(child);}
-        var area=Section("显示-适应","显示器、活动范围");
+        var area=Section("显示-适应","显示器、多屏幕策略");
         var display=Card(area,"显示器","拖动角色时仍可跨屏。");var options=new[]{new Option("","自动 / 主显示器")}.Concat(DesktopPlatform.Screens.Select(x=>new Option(x.Id,x.Id+(x.Primary?"（主显示器）":"")))).ToList();if(!options.Any(x=>x.Id==s.MonitorId))options.Add(new Option(s.MonitorId,s.MonitorId+"（未连接）"));
         var monitor=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedValuePath="Id",SelectedValue=s.MonitorId,Width=190};monitor.SelectionChanged+=(_,_)=>Set(r=>r with{MonitorId=monitor.SelectedValue as string??""});display.Add(Ui.Pair(Ui.Caption("首选显示器","召唤时优先使用。"),monitor));
         var multi=new ComboBox{ItemsSource=new[]{"跨屏幕","关闭"},SelectedIndex=s.ScreenConnect?0:1,Width=160};multi.SelectionChanged+=(_,_)=>Set(r=>r with{ScreenConnect=multi.SelectedIndex==0});display.Add(Ui.Pair(Ui.Caption("多屏幕策略","跨屏幕时沿多个屏幕的活动区域移动；关闭后仍可手动拖到其他屏幕。"),multi));
-        Flag(display,"左右循环","从最左侧出去，从最右侧回来，反之亦然。",s.HorizontalWrap,(r,v)=>r with{HorizontalWrap=v});
-        Flag(display,"包含任务栏","允许角色活动到任务栏所在区域。",s.FullScreen,(r,v)=>r with{FullScreen=v});
-        var offsets=Card(area,"四边偏移","正值向内收缩，负值向外扩展。");Number(offsets,"左侧","",s.OffsetLeft,-500,500,1,"px",(r,v)=>r with{OffsetLeft=v},"OffsetLeft",1);Number(offsets,"右侧","",s.OffsetRight,-500,500,1,"px",(r,v)=>r with{OffsetRight=v},"OffsetRight",1);Number(offsets,"顶部","",s.OffsetTop,-500,500,1,"px",(r,v)=>r with{OffsetTop=v},"OffsetTop",1);Number(offsets,"底部","",s.OffsetBottom,-500,500,1,"px",(r,v)=>r with{OffsetBottom=v},"OffsetBottom",1);
+        var activity=Card(interactionPanel,"活动范围","");Flag(activity,"左右循环","从最左侧出去，从最右侧回来，反之亦然。",s.HorizontalWrap,(r,v)=>r with{HorizontalWrap=v});
+        Flag(activity,"包含任务栏","允许角色活动到任务栏所在区域。",s.FullScreen,(r,v)=>r with{FullScreen=v});
+        var offsets=Card(interactionPanel,"四边偏移","正值向内收缩，负值向外扩展。");Number(offsets,"左侧","",s.OffsetLeft,-500,500,1,"px",(r,v)=>r with{OffsetLeft=v},"OffsetLeft",1);Number(offsets,"右侧","",s.OffsetRight,-500,500,1,"px",(r,v)=>r with{OffsetRight=v},"OffsetRight",1);Number(offsets,"顶部","",s.OffsetTop,-500,500,1,"px",(r,v)=>r with{OffsetTop=v},"OffsetTop",1);Number(offsets,"底部","",s.OffsetBottom,-500,500,1,"px",(r,v)=>r with{OffsetBottom=v},"OffsetBottom",1);
         var random=Section("随机模式","「"+petName+"」的行为会偷偷改变");Summary(()=>current().Settings.RandomMode.Enabled?"已开启":"已关闭");Group(random,"随机模式");
         var randomConfig=s.RandomMode;var randomMaster=Card(random,"随机模式","「"+petName+"」的行为会偷偷改变",randomConfig.Enabled,(r,v)=>r with{RandomMode=r.RandomMode with{Enabled=v}});
         bool RandomOn()=>current().Settings.RandomMode.Enabled;
@@ -226,11 +226,11 @@ internal sealed class RoleSettingsPage:UserControl
             diagnostics.Unloaded+=(_,_)=>debugTimer.Stop();
             diagnostics.IsVisibleChanged+=(_,_)=>{if(diagnostics.IsVisible&&diagnostics.IsLoaded){RefreshDebug();debugTimer.Start();}else debugTimer.Stop();};
         }
-        var interaction=Section("显示-交互","命中模式、透明度");interaction.Children.Add(interactionPanel);
+        var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         void Link(int index,string title,string note){var b=buttons[index];if(b.Content is Grid row){var label=(TextBlock)row.Children[0];label.Text=title;var wrap=new StackPanel();row.Children.Remove(label);wrap.Children.Add(label);wrap.Children.Add(Ui.Text(note,12,true));row.Children.Insert(0,wrap);}else b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Text("›",18,true));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;main.Children.Add(Ui.Card(b));}
         if(nav.Children.Count>0)main.Children.Insert(0,nav);
-        Link(sections.Count-1,"显示-交互","命中模式、透明度");
-        Link(6,"显示-适应","显示器、活动范围");
+        Link(sections.Count-1,"显示-交互","命中模式、透明度、活动范围");
+        Link(6,"显示-适应","显示器、多屏幕策略");
         Group(main,"动动动");Link(1,"移动","「"+petName+"」的运动行为轨迹学");
         Group(main,"贴边边");Link(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘");
         Group(main,"碎碎念");Link(5,"底部消息","屏幕底部显示「"+petName+"」的碎碎念");

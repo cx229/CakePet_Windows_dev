@@ -132,17 +132,15 @@ internal sealed class ResidentHost:IDisposable
         var roles=catalog.Roles.ToArray();
         var packs=roles.ToDictionary(r=>r.Id,MenuPack);
         var children=roles.Select(r=>new NativeMenu.Item(r.Name.Replace("&","&&"),Children:BuildRoleMenu(r.Id,pack:packs[r.Id]))).ToList();
-        if(children.Count>0)children.Add(new(null));
-        children.Add(new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0));
-        children.Add(new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0));
-        children.Add(new("召回全部",()=>Recall(null),pets.Count>0));
-        var items=new List<NativeMenu.Item>{new("打开 CakePet",()=>OpenSettings()),new("角色",Children:children),new(null)};
+        
+        var items=new List<NativeMenu.Item>{new("打开 CakePet",()=>OpenSettings()),new("全局设置",()=>OpenSettings(global:true)),new(null),new("角色",Enabled:children.Count>0,Children:children),new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0),new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0),new("召回全部",()=>Recall(null),pets.Count>0),new(null)};
+        var gates=new List<NativeMenu.Item>();
         foreach(var feature in RoleMenus.Switches)
         {
             bool allowed=feature.Allowed(catalog.FeatureLimits);
-            items.Add(new(feature.Name+(allowed?"（全局-允许）":"（全局-关）"),()=>SetGlobalLimit(feature,!allowed),true,allowed));
+            gates.Add(new(feature.Name,()=>SetGlobalLimit(feature,!allowed),true,allowed));
         }
-        items.Add(new(null));items.Add(new("退出",()=>loop.Stop()));return items;
+        items.Add(new("功能总开关",Children:gates));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough));items.Add(new("清理桌面",Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出",()=>loop.Stop()));return items;
     }
     private void Recall(Guid? id){foreach(var pet in pets.Where(p=>id==null||p.RoleId==id).ToArray())pet.Close();ReleaseUnused();}
     private void Summon(RoleEntry entry)
@@ -162,14 +160,14 @@ internal sealed class ResidentHost:IDisposable
         for(int i=0;i<existing.Count;i++)existing[i].ApplySettings(settings,i==0,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,catalog.FeatureLimits);
         foreach(var pet in created)pet.Show();
     }
-    private void OpenSettings(Guid? id=null)
+    private void OpenSettings(Guid? id=null,bool global=false)
     {
         PublishSnapshot();
-        if(settingsProcess is {HasExited:false}){HostConnection.SignalSettings(id);return;}
+        if(settingsProcess is {HasExited:false}){HostConnection.SignalSettings(id,global);return;}
         settingsProcess?.Dispose();
         try{File.Delete(HostConnection.SettingsSignalPath);}catch(IOException){}catch(UnauthorizedAccessException){}
         var path=Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe");
-        var info=new ProcessStartInfo(path){UseShellExecute=false};info.ArgumentList.Add("--settings-client");if(id.HasValue)info.ArgumentList.Add(id.Value.ToString());
+        var info=new ProcessStartInfo(path){UseShellExecute=false};info.ArgumentList.Add("--settings-client");if(id.HasValue)info.ArgumentList.Add(id.Value.ToString());else if(global)info.ArgumentList.Add("global");
         settingsProcess=Process.Start(info);
     }
     internal Dictionary<string,object?> Sample(string phase)=>MemoryDiagnostics.Sample(phase,new(){["ticks"]=ticks,["intervalMs"]=loop.IntervalMs,["trayRegistered"]=tray.Registered,["pets"]=pets.Count,["foodWindows"]=foodWindows.Count,["settingsOpen"]=settingsProcess is {HasExited:false},["loadedPackages"]=packages.Count,["imageCacheBytes"]=0L,["foodCacheBytes"]=0L,["nativeCacheBytes"]=packages.Values.Sum(p=>p.Images.Bytes)});
