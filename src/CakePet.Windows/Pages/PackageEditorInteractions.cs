@@ -30,9 +30,9 @@ internal sealed partial class PackageEditorPage
         var states=state??expandedFolders;var heading=new DockPanel{LastChildFill=true,Margin=new Thickness(0,2,0,2)};
         if(actions!=null){DockPanel.SetDock(actions,Dock.Right);heading.Children.Add(actions);}
         var badge=Ui.Text(count,11,true);badge.Margin=new Thickness(6,0,4,0);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);
-        var label=new StackPanel{Orientation=Orientation.Horizontal};var icon=Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");icon.Margin=new Thickness(0,0,7,0);label.Children.Add(icon);label.Children.Add(Ui.Text(title,13));heading.Children.Add(label);
+        var label=new StackPanel{Orientation=Orientation.Horizontal};var icon=(System.Windows.Shapes.Path)Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");icon.Margin=new Thickness(0,0,7,0);label.Children.Add(icon);label.Children.Add(Ui.Text(title,13));heading.Children.Add(label);
         body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
-        exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE838";if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE8B7";if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Text="\uE838";return exp;
+        exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");return exp;
     }
     private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title);
     private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action confirm)
