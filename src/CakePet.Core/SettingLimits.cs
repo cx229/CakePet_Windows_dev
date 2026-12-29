@@ -37,6 +37,7 @@ public static class SettingLimits
     public static RoleSettings ApplyGroup(RoleSettings target,RoleSettings source,string group)
     {
         var keys=group switch{
+            "基本设置"=>new[]{"Count","Scale","ClickThrough"},
             "显示与交互"=>new[]{"Count","Scale","Opacity","ClickThrough","PixelHit"},
             "显示-交互"=>new[]{"Opacity","PixelHit","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "显示-适应"=>new[]{"MonitorId","ScreenConnect"},

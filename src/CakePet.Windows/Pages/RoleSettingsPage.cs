@@ -62,7 +62,7 @@ internal sealed class RoleSettingsPage:UserControl
             else if(name!="调试")
             {
                 var items=new List<(string,Action)>{("默认值与阈值",()=>OpenThreshold(index))};
-                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"基本设置"=>"显示与交互","底部消息"=>"碎碎念",_=>name})));
+                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"底部消息"=>"碎碎念",_=>name})));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
             var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
@@ -97,20 +97,19 @@ internal sealed class RoleSettingsPage:UserControl
         {
             var scaleLimit=SettingLimits.Get(current().Settings,SettingLimits.Specs.First(x=>x.Key=="Scale"));
             var sizePanel=new StackPanel();
-            var sizeHeader=new DockPanel{LastChildFill=true};
+            var sizeHeader=new Grid();
             var instancePanel=new StackPanel{Margin=new Thickness(24,4,0,0),Visibility=Visibility.Collapsed};
-            bool expanded=false;
+            bool expanded=false;bool? drawnSizeFold=null;
             var fold=Ui.Fold(()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
-            fold.Width=30;fold.Padding=new Thickness(4);fold.Margin=new Thickness(0,0,6,0);fold.Background=System.Windows.Media.Brushes.Transparent;
-            DockPanel.SetDock(fold,Dock.Left);sizeHeader.Children.Add(fold);
+            fold.Width=18;fold.Padding=new Thickness(0);fold.Margin=new Thickness(-18,0,0,0);fold.HorizontalAlignment=HorizontalAlignment.Left;fold.VerticalAlignment=VerticalAlignment.Top;fold.Height=36;fold.Background=System.Windows.Media.Brushes.Transparent;
             var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.05,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true);
-            sizeHeader.Children.Add(mainSize);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
+            sizeHeader.Children.Add(mainSize);sizeHeader.Children.Add(fold);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
             var refreshRows=new List<Action>();Guid[] previous=Array.Empty<Guid>();double previousMax=-1;
             void RefreshInstances()
             {
                 var live=instances().ToArray();bool multi=live.Length>1;
                 fold.Visibility=multi?Visibility.Visible:Visibility.Collapsed;
-                fold.Content=expanded?"▾":"▸";instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
+                if(drawnSizeFold!=expanded){drawnSizeFold=expanded;fold.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16");}instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
                 var ids=live.Select(x=>x.InstanceId).ToArray();
                 double maximum=Math.Max(scaleLimit.Min,current().Settings.MaxScale);
                 if(!previous.SequenceEqual(ids)||previousMax!=maximum)
@@ -127,13 +126,13 @@ internal sealed class RoleSettingsPage:UserControl
             fold.Click+=(_,_)=>RefreshInstances();
             dependencies.Add(RefreshInstances);RefreshInstances();
             var liveTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};
-            liveTimer.Tick+=(_,_)=>{if(IsVisible)RefreshInstances();};
+            liveTimer.Tick+=(_,_)=>{if(main.IsVisible&&Window.GetWindow(this)?.WindowState!=WindowState.Minimized)RefreshInstances();};
             Loaded+=(_,_)=>{if(IsVisible)liveTimer.Start();};Unloaded+=(_,_)=>liveTimer.Stop();IsVisibleChanged+=(_,_)=>{if(IsVisible&&IsLoaded)liveTimer.Start();else liveTimer.Stop();};
         }
         
         var interactionPanel=new StackPanel();Group(interactionPanel,"显示");var input=Card(interactionPanel,"","",details:false,plain:true);
         var hit=new ComboBox{ItemsSource=new[]{"像素级命中","画布命中"},SelectedIndex=s.PixelHit?0:1,Width=160};hit.SelectionChanged+=(_,_)=>Set(r=>r with{PixelHit=hit.SelectedIndex==0});input.Add(Ui.Pair(Ui.Caption("命中模式","决定透明区域能否被点击"),hit));
-        var clickNote=Ui.Caption("点击穿透","开启后无法点击「"+petName+"」，按住 Ctrl 临时恢复");
+        var clickNote=Ui.Caption("点击穿透","开启后，宠物将不可被点击（按住 Ctrl 临时恢复）");
         var clickSwitch=Ui.Switch(s.ClickThrough);clickSwitch.Click+=(_,_)=>{if(Limits().ClickThrough)Set(r=>r with{ClickThrough=clickSwitch.IsChecked==true});};
         appearance.Add(Ui.Pair(clickNote,clickSwitch));Number(appearance,"召唤数量","同时出现在桌面上的实例数。",s.Count,1,30,1,"个",(r,v)=>r with{Count=(int)v},"Count",1);
         Number(input,"透明度","「"+petName+"」的可见程度",s.Opacity*100,5,100,1,"%",(r,v)=>r with{Opacity=v/100},"Opacity",100);
@@ -172,12 +171,12 @@ internal sealed class RoleSettingsPage:UserControl
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
         var food=feedMaster;
         Number(food,"大小","「"+foodName+"」的大小",s.FoodScale,.1,5,.05,"倍",(r,v)=>r with{FoodScale=v},"FoodScale",1);Number(food,"透明度","「"+foodName+"」的可见程度",s.FoodOpacity*100,5,100,1,"%",(r,v)=>r with{FoodOpacity=v/100},"FoodOpacity",100);
-        var feedDetails=new StackPanel();feeding.Children.Add(feedDetails);feedMaster.AttachFollowing(feedDetails);Group(feedDetails,"刷新范围");var scope=Card(feedDetails,"","",details:false,plain:true);Flag(scope,"边缘刷新","开启后「"+foodName+"」出现在边缘",s.FoodAtEdge,(r,v)=>r with{FoodAtEdge=v});
+        var feedDetails=new StackPanel();feeding.Children.Add(feedDetails);feedMaster.AttachFollowing(feedDetails);Group(feedDetails,"刷新范围");var scope=Card(feedDetails,"","",details:false,plain:true);Flag(scope,"边缘刷新","开启后「"+foodName+"」刷新在边缘",s.FoodAtEdge,(r,v)=>r with{FoodAtEdge=v});
         if(pack?.HasAuthoredFoodEffects!=true){Group(feedDetails,"投食变大");var grow=Card(feedDetails,"投喂变大","投食成功后「"+petName+"」会变大",s.Grow,(r,v)=>r with{Grow=v},expanded:false);
         Number(grow,"变大系数","每次投喂后胖一圈",s.FeedGrowth*100,0,100,1,"%",(r,v)=>r with{FeedGrowth=v/100},"FeedGrowth",100);}
         var maxSize=feedMaster;Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
-        Group(feedDetails,"随机掉落");var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);
-        Number(auto,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
+        Group(feedDetails,"随机掉落");var drop=Card(feedDetails,"","",details:false,plain:true);Number(drop,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
+        var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);feedDetails.Children.Remove(auto);drop.AddChild(auto,indent:false);
         auto.Add(new RangeSlider(1,3600,s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
         if(pack?.Authored is {} program&&program.Foods().Count>0)
         {
@@ -237,7 +236,7 @@ internal sealed class RoleSettingsPage:UserControl
                 }
             }
             var debugTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
-            debugTimer.Tick+=(_,_)=>RefreshDebug();
+            debugTimer.Tick+=(_,_)=>{if(Window.GetWindow(this)?.WindowState!=WindowState.Minimized)RefreshDebug();};
             diagnostics.Loaded+=(_,_)=>{RefreshDebug();if(diagnostics.IsVisible)debugTimer.Start();};
             diagnostics.Unloaded+=(_,_)=>debugTimer.Stop();
             diagnostics.IsVisibleChanged+=(_,_)=>{if(diagnostics.IsVisible&&diagnostics.IsLoaded){RefreshDebug();debugTimer.Start();}else debugTimer.Stop();};
@@ -269,7 +268,7 @@ internal sealed class RoleSettingsPage:UserControl
             var g=Limits();var raw=current().Settings;
             foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();
             clickSwitch.IsChecked=raw.ClickThrough;clickSwitch.IsEnabled=g.ClickThrough;
-            var clickRemark=(TextBlock)clickNote.Children[1];clickRemark.Text=g.ClickThrough?"开启后无法点击「"+petName+"」，按住 Ctrl 临时恢复":"全局点击穿透已关闭，原设置保留";
+            var clickRemark=(TextBlock)clickNote.Children[1];clickRemark.Text=g.ClickThrough?"开启后，宠物将不可被点击（按住 Ctrl 临时恢复）":"开启后，宠物将不可被点击（全局点击穿透已关闭）";
             clickRemark.Foreground=g.ClickThrough?Ui.Brush("Muted"):System.Windows.Media.Brushes.IndianRed;
             move.SetMasterState(raw.Move,g.Move,"关闭后，「"+petName+"」将会静悄悄地",!g.Move?"全局移动已关闭":null);
             climb.SetMasterState(raw.Climb,g.Climb,"无视重力，踏壁而行，如履平地！",!g.Climb?"全局自动攀爬已关闭，原设置保留":null);

@@ -117,17 +117,17 @@ internal sealed class SettingCard:Border
     {
         if(!androidLayout){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);return;}
         if(body.Children.Count>0||!headerless)AddSeparator();
-        var insetRow=new Border{Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};body.Children.Add(insetRow);
+        var insetRow=new Border{Padding=new Thickness(20+(headerless||!collapsible?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};body.Children.Add(insetRow);
     }
-    private void AddSeparator()=>body.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,0,16,0)});
+    private void AddSeparator(FrameworkElement? next=null){var separator=new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,0,16,0)};if(next!=null)separator.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=next,Mode=System.Windows.Data.BindingMode.OneWay});body.Children.Add(separator);}
     private void SetDepth(int value)
     {
         depth=value;if(!androidLayout)return;header.Margin=new Thickness(20+depth*10,0,20,0);if(arrow!=null)arrow.Margin=new Thickness(2+depth*10,0,0,0);
-        foreach(var item in body.Children){if(item is SettingCard nested)nested.SetDepth(depth+1);else if(item is Border row&&Equals(row.Tag,"setting-row"))row.Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8);}
+        foreach(var item in body.Children){if(item is SettingCard nested)nested.SetDepth(depth+1);else if(item is Border row&&Equals(row.Tag,"setting-row"))row.Padding=new Thickness(20+(headerless||!collapsible?0:10)+depth*10,8,20,8);}
     }
-    public void AddChild(SettingCard card)
+    public void AddChild(SettingCard card,bool indent=true)
     {
-        if(androidLayout&&card.androidLayout){card.SetDepth(depth+1);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);AddSeparator();body.Children.Add(card);return;}
+        if(androidLayout&&card.androidLayout){card.SetDepth(depth+(indent?1:0));card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);AddSeparator(card);body.Children.Add(card);return;}
         card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);
     }
     public void AddGroup(FrameworkElement label){label.Margin=androidLayout?new Thickness(20+(depth+1)*10,12,0,6):new Thickness(16,8,0,4);body.Children.Add(label);}
