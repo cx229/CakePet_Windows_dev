@@ -20,6 +20,9 @@ internal static class Ui
     }
     public static Brush Brush(string key){EnsureTheme();return (Brush)Application.Current.FindResource(key);}
     public static TextBlock Text(string text,double size=14,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap};
+    public static TextBlock CompactText(string text,double size=12,bool muted=false){var t=Text(text,size,muted);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;t.ToolTip=text;return t;}
+    public static Button BackButton(Action action){var b=Light("< 返回",action);b.MinHeight=34;b.Padding=new Thickness(8,4,8,4);return b;}
+    public static Button CloseButton(Action action){var b=Light("×",action);b.FontSize=24;b.Width=40;b.Height=36;b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.ToolTip="关闭";return b;}
     public static StackPanel Caption(string title,string note="",bool main=false)
     {
         var p=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var t=Text(title,main?16:14);if(main)t.FontWeight=FontWeights.SemiBold;p.Children.Add(t);

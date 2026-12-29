@@ -137,7 +137,7 @@ internal sealed partial class PackageEditorPage
             var condition=new StackPanel{Margin=new Thickness(0,0,5,0)};var behavior=new StackPanel{Margin=new Thickness(5,0,0,0)};
             var cs=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};var bs=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};var combined=new StackPanel();var shared=new ScrollViewer{Content=combined,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};var contentHost=new ContentControl();panel.Children.Add(contentHost);
             bool? stackedMode=null;
-            void ArrangeDetail(){bool stacked=scope!="food"&&contentHost.ActualWidth<300;if(stackedMode==stacked)return;stackedMode=stacked;contentHost.Content=null;cs.Content=null;bs.Content=null;combined.Children.Clear();columns.Children.Clear();if(stacked){condition.Margin=new Thickness(0);behavior.Margin=new Thickness(0);combined.Children.Add(condition);combined.Children.Add(behavior);contentHost.Content=shared;}else{condition.Margin=new Thickness(0,0,5,0);behavior.Margin=new Thickness(5,0,0,0);cs.Content=condition;bs.Content=behavior;Grid.SetColumn(bs,1);columns.Children.Add(cs);columns.Children.Add(bs);contentHost.Content=columns;}}
+            void ArrangeDetail(){bool stacked=scope!="food"&&contentHost.ActualWidth<620;if(stackedMode==stacked)return;stackedMode=stacked;contentHost.Content=null;cs.Content=null;bs.Content=null;combined.Children.Clear();columns.Children.Clear();if(stacked){condition.Margin=new Thickness(0);behavior.Margin=new Thickness(0);combined.Children.Add(condition);combined.Children.Add(behavior);contentHost.Content=shared;}else{condition.Margin=new Thickness(0,0,5,0);behavior.Margin=new Thickness(5,0,0,0);cs.Content=condition;bs.Content=behavior;Grid.SetColumn(bs,1);columns.Children.Add(cs);columns.Children.Add(bs);contentHost.Content=columns;}}
             contentHost.SizeChanged+=(_,_)=>ArrangeDetail();contentHost.Loaded+=(_,_)=>ArrangeDetail();ArrangeDetail();
             if(scope=="food")
             {
@@ -162,36 +162,18 @@ internal sealed partial class PackageEditorPage
 
             else
             {
-                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Pair(Ui.FoldHeader("条件",conditionsOpen,()=>{conditionsOpen=!conditionsOpen;Render();}),Ui.Light("＋",()=>{if(EditConditionLeaf(null) is JsonObject added){var current=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(current["all"] is JsonArray all)all.Add(added);else node["conditions"]=new JsonObject{["all"]=new JsonArray(current.DeepClone(),added)};if(node["conditions"]==null)node["conditions"]=current;Changed();conditionsOpen=true;Render();}})));
+                var conditionCard=new StackPanel();conditionCard.Children.Add(Ui.Pair(Ui.FoldHeader("条件",conditionsOpen,()=>{conditionsOpen=!conditionsOpen;Render();}),Ui.Light("＋",()=>{if(EditConditionLeaf(null,scope) is JsonObject added){var current=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(current["all"] is JsonArray all)all.Add(added);else node["conditions"]=new JsonObject{["all"]=new JsonArray(current.DeepClone(),added)};if(node["conditions"]==null)node["conditions"]=current;Changed();conditionsOpen=true;Render();}})));
                 if(conditionsOpen)
                 {
-                    var root=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};
-                    void Tree(StackPanel parent,JsonObject item,int depth,Action<JsonObject> replace,Action? remove,Action? duplicate=null)
-                    {
-                        if(depth>32)return;
-                        var kind=new[]{"all","any","not"}.FirstOrDefault(k=>item.ContainsKey(k));
-                        var card=new StackPanel{Margin=new Thickness(depth==0?0:8,2,0,2)};
-                        var tag=ConditionNotice(item);var label=kind switch{"all"=>"同时满足","any"=>"任一满足","not"=>"不满足",_=>DescribeCondition(item,false)};
-                        void EditItem(){var edited=kind==null?EditConditionLeaf(item):EditConditionTree("编辑条件",item);if(edited!=null){replace(edited);Changed();Render();}}
-                        var operations=new List<(string Label,Action Run)>();if(kind!=null){operations.Add(("编辑逻辑组合",EditItem));operations.Add(("查看执行关系",()=>{if(EditRules())Render();}));}else operations.Add(("替换条件",()=>{if(EditConditionLeaf(null) is JsonObject edited){replace(edited);Changed();Render();}}));if(duplicate!=null)operations.Add(("复制",duplicate));
-                        if(remove!=null)operations.Add(("删除",()=>{remove();Changed();Render();}));
-                        card.Children.Add(Ui.Pair(kind==null?(FrameworkElement)ClickableEditorBody(TaggedLabel(label,tag),EditItem):Ui.FoldHeader(label,!collapsedConditions.Contains(item),()=>{if(!collapsedConditions.Add(item))collapsedConditions.Remove(item);Render();}),Ui.More(operations.ToArray())));
-                        if(kind!=null&&collapsedConditions.Contains(item)){var remark=Ui.Text(DescribeCondition(item),12,true);remark.TextWrapping=TextWrapping.NoWrap;remark.TextTrimming=TextTrimming.CharacterEllipsis;remark.ToolTip=remark.Text;card.Children.Add(remark);}else if(kind!=null&&item[kind] is JsonArray children)
-                        {
-                            foreach(var child in children.OfType<JsonObject>().ToArray())Tree(card,child,depth+1,v=>{var i=children.IndexOf(child);if(i>=0)children[i]=v;},()=>children.Remove(child),()=>{var i=children.IndexOf(child);if(i>=0){children.Insert(i+1,child.DeepClone());Changed();Render();}});
-                            if(kind!="not"||children.Count==0)card.Children.Add(Ui.Light("＋ 条件",()=>{if(EditConditionLeaf(null) is JsonObject added){children.Add(added);Changed();Render();}}));
-                        }
-                        else if(kind=="not"&&item[kind] is JsonObject child)Tree(card,child,depth+1,v=>item[kind]=v,null);
-                        parent.Children.Add(Ui.Card(card));
-                    }
-                    Tree(conditionCard,root,0,v=>node["conditions"]=v,null);
+                    var root=node["conditions"] as JsonObject??new JsonObject{["all"]=new JsonArray()};if(node["conditions"]==null)node["conditions"]=root;
+                    RenderConditionCards(conditionCard,root,0,v=>node["conditions"]=v,null,scope,collapsedConditions,()=>{Changed();Render();},Render,true);
                     conditionCard.Children.Add(Ui.Light("条件组合规则 ›",()=>{if(EditRules())Render();}));
                 }
                 else{var remark=Ui.Text(DescribeCondition(node["conditions"]),12,true);remark.TextWrapping=TextWrapping.NoWrap;remark.TextTrimming=TextTrimming.CharacterEllipsis;remark.ToolTip=remark.Text;conditionCard.Children.Add(remark);}
                 condition.Children.Add(Ui.Card(conditionCard));
                 var actions=new StackPanel();actions.Children.Add(Ui.Pair(Ui.FoldHeader("行为",actionsOpen,()=>{actionsOpen=!actionsOpen;Render();}),Ui.Light("＋",()=>{if(EditActionVisual(null,scope) is JsonObject action){if(node["actions"] is not JsonArray a){a=new JsonArray();node["actions"]=a;}a.Add(action);Changed();actionsOpen=true;Render();}})));
                 if(node["actions"] is not JsonArray array){array=new JsonArray();node["actions"]=array;}
-                if(actionsOpen)foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,Render,0,scope);else actions.Children.Add(Ui.Text(ActionSummary(node),12,true));
+                if(actionsOpen)foreach(var action in array.OfType<JsonObject>().ToArray())AddActionRow(actions,action,array,Render,0,scope);else actions.Children.Add(Ui.CompactText(ActionSummary(node),12,true));
                 behavior.Children.Add(Ui.Card(actions));
             }
             detail.Content=panel;
@@ -271,17 +253,17 @@ internal sealed partial class PackageEditorPage
         if(tag==null&&node["conditions"] is JsonObject guard)notes.Add("执行条件："+CompactConditionSummary(guard));
         if(weighted)notes.Add("权重 "+(node["weight"]?.ToString()??"1"));
         void EditItem(){if(EditActionVisual(node,scope) is not JsonObject edited)return;var index=parent.IndexOf(node);if(index<0)return;if(weighted&&node["weight"]!=null)edited["weight"]=node["weight"]!.DeepClone();if(collapsedActionNodes.Remove(node)&&edited["actions"] is JsonArray)collapsedActionNodes.Add(edited);parent[index]=edited;Changed();refresh();}
-        var options=new List<(string Label,Action Run)>{("编辑",EditItem),("上移",()=>{var index=parent.IndexOf(node);if(index<=0)return;parent.RemoveAt(index);parent.Insert(index-1,node);Changed();refresh();}),("下移",()=>{var index=parent.IndexOf(node);if(index<0||index>=parent.Count-1)return;parent.RemoveAt(index);parent.Insert(index+1,node);Changed();refresh();}),("复制",()=>{var index=parent.IndexOf(node);if(index>=0){parent.Insert(index+1,node.DeepClone());Changed();refresh();}}),("删除",()=>{parent.Remove(node);Changed();refresh();})};
+        var options=new List<(string Label,Action Run)>{("上移",()=>{var index=parent.IndexOf(node);if(index<=0)return;parent.RemoveAt(index);parent.Insert(index-1,node);Changed();refresh();}),("下移",()=>{var index=parent.IndexOf(node);if(index<0||index>=parent.Count-1)return;parent.RemoveAt(index);parent.Insert(index+1,node);Changed();refresh();}),("复制",()=>{var index=parent.IndexOf(node);if(index>=0){parent.Insert(index+1,node.DeepClone());Changed();refresh();}}),("删除",()=>{parent.Remove(node);Changed();refresh();})};
         if(weighted)options.Add(("设置权重",()=>{var dialog=EditorDialog("选择权重",360,200);var fields=new StackPanel();var input=Input(node["weight"]?.ToString()??"1");fields.Children.Add(input);DialogBody(dialog,fields,()=>{if(!double.TryParse(input.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var weight)||!double.IsFinite(weight)||weight<=0){MessageBox.Show("权重必须大于 0。");return;}node["weight"]=weight;Changed();dialog.DialogResult=true;});if(dialog.ShowDialog()==true)refresh();}));
-        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var heading=new StackPanel{Orientation=Orientation.Horizontal};var headingText=Ui.Text(title,13);headingText.FontWeight=FontWeights.Medium;heading.Children.Add(headingText);
-        if(group){var count=Ui.Text(children!.Count+" 项行为",10,true);count.Margin=new Thickness(5,0,0,0);count.VerticalAlignment=VerticalAlignment.Center;heading.Children.Add(count);}
-        if(tag!=null)heading.Children.Add(CompatibilityBadge(tag));var issue=tag==null?AuthoredCapabilities.ActionIssue(node,editor.Document,scope):null;
-        if(issue!=null){var mark=Ui.Text(" !",12);mark.Foreground=Brushes.IndianRed;mark.ToolTip="配置异常";heading.Children.Add(mark);}
-        labels.Children.Add(heading);foreach(var note in notes.Where(x=>x.Length>0)){var t=Ui.Text(note,10,true);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;t.ToolTip=note;t.Margin=new Thickness(0,1,0,0);labels.Children.Add(t);}
-        var row=new DockPanel();if(group){var fold=Ui.Glyph(open?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);fold.Margin=new Thickness(0,0,5,0);DockPanel.SetDock(fold,Dock.Left);row.Children.Add(fold);}
-        else if(type=="animation.set"){var modes=(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);var preview=new Border{Width=44,Height=44,Margin=new Thickness(0,0,5,0),Child=ActionPreview(modes,44)};DockPanel.SetDock(preview,Dock.Left);row.Children.Add(preview);}
-        row.Children.Add(labels);var body=ClickableEditorBody(row,group?()=>{if(!collapsedActionNodes.Add(node))collapsedActionNodes.Remove(node);refresh();}:EditItem);
-        var more=Ui.More(options.ToArray());more.Width=26;more.Margin=new Thickness(2,0,0,0);box.Children.Add(Ui.Pair(body,more));
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var heading=new DockPanel{LastChildFill=true};var headingText=Ui.CompactText(title,13);headingText.FontWeight=FontWeights.Medium;
+        if(group){var count=Ui.Text(children!.Count+" 项行为",10,true);count.Margin=new Thickness(5,0,0,0);count.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(count,Dock.Right);heading.Children.Add(count);}
+        if(tag!=null){var badge=CompatibilityBadge(tag);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);}var issue=tag==null?AuthoredCapabilities.ActionIssue(node,editor.Document,scope):null;
+        if(issue!=null){var mark=Ui.Text(" !",12);mark.Foreground=Brushes.IndianRed;mark.ToolTip="配置异常";DockPanel.SetDock(mark,Dock.Right);heading.Children.Add(mark);}
+        heading.Children.Add(headingText);labels.Children.Add(heading);foreach(var note in notes.Where(x=>x.Length>0)){var t=Ui.Text(note,10,true);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;t.ToolTip=note;t.Margin=new Thickness(0,1,0,0);labels.Children.Add(t);}
+        var row=new DockPanel();
+        if(!group&&type=="animation.set"){var modes=(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);var preview=new Border{Width=44,Height=44,Margin=new Thickness(0,0,5,0),Child=ActionPreview(modes,44)};DockPanel.SetDock(preview,Dock.Left);row.Children.Add(preview);}
+        row.Children.Add(labels);var body=ClickableEditorBody(row,EditItem);
+        var more=Ui.More(options.ToArray());more.Width=26;more.Margin=new Thickness(2,0,0,0);var actionHeader=new DockPanel();DockPanel.SetDock(more,Dock.Right);actionHeader.Children.Add(more);if(group){var fold=Ui.IconButton(open?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",open?"收起行为":"展开行为",()=>{if(!collapsedActionNodes.Add(node))collapsedActionNodes.Remove(node);refresh();});fold.Width=25;fold.Padding=new Thickness(2);DockPanel.SetDock(fold,Dock.Left);actionHeader.Children.Add(fold);}actionHeader.Children.Add(body);box.Children.Add(actionHeader);
         if(group&&open)
         {
             var inner=new StackPanel{Margin=new Thickness(depth<3?7:0,3,0,0)};foreach(var child in children!.OfType<JsonObject>().ToArray())AddActionRow(inner,child,children,refresh,depth+1,scope,type=="actions.random");

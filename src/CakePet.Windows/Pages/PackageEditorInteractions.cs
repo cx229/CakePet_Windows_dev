@@ -35,15 +35,15 @@ internal sealed partial class PackageEditorPage
         label.MouseLeftButtonUp+=(_,e)=>{exp.IsExpanded=!exp.IsExpanded;e.Handled=true;};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Data=Geometry.Parse("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Data=Geometry.Parse("M2,16 L2,5 L8,5 L10,7 L18,7 L18,9 M2,16 L6,9 L20,9 L16,16 Z");return exp;
     }
-    private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title);
-    private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action confirm)
+    private InlineEditorDialog EditorDialog(string title,double width,double height)=>new(editorLayers,title){PreferredWidth=width};
+    private static void DialogBody(InlineEditorDialog dialog,FrameworkElement body,Action? confirm)
     {
-        var dock=new DockPanel{Margin=new Thickness(16),MaxWidth=780};
+        var dock=new DockPanel{Margin=new Thickness(16),MaxWidth=Math.Max(360,dialog.PreferredWidth),HorizontalAlignment=HorizontalAlignment.Stretch};
         var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));
-        footer.Children.Add(Ui.Button("确定",confirm,true));
+        if(confirm!=null)footer.Children.Add(Ui.Button("确定",confirm,true));
         DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);
-        dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         dialog.Content=dock;
     }
     // Preserve existing synchronous editor call sites while hosting all layers inside the same window.
@@ -58,6 +58,7 @@ internal sealed partial class PackageEditorPage
         private readonly ContentControl? embedded;
         public event Action<bool?>? Completed;
         public double MinWidth {get;set;}
+        public double PreferredWidth {get;set;}=720;
         public string Title {get=>heading.Text;set=>heading.Text=value;}
         public object? Content {get=>content.Content;set=>content.Content=value;}
         public event RoutedEventHandler? Loaded;
@@ -68,7 +69,7 @@ internal sealed partial class PackageEditorPage
             overlay.Background=new SolidColorBrush(Color.FromArgb(34,0,0,0));
             var shell=new DockPanel();
             var header=new DockPanel{Margin=new Thickness(16,12,16,10)};
-            var close=Ui.Light("×",()=>DialogResult=false);close.FontSize=24;close.Width=40;close.Height=36;close.Padding=new Thickness(0);close.Margin=new Thickness(0);close.ToolTip="关闭";DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
+            var close=Ui.CloseButton(()=>DialogResult=false);DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
             DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
             overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell});
             if(embedded!=null){((Border)overlay.Children[0]).Child=null;overlay.Children.Clear();embedded.Content=shell;}

@@ -51,21 +51,21 @@ internal sealed partial class RoleSettingsPage:UserControl
             menuActions.Add(("默认值与阈值",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
-        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.Light("< 返回",back);DockPanel.SetDock(backButton,Dock.Left);topBar.Children.Add(backButton);
+        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);topBar.Children.Add(backButton);
         var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=System.Windows.Media.Brushes.IndianRed;
         var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);root.Children.Add(columns);
         StackPanel Section(string name,string note)
         {
             int index=sections.Count;var panel=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var layout=new DockPanel();
             var heading=Ui.Text(name,20);heading.FontWeight=FontWeights.SemiBold;var actions=new StackPanel{Orientation=Orientation.Horizontal};
-            if(index==8)actions.Children.Add(Ui.Light("返回",()=>Select(lastContentSection)));
+            if(index==8){var sectionBack=Ui.BackButton(()=>Select(lastContentSection));var sectionTitle=new DockPanel();DockPanel.SetDock(sectionBack,Dock.Left);sectionTitle.Children.Add(sectionBack);sectionTitle.Children.Add(heading);heading.Margin=new Thickness(8,0,0,0);var thresholdHeader=Ui.Pair(sectionTitle,actions);thresholdHeader.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(thresholdHeader,Dock.Top);layout.Children.Add(thresholdHeader);}
             else if(name!="调试")
             {
                 var items=new List<(string,Action)>{("默认值与阈值",()=>OpenThreshold(index))};
                 if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"底部消息"=>"碎碎念",_=>name})));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
-            var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+            if(index!=8){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
             sections.Add(layout);var button=Ui.Nav(name,()=>Select(index));button.Margin=new Thickness(0);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}

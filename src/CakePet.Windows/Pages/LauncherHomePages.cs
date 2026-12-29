@@ -39,7 +39,7 @@ internal sealed partial class Launcher
     {
         var page=new DockPanel{Margin=new Thickness(16,8,16,12)};
         var header=new DockPanel{Margin=new Thickness(0,0,0,12)};
-        var arrow=Ui.IconButton("M15,4 L7,12 L15,20 M7,12 L21,12","返回",back);arrow.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(arrow,Dock.Left);header.Children.Add(arrow);
+        var arrow=Ui.BackButton(back);arrow.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(arrow,Dock.Left);header.Children.Add(arrow);
         var text=Ui.Text(title,20);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(text);DockPanel.SetDock(header,Dock.Top);page.Children.Add(header);page.Children.Add(content);return page;
     }
     private void BuildHomePage()

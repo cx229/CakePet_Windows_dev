@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage:UserControl
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
         var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
-        var heading=new DockPanel();var returnButton=Ui.Light("< 返回",()=>{if(ConfirmDiscard())back();});DockPanel.SetDock(returnButton,Dock.Left);heading.Children.Add(returnButton);heading.Children.Add(title);top.Children.Add(heading);
+        var heading=new DockPanel();var returnButton=Ui.BackButton(()=>{if(ConfirmDiscard())back();});DockPanel.SetDock(returnButton,Dock.Left);heading.Children.Add(returnButton);heading.Children.Add(title);top.Children.Add(heading);
         var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
         var pages=new (string,Action)[]{("基本信息",Info),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
         var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[1].Background=Ui.Brush("AccentSoft");
