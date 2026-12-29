@@ -46,7 +46,8 @@ internal sealed partial class PackageEditorPage
     private static JsonArray StringNodes(IEnumerable<string> items)=>new(items.Select(x=>(JsonNode?)JsonValue.Create(x)).ToArray());
     private static readonly Dictionary<string,string> VariableLabels=new(){
         ["self.size"]="大小",["self.speed"]="速度",["self.vx"]="横向速度",["self.vy"]="纵向速度",["self.relativeVx"]="相对横向速度",["self.relativeVy"]="相对纵向速度",["self.snapped"]="吸附状态",["self.dragging"]="拖动状态",["self.throwing"]="抛掷状态",["self.flying"]="飞跃状态",["self.climbing"]="攀岩状态",["self.foodLureActive"]="食物吸引状态",["self.forageTravelActive"]="觅食状态",["self.orientation"]="朝向",["self.timeMinute"]="系统时间",["self.weekday"]="星期",["self.date"]="日期",["self.name"]="角色名称",["self.animation"]="当前动画",["self.pressed"]="按下状态",["self.holdSeconds"]="长按时长",["self.foodName"]="食物名称",["self.held"]="持有状态",["self.x"]="横坐标",["self.y"]="纵坐标",["self.viewWidth"]="显示宽度",["self.viewHeight"]="显示高度",["event.role"]="触发角色",["event.role.name"]="触发角色名称",["event.role.packName"]="触发角色素材包",["event.role.distance"]="角色距离",["event.role.distancePx"]="角色距离（像素）",["event.food"]="触发食物",["event.food.name"]="触发食物名称",["event.count"]="连击次数",["event.timer"]="倒计时名称",["event.seconds"]="时长"};
-    private string ReferenceLabel(string reference)
+    private string ReferenceLabel(string reference)=>"["+(reference.Trim('[',']').StartsWith("self.vars.")?"":"_")+ReferenceName(reference)+"]";
+    private string ReferenceName(string reference)
     {
         var key=reference.Trim('[',']');
         if(VariableLabels.TryGetValue(key,out var label))return label;
@@ -54,9 +55,11 @@ internal sealed partial class PackageEditorPage
         if(key.StartsWith("self.config.")&&RoleSettingCapabilities.Entries.TryGetValue(key[12..],out var setting))return setting.Name;
         var fallback=AuthoredCapabilities.VariableName(reference);return fallback==reference||fallback==key?"未收录的变量":fallback;
     }
-    private string ReferenceDisplay(string value)=>value.StartsWith("[")?ReferenceLabel(value):value;
-    private ComboBox ReferenceChoice(string selected){var c=LabeledChoice(VariableReferences().Append(selected),ReferenceDisplay,selected);c.IsEditable=true;c.Text=ReferenceDisplay(selected);return c;}
-    private string ReferenceValue(ComboBox c)=>c.SelectedValue is string id&&c.Text==ReferenceDisplay(id)?id:c.Text;
+    private static string CompareDisplay(string? value)=>value switch{"=="=>"=","!="=>"≠",">="=>"≥","<="=>"≤",_=>value??""};
+    private static string LiteralDisplay(string value)=>value.ToLowerInvariant() switch{"true"=>"是","false"=>"否",_=>value};
+    private string ReferenceDisplay(string value)=>value.StartsWith("[")?ReferenceLabel(value):LiteralDisplay(value);
+    private ComboBox ReferenceChoice(string selected){var c=LabeledChoice(VariableReferences().Append(selected),ReferenceDisplay,selected);c.IsEditable=true;TextSearch.SetTextPath(c,"Value");c.Text=ReferenceDisplay(selected);return c;}
+    private string ReferenceValue(ComboBox c)=>c.SelectedValue is string id&&c.Text==ReferenceDisplay(id)?id:c.Text switch{"是"=>"true","否"=>"false",_=>c.Text};
     private ComboBox ObjectChoice(string selected)=>LabeledChoice(ObjectVariableIds(),x=>x.Length==0?"不保存":editor.Document["variables"]?[x]?["name"]?.ToString()??"未找到的变量",selected);
     private static string ChoiceValue(ComboBox c)=>c.SelectedValue as string??"";
     private int ReferenceCount(string key)
@@ -116,9 +119,9 @@ internal sealed partial class PackageEditorPage
                 case "事件":
                     var events=SupportedEvents;
                     var signal=old?["signal"] as JsonObject;var evt=LabeledChoice(events,id=>EventLabel(id)+(IsUnlistedEvent(id)?"（当前平台未收录）":""),signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap");
-                    var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=Choice(new[]{"==","!=",">",">=","<","<="},(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
+                    var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=LabeledChoice(new[]{"==","!=",">",">=","<","<="},CompareDisplay,(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
-                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(IsUnlistedEvent(e)&&old!=null)return old.DeepClone().AsObject();if(string.IsNullOrWhiteSpace(filterKey.Text)){if(signal!=null){var copy=old!.DeepClone().AsObject();copy["signal"]!["event"]=e;if(filters?.Count>0){var rest=filters.DeepClone().AsArray();rest.RemoveAt(0);copy["signal"]!["filters"]=rest;}return copy;}return new JsonObject{["event"]=e};}var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;var result=signal!=null?old!.DeepClone().AsObject():new JsonObject{["signal"]=new JsonObject()};result["signal"]!["event"]=e;result["signal"]!["filters"]=all;return result;};break;
+                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(IsUnlistedEvent(e)&&old!=null)return old.DeepClone().AsObject();if(string.IsNullOrWhiteSpace(filterKey.Text)){if(signal!=null){var copy=old!.DeepClone().AsObject();copy["signal"]!["event"]=e;if(filters?.Count>0){var rest=filters.DeepClone().AsArray();rest.RemoveAt(0);copy["signal"]!["filters"]=rest;}return copy;}return new JsonObject{["event"]=e};}var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedValue as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;var result=signal!=null?old!.DeepClone().AsObject():new JsonObject{["signal"]=new JsonObject()};result["signal"]!["event"]=e;result["signal"]!["filters"]=all;return result;};break;
                 case "角色距离":
                     var prox=old?["proximity"] as JsonObject;var mode=LabeledChoice(new[]{"inside","enter","leave"},id=>id switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"范围内"},prox?["mode"]?.ToString()??"inside");var unit=LabeledChoice(new[]{"rw","px"},id=>id=="rw"?"角色宽度":"像素",prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
                     var targetType=LabeledChoice(new[]{"any","name","pack","object"},id=>id switch{"name"=>"指定名称","pack"=>"指定素材包","object"=>"对象变量",_=>"任意角色"},prox?["targetType"]?.ToString()??"any");var target=ReferenceChoice(prox?["target"]?.ToString()??"");var save=ObjectChoice(prox?["saveAs"]?.ToString()??"");
@@ -130,7 +133,7 @@ internal sealed partial class PackageEditorPage
                     FieldRow(fields,"查询对象（角色／食物）",source);FieldRow(fields,"筛选时的对象名称",alias);FieldRow(fields,"选择方式",selector);FieldRow(fields,"结果名称",output);FieldRow(fields,"保存对象到变量（可选）",saveQuery);
                     collect=()=>{if(string.IsNullOrWhiteSpace(alias.Text)||selector.SelectedValue==null)return null;var q=query?.DeepClone() as JsonObject??new JsonObject();q["source"]=source.SelectedValue as string??"role";q["as"]=alias.Text.Trim();q["select"]=selector.SelectedValue as string??"nearest";q["where"]=where.DeepClone();q["output"]=output.Text.Trim();if(string.IsNullOrWhiteSpace(ChoiceValue(saveQuery)))q.Remove("saveAs");else q["saveAs"]=ChoiceValue(saveQuery).Trim();return new JsonObject{["query"]=q};};break;
                 case "变量比较":
-                    var comp=old?["compare"] as JsonArray;var leftValue=ExpressionControl(fields,"左侧表达式",comp?.FirstOrDefault());var compareOp=Choice(new[]{"==","!=",">",">=","<","<="},comp?.ElementAtOrDefault(1)?.ToString()??"==");FieldRow(fields,"比较关系",compareOp);var rightValue=ExpressionControl(fields,"右侧表达式",comp?.LastOrDefault()??JsonValue.Create(true));collect=()=>{var l=leftValue();var r=rightValue();return l==null||r==null?null:new JsonObject{["compare"]=new JsonArray(l,JsonValue.Create(compareOp.SelectedItem as string??"=="),r)};};break;
+                    var comp=old?["compare"] as JsonArray;var leftValue=ExpressionControl(fields,"左侧表达式",comp?.FirstOrDefault());var compareOp=LabeledChoice(new[]{"==","!=",">",">=","<","<="},CompareDisplay,comp?.ElementAtOrDefault(1)?.ToString()??"==");FieldRow(fields,"比较关系",compareOp);var rightValue=ExpressionControl(fields,"右侧表达式",comp?.LastOrDefault()??JsonValue.Create(true));collect=()=>{var l=leftValue();var r=rightValue();return l==null||r==null?null:new JsonObject{["compare"]=new JsonArray(l,JsonValue.Create(compareOp.SelectedValue as string??"=="),r)};};break;
                 case "引用组合":
                     var compounds=editor.Document["compoundConditions"] as JsonObject;var c=Choice(compounds?.Select(x=>x.Key)??Array.Empty<string>(),old?["compound"]?.ToString(),true);FieldRow(fields,"组合名称",c);collect=()=>string.IsNullOrWhiteSpace(c.Text)?null:new JsonObject{["compound"]=c.Text};break;
                 case "系统时间":
@@ -156,7 +159,7 @@ internal sealed partial class PackageEditorPage
             if(o["calc"] is JsonObject c)return "（"+ExpressionLabel(c["left"])+" "+c["op"]+" "+ExpressionLabel(c["right"])+"）";
             if(o["random"] is JsonObject r)return "随机数（"+ExpressionLabel(r["min"])+" ～ "+ExpressionLabel(r["max"])+"）";
         }
-        var raw=value?.ToString()??"0";return raw.StartsWith("[")&&raw.EndsWith("]")?ReferenceLabel(raw):raw;
+        var raw=value?.ToString()??"0";return raw.StartsWith("[")&&raw.EndsWith("]")?ReferenceLabel(raw):LiteralDisplay(raw);
     }
     private Func<JsonNode?> ExpressionControl(StackPanel panel,string title,JsonNode? original,int depth=0)
     {
