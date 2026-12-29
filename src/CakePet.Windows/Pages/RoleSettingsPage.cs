@@ -84,7 +84,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             var settings=current().Settings.Normalize();
             settings=key switch{"SnapDistance"=>settings with{SnapDistance=value},"OffsetLeft"=>settings with{OffsetLeft=value},"OffsetRight"=>settings with{OffsetRight=value},"OffsetTop"=>settings with{OffsetTop=value},"OffsetBottom"=>settings with{OffsetBottom=value},_=>settings};
             var live=instances?.Invoke();var monitorId=live?.OrderBy(x=>x.InstanceNumber).FirstOrDefault()?.MonitorId;
-            var monitor=DesktopPlatform.Resolve(string.IsNullOrEmpty(monitorId)?settings.MonitorId:monitorId,new CakePet.Core.Point(DesktopPlatform.Primary.Full.Left+1,DesktopPlatform.Primary.Full.Top+1));
+            var primary=DesktopPlatform.Primary;var monitor=DesktopPlatform.Resolve(string.IsNullOrEmpty(monitorId)?settings.MonitorId:monitorId,new CakePet.Core.Point((primary.Full.Left+primary.Full.Right)/2,(primary.Full.Top+primary.Full.Bottom)/2));
             desktopGuide.Show(settings,monitor,key);
         }
         Window? guideOwner=null;

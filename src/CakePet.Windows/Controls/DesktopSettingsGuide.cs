@@ -21,7 +21,7 @@ internal sealed class DesktopSettingsGuide
         {
             var space=DesktopPlatform.ActivitySpace(monitor,settings);
             var original=DesktopPlatform.BaseActivitySpace(monitor,settings);
-            var screens=DesktopPlatform.Screens.Where(s=>settings.ScreenConnect||s.Id==monitor.Id).Select(s=>s.Full).Distinct().ToArray();
+            var screens=DesktopPlatform.Screens.Where(s=>settings.ScreenConnect||s.Id==monitor.Id||space.Areas.Any(a=>a.Left<s.Full.Right&&a.Right>s.Full.Left&&a.Top<s.Full.Bottom&&a.Bottom>s.Full.Top)).Select(s=>s.Full).Distinct().ToArray();
             if(revision!=DesktopPlatform.ScreenRevision||!windows.Select(x=>x.Screen).SequenceEqual(screens))
             {
                 Hide();revision=DesktopPlatform.ScreenRevision;
@@ -31,14 +31,13 @@ internal sealed class DesktopSettingsGuide
                         PositionX=(int)screen.Left,PositionY=(int)screen.Top,WindowStyle=unchecked((int)0x80000000),
                         ExtendedWindowStyle=0x08000000|0x80|0x20|8,UsesPerPixelOpacity=true};
                     var source=new HwndSource(args);var view=new GuideView(screen);
-                    source.CompositionTarget.BackgroundColor=Colors.Transparent;source.RootVisual=view;
-                    windows.Add((source,view,screen));
+                    windows.Add((source,view,screen));source.CompositionTarget.BackgroundColor=Colors.Transparent;source.RootVisual=view;
                 }
             }
             var drawing=GuideView.CreateDrawing(original,space,settings,key);
             foreach(var (source,view,_) in windows){view.Drawing=drawing;view.InvalidateVisual();ShowWindow(source.Handle,4);}
         }
-        catch{Hide();}
+        catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);Hide();}
     }
     public void Hide(){foreach(var (source,_,_) in windows)source.Dispose();windows.Clear();revision=-1;}
 
@@ -98,6 +97,7 @@ internal sealed class DesktopSettingsGuide
                                 for(double x=bounds.Left-bounds.Height;x<bounds.Right;x+=32)dc.DrawLine(hatch,new P(x,bounds.Bottom),new P(x+bounds.Height,bounds.Top));
                             }
                             dc.Pop();Alternating(dc,inside,Brushes.LimeGreen,Brushes.OrangeRed,2);
+                            if(Geometry.Combine(area,band,GeometryCombineMode.Exclude,null).IsEmpty())Label(dc,space,"整个活动区域均可触发吸附",Edge.Bottom);
                         }
                     }
                     Alternating(dc,outline,Brushes.White,Brushes.Black,3);

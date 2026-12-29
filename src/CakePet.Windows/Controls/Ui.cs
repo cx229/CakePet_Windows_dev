@@ -83,16 +83,16 @@ internal static class Ui
         {
             bool dragging=false,editing=false,keying=false;
             void End(){if(!dragging&&!editing&&!keying)return;dragging=editing=keying=false;hideGuide();}
-            slider.PreviewMouseLeftButtonDown+=(_,_)=>{dragging=true;showGuide(slider.Value);};
+            slider.PreviewMouseLeftButtonDown+=(_,_)=>{editing=keying=false;dragging=true;showGuide(slider.Value);};
             slider.ValueChanged+=(_,_)=>{if(dragging||keying)showGuide(slider.Value);};
             slider.PreviewMouseLeftButtonUp+=(_,_)=>End();
             slider.LostMouseCapture+=(_,_)=>{if(dragging)End();};
             slider.PreviewKeyDown+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or System.Windows.Input.Key.Up or System.Windows.Input.Key.Down or System.Windows.Input.Key.Home or System.Windows.Input.Key.End or System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown){keying=true;showGuide(slider.Value);}};
             slider.PreviewKeyUp+=(_,_)=>{if(keying)End();};slider.LostKeyboardFocus+=(_,_)=>{if(keying)End();};
-            box.GotKeyboardFocus+=(_,_)=>{editing=true;showGuide(slider.Value);};
+            box.GotKeyboardFocus+=(_,_)=>{dragging=keying=false;editing=true;showGuide(slider.Value);};
             box.TextChanged+=(_,_)=>{if(box.IsKeyboardFocusWithin&&!syncing&&double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v)){editing=true;showGuide(Math.Clamp(v,min,max));}};
             box.LostKeyboardFocus+=(_,_)=>{if(editing)End();};
-            box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter||e.Key==System.Windows.Input.Key.Escape)End();};
+            box.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter||e.Key==System.Windows.Input.Key.Escape)End();};
             row.Unloaded+=(_,_)=>End();row.IsVisibleChanged+=(_,_)=>{if(!row.IsVisible)End();};
         }
         return row;
