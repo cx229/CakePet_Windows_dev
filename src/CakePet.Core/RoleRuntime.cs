@@ -1,0 +1,225 @@
+using System.Text.Json;
+using static CakePet.Core.FunctionProgram;
+namespace CakePet.Core;
+
+public enum PhysicalState { Free, Dragging, Throwing, Climbing, Flying }
+public sealed class RoleRuntime
+{
+    private readonly Random random;
+    public RolePackage Package { get; }
+    public FunctionRuntime? Functions {get;}
+    public Func<string,object?>? SystemValue {get;set;}
+    public Func<JsonElement,bool>? PlatformAction {get;set;}
+    private Thinking? authoredThinking;
+    private long thinkingDispatch=-1;
+    private bool stateAnimationOwned;
+    private double relativeVx;
+    private bool initialized;
+    private long functionScan;
+    private long animationDispatch=-1;
+    private bool eventReaction;
+    public bool PresentationProtected=>eventReaction&&!Animation.Ended;
+    private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
+    public bool UsesFallback {get;private set;}
+    public ThinkingTimeline Thoughts { get; }
+    public AnimationCursor Animation { get; private set; } = null!;
+    public string FunctionPath { get; private set; } = "";
+    public string? StateFunction { get; private set; }
+    public PhysicalState Physics { get; private set; }
+    public bool Snapped { get; private set; }
+    public bool StaticStandby { get; private set; }
+    public event Action<Frame>? FrameEntered;
+    public event Action? ContextChanged;
+    // Called only at a natural function-chain boundary, never on reset or state entry.
+    public Func<bool>? ChooseAutomaticFunction { get; set; }
+    public RoleRuntime(RolePackage package,Random? random=null)
+    {
+        Package=package;this.random=random??new Random();
+        Thoughts=new ThinkingTimeline(package.Texts,new Random(this.random.Next()));
+        if(package.Authored!=null){Functions=new FunctionRuntime(package.Authored,this.random){ReadSystem=ReadSystem,ExecuteAction=ExecuteAuthored,StatePresentationSelected=CompleteStatePresentation};Fallback();}
+        else Resume();
+    }
+    private object? ReadSystem(string key)=>key switch{
+        "self.snapped"=>Snapped,"self.dragging"=>Physics==PhysicalState.Dragging,"self.throwing"=>Physics==PhysicalState.Throwing,
+        "self.flying"=>Physics==PhysicalState.Flying,"self.climbing"=>Physics==PhysicalState.Climbing,
+        "self.foodLureActive"=>SystemValue?.Invoke(key)??(StateFunction is "feed/lure" or "snap/feed/lure"),"self.forageTravelActive"=>SystemValue?.Invoke(key)??(StateFunction==PetEngine.ForagePath),
+        "self.config.moveEnabled"=>!StaticStandby,"self.relativeVx"=>relativeVx,
+        "self.timeMinute"=>DateTime.Now.Hour*60d+DateTime.Now.Minute,"self.weekday"=>(double)(((int)DateTime.Now.DayOfWeek+6)%7+1),"self.date"=>DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),"self.animation"=>Animation?.Mode.Id,_=>SystemValue?.Invoke(key)};
+    public void Initialize()
+    {
+        if(initialized||Functions==null)return;initialized=true;
+        Functions.Dispatch("role.instanceCreated");Functions.Dispatch("role.initialized");RefreshFunctions(true);
+    }
+    public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null){if(initialized)Functions?.Dispatch(evt,data);}
+    public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
+    public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
+    public bool PlayExternal(IEnumerable<string> modes){var valid=modes.Where(Package.IsPlayable).Distinct().ToArray();if(valid.Length==0)return false;pendingAnimations.Clear();eventReaction=true;return Play("external",valid[random.Next(valid.Length)]);}
+    private void CompleteStatePresentation(bool animation,bool thinking)
+    {
+        if(animation)stateAnimationOwned=true;
+        else if(stateAnimationOwned&&!PresentationProtected){stateAnimationOwned=false;pendingAnimations.Clear();Fallback();}
+        if(!thinking&&!PresentationProtected&&authoredThinking!=null){authoredThinking=null;PublishContext();}
+    }
+    private bool ExecuteAuthored(string id,JsonElement action,bool refresh)
+    {
+        switch(Text(Field(action,"type")))
+        {
+            case "animation.set":
+                var candidates=Items(Field(action,"modes")).Select(Text).Where(Package.IsPlayable).Distinct().ToArray();
+                if(candidates.Length==0)return false;
+                var explicitEvent=Functions!.IsEventDispatch;
+                if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
+                var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
+                if(!explicitEvent&&!refresh&&eventReaction&&!Animation.Ended&&!interrupt)return false;
+                if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
+                if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
+                var mode=candidates[random.Next(candidates.Length)];
+                if(animationDispatch==Functions.DispatchSerial){pendingAnimations.Enqueue((id,mode));return true;}
+                animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;stateAnimationOwned=!explicitEvent;
+                return Play(id,mode);
+            case "thinking.set":
+                var next=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
+                if(thinkingDispatch==Functions!.DispatchSerial&&authoredThinking is {} previous&&next.Policy!="off")
+                {
+                    var pool=previous.Pool.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);
+                    foreach(var p in next.Pool)pool[p.Key]=p.Value;
+                    next=new Thinking(previous.Policy=="off"?next.Policy:previous.Policy,pool);
+                }
+                thinkingDispatch=Functions!.DispatchSerial;authoredThinking=next;PublishContext();return true;
+            default:return PlatformAction?.Invoke(action)==true;
+        }
+    }
+    private void Fallback()
+    {
+        var mode=Animation?.Mode.Id;
+        if(mode==null||!Package.IsPlayable(mode))mode=Package.Candidates("standby/static_pool").Concat(Package.Candidates("standby/pool")).Concat(Package.PlayableModes).FirstOrDefault();
+        if(mode==null)throw new InvalidOperationException("素材包没有可播放动画。");
+        Play("",mode,true);
+    }
+    private void PublishContext(){Thoughts.Apply(CurrentThinking);ContextChanged?.Invoke();}
+    private bool Select(string path,string? exclude=null)
+    {
+        var candidates=Package.Candidates(path);
+        if(candidates.Count==0)return false;
+        var alternatives=exclude==null?candidates:candidates.Where(x=>x!=exclude).ToArray();
+        if(alternatives.Count==0)alternatives=candidates;
+        return Play(path,alternatives[random.Next(alternatives.Count)]);
+    }
+    private bool Play(string path,string mode,bool fallback=false)
+    {
+        UsesFallback=fallback;FunctionPath=path;
+        Animation=new AnimationCursor(Package,mode,random);
+        Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);
+        Animation.ModeEntered+=_=>PublishContext();
+        Animation.TimeAdvanced+=Thoughts.Advance;
+        PublishContext();FrameEntered?.Invoke(Animation.Current);
+        return true;
+    }
+    private void Resume(bool natural=false)
+    {
+        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
+        if(StateFunction is string state&&Select(state))return;
+        if(Snapped&&Select("snap/pool"))return;
+        if(natural&&StateFunction==null&&ChooseAutomaticFunction?.Invoke()==true)return;
+        var exclude=natural?Animation.Mode.Id:null;
+        if(StaticStandby&&Select("standby/static_pool",exclude))return;
+        if(!Select("standby/pool",exclude))Fallback();
+    }
+    public void SetStaticStandby(bool enabled,bool allowFallback=false)
+    {
+        if(StaticStandby==enabled)return;
+        StaticStandby=enabled;
+        if(Physics==PhysicalState.Free&&!Snapped&&StateFunction==null)Resume();
+    }
+    public void SetClimbing(bool active)
+    {
+        if(!Snapped&&Physics is PhysicalState.Free or PhysicalState.Climbing)
+            Physics=active?PhysicalState.Climbing:PhysicalState.Free;
+    }
+    public void ResetToStandby(){Snapped=false;Physics=PhysicalState.Free;StateFunction=null;Resume();Dispatch("role.reset");}
+    public void SetEnvironment(bool snapped,PhysicalState state,string? stateFunction=null)
+    {
+        if(snapped&&state!=PhysicalState.Free)throw new ArgumentException("Snapped environment cannot be dragged or in flight.");
+        var enteringSnap=snapped&&!Snapped;var exitingSnap=!snapped&&Snapped;var previous=Physics;
+        stateFunction??=state switch {
+            PhysicalState.Dragging when !StaticStandby=>"touch/lift_up/slow",
+            PhysicalState.Throwing when !StaticStandby=>"touch/roll",
+            PhysicalState.Flying=>"climb/leap/leap",
+            _=>snapped?"snap/pool":null};
+        if(Snapped==snapped&&Physics==state&&StateFunction==stateFunction)return;
+        Snapped=snapped;Physics=state;StateFunction=stateFunction;
+        if(Functions!=null){RefreshFunctions();if(enteringSnap)Dispatch("physics.snapEntered");if(exitingSnap)Dispatch("physics.snapExited");if(previous!=state){if(state==PhysicalState.Dragging)Dispatch("input.dragStart");if(state==PhysicalState.Throwing)Dispatch("physics.rollEntered");if(state==PhysicalState.Flying)Dispatch("physics.leapStarted");}return;}
+        if(enteringSnap&&Select("snap/snap_head"))return;
+        Resume();
+    }
+    public void UpdateDragCondition(double vx,double width)
+    {
+        if(Physics!=PhysicalState.Dragging||StaticStandby)return;
+        relativeVx=width>0?vx/width:0;if(Functions!=null){RefreshFunctions();return;}
+        var condition=vx<=-width*3.5?"left_fast":vx<=-width*1.5?"left_medium":vx>=width*3.5?"right_fast":vx>=width*1.5?"right_medium":"slow";
+        var path="touch/lift_up/"+condition;
+        if(StateFunction==path)return;
+        StateFunction=path;Resume();
+    }
+    public bool CanTrigger(string path)
+    {
+        if(Physics!=PhysicalState.Free&&Physics!=PhysicalState.Climbing)return false;
+        if(path.StartsWith("snap/",StringComparison.Ordinal)&&!Snapped)return false;
+        if(!path.StartsWith("snap/",StringComparison.Ordinal)&&Snapped&&!path.StartsWith("menu/",StringComparison.Ordinal))return false;
+        return true;
+    }
+    public bool EnterSustained(string path,bool requireAnimation=true)
+    {
+        if(!CanTrigger(path)||(Functions==null&&requireAnimation&&Package.Candidates(path).Count==0))return false;
+        if(StateFunction==path)return true;
+        StateFunction=path;if(Functions!=null)RefreshFunctions();else if(!Select(path))Resume();return true;
+    }
+    public void EndSustained(bool resume=true)
+    {
+        var old=StateFunction;StateFunction=Snapped?"snap/pool":null;
+        if(resume&&old!=null&&(Functions!=null||FunctionPath==old))Resume();
+    }
+    public bool EndSustainedWithEvent(string path,IReadOnlyDictionary<string,object?>? data=null)
+    {
+        var old=StateFunction;EndSustained(false);
+        if(Functions!=null){RefreshFunctions();return Trigger(path,data);}
+        if(CanTrigger(path)&&Select(path))return true;
+        if(old!=null&&FunctionPath==old)Resume();return false;
+    }
+    public bool IsNaturalStandby=>Functions!=null?StateFunction==null&&Physics is PhysicalState.Free or PhysicalState.Climbing:FunctionPath.StartsWith("standby/",StringComparison.Ordinal);
+    public bool Trigger(string path,IReadOnlyDictionary<string,object?>? data=null)
+    {
+        if(!CanTrigger(path))return false;
+        if(Functions==null)return Select(path);
+        if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
+        else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
+        else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);
+        else return false;
+        return true;
+    }
+    public bool TriggerMode(string path,string mode)
+    {
+        if(!CanTrigger(path)||!Package.Candidates(path).Contains(mode))return false;
+        if(Functions!=null){Functions.Dispatch("menu.actionSelected",new Dictionary<string,object?>{{"mode",mode}});return true;}
+        return Play(path,mode);
+    }
+    public bool PhysicalEvent(string path)=>Functions==null?Select(path):false;
+    public void CompletePhysicalMotion(string landing="touch/jump_down",PhysicalState nextState=PhysicalState.Free)
+    {
+        if(nextState is not (PhysicalState.Free or PhysicalState.Climbing))throw new ArgumentException("Invalid landing state.");
+        Physics=nextState;Snapped=false;StateFunction=null;
+        if(Functions!=null){RefreshFunctions();Dispatch(landing=="climb/leap/landing"?"physics.leapLanded":"physics.throwEnded");return;}
+        if(!Select(landing))Resume();
+    }
+    public Thinking CurrentThinking=>Functions!=null?authoredThinking??Package.ResolveThinking(Animation.Mode.Id,FunctionPath):Package.ResolveThinking(Animation.Mode.Id,FunctionPath);
+    public void Advance(long milliseconds)
+    {
+        if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
+        while(milliseconds>0)
+        {
+            milliseconds=Animation.Advance(milliseconds);
+            if(!Animation.Ended)return;
+            Resume(natural:true);
+        }
+    }
+}

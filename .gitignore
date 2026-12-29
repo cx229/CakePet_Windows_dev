@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+.idea
+artifacts/
+/src/CakePet.Windows/Assets/tray.png
+/src/CakePet.Windows/Assets/CakePet.ico
