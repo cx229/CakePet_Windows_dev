@@ -54,20 +54,23 @@ internal sealed partial class PackageEditorPage
         private readonly TextBlock heading=Ui.Text("",18);
         private System.Windows.Threading.DispatcherFrame? frame;
         private bool? result;
+        private readonly ContentControl? embedded;
+        public event Action<bool?>? Completed;
         public double MinWidth {get;set;}
         public string Title {get=>heading.Text;set=>heading.Text=value;}
         public object? Content {get=>content.Content;set=>content.Content=value;}
         public event RoutedEventHandler? Loaded;
-        public bool? DialogResult {get=>result;set{result=value;if(frame!=null)frame.Continue=false;}}
-        public InlineEditorDialog(Grid root,string title)
+        public bool? DialogResult {get=>result;set{result=value;if(frame!=null)frame.Continue=false;else if(embedded!=null)Completed?.Invoke(value);}}
+        public InlineEditorDialog(Grid root,string title,ContentControl? embedded=null)
         {
-            this.root=root;Title=title;heading.FontWeight=FontWeights.SemiBold;
+            this.root=root;this.embedded=embedded;Title=title;heading.FontWeight=FontWeights.SemiBold;
             overlay.Background=new SolidColorBrush(Color.FromArgb(34,0,0,0));
             var shell=new DockPanel();
             var header=new DockPanel{Margin=new Thickness(16,12,16,10)};
             var close=Ui.Light("×",()=>DialogResult=false);DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
             DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
             overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell});
+            if(embedded!=null){overlay.Children.Clear();embedded.Content=shell;}
             overlay.Focusable=true;
             overlay.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;DialogResult=false;}};
         }
