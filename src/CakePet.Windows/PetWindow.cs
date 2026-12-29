@@ -230,7 +230,7 @@ internal sealed class PetWindow
     private P Screen(){var p=DesktopPlatform.Cursor();return new P(p.X,p.Y);}
     private void OnDown()
     {
-        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=body.Position;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
+        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=engine.AnchorWorld;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
         if(!layer.Capture())pressed=false;
     }
     private void OnMove()
@@ -238,12 +238,12 @@ internal sealed class PetWindow
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
         if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
-        if(!dragging){dragging=true;engine.BeginDrag();pressedBody=body.Position;pressedAt=p;dx=0;dy=0;}
+        if(!dragging){dragging=true;engine.BeginPointerDrag(pressedAt,pressedBody);}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
         monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
-        engine.DragTo(pressedBody+new P(dx,dy),velocity.X);Render();
+        engine.DragPointerTo(p,velocity.X);Render();
     }
     private void OnUp()
     {
@@ -292,7 +292,7 @@ internal sealed class PetWindow
     private void UpdateDebug()=>debug?.Refresh(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,CurrentScale,settings.Count);
     internal void Step(long dt)
     {
-        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
+        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }

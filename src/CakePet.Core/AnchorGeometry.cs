@@ -1,6 +1,6 @@
 namespace CakePet.Core;
 
-// Window origin remains the position truth. Anchor changes only change its legal range.
+// The desktop engine stores a world anchor; this transforms the artwork offset into window coordinates.
 public static class AnchorGeometry
 {
     public static Point Transform(Point p,double side,Edge edge,int facing)

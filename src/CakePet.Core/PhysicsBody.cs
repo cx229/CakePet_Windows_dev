@@ -41,7 +41,16 @@ public sealed class PhysicsBody
     public Func<Point,Point,SpaceMotion>? SpaceMotionProject {get;set;}
     public bool UseDesktopSpace {get;set;}
     public void AttachSurface(Edge side,Point origin,bool snapped=false){if(!SurfaceMotion.IsSingle(side))return;Position=origin;Velocity=default;ClearPhysicalState();if(snapped)SnappedEdge=side;else{State=PhysicalState.Climbing;ClimbEdge=side;}}
-    public Point Position { get; private set; }
+    // Desktop physics stores the world anchor; Position is the legacy origin projection.
+    private Point worldPosition, originOffset;
+    public Point WorldPosition=>worldPosition;
+    public Point Position { get=>worldPosition-originOffset; private set=>worldPosition=value+originOffset; }
+    internal void SetOriginOffset(Point offset,bool preserveWorld=true)
+    {
+        if(!preserveWorld)worldPosition+=offset-originOffset;
+        originOffset=offset;
+    }
+    internal void SetWorldPosition(Point point)=>worldPosition=point;
     public Point Velocity { get; private set; }
     public PhysicalState State { get; private set; }
     public Edge SnappedEdge { get; private set; }

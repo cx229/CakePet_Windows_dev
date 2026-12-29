@@ -24,37 +24,35 @@ public sealed class PetEngine : IDisposable
     public Func<JsonElement,Func<JsonElement,object?>,bool>? HostAction {get;set;}
     public Func<string,object?>? ReadHostValue {get;set;}
     private Point? committedAnchorOffset;
-    private DesktopSpace? dragSpaceSource,dragSpace;
-    private Bounds dragInsets;
+    private Point? dragPointer;
+    private Point grabOffset;
     private Point? flightLaunchAnchor;
     public Point? FlightLaunchAnchor=>flightLaunchAnchor;
     public Edge LastFlightImpact {get;private set;}
-    private Point? surfacePosition;
-    private Point AnchorWorld=>Body.Position+(Space!=null?committedAnchorOffset??AnchorOffset:AnchorOffset);
+    public Point AnchorWorld=>Space!=null?Body.WorldPosition:Body.Position+AnchorOffset;
     private void PlaceAnchor(Point world)
     {
-        var offset=AnchorOffset;Body.SetPosition(world-offset);committedAnchorOffset=offset;
+        var offset=AnchorOffset;Body.SetOriginOffset(offset);Body.SetWorldPosition(world);committedAnchorOffset=offset;
     }
     private void SyncAnchor()
     {
         if(Space==null){committedAnchorOffset=null;return;}
         var next=AnchorOffset;
-        if(committedAnchorOffset is Point old&&old!=next&&Body.State!=PhysicalState.Dragging)Body.SetPosition(Body.Position+old-next);
+        Body.SetOriginOffset(next);
         committedAnchorOffset=next;
     }
     private Point ClampDragOrigin(Point origin)
     {
         if(Space==null)return new Point(Math.Clamp(origin.X,Bounds.Left,Bounds.Right),Math.Clamp(origin.Y,Bounds.Top,Bounds.Bottom));
-        // Stable canvas constraints: animation frames must not change the drag range.
-        var inset=new Bounds(0,DisplaySize,0,DisplaySize);
-        if(!ReferenceEquals(dragSpaceSource,Space)||dragInsets!=inset){dragSpaceSource=Space;dragInsets=inset;dragSpace=Space.WithOffsets(0,DisplaySize,0,DisplaySize);}
-        return (dragSpace??Space).Clamp(origin);
+        // Clamp the physical anchor, not the transparent sprite canvas.
+        var offset=committedAnchorOffset??AnchorOffset;
+        return Space.Clamp(origin+offset)-offset;
     }
     public void SetDesktopSpace(DesktopSpace? space,bool wrap)
     {
         if(ReferenceEquals(Space,space)&&HorizontalWrap==wrap)return;
-        var world=AnchorWorld;Space=space;HorizontalWrap=wrap;surfaceSegment=null;surfacePosition=null;dragSpaceSource=null;dragSpace=null;Body.UseDesktopSpace=space!=null;Body.SpaceMotionProject=space==null?null:ProjectSpace;Body.FlightContacts=space==null?null:q=>LaunchContactAt(q+(committedAnchorOffset??AnchorOffset));
-        if(space!=null){PlaceAnchor(world);if(Body.State!=PhysicalState.Dragging)ReconcileSpace();else Body.SetPosition(ClampDragOrigin(Body.Position));}else committedAnchorOffset=null;
+        var world=AnchorWorld;Space=space;HorizontalWrap=wrap;surfaceSegment=null;Body.UseDesktopSpace=space!=null;Body.SpaceMotionProject=space==null?null:ProjectSpace;Body.FlightContacts=space==null?null:q=>LaunchContactAt(q+(committedAnchorOffset??AnchorOffset));
+        if(space!=null){PlaceAnchor(world);if(Body.State!=PhysicalState.Dragging)ReconcileSpace();else Body.SetPosition(ClampDragOrigin(Body.Position));}else{Body.SetOriginOffset(default);Body.SetPosition(world-AnchorOffset);committedAnchorOffset=null;}
     }
     private Edge LaunchContactAt(Point point)=>Space!=null&&flightLaunchAnchor is Point start?Space.LaunchContacts(start,point,HorizontalWrap):Edge.None;
     private SpaceMotion ProjectSpace(Point from,Point next)
@@ -67,27 +65,27 @@ public sealed class PetEngine : IDisposable
     {
         if(Space==null)return;
         SyncAnchor();if(Body.State==PhysicalState.Dragging){Body.SetPosition(ClampDragOrigin(Body.Position));return;}
-        if(Body.State==PhysicalState.Flying){surfaceSegment=null;surfacePosition=null;return;}
+        if(Body.State==PhysicalState.Flying){surfaceSegment=null;return;}
         if(Body.ClimbEdge!=Edge.None||Body.SnappedEdge!=Edge.None)
         {
             var side=Body.SnappedEdge!=Edge.None?Body.SnappedEdge:Body.ClimbEdge;
-            if(surfaceSegment is int i&&surfacePosition is Point p&&i<Space.Edges.Count&&Space.Edges[i].Side==side&&Space.IsWalkable(i,HorizontalWrap)){PlaceAnchor(p);return;}
+            if(surfaceSegment is int i&&i<Space.Edges.Count&&Space.Edges[i].Side==side&&Space.IsWalkable(i,HorizontalWrap)){PlaceAnchor(Space.Edges[i].Closest(AnchorWorld));return;}
             var contact=Space.Nearest(AnchorWorld,side,wrap:HorizontalWrap);
-            if(contact!=null&&contact.Value.Distance<=Math.Max(2,DisplaySize)){surfaceSegment=contact.Value.Segment;surfacePosition=contact.Value.Position;PlaceAnchor(contact.Value.Position);return;}
+            if(contact!=null&&contact.Value.Distance<=Math.Max(2,DisplaySize)){surfaceSegment=contact.Value.Segment;PlaceAnchor(contact.Value.Position);return;}
             if(Body.SnappedEdge!=Edge.None){var world=Space.Clamp(AnchorWorld);Body.Reset(Body.Position);PlaceAnchor(world);Role.ResetToStandby();}else{Body.DetachClimb();Role.SetClimbing(false);}
         }
-        surfaceSegment=null;surfacePosition=null;PlaceAnchor(Space.Clamp(AnchorWorld));
+        surfaceSegment=null;PlaceAnchor(Space.Clamp(AnchorWorld));
     }
     private BoundaryContact? CurrentContact()
     {
         if(Space==null)return null;var side=Body.ClimbEdge!=Edge.None?Body.ClimbEdge:Body.SnappedEdge!=Edge.None?Body.SnappedEdge:RenderEdge;
-        if(surfaceSegment is int i&&surfacePosition is Point p&&i<Space.Edges.Count&&Space.Edges[i].Side==side&&Space.IsWalkable(i,HorizontalWrap)&&(Body.ClimbEdge!=Edge.None||Body.SnappedEdge!=Edge.None))return new(i,p,0);
+        if(surfaceSegment is int i&&i<Space.Edges.Count&&Space.Edges[i].Side==side&&Space.IsWalkable(i,HorizontalWrap)&&(Body.ClimbEdge!=Edge.None||Body.SnappedEdge!=Edge.None))return new(i,Space.Edges[i].Closest(AnchorWorld),0);
         return Space.Nearest(AnchorWorld,side,wrap:HorizontalWrap)??Space.Nearest(AnchorWorld,wrap:HorizontalWrap);
     }
     private bool AttachSpace(BoundaryContact contact,bool snap=false)
     {
         if(Space==null||!Space.IsWalkable(contact.Segment,HorizontalWrap))return false;var edge=Space.Edges[contact.Segment].Side;
-        Body.AttachSurface(edge,Body.Position,snap);surfaceSegment=contact.Segment;surfacePosition=Space.Edges[contact.Segment].Closest(contact.Position);PlaceAnchor(surfacePosition.Value);if(!snap)Role.SetClimbing(true);return true;
+        Body.AttachSurface(edge,Body.Position,snap);surfaceSegment=contact.Segment;PlaceAnchor(Space.Edges[contact.Segment].Closest(contact.Position));if(!snap)Role.SetClimbing(true);return true;
     }
     public bool InActivitySpace(Point p)=>Space?.Contains(p)??(ActivityArea is Bounds b&&p.X>=b.Left&&p.X<=b.Right&&p.Y>=b.Top&&p.Y<=b.Bottom);
     public Point? FindEdgeFoodPosition(double width,double height,Random random)=>Space!=null&&(CurrentContact()??Space.Nearest(AnchorWorld,wrap:HorizontalWrap)) is BoundaryContact c?Space.SpawnEdge(c.Segment,width,height,HorizontalWrap,random):null;
@@ -129,7 +127,7 @@ public sealed class PetEngine : IDisposable
     private long elapsedSinceAppeared,elapsedSinceInteraction;
     public double DisplaySize { get; private set; }
     public double MaxDisplaySize { get; set; }=400;
-    public Point Center=>Body.Position+new Point(DisplaySize/2,DisplaySize/2);
+    public Point Center=>Space!=null?AnchorWorld+SurfaceMotion.ToScreen(new Point(0,-DisplaySize/2),RenderEdge):Body.Position+new Point(DisplaySize/2,DisplaySize/2);
     public bool CanInteract=>Body.State is PhysicalState.Free or PhysicalState.Climbing;
     public bool FeedingEnabled { get; set; }=true;
     public bool GrowOnFeed { get; set; }
@@ -244,7 +242,7 @@ public sealed class PetEngine : IDisposable
     {
         ClimbEnabled=enabled;
         if(!enabled&&ForagePathSetting=="edge")StopForage();
-        if(!enabled){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
+        if(!enabled){surfaceSegment=null;Body.DetachClimb();Role.SetClimbing(false);}
         else TryAttachCurrent();
         RefreshGeometry();
     }
@@ -253,7 +251,7 @@ public sealed class PetEngine : IDisposable
     {
         if(Role.StaticStandby==enabled)return;
         if(enabled){StopForage();StopTargetMovement();}
-        if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
+        if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;Body.DetachClimb();Role.SetClimbing(false);}
         if(enabled&&Body.State is PhysicalState.Throwing or PhysicalState.Flying)
         {Body.Reset(Body.Position,Bounds);Role.ResetToStandby();}
         Body.MotionEnabled=!enabled;
@@ -261,8 +259,17 @@ public sealed class PetEngine : IDisposable
         if(!enabled)TryAttachCurrent();
         RefreshGeometry();
     }
-    public void BeginDrag(){elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;surfacePosition=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
+    public void BeginDrag(){dragPointer=null;elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
     public void DragTo(Point p,double velocityX){Body.DragTo(ClampDragOrigin(p));Role.UpdateDragCondition(velocityX,DisplaySize);RefreshGeometry();}
+    public void BeginPointerDrag(Point pointer,Point initialAnchor)
+    {
+        BeginDrag();dragPointer=pointer;grabOffset=initialAnchor-pointer;
+    }
+    public void DragPointerTo(Point pointer,double velocityX)
+    {
+        if(Body.State!=PhysicalState.Dragging)return;
+        dragPointer=pointer;SyncAnchor();DragTo(pointer+grabOffset-AnchorOffset,velocityX);
+    }
     public void EndDrag(Point velocity,Point? pointer=null)
     {
         if(Body.State!=PhysicalState.Dragging)return;
@@ -278,14 +285,14 @@ public sealed class PetEngine : IDisposable
     }
     public void ReturnHome()
     {
-        StopTargetMovement();surfaceSegment=null;surfacePosition=null;forageTarget=null;
+        StopTargetMovement();surfaceSegment=null;forageTarget=null;
         Body.Reset(Body.Position);
         Role.ResetToStandby();RefreshGeometry();
         Body.Reset(new Point((Bounds.Left+Bounds.Right)/2,Bounds.Bottom),Bounds);TryAttachCurrent();RefreshGeometry();
     }
     public void RandomizeInitialPosition()
     {
-        StopTargetMovement();surfaceSegment=null;surfacePosition=null;forageTarget=null;
+        StopTargetMovement();surfaceSegment=null;forageTarget=null;
         var position=new Point(Bounds.Left+random.NextDouble()*(Bounds.Right-Bounds.Left),Bounds.Top+random.NextDouble()*(Bounds.Bottom-Bounds.Top));
         Body.Reset(position,Bounds);if(Space!=null)PlaceAnchor(Space.Clamp(AnchorWorld));
         Role.SetEnvironment(false,Body.State);RefreshGeometry();TryAttachCurrent();
@@ -300,7 +307,7 @@ public sealed class PetEngine : IDisposable
         if(!CanForage||movementTarget!=null||Role.PresentationProtected)return false;
         if(ForagePathSetting=="track")
         {
-            EndLure(false);surfaceSegment=null;surfacePosition=null;Body.Reset(Body.Position);Role.SetClimbing(false);
+            EndLure(false);surfaceSegment=null;Body.Reset(Body.Position);Role.SetClimbing(false);
             forageTarget=target;Face(target);RefreshGeometry();
             if(Role.Functions!=null){Role.RefreshFunctions();return true;}
             if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;
@@ -319,7 +326,7 @@ public sealed class PetEngine : IDisposable
         if(selected is not {} choice)return false;
         var delta=choice.Target-start;
         if(!Body.BeginLeapDirection(choice.Side,choice.Target,delta,launch,LeapSpeed))return false;
-        forageTarget=food;surfaceSegment=null;surfacePosition=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
+        forageTarget=food;surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
         if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
         startingLeap=true;try{Role.SetEnvironment(false,PhysicalState.Flying);PlaceAnchor(start);}finally{startingLeap=false;}
         RefreshGeometry();return true;
@@ -361,7 +368,7 @@ public sealed class PetEngine : IDisposable
         var offset=Body.State is PhysicalState.Dragging or PhysicalState.Throwing?default:RenderEdge switch
         {Edge.Left=>new Point(0,-diff/2),Edge.Right=>new Point(-diff,-diff/2),Edge.Top=>new Point(-diff/2,0),_=>new Point(-diff/2,-diff)};
         DisplaySize=size;
-        if(Space!=null){RefreshGeometry();return;}
+        if(Space!=null){if(Body.State==PhysicalState.Dragging&&dragPointer is Point pointer){grabOffset*=size/(size-diff);PlaceAnchor(Space.Clamp(pointer+grabOffset));}RefreshGeometry();return;}
         if(geometryProvider!=null&&ActivityArea!=null)
         {
             if(Space==null)Body.SetPosition(old+(Body.State is PhysicalState.Dragging or PhysicalState.Throwing?default:oldAnchor-AnchorAt(size)));
@@ -398,7 +405,7 @@ public sealed class PetEngine : IDisposable
             if(choice is not {} selected)return false;
             var delta=selected.Target-start;
             if(!Body.BeginLeapDirection(selected.Side,selected.Target,delta,launch,LeapSpeed))return false;
-            surfaceSegment=null;surfacePosition=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
+            surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
             if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
             startingLeap=true;
             try{Role.SetEnvironment(false,PhysicalState.Flying);PlaceAnchor(start);}
@@ -453,7 +460,7 @@ public sealed class PetEngine : IDisposable
             var result=Space.Walk(contact.Segment,contact.Position,-local.X,HorizontalWrap);AttachSpace(new BoundaryContact(result.Segment,result.Position,0));return;
         }
         var surface=RenderEdge;
-        if(Body.State==PhysicalState.Climbing&&local.Y<0){surfaceSegment=null;surfacePosition=null;Body.DetachClimb();Role.SetClimbing(false);}
+        if(Body.State==PhysicalState.Climbing&&local.Y<0){surfaceSegment=null;Body.DetachClimb();Role.SetClimbing(false);}
         var delta=SurfaceMotion.ToScreen(local,surface);
         var next=Body.Position+delta;
         var hit=Body.MoveFrame(delta,Bounds);
@@ -553,14 +560,14 @@ public sealed class PetEngine : IDisposable
     }
     private void AdvancePhysical(double seconds)
     {
-        var previous=Body.State;var beforeAnchor=committedAnchorOffset??AnchorOffset;
+        var previous=Body.State;
         if(!Body.Advance(seconds,Bounds))return;
         var impact=Body.LastImpactEdge;
         Point? impactAnchor=null;
         if(previous==PhysicalState.Flying)
         {
             LastFlightImpact=impact;
-            if(Space!=null){impactAnchor=Body.Position+beforeAnchor;PlaceAnchor(impactAnchor.Value);}
+            if(Space!=null){impactAnchor=AnchorWorld;PlaceAnchor(impactAnchor.Value);}
         }
         if(ClimbEnabled&&!Role.StaticStandby)
         {
