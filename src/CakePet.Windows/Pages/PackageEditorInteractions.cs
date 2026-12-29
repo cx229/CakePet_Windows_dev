@@ -144,11 +144,6 @@ internal sealed partial class PackageEditorPage
         if(action!=null){action.Margin=new Thickness(8,0,0,0);Grid.SetColumn(action,2);row.Children.Add(action);}
         var button=Ui.Nav(title,select);button.Content=row;button.Style=(Style)Application.Current.FindResource("ResourceRow");button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.ToolTip=title;return button;
     }
-    private static void AddResourceSplitter(Grid grid)
-    {
-        grid.ColumnDefinitions[0].MaxWidth=360;grid.ColumnDefinitions[1].MinWidth=220;
-        var splitter=new GridSplitter{Width=5,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line"),ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.CurrentAndNext};Grid.SetColumn(splitter,0);grid.Children.Add(splitter);
-    }
     private string? AskName(string title,string label,string value="")
     {
         var dialog=EditorDialog(title,430,210);var panel=new StackPanel();panel.Children.Add(Ui.Text(label));var input=new TextBox{Text=value,Margin=new Thickness(0,8,0,0)};panel.Children.Add(input);

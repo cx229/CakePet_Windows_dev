@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage
             foreach(var id in grouped.GetValueOrDefault(group)??Array.Empty<string>())
             {
                 var node=editor.Function(id);var name=node["name"]?.ToString()??id;
-                var note=node["enabled"]?.ToString()=="false"?"已禁用":(node["groups"] as JsonArray??new()).Any(x=>disabledGroups.Contains(x?.ToString()??""))?"分组已禁用":DescribeCondition(node["conditions"])+" · "+(node["actions"] as JsonArray??new()).Count+" 项行为";var button=ResourceRow(name,note,null,null,()=>Open(id));buttons[id]=button;var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{node["enabled"]=enabled.IsChecked==true;Changed();CommitChanges();};body.Children.Add(Ui.Card(Ui.Pair(button,enabled)));
+                var note=node["enabled"]?.ToString()=="false"?"已禁用":(node["groups"] as JsonArray??new()).Any(x=>disabledGroups.Contains(x?.ToString()??""))?"分组已禁用":DescribeCondition(node["conditions"])+" · "+(node["actions"] as JsonArray??new()).Count+" 项行为";var button=ResourceRow(name,note,null,null,()=>Open(id));buttons[id]=button;var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{var next=enabled.IsChecked==true;if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){enabled.IsChecked=!next;return;}node["enabled"]=next;Changed();CommitChanges();AuthoredFunctions();};body.Children.Add(Ui.Card(Ui.Pair(button,enabled)));
             }
             list.Children.Add(ResourceFolder("authored:"+group,group+(disabledGroups.Contains(group)?"（已禁用）":""),(grouped.GetValueOrDefault(group)?.Length??0)+" 项",body));
         }

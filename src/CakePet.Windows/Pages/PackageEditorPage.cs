@@ -77,9 +77,7 @@ internal sealed partial class PackageEditorPage:UserControl
         animationDetail=null;animationList=null;
         if(editor.IsAuthored){AuthoredFunctions();return;}
         var layout=new DockPanel();var title=Ui.Caption("功能映射","选择一个功能，再为它绑定动画。",true);((TextBlock)title.Children[0]).FontSize=24;title.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(220),MinWidth=160});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        var tree=new StackPanel{Margin=new Thickness(0,0,12,0)};grid.Children.Add(new ScrollViewer{Content=tree,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var detail=new ContentControl();Grid.SetColumn(detail,1);grid.Children.Add(detail);AddResourceSplitter(grid);layout.Children.Add(grid);host.Content=layout;
+        var tree=new StackPanel{MaxWidth=900};layout.Children.Add(new ScrollViewer{Content=tree,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});host.Content=layout;
         var paths=requiredPaths.Concat(editor.FunctionPaths()).Distinct().ToArray();
         var ordered=new[]{"standby","pat_head","snap","feed","touch","climb","menu"};
         var groups=ordered.Select(x=>(Name:FunctionTitle(x),Paths:paths.Where(p=>p.Split('/')[0]==x&&requiredPaths.Contains(p)).ToArray())).Concat(new[]{(Name:"未定义",Paths:paths.Where(p=>!requiredPaths.Contains(p)).ToArray())});
@@ -87,20 +85,20 @@ internal sealed partial class PackageEditorPage:UserControl
         void Show(string path)
         {
             selected=path;foreach(var pair in buttons)pair.Value.Background=Ui.Brush(pair.Key==path?"AccentSoft":"Sidebar");
-            var pool=editor.Function(path)["modes"]!.AsArray();var chosen=pool.Select(x=>x?.ToString()??"").ToHashSet();
+            if(!CommitChanges())return;var snapshot=editor.Document.DeepClone().AsObject();var dialog=EditorDialog(FunctionTitle(path),680,580);
             var page=new StackPanel();var header=Ui.Caption(FunctionTitle(path),path=="standby/pool"?"至少保留一个有效动画。":"为此功能选择可以播放的动画。",true);header.Margin=new Thickness(0,0,0,10);page.Children.Add(header);
             var summary=new StackPanel();page.Children.Add(Ui.Card(summary));
             void RefreshCount(){summary.Children.Clear();var names=editor.Function(path)["modes"]!.AsArray().Select(x=>x?.ToString()??"").ToArray();summary.Children.Add(Ui.Pair(Ui.Caption("绑定动画",names.Length==0?"当前动画：未绑定":"当前动画："+string.Join(" · ",names)),Ui.Light("编辑 ›",()=>{var result=PickResources("动画",names,true);if(result==null)return;if(!TrySetFunctionPool(path,result))return;RefreshCount();})));}
 
             RefreshCount();if(requiredPaths.Contains(path))ThinkingBinding(page,editor.Function(path),false);else summary.IsEnabled=false;
-            detail.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            DialogBody(dialog,page,()=>{if(CommitChanges())dialog.DialogResult=true;});if(dialog.ShowDialog()!=true)RestoreDocument(snapshot);
         }
         foreach(var group in groups.Where(g=>g.Paths.Length>0))
         {
             var children=new StackPanel();var folder=ResourceFolder("function:"+group.Name,group.Name,group.Paths.Length+" 个功能",children);
             foreach(var path in group.Paths){var label=FunctionTitle(path);var b=ResourceRow(string.Join(" / ",label.Split(" / ").Skip(1)), "",null,null,()=>Show(path));b.ToolTip=label;buttons[path]=b;children.Children.Add(b);}tree.Children.Add(folder);
         }
-        detail.Content=Ui.Caption("选择功能","展开左侧文件夹，选择要编辑的功能。",true);
+        
     }
     private void CreateGroup(bool thinking,Action refresh)
     {

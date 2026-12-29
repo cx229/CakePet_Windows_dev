@@ -25,6 +25,19 @@ internal sealed partial class PackageEditorPage
     private static TextBox Input(string? value=null)=>new(){Text=value??"",MinWidth=145,Margin=new Thickness(4,2,0,2)};
     private static void FieldRow(StackPanel p,string label,FrameworkElement control)=>p.Children.Add(Ui.Pair(Ui.Caption(label),control));
     private static JsonArray StringNodes(IEnumerable<string> items)=>new(items.Select(x=>(JsonNode?)JsonValue.Create(x)).ToArray());
+    private static readonly Dictionary<string,string> VariableLabels=new(){
+        ["self.size"]="大小",["self.speed"]="速度",["self.vx"]="横向速度",["self.vy"]="纵向速度",["self.relativeVx"]="相对横向速度",["self.relativeVy"]="相对纵向速度",["self.snapped"]="吸附状态",["self.dragging"]="拖动状态",["self.throwing"]="抛掷状态",["self.flying"]="飞跃状态",["self.climbing"]="攀岩状态",["self.foodLureActive"]="食物吸引状态",["self.forageTravelActive"]="觅食状态",["self.orientation"]="朝向",["self.timeMinute"]="系统时间",["self.weekday"]="星期",["self.date"]="日期",["self.name"]="角色名称",["self.animation"]="当前动画",["self.pressed"]="按下状态",["self.holdSeconds"]="长按时长",["self.foodName"]="食物名称",["self.held"]="持有状态",["self.x"]="横坐标",["self.y"]="纵坐标",["self.viewWidth"]="显示宽度",["self.viewHeight"]="显示高度",["event.role"]="触发角色",["event.role.name"]="触发角色名称",["event.role.packName"]="触发角色素材包",["event.role.distance"]="角色距离",["event.role.distancePx"]="角色距离（像素）",["event.food"]="触发食物",["event.food.name"]="触发食物名称",["event.count"]="连击次数",["event.timer"]="倒计时名称",["event.seconds"]="时长"};
+    private string ReferenceLabel(string reference)
+    {
+        var key=reference.Trim('[',']');
+        if(VariableLabels.TryGetValue(key,out var label))return label;
+        return AuthoredCapabilities.VariableName(reference);
+    }
+    private int ReferenceCount(string key)
+    {
+        int Visit(JsonNode? n){if(n is JsonObject o)return o.Sum(x=>Visit(x.Value));if(n is JsonArray a)return a.Sum(Visit);if(n is JsonValue v&&v.TryGetValue<string>(out var s))return s==key||s=="["+key+"]"||s.StartsWith("["+key+".",StringComparison.Ordinal)?1:0;return 0;}
+        return editor.Document.Where(x=>x.Key!="variables").Sum(x=>Visit(x.Value));
+    }
     private IEnumerable<string> VariableReferences()
     {
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.count","event.timer"})yield return "["+name+"]";
@@ -64,7 +77,7 @@ internal sealed partial class PackageEditorPage
     {
         var kinds=new[]{"事件","变量比较","角色距离","对象查询","引用组合","系统时间","同时满足","任一满足","不满足","高级配置"};
         var initial=old==null?"事件":old.ContainsKey("event")||old.ContainsKey("signal")?"事件":old.ContainsKey("compare")?"变量比较":old.ContainsKey("proximity")?"角色距离":old.ContainsKey("query")?"对象查询":old.ContainsKey("compound")?"引用组合":old.ContainsKey("timeRange")?"系统时间":old.ContainsKey("all")?"同时满足":old.ContainsKey("any")?"任一满足":old.ContainsKey("not")?"不满足":"高级配置";
-        var dialog=EditorDialog("条件",520,440);var panel=new StackPanel();var kind=Choice(kinds,initial);FieldRow(panel,"条件类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
+        var dialog=EditorDialog("条件",600,570);var panel=new StackPanel();var kind=Choice(kinds,initial);FieldRow(panel,"条件类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
         void Refresh()
         {
             fields.Children.Clear();
@@ -116,7 +129,7 @@ internal sealed partial class PackageEditorPage
         var host=new StackPanel();var current=original?.DeepClone()??JsonValue.Create(0)!;
         var choices=new[]{"固定值 / 变量","运算","随机数"};
         var mode=Choice(choices,current is JsonObject o&&o["calc"]!=null?"运算":current is JsonObject r&&r["random"]!=null?"随机数":"固定值 / 变量");
-        var content=new StackPanel{Margin=new Thickness(12,2,0,2)};FieldRow(host,title,mode);host.Children.Add(content);panel.Children.Add(host);
+        var content=new StackPanel{Margin=new Thickness(12,4,0,4)};FieldRow(host,title,mode);host.Children.Add(content);panel.Children.Add(Ui.Card(host));
         Func<JsonNode?> collect=()=>current.DeepClone();
         void Render()
         {
@@ -147,17 +160,17 @@ internal sealed partial class PackageEditorPage
     }
     private JsonObject? EditActionVisual(JsonObject? old,string scope="role")
     {
-        var available=AuthoredCapabilities.Actions.Values.Where(x=>x.AppliesTo(scope)&&(x.Id!="timer.cancel"||old?["type"]?.ToString()==x.Id)).ToArray();
+        var available=AuthoredCapabilities.Actions.Values.Where(x=>x.AppliesTo(scope)&&((x.Id!="timer.cancel"&&x.Id!="variable.clear")||old?["type"]?.ToString()==x.Id)).ToArray();
         var types=available.Select(x=>x.Id).ToArray();var labels=available.Select(x=>x.Name).ToArray();
         var current=old?["type"]?.ToString()??types[0];var index=Array.IndexOf(types,current);
         if(index<0&&old!=null)return EditJsonNode("高级行为",old,true) as JsonObject;
-        var dialog=EditorDialog("行为",540,460);var panel=new StackPanel();var kind=Choice(labels,labels[Math.Max(0,index)]);FieldRow(panel,"行为类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
+        var dialog=EditorDialog("行为",650,600);var panel=new StackPanel();var kind=Choice(labels,labels[Math.Max(0,index)]);var categories=new StackPanel();panel.Children.Add(categories);FieldRow(panel,"行为类型",kind);var fields=new StackPanel();panel.Children.Add(fields);Func<JsonObject?> collect=()=>null;
         void Refresh()
         {
             fields.Children.Clear();var type=types[Math.Max(0,kind.SelectedIndex)];var node=type==current?old?.DeepClone() as JsonObject??new JsonObject():new JsonObject();node["type"]=type;
             if(old?["conditions"] is JsonNode cond)node["conditions"]=cond.DeepClone();
             collect=()=>node;
-            var capability=AuthoredCapabilities.Actions[type];fields.Children.Add(Ui.Caption(capability.Name,capability.Help));
+            var capability=AuthoredCapabilities.Actions[type];fields.Children.Add(Ui.Pair(Ui.Caption(capability.Name),Ui.Light("帮助",()=>MessageBox.Show(capability.Help,capability.Name))));
             if(type=="config.set")
             {
                 var entries=RoleSettingCapabilities.Entries.Values.ToArray();
@@ -226,12 +239,18 @@ internal sealed partial class PackageEditorPage
             }
             else if(type.StartsWith("actions.")){if(node["actions"] is not JsonArray)node["actions"]=new JsonArray();fields.Children.Add(Ui.Caption("行为组合","确认后在组合中添加子行为。"));}
         }
+        string Category(string id)=>id.StartsWith("animation.")||id.StartsWith("thinking.")?"动画与碎碎念":id.StartsWith("actions.")?"逻辑组合":id.StartsWith("variable.")?"自定义变量":id.StartsWith("config.")?"角色设置":id.StartsWith("size.")||id.StartsWith("opacity.")?"角色属性":id.StartsWith("timer.")?"倒计时":id.StartsWith("food.")?"食物":id.StartsWith("physics.")||id.StartsWith("movement.")||id.StartsWith("facing.")?"移动物理":"其他";
+        foreach(var group in available.GroupBy(x=>Category(x.Id)).OrderBy(g=>Array.IndexOf(new[]{"动画与碎碎念","逻辑组合","自定义变量","移动物理","食物","角色属性","角色设置","倒计时","其他"},g.Key)))
+        {
+            var body=new StackPanel();foreach(var action in group){var i=Array.IndexOf(types,action.Id);body.Children.Add(Ui.Pair(Ui.Nav(action.Name,()=>{kind.SelectedIndex=i;}),Ui.Light("?",()=>MessageBox.Show(action.Help,action.Name))));}
+            categories.Children.Add(ResourceFolder("action-picker:"+group.Key,group.Key,group.Count()+" 项",body,search:group.Key=="动画与碎碎念"));
+        }
         kind.SelectionChanged+=(_,_)=>Refresh();Refresh();JsonObject? result=null;DialogBody(dialog,panel,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else MessageBox.Show("请检查行为参数。");});return dialog.ShowDialog()==true?result:null;
     }
     private void EditVariables()
     {
         var dialog=EditorDialog("变量管理",620,550);var panel=new StackPanel();var draft=editor.Document["variables"]?.DeepClone() as JsonObject??new JsonObject();
-        void Refresh(){panel.Children.Clear();panel.Children.Add(Ui.Caption("自定义变量","创建和管理功能中使用的变量。"));foreach(var pair in draft.ToArray()){var id=pair.Key;var node=pair.Value as JsonObject;if(node==null)continue;var buttons=new StackPanel{Orientation=Orientation.Horizontal};buttons.Children.Add(Ui.Light("编辑",()=>{if(Edit(id,node))Refresh();}));buttons.Children.Add(Ui.More(("删除",()=>{if(MessageBox.Show("删除变量定义？已有引用不会被自动改写。","删除变量",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(node["name"]?.ToString()??id,id),buttons)));}panel.Children.Add(Ui.Light("＋ 新建变量",()=>{if(Edit(null,null))Refresh();}));}
+        void Refresh(){panel.Children.Clear();panel.Children.Add(Ui.Caption("自定义变量","创建和管理功能中使用的变量。"));foreach(var pair in draft.ToArray()){var id=pair.Key;var node=pair.Value as JsonObject;if(node==null)continue;var buttons=new StackPanel{Orientation=Orientation.Horizontal};buttons.Children.Add(Ui.Light("编辑",()=>{if(Edit(id,node))Refresh();}));buttons.Children.Add(Ui.More(("删除",()=>{if(MessageBox.Show("删除变量定义？已有引用不会被自动改写。","删除变量",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(node["name"]?.ToString()??id,"当前引用数量："+ReferenceCount("self.vars."+id)),buttons)));}panel.Children.Add(Ui.Light("＋ 新建变量",()=>{if(Edit(null,null))Refresh();}));var system=new StackPanel();foreach(var reference in VariableReferences().Distinct().Where(x=>!x.StartsWith("[self.vars."))){var key=reference.Trim('[',']');var title=ReferenceLabel(reference);system.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title,"当前引用数量："+ReferenceCount(key)),Ui.Light("?",()=>MessageBox.Show(key.StartsWith("self.config.")?RoleSettingCapabilities.Help(key[12..],true):"读取："+title+"（"+key+"）",title)))));}panel.Children.Add(ResourceFolder("system-variables","系统变量",system.Children.Count+" 项",system));}
         bool Edit(string? id,JsonObject? node)
         {
             var d=EditorDialog("变量定义",480,340);var p=new StackPanel();var key=Input(id??"var_"+Guid.NewGuid().ToString("N")[..6]);key.IsReadOnly=id!=null;var name=Input(node?["name"]?.ToString()??"新变量");var kinds=new[]{"number","boolean","string","object"};var kind=Choice(kinds,node?["type"]?.ToString()??"number");var initial=Input(node?["default"]?.ToString()??"0");FieldRow(p,"标识",key);FieldRow(p,"名称",name);FieldRow(p,"类型",kind);FieldRow(p,"初始值",initial);

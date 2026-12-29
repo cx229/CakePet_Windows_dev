@@ -10,7 +10,8 @@ internal static class Ui
     public static void EnsureTheme()
     {
         if(themeLoaded)return;
-        Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CakePet;component/Themes/Modern.xaml",UriKind.Relative)});
+        bool dark=false;try{dark=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is int value&&value==0;}catch{}
+        Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CakePet;component/Themes/"+(dark?"ModernDark.xaml":"Modern.xaml"),UriKind.Relative)});
         themeLoaded=true;
     }
     public static Brush Brush(string key){EnsureTheme();return (Brush)Application.Current.FindResource(key);}

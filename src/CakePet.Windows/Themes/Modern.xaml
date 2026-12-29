@@ -2,6 +2,7 @@
  <SolidColorBrush x:Key="Ink" Color="#222222"/>
  <SolidColorBrush x:Key="Muted" Color="#777777"/>
  <SolidColorBrush x:Key="Accent" Color="#505050"/>
+ <SolidColorBrush x:Key="Primary" Color="#000000"/>
  <SolidColorBrush x:Key="AccentSoft" Color="#E2E2E2"/>
  <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
  <SolidColorBrush x:Key="Canvas" Color="#F0F0F0"/>
@@ -22,7 +23,7 @@
   <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="{StaticResource Control}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="12,6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="13"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="plate" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="plate" Property="Opacity" Value=".4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
  </Style>
- <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="#FFFFFF"/></Style>
+ <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource Primary}"/><Setter Property="Foreground" Value="#FFFFFF"/></Style>
  <Style x:Key="LightButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Muted}"/></Style>
  <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource LightButton}"><Setter Property="Height" Value="38"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
  <Style x:Key="ResourceRow" TargetType="Button" BasedOn="{StaticResource NavButton}"><Setter Property="Height" Value="Auto"/><Setter Property="MinHeight" Value="42"/><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="0,2,0,2"/><Setter Property="Background" Value="{StaticResource Surface}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
