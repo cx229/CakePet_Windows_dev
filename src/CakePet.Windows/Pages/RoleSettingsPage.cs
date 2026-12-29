@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using CakePet.Core;
 namespace CakePet.Windows;
-internal sealed class RoleSettingsPage:UserControl
+internal sealed partial class RoleSettingsPage:UserControl
 {
     private sealed record Option(string Id,string Label);
     private readonly Func<RoleEntry> current;
@@ -13,7 +13,7 @@ internal sealed class RoleSettingsPage:UserControl
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
     internal int SelectedSection {get;private set;}
-    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null)
+    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null)
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
@@ -171,22 +171,15 @@ internal sealed class RoleSettingsPage:UserControl
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
         var food=feedMaster;
         Number(food,"大小","「"+foodName+"」的大小",s.FoodScale,.1,5,.05,"倍",(r,v)=>r with{FoodScale=v},"FoodScale",1);Number(food,"透明度","「"+foodName+"」的可见程度",s.FoodOpacity*100,5,100,1,"%",(r,v)=>r with{FoodOpacity=v/100},"FoodOpacity",100);
-        var feedDetails=new StackPanel();feeding.Children.Add(feedDetails);feedMaster.AttachFollowing(feedDetails);Group(feedDetails,"刷新范围");var scope=Card(feedDetails,"","",details:false,plain:true);Flag(scope,"边缘刷新","开启后「"+foodName+"」刷新在边缘",s.FoodAtEdge,(r,v)=>r with{FoodAtEdge=v});
+        var feedDetails=new StackPanel();feeding.Children.Add(feedDetails);feedMaster.AttachFollowing(feedDetails);
+        if(pack!=null)AddFoodFunctionCards(feedDetails,pack,editFood,foodPreview,()=>current().Settings,patch=>Set(patch));
+        Group(feedDetails,"刷新范围");var scope=Card(feedDetails,"","",details:false,plain:true);Flag(scope,"边缘刷新","开启后「"+foodName+"」刷新在边缘",s.FoodAtEdge,(r,v)=>r with{FoodAtEdge=v});
         if(pack?.HasAuthoredFoodEffects!=true){Group(feedDetails,"投食变大");var grow=Card(feedDetails,"投喂变大","投食成功后「"+petName+"」会变大",s.Grow,(r,v)=>r with{Grow=v},expanded:false);
         Number(grow,"变大系数","每次投喂后胖一圈",s.FeedGrowth*100,0,100,1,"%",(r,v)=>r with{FeedGrowth=v/100},"FeedGrowth",100);}
         var maxSize=feedMaster;Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
         Group(feedDetails,"随机掉落");var drop=Card(feedDetails,"","",details:false,plain:true);Number(drop,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
         var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);feedDetails.Children.Remove(auto);drop.AddChild(auto,indent:false);
         auto.Add(new RangeSlider(1,3600,s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
-        if(pack?.Authored is {} program&&program.Foods().Count>0)
-        {
-            var weights=Card(feedDetails,"食物刷新权重","权重为 0 的食物不参加随机刷新；权重越大越容易出现。",details:false);
-            foreach(var item in program.Foods())
-            {
-                var id=item.Id;
-                Number(weights,item.Name,"随机生成权重",Math.Clamp(s.FoodWeights?.GetValueOrDefault(id,1)??1,0,100),0,100,1,"",(r,v)=>{var map=new Dictionary<string,int>(r.FoodWeights??new());map[id]=(int)v;return r with{FoodWeights=map};});
-            }
-        }
         Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"自动过期","一段时间后「"+foodName+"」会消失",s.FoodExpires,(r,v)=>r.WithFoodExpiry(v),expanded:false);
         var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
         var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true);
