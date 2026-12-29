@@ -85,7 +85,7 @@ internal static class Ui
 internal sealed class SettingCard:Border
 {
     private readonly StackPanel body=new();private readonly StackPanel content=new();private readonly TextBlock remark;private readonly TextBlock heading;private readonly Button? arrow;private readonly CheckBox? master;private bool expanded;private bool requestedExpanded;private bool permitted=true;private bool forcedOn;private readonly bool collapsible;private string? warning;
-    private readonly bool androidLayout,headerless;private readonly Grid header;private readonly List<FrameworkElement> following=new();private int depth;
+    private readonly bool androidLayout,headerless;private readonly Grid header;private TextBlock? restrictionNote;private Grid? headerFrame;private bool? drawnExpanded;private readonly List<FrameworkElement> following=new();private int depth;
     public SettingCard(string title,string note,bool? enabled=null,Action<bool>? toggle=null,bool available=true,bool collapsible=true,bool initiallyExpanded=true,bool androidLayout=false,bool headerless=false)
     {
         this.androidLayout=androidLayout;this.headerless=headerless;this.collapsible=collapsible&&!headerless;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
@@ -98,34 +98,36 @@ internal sealed class SettingCard:Border
             Padding=new Thickness(0,8,0,8);Margin=new Thickness(0,0,0,8);
             heading.FontSize=14;heading.FontWeight=FontWeights.SemiBold;remark.FontSize=12;
             header=Ui.Pair(label,controls);header.Margin=new Thickness(20,0,20,0);header.MinHeight=44;
-            if(arrow!=null){arrow.Width=18;arrow.Margin=new Thickness(-20,0,0,0);arrow.HorizontalAlignment=HorizontalAlignment.Left;arrow.VerticalAlignment=VerticalAlignment.Center;Panel.SetZIndex(arrow,1);header.Children.Add(arrow);}
-            if(headerless)header.Visibility=Visibility.Collapsed;
-            header.Background=Brushes.Transparent;header.Cursor=this.collapsible?System.Windows.Input.Cursors.Hand:System.Windows.Input.Cursors.Arrow;
-            header.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");e.Handled=true;}else if(this.collapsible){SetExpanded(!expanded);e.Handled=true;}};
+            restrictionNote=Ui.Text("",11,true);restrictionNote.Foreground=Brushes.IndianRed;restrictionNote.Visibility=Visibility.Collapsed;label.Children.Add(restrictionNote);
+            headerFrame=new Grid{Background=Brushes.Transparent,MinHeight=44};headerFrame.Children.Add(header);
+            if(arrow!=null){arrow.Width=18;arrow.Margin=new Thickness(2,0,0,0);arrow.HorizontalAlignment=HorizontalAlignment.Left;arrow.VerticalAlignment=VerticalAlignment.Center;Panel.SetZIndex(arrow,1);headerFrame.Children.Add(arrow);}
+            if(headerless)headerFrame.Visibility=Visibility.Collapsed;
+            headerFrame.Cursor=this.collapsible?System.Windows.Input.Cursors.Hand:System.Windows.Input.Cursors.Arrow;
+            headerFrame.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");e.Handled=true;}else if(this.collapsible){SetExpanded(!expanded);e.Handled=true;}};
         }
         else
         {
             var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;
             label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(this.collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};
         }
-        content.Children.Add(header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
+        content.Children.Add(headerFrame??header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
     }
     public bool IsExpanded=>expanded;
     public void Add(FrameworkElement row)
     {
         if(!androidLayout){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);return;}
-        var insetRow=new Border{Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};
-        if(body.Children.Count>0||!headerless)insetRow.BorderThickness=new Thickness(0,1,0,0);
-        insetRow.BorderBrush=Ui.Brush("Line");body.Children.Add(insetRow);
+        if(body.Children.Count>0||!headerless)AddSeparator();
+        var insetRow=new Border{Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};body.Children.Add(insetRow);
     }
+    private void AddSeparator()=>body.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,0,16,0)});
     private void SetDepth(int value)
     {
-        depth=value;if(!androidLayout)return;header.Margin=new Thickness(20+depth*10,0,20,0);
+        depth=value;if(!androidLayout)return;header.Margin=new Thickness(20+depth*10,0,20,0);if(arrow!=null)arrow.Margin=new Thickness(2+depth*10,0,0,0);
         foreach(var item in body.Children){if(item is SettingCard nested)nested.SetDepth(depth+1);else if(item is Border row&&Equals(row.Tag,"setting-row"))row.Padding=new Thickness(20+(headerless?0:10)+depth*10,8,20,8);}
     }
     public void AddChild(SettingCard card)
     {
-        if(androidLayout&&card.androidLayout){card.SetDepth(depth+1);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0,1,0,0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);body.Children.Add(card);return;}
+        if(androidLayout&&card.androidLayout){card.SetDepth(depth+1);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);AddSeparator();body.Children.Add(card);return;}
         card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);
     }
     public void AddGroup(FrameworkElement label){label.Margin=androidLayout?new Thickness(20+(depth+1)*10,12,0,6):new Thickness(16,8,0,4);body.Children.Add(label);}
@@ -138,16 +140,16 @@ internal sealed class SettingCard:Border
     private void UpdateFold()
     {
         expanded=(androidLayout?permitted:CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
-        body.IsEnabled=androidLayout||CanExpand;body.Opacity=androidLayout&&!CanExpand?.48:1;
+        body.IsEnabled=androidLayout||CanExpand;body.Opacity=androidLayout&&!CanExpand ? 0.48 : 1;
         foreach(var group in following){group.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;group.Opacity=CanExpand?1:.48;}
-        if(arrow!=null){if(androidLayout){arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16");arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";arrow.IsEnabled=permitted;}else{arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
+        if(arrow!=null){if(androidLayout){if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16");arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";}arrow.IsEnabled=permitted;}else{arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
     }
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
-    public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;remark.Foreground=Brushes.IndianRed;remark.Text=message;}
+    public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;if(restrictionNote!=null){restrictionNote.Text=message;restrictionNote.Visibility=Visibility.Visible;}else{remark.Foreground=Brushes.IndianRed;remark.Text=message;}}
     public void SetMasterState(bool value,bool available,string note,string? restriction=null)
     {
         forcedOn=false;warning=restriction;heading.Foreground=restriction==null?Ui.Brush("Ink"):Brushes.IndianRed;
-        remark.Foreground=restriction==null?Ui.Brush("Muted"):Brushes.IndianRed;remark.Text=restriction??note;
+        if(restrictionNote!=null){remark.Foreground=Ui.Brush("Muted");remark.Text=note;restrictionNote.Text=restriction??"";restrictionNote.Visibility=restriction==null?Visibility.Collapsed:Visibility.Visible;}else{remark.Foreground=restriction==null?Ui.Brush("Muted"):Brushes.IndianRed;remark.Text=restriction??note;}
         if(master!=null)master.IsChecked=value;SetAvailable(available);
     }
     public void SetAvailable(bool value){permitted=value;if(master!=null)master.IsEnabled=value&&!forcedOn;Opacity=1;UpdateFold();}
