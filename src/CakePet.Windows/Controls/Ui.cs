@@ -21,7 +21,7 @@ internal static class Ui
         var p=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var t=Text(title,main?16:14);if(main)t.FontWeight=FontWeights.SemiBold;p.Children.Add(t);
         if(note.Length>0){var n=Text(note,12,true);n.Margin=new Thickness(0,2,0,0);p.Children.Add(n);}return p;
     }
-    public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
+    public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
     public static Button More(params (string Label,Action Run)[] actions){var b=Light("⋮",()=>{});b.Background=Brushes.Transparent;b.Width=32;b.MinWidth=0;b.Padding=new Thickness(3);b.Margin=new Thickness(4,0,0,0);b.ToolTip="更多操作";var menu=new ContextMenu();foreach(var (label,run) in actions){var item=new MenuItem{Header=label};item.Click+=(_,_)=>run();menu.Items.Add(item);}b.ContextMenu=menu;b.Click+=(_,_)=>{menu.PlacementTarget=b;menu.IsOpen=true;};return b;}
     public static Button Fold(Action action){var b=Light("›",action);b.Width=24;b.MinWidth=0;b.Padding=new Thickness(0);b.Margin=new Thickness(0,0,6,0);b.Background=Brushes.Transparent;b.BorderThickness=new Thickness(0);b.FontSize=15;return b;}
     public static Button Button(string text,Action action,bool primary=false)
@@ -73,7 +73,7 @@ internal sealed class SettingCard:Border
     private readonly StackPanel body=new();private readonly StackPanel content=new();private readonly TextBlock remark;private readonly TextBlock heading;private readonly Button? arrow;private readonly CheckBox? master;private bool expanded;private bool requestedExpanded;private bool permitted=true;private bool forcedOn;private readonly bool collapsible;private string? warning;
     public SettingCard(string title,string note,bool? enabled=null,Action<bool>? toggle=null,bool available=true,bool collapsible=true,bool initiallyExpanded=true)
     {
-        this.collapsible=collapsible;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(0);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
+        this.collapsible=collapsible;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
         var label=Ui.Caption(title,note,true);heading=(TextBlock)label.Children[0];if(label.Children.Count==1)label.Children.Add(Ui.Text("",12,true));remark=(TextBlock)label.Children[1];
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);if(!KeepDisabledRows)requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
@@ -81,7 +81,7 @@ internal sealed class SettingCard:Border
         var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);var header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};content.Children.Add(header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
     }
     public void Add(FrameworkElement row){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);}
-    public void AddChild(SettingCard card){card.Margin=new Thickness(16,0,0,0);card.Padding=new Thickness(0,2,0,2);card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);}
+    public void AddChild(SettingCard card){card.Margin=new Thickness(16,0,0,0);card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);}
     public void AddGroup(FrameworkElement label){label.Margin=new Thickness(16,8,0,4);body.Children.Add(label);}
     private bool keepDisabledRows;
     public bool KeepDisabledRows {get=>keepDisabledRows;set{keepDisabledRows=value;UpdateFold();}}
