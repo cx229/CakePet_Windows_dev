@@ -7,10 +7,14 @@ namespace CakePet.Windows;
 internal static class Ui
 {
     private static bool themeLoaded;
+    private const string ThemeKey=@"HKEY_CURRENT_USER\Software\CakePet";
+    public static int ThemePreference(){try{return Microsoft.Win32.Registry.GetValue(ThemeKey,"ThemeMode",0) is int mode&&mode>=0&&mode<=2?mode:0;}catch{return 0;}}
+    public static void SetThemePreference(int mode)=>Microsoft.Win32.Registry.SetValue(ThemeKey,"ThemeMode",mode);
     public static void EnsureTheme()
     {
         if(themeLoaded)return;
         bool dark=false;try{dark=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is int value&&value==0;}catch{}
+        int preference=ThemePreference();if(preference!=0)dark=preference==2;
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CakePet;component/Themes/"+(dark?"ModernDark.xaml":"Modern.xaml"),UriKind.Relative)});
         themeLoaded=true;
     }
@@ -36,16 +40,16 @@ internal static class Ui
     {
         var g=new Grid{MinHeight=36};g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});g.ColumnDefinitions.Add(new ColumnDefinition{Width=width>0?new GridLength(width):GridLength.Auto});
         left.Margin=new Thickness(0,0,12,0);left.VerticalAlignment=VerticalAlignment.Center;g.Children.Add(left);right.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(right,1);g.Children.Add(right);
-        if(right is RangeSlider)Adapt(g,left,right,330,540);
+        if(right is RangeSlider)Adapt(g,left,right,330,300);
         return g;
     }
     private static void Adapt(Grid row,FrameworkElement left,FrameworkElement right,double preferred,double breakpoint)
     {
         row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        void Layout(){if(row.ActualWidth<=0)return;bool narrow=row.ActualWidth<breakpoint;row.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(Math.Min(preferred,Math.Max(180,row.ActualWidth*.56)));Grid.SetColumn(right,narrow?0:1);Grid.SetRow(right,narrow?1:0);right.Margin=narrow?new Thickness(0,5,0,3):new Thickness(0);left.Margin=narrow?new Thickness(0):new Thickness(0,12,0,0);}
+        void Layout(){if(row.ActualWidth<=0)return;bool narrow=row.ActualWidth<breakpoint;row.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(Math.Min(preferred,Math.Max(100,row.ActualWidth*.56)));Grid.SetColumn(right,narrow?0:1);Grid.SetRow(right,narrow?1:0);right.Margin=narrow?new Thickness(0,5,0,3):new Thickness(0);left.Margin=narrow?new Thickness(0):new Thickness(0,12,0,0);}
         row.SizeChanged+=(_,_)=>Layout();row.Loaded+=(_,_)=>Layout();
     }
-    public static Grid SettingsRow(string title,string note,FrameworkElement control,double preferred=330,double breakpoint=540)
+    public static Grid SettingsRow(string title,string note,FrameworkElement control,double preferred=330,double breakpoint=300)
     {
         var label=Caption(title,note);var row=Pair(label,control,preferred);if(control is not RangeSlider)Adapt(row,label,control,preferred,breakpoint);return row;
     }
@@ -62,7 +66,7 @@ internal static class Ui
         slider.ValueChanged+=(_,_)=>{if(syncing)return;syncing=true;box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();};
         void Commit(){if(syncing)return;syncing=true;if(double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v))slider.Value=Math.Clamp(v,min,max);box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();}
         box.LostKeyboardFocus+=(_,_)=>Commit();box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};
-        var row=SettingsRow(title,note,right,360,540);
+        var row=SettingsRow(title,note,right,360,300);
         if(liveValue!=null&&registerRefresh!=null)registerRefresh(()=>{
             if(box.IsKeyboardFocusWithin||slider.IsMouseCaptureWithin||slider.IsKeyboardFocusWithin)return;
             double actual=liveValue();if(!double.IsFinite(actual))return;

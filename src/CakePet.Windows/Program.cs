@@ -336,6 +336,7 @@ internal sealed class Launcher : IDisposable
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",24));
         void GlobalGroup(string name){var t=Ui.Text(name,12,true);t.Margin=new Thickness(2,14,0,7);global.Children.Add(t);}
         GlobalGroup("个性化");
+        var themeChoice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=175};themeChoice.SelectionChanged+=(_,_)=>{if(themeChoice.SelectedIndex<0||themeChoice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(themeChoice.SelectedIndex);MessageBox.Show("主题将在下次启动软件时生效。","主题");});};global.Children.Add(Ui.Card(Ui.SettingsRow("主题","选择软件界面的显示主题",themeChoice,175)));
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("用户习惯","新角色的设置与默认值"),Ui.Light("进入 ›",EditDefaults))));
         
         var gatesCard=new SettingCard("功能总开关","",initiallyExpanded:false);
