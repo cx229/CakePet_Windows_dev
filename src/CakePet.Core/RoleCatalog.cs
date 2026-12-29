@@ -70,7 +70,7 @@ public sealed record RoleSettings
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
         ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,500,100),
         ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,.1,5,1),
-        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,.5),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
+        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,.5),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
         OffsetLeft=N(OffsetLeft,-500,500,0),OffsetRight=N(OffsetRight,-500,500,0),OffsetTop=N(OffsetTop,-500,500,0),OffsetBottom=N(OffsetBottom,-500,500,0),MonitorId=MonitorId??""};
     public Bounds ApplyOffsets(Bounds area)
     {

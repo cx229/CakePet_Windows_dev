@@ -258,7 +258,7 @@ public sealed class PetEngine : IDisposable
     public void RandomizeInitialPosition()
     {
         StopTargetMovement();surfaceSegment=null;surfacePosition=null;forageTarget=null;
-        var position=new Point(Bounds.Left+Random.Shared.NextDouble()*(Bounds.Right-Bounds.Left),Bounds.Top+Random.Shared.NextDouble()*(Bounds.Bottom-Bounds.Top));
+        var position=new Point(Bounds.Left+random.NextDouble()*(Bounds.Right-Bounds.Left),Bounds.Top+random.NextDouble()*(Bounds.Bottom-Bounds.Top));
         Body.Reset(position,Bounds);if(Space!=null)Body.SetPosition(Space.Clamp(AnchorWorld)-AnchorOffset);
         Role.SetEnvironment(false,Body.State);RefreshGeometry();TryAttachCurrent();
     }

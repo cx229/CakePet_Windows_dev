@@ -116,8 +116,8 @@ internal sealed class SettingCard:Border
     public void Add(FrameworkElement row)
     {
         if(!androidLayout){var inset=new Border{Margin=new Thickness(16,0,0,0),Child=row};inset.Padding=new Thickness(0,7,0,0);body.Children.Add(inset);return;}
-        if(body.Children.Count>0||!headerless)AddSeparator();
-        var insetRow=new Border{Padding=new Thickness(20+(headerless||!collapsible?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};body.Children.Add(insetRow);
+        var insetRow=new Border{Padding=new Thickness(20+(headerless||!collapsible?0:10)+depth*10,8,20,8),Child=row,Tag="setting-row"};
+        insetRow.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=row,Mode=System.Windows.Data.BindingMode.OneWay});if(body.Children.Count>0||!headerless)AddSeparator(insetRow);body.Children.Add(insetRow);
     }
     private void AddSeparator(FrameworkElement? next=null){var separator=new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,0,16,0)};if(next!=null)separator.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=next,Mode=System.Windows.Data.BindingMode.OneWay});body.Children.Add(separator);}
     private void SetDepth(int value)

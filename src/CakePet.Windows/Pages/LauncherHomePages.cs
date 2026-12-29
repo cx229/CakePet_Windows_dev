@@ -166,7 +166,7 @@ internal sealed partial class Launcher
             view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.PreviewStyle=style;view.PreviewTap=tap;
             view.Player=style=="blank"?null:new PreviewPlayer(pair.Pack,style,tap);RenderPreview(view);
         }
-        catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;}
+        catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;view.PreviewTap=false;}
     }
     private static void RenderPreview(LauncherCard view)
     {

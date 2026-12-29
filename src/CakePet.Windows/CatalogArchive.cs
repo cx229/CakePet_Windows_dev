@@ -72,10 +72,10 @@ internal sealed partial class CatalogStorage
             else if(data["SingleThinking"] is JsonValue single&&single.TryGetValue<bool>(out var st))merged.ThinkingPolicy=st?ThinkingDisplayPolicy.Latest:ThinkingDisplayPolicy.Overlap;
             if(data["RefreshIntervalMs"] is JsonValue refresh&&refresh.TryGetValue<int>(out var interval))merged.RefreshIntervalMs=Math.Clamp(interval,1,50);
             if(data["AutoSummon"] is JsonValue summon&&summon.TryGetValue<bool>(out var au))merged.AutoSummon=au;
-            if(data["PreviewSource"] is JsonValue source&&source.TryGetValue<string>(out var ps)&&ps is "standby" or "static_pool" or "blank")merged.PreviewSource=ps;
+            if(data["PreviewSource"] is JsonValue previewSource&&previewSource.TryGetValue<string>(out var ps)&&(ps is "standby" or "static_pool" or "blank"))merged.PreviewSource=ps;
             if(data["PreviewPat"] is JsonValue pat&&pat.TryGetValue<bool>(out var pp))merged.PreviewPat=pp;
-            if(data["HomePreviewMode"] is JsonValue presence&&presence.TryGetValue<string>(out var pm)&&pm is "always" or "dynamic")merged.HomePreviewMode=pm;
-            if(data["SummonPosition"] is JsonValue position&&position.TryGetValue<string>(out var sp)&&sp is "bottom_center" or "random")merged.SummonPosition=sp;
+            if(data["HomePreviewMode"] is JsonValue presence&&presence.TryGetValue<string>(out var pm)&&(pm is "always" or "dynamic"))merged.HomePreviewMode=pm;
+            if(data["SummonPosition"] is JsonValue position&&position.TryGetValue<string>(out var sp)&&(sp is "bottom_center" or "random"))merged.SummonPosition=sp;
             committing=true;Commit(merged);
         }catch(Exception e){if(!remote||!committing||e is HostRejectedException)foreach(var dir in copied)if(Directory.Exists(dir))Directory.Delete(dir,true);throw;}
         foreach(var old in original.Packs.Where(p=>!Catalog.Packs.Any(x=>x.Directory==p.Directory)))try{Directory.Delete(Resolve(old),true);}catch(IOException){}catch(UnauthorizedAccessException){}
