@@ -33,7 +33,7 @@ internal static class Gdi
 }
 internal sealed class GdiImageCache:IDisposable
 {
-    internal sealed record Image(nint Handle,int Width,int Height,long Bytes,LinkedListNode<(string,string)> Recent);
+    internal sealed record Image(nint Handle,int Width,int Height,int SourceWidth,int SourceHeight,long Bytes,LinkedListNode<(string,string)> Recent);
     private readonly RolePackage pack;
     private readonly Dictionary<(string,string),Image> images=new();
     private readonly LinkedList<(string,string)> recent=new();
@@ -64,7 +64,7 @@ internal sealed class GdiImageCache:IDisposable
             Gdi.Check(Gdi.GdipGetImageWidth(source,out var w));Gdi.Check(Gdi.GdipGetImageHeight(source,out var h));
             if(w==0||h==0)throw new InvalidDataException(frame.Resource);
             var limit=pack.DecodeTarget;
-            var scale=limit>0?Math.Min(1,(double)limit/Math.Max(w,h)):1;
+            var scale=limit>0?Math.Min(1,(double)limit/pack.SourceRes):1;
             int width=Math.Max(1,(int)Math.Round(w*scale)),height=Math.Max(1,(int)Math.Round(h*scale));
             Gdi.Check(Gdi.GdipCreateBitmapFromScan0(width,height,0,Gdi.Pargb32,0,out bitmap));
             Gdi.Check(Gdi.GdipGetImageGraphicsContext(bitmap,out graphics));
@@ -76,7 +76,7 @@ internal sealed class GdiImageCache:IDisposable
             // RotateFlip changes the actual decoded dimensions for quarter turns.
             Gdi.Check(Gdi.GdipGetImageWidth(bitmap,out var actualW));Gdi.Check(Gdi.GdipGetImageHeight(bitmap,out var actualH));
             width=checked((int)actualW);height=checked((int)actualH);
-            var entry=new Image(bitmap,width,height,(long)width*height*4,recent.AddLast(key));images.Add(key,entry);bitmap=0;
+            var entry=new Image(bitmap,width,height,checked((int)w),checked((int)h),(long)width*height*4,recent.AddLast(key));images.Add(key,entry);bitmap=0;
             CachedBytes+=entry.Bytes;
             while(CachedBytes>32L*1024*1024&&images.Count>1&&recent.First is {} node)
             {
@@ -94,7 +94,9 @@ internal sealed class GdiImageCache:IDisposable
     public FrameGeometry Geometry(Frame frame)
     {
         if(geometries.TryGetValue(frame,out var result))return result;
-        var image=Get(frame);return geometries[frame]=FrameGeometry.Calculate(image.Width,image.Height,pack.AnchorRes,frame);
+        // Geometry is derived from the original PNG dimensions, not the decoded/rotated bitmap.
+        // FrameGeometry applies the frame transform once and converts source-pixel anchors.
+        var image=Get(frame);return geometries[frame]=FrameGeometry.Calculate(image.SourceWidth,image.SourceHeight,pack.AnchorRes,frame,pack.SourceRes);
     }
     public void Dispose()
     {

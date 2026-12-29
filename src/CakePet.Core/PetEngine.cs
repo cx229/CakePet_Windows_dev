@@ -114,8 +114,8 @@ public sealed class PetEngine : IDisposable
         SyncAnchor();
         if(ActivityArea is Bounds area&&geometryProvider!=null)
         {
-            var limits=AnchorGeometry.WindowBounds(area,DisplaySize,AnchorOffset,RenderEdge);
-            UpdateBounds(Space!=null?limits:ConnectedLimits?.Invoke(limits)??limits);
+            if(Space!=null)UpdateBounds(area);
+            else{var limits=AnchorGeometry.WindowBounds(area,DisplaySize,AnchorOffset,RenderEdge);UpdateBounds(ConnectedLimits?.Invoke(limits)??limits);}
         }
         if(Space!=null)ReconcileSpace();
     }
@@ -263,7 +263,7 @@ public sealed class PetEngine : IDisposable
         if(enabled){StopForage();StopTargetMovement();}
         if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;Body.DetachClimb();Role.SetClimbing(false);}
         if(enabled&&Body.State is PhysicalState.Throwing or PhysicalState.Flying)
-        {Body.Reset(Body.Position,Bounds);Role.ResetToStandby();}
+        {Body.Reset(Body.Position,Space==null?Bounds:null);Role.ResetToStandby();}
         Body.MotionEnabled=!enabled;
         Role.SetStaticStandby(enabled,allowFallback);
         if(!enabled)TryAttachCurrent();
@@ -294,13 +294,13 @@ public sealed class PetEngine : IDisposable
         RefreshGeometry();TryAttachCurrent();
         Role.Dispatch("input.dragEnd",new Dictionary<string,object?>{{"canSnap",Body.SnapEnabled},{"snapSide",Body.SnappedEdge.ToString().ToLowerInvariant()},{"vx",velocity.X},{"vy",velocity.Y}});
     }
-    public void ReturnHome()
+    public void ReturnHome(double horizontalOffset=0)
     {
         StopTargetMovement();surfaceSegment=null;forageTarget=null;
         Body.Reset(Body.Position);
         Role.ResetToStandby();RefreshGeometry();
-        if(Space!=null&&ActivityArea is Bounds area){var target=new Point((area.Left+area.Right)/2,area.Bottom);PlaceAnchor(Space.Nearest(target,Edge.Bottom,wrap:HorizontalWrap)?.Position??Space.Clamp(target));}
-        else Body.Reset(new Point((Bounds.Left+Bounds.Right)/2,Bounds.Bottom),Bounds);TryAttachCurrent();RefreshGeometry();
+        if(Space!=null&&ActivityArea is Bounds area){var target=new Point(Math.Clamp((area.Left+area.Right)/2+horizontalOffset,area.Left,area.Right),area.Bottom);PlaceAnchor(Space.Nearest(target,Edge.Bottom,wrap:HorizontalWrap)?.Position??Space.Clamp(target));}
+        else Body.Reset(new Point(Math.Clamp((Bounds.Left+Bounds.Right)/2+horizontalOffset,Bounds.Left,Bounds.Right),Bounds.Bottom),Bounds);TryAttachCurrent();RefreshGeometry();
     }
     public void RandomizeInitialPosition()
     {
