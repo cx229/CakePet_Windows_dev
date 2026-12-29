@@ -40,7 +40,7 @@ internal sealed class RoleSettingsPage:UserControl
             var panel=new StackPanel{MaxWidth=760};var heading=Ui.Caption(name,note,true);((TextBlock)heading.Children[0]).FontSize=24;heading.Margin=new Thickness(0,0,0,16);
             var layout=new DockPanel();int index=sections.Count;
             var top=new StackPanel{MaxWidth=760};top.Children.Add(Ui.Light("‹ 返回",()=>{if(index==0)back();else Select(0);}));
-            var header=defaults&&applyHabits!=null&&name!="设置阈值"?Ui.Pair(heading,Ui.Light("应用本项到已有角色",()=>applyHabits(name))):(FrameworkElement)heading;top.Children.Add(header);DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+            var habitGroup=name switch{"用户习惯"=>"全部","底部消息"=>"碎碎念","显示-适应"=>"屏幕适应","显示-交互"=>"显示与交互",_=>name};var header=defaults&&applyHabits!=null&&name!="设置阈值"&&name!="调试"?Ui.Pair(heading,Ui.Light(index==0?"应用全部":"应用本项到已有角色",()=>applyHabits(habitGroup))):(FrameworkElement)heading;top.Children.Add(header);DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             sections.Add(layout);var b=Ui.Nav(name,()=>Select(index));buttons.Add(b);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}
@@ -69,7 +69,7 @@ internal sealed class RoleSettingsPage:UserControl
         var identity=Card(main,"角色信息",defaults?"新角色默认值":$"素材包 · {pack?.Name}",details:true,expanded:false);
         if(!defaults){var name=new TextBox{Text=entry.Name,Width=220};void Rename(){if(string.IsNullOrWhiteSpace(name.Text)){name.Text=current().Name;return;}change(r=>r with{Name=name.Text.Trim()});}name.LostKeyboardFocus+=(_,_)=>Rename();name.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Rename();e.Handled=true;}};identity.Add(Ui.Pair(Ui.Caption("名称","为角色取一个名字。"),name));}
         Number(identity,"召唤数量","同时出现在桌面上的实例数。",s.Count,1,30,1,"个",(r,v)=>r with{Count=(int)v},"Count",1);
-        var appearance=Card(main,"大小","「"+petName+"」可大可大可大",details:false);
+        var appearance=Card(main,"大小","",details:false);
         if(defaults||instances==null)Number(appearance,"大小","「"+petName+"」可大可大可大",s.Scale,.5,3,.05,"倍",(r,v)=>r with{Scale=v},"Scale",1);
         else
         {
@@ -109,7 +109,7 @@ internal sealed class RoleSettingsPage:UserControl
             Loaded+=(_,_)=>{if(IsVisible)liveTimer.Start();};Unloaded+=(_,_)=>liveTimer.Stop();IsVisibleChanged+=(_,_)=>{if(IsVisible&&IsLoaded)liveTimer.Start();else liveTimer.Stop();};
         }
         
-        var interactionPanel=new StackPanel();var input=Card(interactionPanel,"显示-交互","命中模式、透明度、活动范围");
+        var interactionPanel=new StackPanel();var input=Card(interactionPanel,"命中模式与透明度","",details:false);
         var hit=new ComboBox{ItemsSource=new[]{"像素级命中","画布命中"},SelectedIndex=s.PixelHit?0:1,Width=160};hit.SelectionChanged+=(_,_)=>Set(r=>r with{PixelHit=hit.SelectedIndex==0});input.Add(Ui.Pair(Ui.Caption("命中模式","决定透明区域能否被点击"),hit));
         var clickNote=Ui.Caption("点击穿透","开启后无法点击「"+petName+"」，按住 Ctrl 临时恢复");
         var clickSwitch=Ui.Switch(s.ClickThrough);clickSwitch.Click+=(_,_)=>{if(Limits().ClickThrough)Set(r=>r with{ClickThrough=clickSwitch.IsChecked==true});};
