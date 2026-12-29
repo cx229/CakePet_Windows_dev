@@ -330,7 +330,7 @@ internal sealed class Launcher : IDisposable
         var homeHeading=Ui.Pair(homeTitle,homeActions);homeHeading.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(homeHeading,Dock.Top);roles.Children.Add(homeHeading);roles.Children.Add(new ScrollViewer{Content=roleCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var materials=new DockPanel{Margin=new Thickness(12)};var importRow=new StackPanel{Orientation=Orientation.Horizontal};
         var import=Ui.Button("导入 ▾",()=>{});var importMenu=new ContextMenu();var zipItem=new MenuItem{Header="导入 ZIP"};zipItem.Click+=(_,_)=>ImportArchive();importMenu.Items.Add(zipItem);var dirItem=new MenuItem{Header="导入目录"};dirItem.Click+=(_,_)=>ImportPack();importMenu.Items.Add(dirItem);import.ContextMenu=importMenu;import.Click+=(_,_)=>importMenu.IsOpen=true;importRow.Children.Add(import);
-        importRow.Children.Add(Ui.Button("＋ 新建",()=>_ = RunImportAsync(defaultRoot,true),true));
+        importRow.Children.Add(Ui.Button("＋ 新建",()=>CreateNamedPack(defaultRoot,true),true));
         
         var materialsTitle=Ui.Pair(Ui.Caption("素材包管理","创建/导入/编辑 素材包"+"",true),importRow);((TextBlock)((StackPanel)materialsTitle.Children[0]).Children[0]).FontSize=26;materialsTitle.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(materialsTitle,Dock.Top);materials.Children.Add(materialsTitle);materials.Children.Add(new ScrollViewer{Content=packCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",24));
@@ -542,18 +542,25 @@ internal sealed class Launcher : IDisposable
         catch(Exception e){LogSyncError("import-zip",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
     }
-    private Task RunImportAsync(string source,bool edit=false)
+    private void CreateNamedPack(string source,bool edit,string initial="")
+    {
+        var d=new Window{Title=edit?"创建素材包":"复制素材包",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=420,Height=190,Background=Ui.Brush("Canvas"),ResizeMode=ResizeMode.NoResize};
+        var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Caption("素材包名称"));var input=new TextBox{Text=initial,Margin=new Thickness(0,8,0,12)};panel.Children.Add(input);
+        var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(string.IsNullOrWhiteSpace(input.Text)||input.Text.Trim().Length>60){input.Focus();return;}d.DialogResult=true;}
+        row.Children.Add(Ui.Button("确定",Confirm,true));panel.Children.Add(row);d.Content=panel;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};if(d.ShowDialog()==true)_=RunImportAsync(source,edit,input.Text.Trim());
+    }
+    private Task RunImportAsync(string source,bool edit=false,string? name=null)
     {
         if(shuttingDown||closingRequested)return Task.CompletedTask;
         var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
-        return commandTail=ExecuteImportAsync(previous,source,edit);
+        return commandTail=ExecuteImportAsync(previous,source,edit,name);
     }
-    private async Task ExecuteImportAsync(Task previous,string source,bool edit)
+    private async Task ExecuteImportAsync(Task previous,string source,bool edit,string? name)
     {
         try
         {
             await previous;await WaitForPendingSave();
-            var pack=await storage.ImportAsync(source);RefreshCards();if(edit&&!closingRequested)EditPack(pack);
+            var pack=await storage.ImportAsync(source,name);RefreshCards();if(edit&&!closingRequested)EditPack(pack);
         }
         catch(Exception e){LogSyncError("import",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
@@ -619,7 +626,7 @@ internal sealed class Launcher : IDisposable
             left.Children.Add(Ui.Caption(p.Name,detail,true));
             var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Button("编辑",()=>EditPack(p)));var more=Ui.Light("⋯",()=>{});more.Width=32;more.ToolTip="素材包操作";var menu=new ContextMenu();
             void Menu(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
-            Menu("复制素材包",()=>_ = RunImportAsync(storage.Resolve(p),true));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{var count=catalog.Roles.Count(r=>r.PackId==p.Id);if(MessageBox.Show(window!,count==0?"删除这个素材包？":$"删除素材包及使用它的 {count} 个角色？相关角色设置也将删除。","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;});});
+            Menu("加入首页",()=>{catalog.AddRole(p.Id,p.Name);QueueSave();RefreshCards();});Menu("复制素材包",()=>CreateNamedPack(storage.Resolve(p),false,p.Name));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{var count=catalog.Roles.Count(r=>r.PackId==p.Id);if(MessageBox.Show(window!,count==0?"删除这个素材包？":$"删除素材包及使用它的 {count} 个角色？相关角色设置也将删除。","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;});});
             more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);packCards.Children.Add(Ui.Card(Ui.Pair(left,actions)));
         }
         foreach(var pair in packages.Values)if(!previews.Any(p=>ReferenceEquals(p.Cache,pair.Images)))pair.Images.Clear();

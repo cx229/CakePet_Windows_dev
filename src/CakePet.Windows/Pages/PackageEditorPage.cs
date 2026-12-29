@@ -182,27 +182,30 @@ internal sealed partial class PackageEditorPage:UserControl
     private void Images()
     {
         animationDetail=null;animationList=null;
-        var layout=new DockPanel();var title=Ui.Caption("图片资源","按文件夹查看图片；已引用的图片需要先替换引用。",true);((TextBlock)title.Children[0]).FontSize=24;DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
-        var grid=new Grid{Margin=new Thickness(0,12,0,0)};grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(220),MinWidth=160});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});layout.Children.Add(grid);
-        var tree=new StackPanel{Margin=new Thickness(0,0,10,0)};grid.Children.Add(new ScrollViewer{Content=tree,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});var detail=new ContentControl();Grid.SetColumn(detail,1);grid.Children.Add(detail);AddResourceSplitter(grid);host.Content=layout;
-        void Show(string folder)
+        if(!Directory.Exists(editor.ResourcePath(selectedFolder)))selectedFolder="";
+        var folder=selectedFolder;
+        var page=Page("图片",folder.Length==0?"":folder);
+        var actions=new WrapPanel{Margin=new Thickness(0,0,0,10)};
+        if(folder.Length>0)actions.Children.Add(Ui.Light("‹ 返回上级",()=>{if(!CommitChanges())return;selectedFolder=folder.Contains('/')?folder[..folder.LastIndexOf('/') ]:"";Images();}));
+        actions.Children.Add(Ui.Button("＋ 导入图片",()=>Safe(()=>{var d=new OpenFileDialog{Filter="图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var file in d.FileNames)if(WpfImageCache.IsReadable(file))editor.CopyImageFile(file,folder);Changed();Images();}),true));
+        actions.Children.Add(Ui.More(("新建文件夹",()=>Safe(()=>{var name=AskName("新建文件夹","文件夹名称");if(name==null)return;selectedFolder=editor.NewFolder(folder,name);Changed();Images();})),("从其他素材包导入",()=>ChooseExternal("图片",(source,id)=>{editor.CopyImageFrom(source.Root,id,folder);Changed();Images();}))));
+        page.Children.Add(actions);
+        foreach(var name in editor.Folders(folder))
         {
-            selectedFolder=folder;var page=new StackPanel();var actions=new WrapPanel();
-            actions.Children.Add(Ui.Button("导入图片",()=>Safe(()=>{var d=new OpenFileDialog{Filter="图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var file in d.FileNames)if(WpfImageCache.IsReadable(file))editor.CopyImageFile(file,folder);Changed();Images();}),true));
-            actions.Children.Add(Ui.Button("从其他素材包导入",()=>ChooseExternal("图片",(source,id)=>{editor.CopyImageFrom(source.Root,id,folder);Changed();Images();})));
-            page.Children.Add(Ui.Pair(Ui.Caption(folder.Length==0?"未分组":folder,"图片资源",true),actions));
-            page.Children.Add(Ui.Light("＋ 文件夹",()=>Safe(()=>{var name=AskName("新建文件夹","文件夹名称");if(name==null)return;selectedFolder=editor.NewFolder(folder,name);Changed();Images();})));
-            foreach(var res in editor.Images().Where(x=>string.Equals(x.Contains('/')?x[..x.LastIndexOf('/') ]:"",folder,StringComparison.OrdinalIgnoreCase)))
-            {
-                var left=new StackPanel{Orientation=Orientation.Horizontal};left.Children.Add(Thumbnail(editor,res,64));var refs=editor.ImageReferences(res);left.Children.Add(Ui.Caption(Path.GetFileName(res),refs.Count+" 处引用",true));var buttons=new WrapPanel();
-                buttons.Children.Add(Ui.Light("引用",()=>MessageBox.Show(refs.Count==0?"没有引用":string.Join(Environment.NewLine,refs),"图片引用")));
-                buttons.Children.Add(Ui.Light("替换引用",()=>{var chosen=PickResources("图片",Array.Empty<string>(),false,folder,res);if(chosen==null||chosen.Count==0)return;editor.ReplaceImageReferences(res,chosen[0]);Changed();Images();}));
-                var del=Ui.Light("删除",()=>Safe(()=>{if(editor.ImageReferenced(res))throw new InvalidDataException("图片仍被已保存或正在编辑的动画引用，请先替换并保存。");if(MessageBox.Show("永久删除图片？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){File.Delete(editor.ResourcePath(res));Images();}}));del.IsEnabled=refs.Count==0;buttons.Children.Add(del);page.Children.Add(Ui.Card(Ui.Pair(left,buttons)));
-            }
-            detail.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            var path=folder.Length==0?name:folder+"/"+name;
+            var row=ResourceRow(name,"文件夹",null,null,()=>{if(!CommitChanges())return;selectedFolder=path;Images();});
+            var more=Ui.More(("上移",()=>{editor.MoveFolderOrder(folder,name,-1);Changed();Images();}),("下移",()=>{editor.MoveFolderOrder(folder,name,1);Changed();Images();}));
+            page.Children.Add(Ui.Card(Ui.Pair(row,more)));
         }
-        void AddFolders(StackPanel target,string parent){foreach(var name in editor.Folders(parent)){var path=parent.Length==0?name:parent+"/"+name;var head=new DockPanel();var select=Ui.Light("查看",()=>Show(path));select.ToolTip=path;head.Children.Add(select);var body=new StackPanel();var exp=ResourceFolder("image:"+path,name,"",body,head);LoadOnExpand(exp,()=>AddFolders(body,path));var menu=new ContextMenu();foreach(var (label,delta) in new[]{("上移",-1),("下移",1)}){var item=new MenuItem{Header=label};item.Click+=(_,_)=>{editor.MoveFolderOrder(parent,name,delta);Changed();Images();};menu.Items.Add(item);}exp.ContextMenu=menu;target.Children.Add(exp);}}
-        tree.Children.Add(Ui.Nav("未分组",()=>Show("")));AddFolders(tree,"");if(!Directory.Exists(editor.ResourcePath(selectedFolder)))selectedFolder="";Show(selectedFolder);
+        foreach(var res in editor.Images().Where(x=>string.Equals(x.Contains('/')?x[..x.LastIndexOf('/') ]:"",folder,StringComparison.OrdinalIgnoreCase)))
+        {
+            var refs=editor.ImageReferences(res);
+            var left=new StackPanel{Orientation=Orientation.Horizontal};left.Children.Add(Thumbnail(editor,res,80));left.Children.Add(Ui.Caption(Path.GetFileName(res),refs.Count+" 处引用",true));
+            var more=Ui.More(("查看引用",()=>MessageBox.Show(refs.Count==0?"没有引用":string.Join(Environment.NewLine,refs),"图片引用")),
+                ("替换引用",()=>{var chosen=PickResources("图片",Array.Empty<string>(),false,folder,res);if(chosen==null||chosen.Count==0)return;editor.ReplaceImageReferences(res,chosen[0]);Changed();Images();}),
+                ("删除",()=>Safe(()=>{if(editor.ImageReferenced(res))throw new InvalidDataException("图片仍被动画引用，请先替换引用。");if(MessageBox.Show("永久删除图片？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){File.Delete(editor.ResourcePath(res));Images();}})));
+            page.Children.Add(Ui.Card(Ui.Pair(left,more)));
+        }
     }
     private void Thinking()
     {
