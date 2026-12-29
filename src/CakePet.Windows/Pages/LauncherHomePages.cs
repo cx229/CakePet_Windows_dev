@@ -133,7 +133,7 @@ internal sealed partial class Launcher
     private void AddMenu(ContextMenu menu,string label,Action action){var item=new MenuItem{Header=label};if(label=="删除")item.Foreground=Brushes.IndianRed;item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
     private void AttachCardDrag(Border card,Guid id,bool material)
     {
-        Point start=default;bool armed=false;string key=material?"CakePetMaterialOrder":"CakePetHomeOrder";
+        System.Windows.Point start=default;bool armed=false;string key=material?"CakePetMaterialOrder":"CakePetHomeOrder";
         card.PreviewMouseLeftButtonDown+=(_,e)=>{
             armed=true;start=e.GetPosition(card);
             for(var obj=e.OriginalSource as DependencyObject;obj!=null&&obj!=card;obj=obj is Visual?VisualTreeHelper.GetParent(obj):LogicalTreeHelper.GetParent(obj))if(obj is Button||obj is Image){armed=false;break;}
