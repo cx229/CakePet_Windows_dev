@@ -51,14 +51,18 @@ internal sealed partial class PackageEditorPage
                 foreach(var id in members)
                 {
                     var node=editor.Function(id);var name=node["name"]?.ToString()??id;
-                    var labels=new StackPanel();var title=Ui.Text(name,14);title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
-                    labels.Children.Add(Ui.Text("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),12,true));
-                    labels.Children.Add(Ui.Text("行为："+ActionSummary(node),12,true));
-                    if(node["enabled"]?.ToString()=="false")labels.Children.Add(Ui.Text("已禁用",11,true));
-                    var row=Ui.Nav(name,()=>Open(id));var cardContent=new DockPanel();var mode=(node["actions"] as JsonArray??new()).OfType<JsonObject>().Where(n=>n["type"]?.ToString()=="animation.set").SelectMany(n=>(n["modes"] as JsonArray??new()).Select(m=>m?.ToString())).FirstOrDefault(m=>m!=null);if(mode!=null){var res=editor.Frames(mode).FirstOrDefault()?["res"]?.ToString();if(res!=null){var image=Thumbnail(editor,res,52);DockPanel.SetDock(image,Dock.Left);cardContent.Children.Add(image);}}cardContent.Children.Add(labels);row.Content=cardContent;row.Background=Ui.Brush(id==active?"AccentSoft":"Surface");row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                    TextBlock CompactLine(string value,double size,bool muted){var line=Ui.Text(value,size,muted);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;return line;}
+                    var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var title=CompactLine(name+(node["enabled"]?.ToString()=="false"?"（已禁用）":""),14,false);title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
+                    labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),10,true));
+                    labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
+                    var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
+                    var cardContent=new Grid();cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(44)});cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+                    var preview=new Border{Width=40,Height=40,Background=Ui.Brush("Sidebar"),CornerRadius=new CornerRadius(4),VerticalAlignment=VerticalAlignment.Center};cardContent.Children.Add(preview);
+                    var mode=(node["actions"] as JsonArray??new()).OfType<JsonObject>().Where(n=>n["type"]?.ToString()=="animation.set").SelectMany(n=>(n["modes"] as JsonArray??new()).Select(m=>m?.ToString())).FirstOrDefault(m=>m!=null);if(mode!=null){var res=editor.Frames(mode).FirstOrDefault()?["res"]?.ToString();if(res!=null)preview.Child=Thumbnail(editor,res,40);}
+                    Grid.SetColumn(labels,1);labels.Margin=new Thickness(3,0,0,0);cardContent.Children.Add(labels);row.Content=cardContent;row.Background=Ui.Brush(id==active?"AccentSoft":"Surface");row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                     buttons.Add((id,row));
                     var more=Ui.More(("编辑",()=>Open(id)),("复制",()=>{if(!FinishFunctionEdit())return;var copy=editor.Function(id).DeepClone().AsObject();copy["name"]=(copy["name"]?.ToString()??id)+" 副本";editor.Functions[Guid.NewGuid().ToString("N")]=copy;Changed();CommitChanges();RefreshList();}),("启用／禁用",()=>{if(!FinishFunctionEdit())return;var n=editor.Function(id);var next=n["enabled"]?.ToString()=="false";if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;n["enabled"]=next;Changed();CommitChanges();RefreshList();}));
-                    body.Children.Add(Ui.Card(Ui.Pair(row,more)));
+                    more.Width=24;more.Margin=new Thickness(2,0,0,0);more.Padding=new Thickness(2);var itemGrid=new Grid();itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});itemGrid.Children.Add(row);Grid.SetColumn(more,1);itemGrid.Children.Add(more);var itemCard=Ui.Card(itemGrid);itemCard.Padding=new Thickness(5,3,3,3);itemCard.Margin=new Thickness(0,0,0,3);itemCard.CornerRadius=new CornerRadius(6);body.Children.Add(itemCard);
                 }
                 var add=Ui.Light("＋",()=>Create(group is "全部" or "未分组"?null:group));
                 list.Children.Add(ResourceFolder("authored:"+group,group,members.Length+"项",body,add,search:false));
