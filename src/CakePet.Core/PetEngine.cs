@@ -438,7 +438,7 @@ public sealed class PetEngine : IDisposable
         if(Foraging&&(Role.Functions==null||ForagePathSetting=="track"))return;
         if(ForageDriving&&Space!=null&&CurrentContact() is BoundaryContact forageContact&&forageTarget is Point target&&frame.Dy>=0)
         {
-            if(Space.Route(forageContact.Segment,forageContact.Position,target,HorizontalWrap) is {} route){Facing=-route.Direction;double amount=frame.Dx*scale*Math.Max(0,ForageMultiplier);double travel=amount>=0?Math.Min(amount,route.Distance):amount;var next=Space.Walk(forageContact.Segment,forageContact.Position,route.Direction*travel,HorizontalWrap);AttachSpace(new BoundaryContact(next.Segment,next.Position,0));}return;
+            if(Space.Route(forageContact.Segment,forageContact.Position,target,HorizontalWrap) is {} route){Facing=-route.Direction;double amount=frame.Dx*scale*Math.Max(0,ForageMultiplier);double travel=amount>=0?Math.Min(amount,route.Distance):amount;var forageStep=Space.Walk(forageContact.Segment,forageContact.Position,route.Direction*travel,HorizontalWrap);AttachSpace(new BoundaryContact(forageStep.Segment,forageStep.Position,0));}return;
         }
         var multiplier=ForageDriving?Math.Max(0,ForageMultiplier):1;
         var local=new Point(frame.Dx*scale*Facing*multiplier,frame.Dy*scale*multiplier);
