@@ -317,9 +317,9 @@ internal sealed class Launcher : IDisposable
         if(homeShell!=null)return;
         CreateLauncherWindow();
         roleCards=new WrapPanel();packCards=new StackPanel();navigationHost=new ContentControl();status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)};
-        var shell=new Grid();shell.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(190)});shell.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});homeShell=shell;window!.Content=navigationHost;navigationHost.Content=shell;
-        var nav=new StackPanel{Margin=new Thickness(12,20,12,12)};shell.Children.Add(new Border{Background=Ui.Brush("Sidebar"),Child=nav});var logo=Ui.Text("CakePet",26);logo.FontWeight=FontWeights.SemiBold;logo.Margin=new Thickness(6,0,0,22);nav.Children.Add(logo);
-        var pages=new ContentControl{Margin=new Thickness(20,18,20,18)};Grid.SetColumn(pages,1);shell.Children.Add(pages);
+        var shell=new DockPanel{Margin=new Thickness(16,8,16,8)};homeShell=shell;window!.Content=navigationHost;navigationHost.Content=shell;
+        var nav=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(12,8,12,8)};DockPanel.SetDock(nav,Dock.Top);shell.Children.Add(nav);var logo=Ui.Text("CakePet",24);logo.FontWeight=FontWeights.SemiBold;logo.Margin=new Thickness(0,0,18,0);nav.Children.Add(logo);
+        var pages=new ContentControl{Margin=new Thickness(20,18,20,18)};shell.Children.Add(pages);
         var navItems=new List<Button>();void Navigate(FrameworkElement page,int index){pages.Content=page;for(int i=0;i<navItems.Count;i++)navItems[i].Background=Ui.Brush(i==index?"AccentSoft":"Sidebar");}
         var roles=new DockPanel{Margin=new Thickness(12)};
         var homeActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
@@ -331,8 +331,8 @@ internal sealed class Launcher : IDisposable
         var materials=new DockPanel{Margin=new Thickness(12)};var importRow=new StackPanel{Orientation=Orientation.Horizontal};
         var import=Ui.Button("导入 ▾",()=>{});var importMenu=new ContextMenu();var zipItem=new MenuItem{Header="导入 ZIP"};zipItem.Click+=(_,_)=>ImportArchive();importMenu.Items.Add(zipItem);var dirItem=new MenuItem{Header="导入目录"};dirItem.Click+=(_,_)=>ImportPack();importMenu.Items.Add(dirItem);import.ContextMenu=importMenu;import.Click+=(_,_)=>importMenu.IsOpen=true;importRow.Children.Add(import);
         importRow.Children.Add(Ui.Button("＋ 新建",()=>_ = RunImportAsync(defaultRoot,true),true));
-        var builtIn=Ui.Light("导入内置模板",()=>_ = RunImportAsync(defaultRoot));builtIn.ToolTip="作为新素材包导入，不覆盖已有素材包。";importRow.Children.Add(builtIn);
-        var materialsTitle=Ui.Pair(Ui.Caption("素材包管理","管理角色使用的素材包 · 内置模板版本 "+BundledSource(),true),importRow);((TextBlock)((StackPanel)materialsTitle.Children[0]).Children[0]).FontSize=26;materialsTitle.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(materialsTitle,Dock.Top);materials.Children.Add(materialsTitle);materials.Children.Add(new ScrollViewer{Content=packCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        
+        var materialsTitle=Ui.Pair(Ui.Caption("素材包管理","创建/导入/编辑 素材包"+"",true),importRow);((TextBlock)((StackPanel)materialsTitle.Children[0]).Children[0]).FontSize=26;materialsTitle.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(materialsTitle,Dock.Top);materials.Children.Add(materialsTitle);materials.Children.Add(new ScrollViewer{Content=packCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",26));
         void GlobalGroup(string name){var t=Ui.Text(name,12,true);t.Margin=new Thickness(2,14,0,7);global.Children.Add(t);}
         GlobalGroup("个性化");
@@ -383,7 +383,7 @@ internal sealed class Launcher : IDisposable
         GlobalGroup("系统与调试");
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("调试信息","查看内存占用、运行频率与运行状态。"),Ui.Light("进入 ›",OpenDiagnostics))));
         var cleanup=new SettingCard("清理桌面","不修改角色设置。");cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        foreach(var item in new[]{("首页",(FrameworkElement)roles),("素材包管理",materials),("全局设置",new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto})}){int i=navItems.Count;var page=item.Item2;var b=Ui.Nav(item.Item1,()=>Navigate(page,i));navItems.Add(b);nav.Children.Add(b);}
+        foreach(var item in new[]{("首页",(FrameworkElement)roles),("+/-",materials),("全局设置",new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto})}){int i=navItems.Count;var page=item.Item2;var b=Ui.Light(item.Item1,()=>Navigate(page,i));if(i==1)b.ToolTip="创建/导入/编辑 素材包和角色";navItems.Add(b);nav.Children.Add(b);}
         nav.Children.Add(Ui.Text(Version,11,true));Navigate(roles,0);RefreshCards();
     }
     private void ReleaseLauncherUi()
@@ -619,7 +619,7 @@ internal sealed class Launcher : IDisposable
             left.Children.Add(Ui.Caption(p.Name,detail,true));
             var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Button("编辑",()=>EditPack(p)));var more=Ui.Light("⋯",()=>{});more.Width=32;more.ToolTip="素材包操作";var menu=new ContextMenu();
             void Menu(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
-            Menu("复制素材包",()=>_ = RunImportAsync(storage.Resolve(p),true));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{if(catalog.Roles.Any(r=>r.PackId==p.Id))throw new InvalidOperationException("素材包仍被角色使用");if(MessageBox.Show(window!,"删除这个素材包？","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;},true);});
+            Menu("复制素材包",()=>_ = RunImportAsync(storage.Resolve(p),true));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{var count=catalog.Roles.Count(r=>r.PackId==p.Id);if(MessageBox.Show(window!,count==0?"删除这个素材包？":$"删除素材包及使用它的 {count} 个角色？相关角色设置也将删除。","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;});});
             more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);packCards.Children.Add(Ui.Card(Ui.Pair(left,actions)));
         }
         foreach(var pair in packages.Values)if(!previews.Any(p=>ReferenceEquals(p.Cache,pair.Images)))pair.Images.Clear();

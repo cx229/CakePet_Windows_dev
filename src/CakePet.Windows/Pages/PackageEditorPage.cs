@@ -21,14 +21,17 @@ internal sealed partial class PackageEditorPage:UserControl
     public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null)
     {
         editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(145)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});Content=grid;
-        var nav=new StackPanel{Margin=new Thickness(10,16,10,12)};grid.Children.Add(new Border{Background=Ui.Brush("Sidebar"),Child=nav});
-        nav.Children.Add(Ui.Light("‹ 返回",()=>{if(!dirty||MessageBox.Show("放弃尚未保存的配置修改？已导入的图片文件会保留。","返回",MessageBoxButton.YesNo)==MessageBoxResult.Yes)back();}));
-        var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);title.Margin=new Thickness(4,18,0,18);nav.Children.Add(title);
-        var pages=new (string,Action)[]{("基本信息",Info),("功能",Functions),("动画",Animations),("图片资源",Images),("碎碎念文本",Thinking)};
-        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Nav(name,()=>{for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Sidebar");action();});navButtons.Add(b);nav.Children.Add(b);}navButtons[0].Background=Ui.Brush("AccentSoft");
-        var right=new DockPanel{Margin=new Thickness(20)};Grid.SetColumn(right,1);grid.Children.Add(right);
-        status.Text="无未保存修改";var footer=new DockPanel{Margin=new Thickness(0,0,0,12)};var save=Ui.Button("保存素材包",Save,true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);footer.Children.Add(status);DockPanel.SetDock(footer,Dock.Top);right.Children.Add(footer);right.Children.Add(host);Info();
+        var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=layout;
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
+        var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Light("‹ 返回",()=>{if(ConfirmDiscard())back();}));
+        actions.Children.Add(Ui.More(("基本信息",Info),("保存素材包",Save)));
+        top.Children.Add(Ui.Pair(title,actions));
+        var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
+        var pages=new (string,Action)[]{("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
+        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[0].Background=Ui.Brush("AccentSoft");
+        var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);var save=Ui.Button("保存",Save,true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Text="";footer.Children.Add(status);
+        layout.Children.Add(host);Functions();
     }
     internal bool HasUnsavedChanges=>dirty;
     internal bool ConfirmDiscard()=>!dirty||MessageBox.Show("放弃尚未保存的配置修改？已导入的图片文件会保留。","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;

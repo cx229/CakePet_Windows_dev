@@ -195,8 +195,8 @@ internal sealed partial class CatalogStorage
     }
     public void RemovePack(PackEntry entry)
     {
-        if(Catalog.Roles.Any(r=>r.PackId==entry.Id))throw new InvalidOperationException("素材包仍被角色使用");
-        Catalog.Packs.Remove(entry);try{Save();}catch{Catalog.Packs.Add(entry);throw;}
+        var roles=Catalog.Roles.ToArray();var packs=Catalog.Packs.ToArray();
+        Catalog.Roles.RemoveAll(r=>r.PackId==entry.Id);Catalog.Packs.Remove(entry);try{Save();}catch{Catalog.Roles.Clear();Catalog.Roles.AddRange(roles);Catalog.Packs.Clear();Catalog.Packs.AddRange(packs);throw;}
         var path=Resolve(entry);if(Directory.Exists(path))Directory.Delete(path,true);
     }
 }
