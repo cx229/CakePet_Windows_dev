@@ -113,10 +113,10 @@ internal sealed partial class PackageEditorPage:UserControl
         {
             var ids=group.Ids.Where(id=>id.Contains(filter,StringComparison.OrdinalIgnoreCase)||(thinking&&(editor.Thinkings[id]?["text"]?.ToString()??"").Contains(filter,StringComparison.OrdinalIgnoreCase))).ToArray();
             if(filter.Length>0&&ids.Length==0)continue;
-            var head=new DockPanel();if(group.Name!="未分组"){var more=Ui.Light("⋯",()=>{});var menu=new ContextMenu();foreach(var (label,action) in new (string,Action)[]{("上移",()=>editor.MoveGroup(thinking,group.Name,-1)),("下移",()=>editor.MoveGroup(thinking,group.Name,1)),("解散",()=>{if(MessageBox.Show("解散分组？资源会保留。","解散",MessageBoxButton.YesNo)==MessageBoxResult.Yes)editor.DissolveGroup(thinking,group.Name);})}){var item=new MenuItem{Header=label};item.Click+=(_,_)=>Safe(()=>{action();Changed();refresh();});menu.Items.Add(item);}more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;DockPanel.SetDock(more,Dock.Right);head.Children.Add(more);}
+            var head=new DockPanel();if(group.Name!="未分组"){var more=Ui.Light("⋯",()=>{});more.Width=24;more.MinWidth=0;more.Padding=new Thickness(2);more.Margin=new Thickness(0);var menu=new ContextMenu();foreach(var (label,action) in new (string,Action)[]{("上移",()=>editor.MoveGroup(thinking,group.Name,-1)),("下移",()=>editor.MoveGroup(thinking,group.Name,1)),("解散",()=>{if(MessageBox.Show("解散分组？资源会保留。","解散",MessageBoxButton.YesNo)==MessageBoxResult.Yes)editor.DissolveGroup(thinking,group.Name);})}){var item=new MenuItem{Header=label};item.Click+=(_,_)=>Safe(()=>{action();Changed();refresh();});menu.Items.Add(item);}more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;DockPanel.SetDock(more,Dock.Right);head.Children.Add(more);}
             
             var body=new StackPanel();var folder=ResourceFolder((thinking?"text:":"animation:")+group.Name,group.Name,group.Ids.Length+" 个",body,head,filter.Length>0);
-            LoadOnExpand(folder,()=>{foreach(var id in ids){var label=thinking?(editor.Thinkings[id]?["text"]?.ToString()??id):id;var res=thinking?null:editor.Frames(id).FirstOrDefault()?["res"]?.ToString();var button=ResourceRow(thinking?label:label+" · "+editor.Frames(id).Count+"帧",thinking?"":LoopTitle(editor.Mode(id)["loopMode"]?.ToString())+(editor.Mode(id)["nextMode"] is JsonNode next?" · → "+next.ToString():""),res==null?null:Thumbnail(editor,res,64),null,()=>{select(id);Highlight(list,id);});button.Tag=id;button.Background=Ui.Brush(id==(thinking?selectedText:selectedAnimation)?"AccentSoft":"Surface");body.Children.Add(button);}});
+            LoadOnExpand(folder,()=>{foreach(var id in ids){var label=thinking?(editor.Thinkings[id]?["text"]?.ToString()??id):id;var res=thinking?null:editor.Frames(id).FirstOrDefault()?["res"]?.ToString();var button=ResourceRow(thinking?label:label+" · "+editor.Frames(id).Count+"帧",thinking?"":LoopTitle(editor.Mode(id)["loopMode"]?.ToString())+(editor.Mode(id)["nextMode"] is JsonNode next?" · → "+next.ToString():""),res==null?null:Thumbnail(editor,res,40),null,()=>{select(id);Highlight(list,id);});button.Tag=id;button.Background=Ui.Brush(id==(thinking?selectedText:selectedAnimation)?"AccentSoft":"Surface");var more=Ui.More(("编辑",()=>{select(id);Highlight(list,id);}));more.Width=24;more.Padding=new Thickness(2);more.Margin=new Thickness(2,0,0,0);var item=new Grid();item.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});item.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});item.Children.Add(button);Grid.SetColumn(more,1);item.Children.Add(more);body.Children.Add(item);}});
             list.Children.Add(folder);
         }
     }
@@ -213,15 +213,15 @@ internal sealed partial class PackageEditorPage:UserControl
             var more=Ui.More(("上移",()=>{editor.MoveFolderOrder(folder,name,-1);Changed();Images();}),("下移",()=>{editor.MoveFolderOrder(folder,name,1);Changed();Images();}));
             page.Children.Add(Ui.Card(Ui.Pair(row,more)));
         }
-        var imageGrid=new WrapPanel();page.Children.Add(imageGrid);
+        var imageGrid=new StackPanel();page.Children.Add(imageGrid);
         foreach(var res in editor.Images().Where(x=>string.Equals(x.Contains('/')?x[..x.LastIndexOf('/') ]:"",folder,StringComparison.OrdinalIgnoreCase)))
         {
             var refs=editor.ImageReferences(res);
-            var left=new StackPanel{Width=150};var image=Thumbnail(editor,res,128);image.Margin=new Thickness(0,0,0,6);left.Children.Add(image);left.Children.Add(Ui.Caption(Path.GetFileName(res),refs.Count+" 处引用",true));
+            var left=ResourceRow(Path.GetFileName(res),refs.Count+" 处引用",Thumbnail(editor,res,40),null,()=>MessageBox.Show(refs.Count==0?"没有引用":string.Join(Environment.NewLine,refs),"图片引用"));
             var more=Ui.More(("查看引用",()=>MessageBox.Show(refs.Count==0?"没有引用":string.Join(Environment.NewLine,refs),"图片引用")),
                 ("替换引用",()=>{var chosen=PickResources("图片",Array.Empty<string>(),false,folder,res);if(chosen==null||chosen.Count==0)return;editor.ReplaceImageReferences(res,chosen[0]);Changed();Images();}),
                 ("删除",()=>Safe(()=>{if(editor.ImageReferenced(res))throw new InvalidDataException("图片仍被动画引用，请先替换引用。");if(MessageBox.Show("永久删除图片？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){File.Delete(editor.ResourcePath(res));Images();}})));
-            var card=Ui.Card(left);left.Children.Add(more);more.HorizontalAlignment=HorizontalAlignment.Right;card.Margin=new Thickness(0,0,8,8);imageGrid.Children.Add(card);
+            more.Width=24;more.Padding=new Thickness(2);more.Margin=new Thickness(2,0,0,0);var item=new Grid();item.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});item.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});item.Children.Add(left);Grid.SetColumn(more,1);item.Children.Add(more);var card=Ui.Card(item);card.Padding=new Thickness(5,3,3,3);card.Margin=new Thickness(0,0,0,3);imageGrid.Children.Add(card);
         }
     }
     private void Thinking()

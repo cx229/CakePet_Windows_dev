@@ -200,10 +200,10 @@ internal sealed partial class PackageEditorPage
     private static Button ResourceRow(string title,string note,Image? thumbnail,FrameworkElement? action,Action select)
     {
         var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        if(thumbnail!=null)row.Children.Add(thumbnail);
-        var label=Ui.Caption(title,note);Grid.SetColumn(label,1);row.Children.Add(label);
+        if(thumbnail!=null){thumbnail.Width=40;thumbnail.Height=40;thumbnail.Margin=new Thickness(0,0,4,0);row.Children.Add(thumbnail);}
+        var label=Ui.Caption(title,note);label.VerticalAlignment=VerticalAlignment.Center;foreach(var line in label.Children.OfType<TextBlock>()){line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=line.Text;}if(label.Children.Count>1&&label.Children[1] is TextBlock remark)remark.FontSize=8;Grid.SetColumn(label,1);row.Children.Add(label);
         if(action!=null){action.Margin=new Thickness(8,0,0,0);Grid.SetColumn(action,2);row.Children.Add(action);}
-        var button=Ui.Nav(title,select);button.Content=row;button.Style=(Style)Application.Current.FindResource("ResourceRow");button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.ToolTip=title;return button;
+        var button=Ui.Nav(title,select);button.Content=row;button.Style=(Style)Application.Current.FindResource("ResourceRow");button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.ToolTip=title;button.Padding=new Thickness(4,2,4,2);button.Margin=new Thickness(0,0,0,3);button.MinHeight=0;return button;
     }
     private string? AskName(string title,string label,string value="")
     {
