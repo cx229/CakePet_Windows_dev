@@ -1,0 +1,206 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using CakePet.Core;
+using Microsoft.Win32;
+
+namespace CakePet.Windows;
+
+internal sealed partial class Launcher
+{
+    private sealed class LauncherCard
+    {
+        public required Border Card;
+        public required Image Thumb;
+        public required TextBlock Name;
+        public required TextBlock Note;
+        public TextBlock? Count,Warning;
+        public Button? Summon,Recall;
+        public Guid PackId;
+        public string Root="",Author="";
+        public RolePackage? Pack;
+        public WpfImageCache? Cache;
+        public PreviewPlayer? Player;
+        public bool? Active;
+    }
+    private readonly Dictionary<Guid,LauncherCard> homeViews=new(),materialViews=new();
+    private readonly Dictionary<string,(long Stamp,string Authors,string Name)> materialMetadata=new(StringComparer.OrdinalIgnoreCase);
+    private ScrollViewer? homeScroll,materialScroll;
+    private static Button StretchButton(string name,Action click)
+    {
+        var b=Ui.Button(name,click);b.Margin=new Thickness(0);b.HorizontalAlignment=HorizontalAlignment.Stretch;b.MinHeight=36;return b;
+    }
+    private static FrameworkElement LauncherSubPage(string title,FrameworkElement content,Action back)
+    {
+        var page=new DockPanel{Margin=new Thickness(16,8,16,12)};
+        var header=new DockPanel{Margin=new Thickness(0,0,0,12)};
+        var arrow=Ui.IconButton("M15,4 L7,12 L15,20 M7,12 L21,12","返回",back);arrow.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(arrow,Dock.Left);header.Children.Add(arrow);
+        var text=Ui.Text(title,20);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(text);DockPanel.SetDock(header,Dock.Top);page.Children.Add(header);page.Children.Add(content);return page;
+    }
+    private void BuildHomePage()
+    {
+        var shell=new DockPanel{Margin=new Thickness(16,8,16,12)};homeShell=shell;
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shell.Children.Add(top);
+        var bar=new DockPanel();var more=Ui.More(("角色素材管理",OpenMaterialPage),("用户习惯",EditDefaults),("全局设置",OpenGlobalSettings),("重置软件",ResetSoftware),("关于",OpenAboutPage));more.Margin=new Thickness(0);DockPanel.SetDock(more,Dock.Right);bar.Children.Add(more);bar.Children.Add(new Border());top.Children.Add(bar);
+        var logo=Ui.Text("CakePet",36);logo.FontWeight=FontWeights.Bold;logo.TextAlignment=TextAlignment.Center;top.Children.Add(logo);
+        var author=Ui.Text("初心丶CX",12,true);author.TextAlignment=TextAlignment.Center;author.Margin=new Thickness(0,0,0,10);top.Children.Add(author);
+        var manage=StretchButton("",OpenMaterialPage);var label=new StackPanel();var glyph=Ui.Text("+/-",22);glyph.TextAlignment=TextAlignment.Center;label.Children.Add(glyph);var note=Ui.Text("创建/导入/编辑 素材包和角色",10,true);note.TextAlignment=TextAlignment.Center;label.Children.Add(note);manage.Content=label;manage.MinHeight=48;manage.Margin=new Thickness(0,0,0,12);top.Children.Add(manage);
+        status=Ui.Text("",11,true);status.Visibility=Visibility.Collapsed;DockPanel.SetDock(status,Dock.Bottom);shell.Children.Add(status);
+        roleCards=new WrapPanel();homeScroll=CardScroll(roleCards);shell.Children.Add(homeScroll);
+    }
+    private ScrollViewer CardScroll(WrapPanel panel)
+    {
+        var scroll=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        void Arrange(){var width=scroll.ViewportWidth;if(width<=0||!double.IsFinite(width))return;int columns=Math.Max(1,(int)Math.Floor(width/304));panel.ItemWidth=width/columns;panel.Width=width;}
+        scroll.SizeChanged+=(_,_)=>Arrange();scroll.ScrollChanged+=(_,e)=>{if(e.ViewportWidthChange!=0)Arrange();};return scroll;
+    }
+    private void OpenMaterialPage()
+    {
+        if(shuttingDown)return;
+        if(materialShell==null)
+        {
+            var body=new DockPanel();
+            var actions=new Grid{Margin=new Thickness(0,0,0,12)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            var create=StretchButton("+ 创建(模版)",()=>CreateNamedPack(defaultRoot,true));create.Margin=new Thickness(0,0,4,0);create.Height=44;actions.Children.Add(create);
+            var import=StretchButton("= 导入(.ZIP)",()=>ImportMaterialZip());import.Margin=new Thickness(4,0,0,0);import.Height=44;Grid.SetColumn(import,1);actions.Children.Add(import);
+            // Directory import is a Windows-only alternative on the same control.
+            var menu=new ContextMenu();var dir=new MenuItem{Header="导入目录"};dir.Click+=(_,_)=>ImportPack();var zip=new MenuItem{Header="导入(.ZIP)"};zip.Click+=(_,_)=>ImportMaterialZip();menu.Items.Add(zip);menu.Items.Add(dir);import.ContextMenu=menu;import.ToolTip="导入 ZIP；右键可导入目录";
+            DockPanel.SetDock(actions,Dock.Top);body.Children.Add(actions);packCards=new WrapPanel();materialScroll=CardScroll(packCards);body.Children.Add(materialScroll);materialShell=LauncherSubPage("角色素材管理",body,BackHome);
+        }
+        navigationHost.Content=materialShell;RefreshCards();
+    }
+    private void ImportMaterialZip()=>Safe(()=>{
+        var picker=new OpenFileDialog{Filter="素材包 ZIP|*.zip"};if(picker.ShowDialog(window!)!=true)return;
+        if(storage.IsSoftwareBackup(picker.FileName)){ShowMessage("这是软件备份，请在全局设置的备份与恢复中导入。","导入素材包");return;}
+        if(MessageBox.Show(window!,"导入后可编辑素材包或加入首页，不会修改原 ZIP 文件。","导入素材包",MessageBoxButton.OKCancel)==MessageBoxResult.OK)_=RunZipImportAsync(picker.FileName);
+    });
+    private void OpenAboutPage()
+    {
+        var body=new StackPanel{MaxWidth=720};var name=Ui.Text("CakePet",36);name.FontWeight=FontWeights.Bold;name.TextAlignment=TextAlignment.Center;body.Children.Add(name);
+        var by=Ui.Text("初心丶CX",14,true);by.TextAlignment=TextAlignment.Center;body.Children.Add(by);
+        body.Children.Add(Ui.Card(Ui.Caption("软件版本",Version)));body.Children.Add(Ui.Card(Ui.Caption("源码版本",BundledSource())));
+        navigationHost.Content=LauncherSubPage("关于",body,BackHome);
+    }
+    private (string Authors,string Name) MaterialIdentity(PackEntry entry)
+    {
+        var root=storage.Resolve(entry);var path=Path.Combine(root,"modes.jsonc");long stamp=File.GetLastWriteTimeUtc(path).Ticks;
+        if(materialMetadata.TryGetValue(root,out var cached)&&cached.Stamp==stamp)return(cached.Authors,cached.Name);
+        string authors="",name=entry.Name;
+        try
+        {
+            var doc=ArchiveIO.Read(path);name=doc["name"]?.ToString()??name;
+            if(doc["authors"] is System.Text.Json.Nodes.JsonArray array)authors=string.Join(", ",array.Select(x=>x is System.Text.Json.Nodes.JsonObject o?o["name"]?.ToString():x?.ToString()).Where(x=>!string.IsNullOrWhiteSpace(x)));
+            else authors=doc["author"]?.ToString()??"";
+        }catch{}
+        materialMetadata[root]=(stamp,authors,name);return(authors,name);
+    }
+    private RoleEntry? FindRole(Guid id)=>catalog.Roles.FirstOrDefault(x=>x.Id==id);
+    private PackEntry? FindPack(Guid id)=>catalog.Packs.FirstOrDefault(x=>x.Id==id);
+    private LauncherCard MakeHomeCard(Guid id)
+    {
+        var thumb=new Image{Width=64,Height=64,Stretch=Stretch.Uniform};var imageBox=new Border{Child=thumb,BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(4),Margin=new Thickness(0,0,12,0)};
+        var name=Ui.Text("",18);name.FontWeight=FontWeights.SemiBold;var note=Ui.Text("",12,true);var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(name);labels.Children.Add(note);
+        var top=new DockPanel();var settings=Ui.Light("设置",()=>{if(FindRole(id) is {} role)Edit(role);});settings.MinHeight=36;settings.Margin=new Thickness(8,0,0,0);settings.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);DockPanel.SetDock(imageBox,Dock.Left);top.Children.Add(imageBox);top.Children.Add(labels);
+        var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(recall,1);actions.Children.Add(summon);actions.Children.Add(recall);
+        var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
+        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall};
+        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.Active!=true){view.Player?.Tap();RenderPreview(view);}e.Handled=true;};
+        var menu=new ContextMenu();
+        AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
+        card.ContextMenu=menu;AttachCardDrag(card,id,false);
+        // Keep equal-width summon and recall buttons without reconstructing the card.
+        recall.IsVisibleChanged+=(_,_)=>{var active=recall.Visibility==Visibility.Visible;actions.ColumnDefinitions[1].Width=active?new GridLength(1,GridUnitType.Star):new GridLength(0);recall.Margin=active?new Thickness(6,0,0,0):new Thickness(0);};
+        return view;
+    }
+    private LauncherCard MakeMaterialCard(Guid id)
+    {
+        var thumb=new Image{Width=64,Height=64,Stretch=Stretch.Uniform};var imageBox=new Border{Child=thumb,BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(4),Margin=new Thickness(0,0,12,0)};
+        var name=Ui.Text("",18);name.FontWeight=FontWeights.SemiBold;var count=Ui.Text("",11,true);count.Margin=new Thickness(4,0,0,0);count.VerticalAlignment=VerticalAlignment.Bottom;var warning=Ui.Text("",11,true);warning.Foreground=Brushes.IndianRed;warning.Margin=new Thickness(4,0,0,0);
+        var title=new WrapPanel();title.Children.Add(name);title.Children.Add(count);title.Children.Add(warning);var note=Ui.Text("",12,true);var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(title);labels.Children.Add(note);
+        var more=Ui.More(("加入首页",()=>AddMaterialToHome(id)),("编辑",()=>{if(FindPack(id) is {} p)EditPack(p);}),("复制",()=>{if(FindPack(id) is {} p)CreateNamedPack(storage.Resolve(p),false,p.Name);}),("导出 ZIP",()=>{if(FindPack(id) is {} p)ExportPack(p);}),("删除",()=>DeleteMaterial(id)));
+        more.VerticalAlignment=VerticalAlignment.Center;var row=new DockPanel();DockPanel.SetDock(more,Dock.Right);row.Children.Add(more);DockPanel.SetDock(imageBox,Dock.Left);row.Children.Add(imageBox);row.Children.Add(labels);
+        var card=Ui.Card(row);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
+        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Count=count,Warning=warning,PackId=id};
+        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{view.Player?.Tap();RenderPreview(view);e.Handled=true;};
+        card.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;more.ContextMenu!.PlacementTarget=more;more.ContextMenu.IsOpen=true;e.Handled=true;};
+        AttachCardDrag(card,id,true);return view;
+    }
+    private void AddMenu(ContextMenu menu,string label,Action action){var item=new MenuItem{Header=label};item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
+    private void AttachCardDrag(Border card,Guid id,bool material)
+    {
+        Point start=default;bool armed=false;string key=material?"CakePetMaterialOrder":"CakePetHomeOrder";
+        card.PreviewMouseLeftButtonDown+=(_,e)=>{
+            armed=true;start=e.GetPosition(card);
+            for(var obj=e.OriginalSource as DependencyObject;obj!=null&&obj!=card;obj=VisualTreeHelper.GetParent(obj))if(obj is Button||obj is Image){armed=false;break;}
+        };
+        card.PreviewMouseLeftButtonUp+=(_,_)=>armed=false;
+        card.PreviewMouseMove+=(_,e)=>{
+            if(!armed||e.LeftButton!=MouseButtonState.Pressed)return;var point=e.GetPosition(card);if(Math.Abs(point.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(point.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;armed=false;DragDrop.DoDragDrop(card,new DataObject(key,id),DragDropEffects.Move);
+        };
+        card.AllowDrop=true;card.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent(key)?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;};
+        card.Drop+=(_,e)=>{if(e.Data.GetData(key) is not Guid from||from==id)return;if(material)MoveCatalogItem(catalog.Packs,p=>p.Id,from,id);else MoveCatalogItem(catalog.Roles,p=>p.Id,from,id);QueueSave();RefreshCards();e.Handled=true;};
+    }
+    private static void MoveCatalogItem<T>(List<T> list,Func<T,Guid> key,Guid from,Guid to){int a=list.FindIndex(x=>key(x)==from),b=list.FindIndex(x=>key(x)==to);if(a<0||b<0||a==b)return;var item=list[a];list.RemoveAt(a);list.Insert(b,item);}
+    private void RenameHomeRole(Guid id)=>Safe(()=>{
+        if(FindRole(id) is not {} role)return;var d=new Window{Title="重命名",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=400,Height=175,ResizeMode=ResizeMode.NoResize,Background=Ui.Brush("Canvas")};
+        var p=new StackPanel{Margin=new Thickness(16)};p.Children.Add(Ui.Text("角色名称"));var input=new TextBox{Text=role.Name,Margin=new Thickness(0,6,0,12)};p.Children.Add(input);var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(!string.IsNullOrWhiteSpace(input.Text))d.DialogResult=true;}row.Children.Add(Ui.Button("确定",Confirm,true));p.Children.Add(row);d.Content=p;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Confirm();};if(d.ShowDialog()==true&&FindRole(id) is {} latest){catalog.Update(latest with{Name=input.Text.Trim()});QueueSave();RefreshCards();}
+    });
+    private void DeleteHomeRole(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"删除「"+role.Name+"」及其角色设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(r=>r.Id==id);QueueSave();RefreshCards();});
+    private void AddMaterialToHome(Guid id)=>Safe(()=>{if(FindPack(id) is not {} pack)return;var pair=GetPack(id);if(pair.Pack.PlayableModes.Count==0){ShowMessage("素材包暂时无法加入首页，请检查动画资源。","加入首页");return;}catalog.AddRole(pack.Id,MaterialIdentity(pack).Name);QueueSave();RefreshCards();});
+    private void DeleteMaterial(Guid id)=>Safe(()=>{if(FindPack(id) is not {} pack)return;var count=catalog.Roles.Count(r=>r.PackId==id);if(MessageBox.Show(window!,count==0?"确定删除「"+pack.Name+"」？":"删除「"+pack.Name+"」及使用它的 "+count+" 个角色？","删除角色素材",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(pack);return null;});});
+    private void EnsurePreview(LauncherCard view,PackEntry? pack,bool active)
+    {
+        try
+        {
+            if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Author="";view.Active=active;return;}
+            var root=storage.Resolve(pack);var pair=GetPack(pack.Id);var authors=MaterialIdentity(pack).Authors;
+            if(view.PackId==pack.Id&&view.Root==root&&ReferenceEquals(view.Cache,pair.Images)&&view.Active==active&&view.Player!=null){view.Author=authors;return;}
+            view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.Author=authors;view.Active=active;
+            view.Player=new PreviewPlayer(pair.Pack,active?"summoned":"static_pool");RenderPreview(view);
+        }
+        catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;}
+    }
+    private static void RenderPreview(LauncherCard view)
+    {
+        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current):null;if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=null;}
+    }
+    private static void ReconcileCards<T>(WrapPanel panel,Dictionary<Guid,LauncherCard> views,IEnumerable<T> items,Func<T,Guid> key,Func<Guid,LauncherCard> create,Action<LauncherCard,T> update)
+    {
+        var ordered=items.ToArray();var ids=ordered.Select(key).ToHashSet();
+        foreach(var stale in views.Keys.Where(x=>!ids.Contains(x)).ToArray()){panel.Children.Remove(views[stale].Card);views.Remove(stale);}
+        for(int i=0;i<ordered.Length;i++)
+        {
+            var item=ordered[i];var id=key(item);if(!views.TryGetValue(id,out var view)){view=create(id);views.Add(id,view);}
+            int old=panel.Children.IndexOf(view.Card);if(old!=i){if(old>=0)panel.Children.RemoveAt(old);panel.Children.Insert(i,view.Card);}update(view,item);
+        }
+    }
+    private void RefreshHomeCards()
+    {
+        ReconcileCards(roleCards,homeViews,catalog.Roles,r=>r.Id,MakeHomeCard,(view,role)=>{
+            bool active=pets.Any(p=>p.RoleId==role.Id);EnsurePreview(view,FindPack(role.PackId),active);
+            view.Name.Text=role.Name;view.Note.Text=(active?"● ":"○ ")+(view.Author.Length==0?"未知作者":"by "+view.Author);view.Note.Foreground=active?Brushes.SeaGreen:Ui.Brush("Muted");
+            view.Note.ToolTip=active?"已召唤 · "+pets.Count(p=>p.RoleId==role.Id)+" 个实例":"未召唤";view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;
+        });
+    }
+    private void RefreshMaterialCards()
+    {
+        ReconcileCards(packCards,materialViews,catalog.Packs,p=>p.Id,MakeMaterialCard,(view,pack)=>{
+            EnsurePreview(view,pack,false);var identity=MaterialIdentity(pack);view.Name.Text=identity.Name;var count=catalog.Roles.Count(x=>x.PackId==pack.Id);view.Count!.Text=count>0?"("+count+")":"";view.Count.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
+            view.Note.Text=identity.Authors.Length>0?"by "+identity.Authors:"";view.Note.Visibility=identity.Authors.Length>0?Visibility.Visible:Visibility.Collapsed;
+            var warning=view.Pack?.Warnings.Count??1;view.Warning!.Text=warning>0?"异常":"";view.Warning.Visibility=warning>0?Visibility.Visible:Visibility.Collapsed;view.Warning.ToolTip=view.Pack!=null?string.Join("\n",view.Pack.Warnings):"素材包无法读取";
+        });
+    }
+    private void AdvanceLauncherPreviews(long dt)
+    {
+        var active=navigationHost?.Content==homeShell?homeViews:navigationHost?.Content==materialShell?materialViews:null;var scroll=active==homeViews?homeScroll:materialScroll;if(active==null||scroll==null||!scroll.IsVisible)return;
+        var viewport=new Rect(0,0,scroll.ViewportWidth,scroll.ViewportHeight);
+        foreach(var view in active.Values)
+        {
+            if(view.Player==null||!view.Thumb.IsVisible||!view.Card.IsLoaded)continue;
+            try{var bounds=view.Card.TransformToAncestor(scroll).TransformBounds(new Rect(0,0,view.Card.ActualWidth,view.Card.ActualHeight));if(!bounds.IntersectsWith(viewport))continue;view.Player.Advance(dt);RenderPreview(view);}catch{}
+        }
+    }
+}

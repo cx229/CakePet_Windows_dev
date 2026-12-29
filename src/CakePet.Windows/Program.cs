@@ -80,7 +80,7 @@ internal static class Program
     }
 }
 
-internal sealed class Launcher : IDisposable
+internal sealed partial class Launcher : IDisposable
 {
     private readonly string defaultRoot;
     private readonly CatalogStorage storage;
@@ -91,7 +91,7 @@ internal sealed class Launcher : IDisposable
     private WrapPanel roleCards=null!;
     private ContentControl navigationHost=null!;
     private FrameworkElement? homeShell;private Action? openGlobalPage;
-    private readonly List<(Image Image,PreviewPlayer Player,WpfImageCache Cache)> previews=new();
+    private FrameworkElement? materialShell,globalShell;
     private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
     private bool dirty,saving,commandBusy;
     private Task? pendingSave;
@@ -313,24 +313,9 @@ internal sealed class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        roleCards=new WrapPanel();packCards=new WrapPanel();navigationHost=new ContentControl();status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)};
-        var shell=new DockPanel{Margin=new Thickness(16,8,16,8)};homeShell=shell;window!.Content=navigationHost;navigationHost.Content=shell;
-        var nav=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(12,8,12,8)};DockPanel.SetDock(nav,Dock.Top);shell.Children.Add(nav);var logo=Ui.Text("CakePet",24);logo.FontWeight=FontWeights.SemiBold;logo.Margin=new Thickness(0,0,18,0);nav.Children.Add(logo);
-        var pages=new ContentControl{Margin=new Thickness(20,18,20,18)};shell.Children.Add(pages);
-        var navItems=new List<Button>();void Navigate(FrameworkElement page,int index){pages.Content=page;for(int i=0;i<navItems.Count;i++)navItems[i].Background=Ui.Brush(i==index?"AccentSoft":"Sidebar");}
-        var roles=new DockPanel{Margin=new Thickness(12)};
-        var homeActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        homeActions.Children.Add(Ui.Button("＋ 新建角色",NewRole,true));var all=Ui.Light("⋯",()=>{});all.Width=32;all.ToolTip="全部角色操作";var allMenu=new ContextMenu();
-        void AllAction(string name,Action action){var item=new MenuItem{Header=name};item.Click+=(_,_)=>Safe(action);allMenu.Items.Add(item);}
-        AllAction("召唤全部",()=>_ = RunCommandAsync(new("summon"),RefreshCards));AllAction("召回全部",()=>_ = RunCommandAsync(new("recall"),RefreshCards));AllAction("恢复全部点击",RestoreInput);all.ContextMenu=allMenu;all.Click+=(_,_)=>allMenu.IsOpen=true;homeActions.Children.Add(all);
-        var homeTitle=new StackPanel();homeTitle.Children.Add(Ui.Text("我的角色",26));status.Margin=new Thickness(0,5,0,0);homeTitle.Children.Add(status);
-        var homeHeading=Ui.Pair(homeTitle,homeActions);homeHeading.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(homeHeading,Dock.Top);roles.Children.Add(homeHeading);roles.Children.Add(new ScrollViewer{Content=roleCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var materials=new DockPanel{Margin=new Thickness(12)};var importRow=new StackPanel{Orientation=Orientation.Horizontal};
-        var import=Ui.Button("导入 ▾",()=>{});var importMenu=new ContextMenu();var zipItem=new MenuItem{Header="导入 ZIP"};zipItem.Click+=(_,_)=>ImportArchive();importMenu.Items.Add(zipItem);var dirItem=new MenuItem{Header="导入目录"};dirItem.Click+=(_,_)=>ImportPack();importMenu.Items.Add(dirItem);import.ContextMenu=importMenu;import.Click+=(_,_)=>importMenu.IsOpen=true;importRow.Children.Add(import);
-        importRow.Children.Add(Ui.Button("＋ 新建",()=>CreateNamedPack(defaultRoot,true),true));
-        
-        var materialsTitle=Ui.Pair(Ui.Caption("素材包管理","创建/导入/编辑 素材包和角色",true),importRow);((TextBlock)((StackPanel)materialsTitle.Children[0]).Children[0]).FontSize=26;materialsTitle.Margin=new Thickness(0,0,0,16);DockPanel.SetDock(materialsTitle,Dock.Top);materials.Children.Add(materialsTitle);materials.Children.Add(new ScrollViewer{Content=packCards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};global.Children.Add(Ui.Text("全局设置",24));
+        navigationHost=new ContentControl();window!.Content=navigationHost;
+        BuildHomePage();navigationHost.Content=homeShell;
+        var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,12,true);t.Margin=new Thickness(2,14,0,7);global.Children.Add(t);}
         GlobalGroup("个性化");
         var themeChoice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=175};themeChoice.SelectionChanged+=(_,_)=>{if(themeChoice.SelectedIndex<0||themeChoice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(themeChoice.SelectedIndex);MessageBox.Show("主题将在下次启动软件时生效。","主题");});};global.Children.Add(Ui.Card(Ui.SettingsRow("主题","选择软件界面的显示主题",themeChoice,175)));
@@ -380,20 +365,18 @@ internal sealed class Launcher : IDisposable
         GlobalGroup("系统与调试");global.Children.Add(performance);
         global.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("调试","测试与排查软件运行问题"),Ui.Light("进入 ›",OpenDiagnostics))));
         var cleanup=new SettingCard("清理桌面","不修改角色设置。");cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};openGlobalPage=()=>Navigate(globalPage,2);
-        foreach(var item in new[]{("首页",(FrameworkElement)roles),("+/-",materials),("全局设置",globalPage)}){int i=navItems.Count;var page=item.Item2;var b=Ui.Light(item.Item1,()=>Navigate(page,i));if(i==1)b.ToolTip="创建/导入/编辑 素材包和角色";navItems.Add(b);nav.Children.Add(b);}
-        nav.Children.Add(Ui.Text(Version,11,true));Navigate(roles,0);RefreshCards();
+        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=LauncherSubPage("全局设置",globalPage,BackHome);openGlobalPage=()=>navigationHost.Content=globalShell;RefreshCards();
     }
     private void ReleaseLauncherUi()
     {
         if(navigationHost!=null)navigationHost.Content=null;
-        homeShell=null;openGlobalPage=null;previews.Clear();globalGateRefresh.Clear();
+        homeShell=null;materialShell=null;globalShell=null;openGlobalPage=null;homeViews.Clear();materialViews.Clear();globalGateRefresh.Clear();
         roleCards=null!;packCards=null!;navigationHost=null!;status=null;
         ReleaseIdleImages();UpdateTickRate();
     }
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
     internal void StartResident(){if(started)return;started=true;lastPoll=lastTick=clock.ElapsedMilliseconds;UpdateTickRate();}
-    internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();navigationHost.Content=homeShell;openGlobalPage?.Invoke();}
+    internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();openGlobalPage?.Invoke();}
     internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();if(window!.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(window);window.Show();window.Activate();UpdateTickRate();}
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
@@ -411,7 +394,7 @@ internal sealed class Launcher : IDisposable
             lastPoll=now;
             if(IsVisible&&!closingRequested&&!polling&&!saving&&!commandBusy&&now>=nextPollAt&&navigationHost?.Content is not DiagnosticsPage)_=PollHostAsync();
         }
-        if(IsVisible&&navigationHost?.Content==homeShell&&roleCards!=null&&roleCards.IsVisible)foreach(var preview in previews){preview.Player.Advance(dt);var bitmap=preview.Player.Cursor is {} cursor?preview.Cache.Get(cursor.Current):null;if(preview.Image.Source!=bitmap)preview.Image.Source=bitmap;}
+        if(IsVisible)AdvanceLauncherPreviews(dt);
     }
     private void LogSyncError(string stage,Exception error)
     {
@@ -467,7 +450,6 @@ internal sealed class Launcher : IDisposable
             if(!dirty)syncNotice=null;
             // A background response must never overwrite a more recent local edit or command.
             if(saving||commandBusy||revision!=commandRevision||storageRevision!=storage.Revision||navigationHost?.Content is DiagnosticsPage){Refresh();return;}
-            var before=pets.Select(x=>x.InstanceId).ToArray();
             try{UpdateLive(reply);}
             catch(Exception e){LogSyncError("instance update",e);return;}
             if(!dirty&&reply.Catalog!=null)
@@ -477,7 +459,7 @@ internal sealed class Launcher : IDisposable
             }
             try
             {
-                if(!before.SequenceEqual(pets.Select(x=>x.InstanceId))&&navigationHost?.Content==homeShell)RefreshCards();else Refresh();
+                if(navigationHost?.Content==homeShell||navigationHost?.Content==materialShell)RefreshCards();else Refresh();
             }
             catch(Exception e){LogSyncError("UI refresh",e);}
         }
@@ -497,13 +479,13 @@ internal sealed class Launcher : IDisposable
     internal void OpenDiagnostics()=>Safe(()=>{
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
         ShowLauncher();
-        navigationHost.Content=new DiagnosticsPage(BackHome,OpenMemoryDiagnostics);
+        navigationHost.Content=new DiagnosticsPage(OpenGlobalSettings,OpenMemoryDiagnostics);
     });
     private void OpenMemoryDiagnostics()=>Safe(()=>{
         navigationHost.Content=new DiagnosticsPage(OpenDiagnostics,memoryOnly:true);
     });
     private void EditTyping()=>Safe(()=>{
-        var page=new StackPanel{MaxWidth=850,Margin=new Thickness(22)};page.Children.Add(Ui.Light("‹ 返回",BackHome));var heading=Ui.Caption("打字统计","只统计按键次数，不记录按键内容；关闭后停止监听。",true);heading.Margin=new Thickness(0,16,0,16);page.Children.Add(heading);
+        var page=new StackPanel{MaxWidth=850,Margin=new Thickness(22)};page.Children.Add(Ui.Light("‹ 返回",OpenGlobalSettings));var heading=Ui.Caption("打字统计","只统计按键次数，不记录按键内容；关闭后停止监听。",true);heading.Margin=new Thickness(0,16,0,16);page.Children.Add(heading);
         var deps=new List<Action>();void Set(Func<TypingSettings,TypingSettings> patch)=>Safe(()=>{ChangeTyping(patch);foreach(var d in deps)d();});var s=catalog.Typing;bool globalEnabled=catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;
         var main=new SettingCard("打字统计总开关","每次按键触发消息并刷新显示时长。",globalEnabled&&s.Enabled,v=>Set(x=>x with{Enabled=v}),available:globalEnabled,collapsible:false);if(!globalEnabled)main.SetWarning("全局设置 > 碎碎念已关闭");page.Children.Add(main);
         var options=new SettingCard("统计与播放","最近一分钟的按键次数与当天累计值。");page.Children.Add(options);void Refresh()=>options.SetAvailable(globalEnabled&&catalog.Typing.Enabled);deps.Add(Refresh);Refresh();
@@ -578,14 +560,8 @@ internal sealed class Launcher : IDisposable
     private void EditPack(PackEntry p)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
         if(packages.Remove(storage.Resolve(p),out var old))old.Images.Clear();
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
-    },BackHome,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
+    },OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
-    private void NewRole()=>Safe(()=>{
-        if(catalog.Packs.Count==0){ImportPack();return;}
-        var panel=new StackPanel{Margin=new Thickness(24),MaxWidth=700};panel.Children.Add(Ui.Button("‹ 返回",BackHome));panel.Children.Add(Ui.Text("选择素材包",24));
-        foreach(var pack in catalog.Packs){var choice=Ui.Button(pack.Name,()=>Safe(()=>{var role=catalog.AddRole(pack.Id,pack.Name);QueueSave();RefreshCards();Edit(role);}));panel.Children.Add(Ui.Card(choice));}
-        navigationHost.Content=new ScrollViewer{Content=panel};
-    });
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
     private void EditAt(RoleEntry entry,int section)=>Safe(()=>{
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
@@ -599,38 +575,8 @@ internal sealed class Launcher : IDisposable
     private void RefreshCards()
     {
         if(homeShell==null){ReleaseIdleImages();Refresh();return;}
-        previews.Clear();roleCards.Children.Clear();packCards.Children.Clear();
-        foreach(var r in catalog.Roles)
-        {
-            var panel=new StackPanel{Width=260};
-            var header=new Grid();header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});var identity=Ui.Caption(r.Name,catalog.Packs.FirstOrDefault(p=>p.Id==r.PackId)?.Name??"缺失素材包",true);header.Children.Add(identity);panel.Children.Add(header);
-            var image=new Image{Width=230,Height=174,Stretch=System.Windows.Media.Stretch.Uniform};
-            var previewArea=new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(9),Padding=new Thickness(10),Margin=new Thickness(0,12,0,10),Child=image};panel.Children.Add(previewArea);
-            var active=pets.Any(p=>p.RoleId==r.Id);
-            try{var pair=GetPack(r.PackId);var player=new PreviewPlayer(pair.Pack,active?"summoned":"static_pool");if(player.Cursor is {} cursor)image.Source=pair.Images.Get(cursor.Current);previews.Add((image,player,pair.Images));previewArea.MouseLeftButtonUp+=(_,_)=>{player.Tap();image.Source=player.Cursor is {} selected?pair.Images.Get(selected.Current):null;};}catch{}
-            
-            panel.Children.Add(Ui.Text(active?$"已召唤 · {pets.Count(p=>p.RoleId==r.Id)} 个实例":"未召唤",12,true));
-            var row=new WrapPanel{Margin=new Thickness(0,12,0,0)};
-            row.Children.Add(Ui.Button(active?"归位":"召唤",()=>_ = RunCommandAsync(new(active?"home":"summon",r.Id),RefreshCards),!active));if(active)row.Children.Add(Ui.Button("召回",()=>_ = RunCommandAsync(new("recall",r.Id),RefreshCards)));row.Children.Add(Ui.Light("设置 ›",()=>Edit(r)));
-            var more=Ui.Light("⋯",()=>{});var menu=new ContextMenu();var exportSettings=new MenuItem{Header="导出角色设置"};exportSettings.Click+=(_,_)=>ExportRole(r);menu.Items.Add(exportSettings);var importSettings=new MenuItem{Header="导入角色设置"};importSettings.Click+=(_,_)=>ImportRole(r);menu.Items.Add(importSettings);
-            var delete=new MenuItem{Header="删除角色"};delete.Click+=(_,_)=>Safe(()=>{if(MessageBox.Show(window!,"删除角色及其设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(x=>x.Id==r.Id);QueueSave();RefreshCards();});menu.Items.Add(delete);more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;more.Margin=new Thickness(0);more.Padding=new Thickness(10,5,10,5);Grid.SetColumn(more,1);header.Children.Add(more);panel.Children.Add(row);
-            var card=Ui.Card(panel);card.Margin=new Thickness(0,0,14,14);roleCards.Children.Add(card);
-        }
-        foreach(var p in catalog.Packs)
-        {
-            var left=new StackPanel{Width=240};
-            var preview=new Image{Height=126,Stretch=System.Windows.Media.Stretch.Uniform};
-            var previewArea=new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(9),Padding=new Thickness(8),Margin=new Thickness(0,0,0,8),Child=preview};left.Children.Add(previewArea);
-            previewArea.MouseLeftButtonUp+=(_,_)=>EditPack(p);
-            string detail="素材包 · "+catalog.Roles.Count(r=>r.PackId==p.Id)+" 个角色使用";
-            try{var pair=GetPack(p.Id);detail="v"+pair.Pack.Version+" · "+catalog.Roles.Count(r=>r.PackId==p.Id)+" 个角色使用";var id=pair.Pack.Candidates("standby/static_pool").Concat(pair.Pack.Candidates("standby/pool")).Concat(pair.Pack.PlayableModes).FirstOrDefault();if(id!=null)preview.Source=pair.Images.Get(pair.Pack.Modes[id].Frames[0]);}catch{}
-            left.Children.Add(Ui.Caption(p.Name,detail,true));
-            var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Button("编辑",()=>EditPack(p)));var more=Ui.Light("⋯",()=>{});more.Width=32;more.ToolTip="素材包操作";var menu=new ContextMenu();
-            void Menu(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
-            Menu("加入首页",()=>{catalog.AddRole(p.Id,p.Name);QueueSave();RefreshCards();});Menu("复制素材包",()=>CreateNamedPack(storage.Resolve(p),false,p.Name));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{var count=catalog.Roles.Count(r=>r.PackId==p.Id);if(MessageBox.Show(window!,count==0?"删除这个素材包？":$"删除素材包及使用它的 {count} 个角色？相关角色设置也将删除。","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;});});
-            more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=new Thickness(0,8,0,0);left.Children.Add(actions);var card=Ui.Card(left);card.Margin=new Thickness(0,0,12,12);packCards.Children.Add(card);
-        }
-        foreach(var pair in packages.Values)if(!previews.Any(p=>ReferenceEquals(p.Cache,pair.Images)))pair.Images.Clear();
+        if(navigationHost?.Content==homeShell)RefreshHomeCards();
+        else if(materialShell!=null&&navigationHost?.Content==materialShell)RefreshMaterialCards();
         Refresh();
     }
 }
