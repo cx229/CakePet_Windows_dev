@@ -227,7 +227,7 @@ internal sealed class RoleSettingsPage:UserControl
             diagnostics.IsVisibleChanged+=(_,_)=>{if(diagnostics.IsVisible&&diagnostics.IsLoaded){RefreshDebug();debugTimer.Start();}else debugTimer.Stop();};
         }
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
-        void Link(int index,string title,string note){var b=buttons[index];if(b.Content is Grid row){var label=(TextBlock)row.Children[0];label.Text=title;var wrap=new StackPanel();row.Children.Remove(label);wrap.Children.Add(label);wrap.Children.Add(Ui.Text(note,12,true));row.Children.Insert(0,wrap);}else b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Text("›",18,true));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;main.Children.Add(Ui.Card(b));}
+        void Link(int index,string title,string note){var b=buttons[index];if(b.Content is Grid row){var label=(TextBlock)row.Children[0];label.Text=title;var wrap=new StackPanel();row.Children.Remove(label);wrap.Children.Add(label);wrap.Children.Add(Ui.Text(note,12,true));row.Children.Insert(0,wrap);var right=(FrameworkElement)row.Children[1];row.Children.Remove(right);var trailing=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};trailing.Children.Add(right);var arrow=Ui.Text("›",18,true);arrow.Margin=new Thickness(8,0,0,0);trailing.Children.Add(arrow);Grid.SetColumn(trailing,1);row.Children.Add(trailing);}else b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Text("›",18,true));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;main.Children.Add(Ui.Card(b));}
         if(nav.Children.Count>0)main.Children.Insert(0,nav);
         Link(sections.Count-1,"显示-交互","命中模式、透明度、活动范围");
         Link(6,"显示-适应","显示器、多屏幕策略");

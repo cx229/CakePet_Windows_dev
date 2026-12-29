@@ -38,7 +38,7 @@ internal sealed partial class PackageEditorPage
     private static void DialogBody(Window dialog,FrameworkElement body,Action confirm)
     {
         var dock=new DockPanel{Margin=new Thickness(20)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
-        footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确认",confirm,true));DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});dialog.Content=dock;
+        var cancel=Ui.Button("取消",()=>dialog.DialogResult=false);cancel.IsCancel=true;footer.Children.Add(cancel);var ok=Ui.Button("确认",confirm,true);footer.Children.Add(ok);DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});dialog.Content=dock;
     }
     private sealed record ResourceChoice(PackageEditor Source,string Id);
     private List<string>? PickResources(string type,IEnumerable<string> initial,bool multi,string? imageFolder=null,string? excluded=null)
