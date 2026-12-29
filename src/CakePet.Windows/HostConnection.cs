@@ -3,7 +3,7 @@ using System.IO.Pipes;
 using System.Text.Json;
 namespace CakePet.Windows;
 internal sealed record HostRequest(string Command,Guid? RoleId=null,Guid? InstanceId=null,double? Scale=null,string? Baseline=null,string? Catalog=null,CakePet.Core.PackEntry? Pack=null,string? Feature=null,bool? Allowed=null,Guid? RequestId=null);
-internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale);
+internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale,string? MonitorId=null);
 internal sealed record HostReply(bool Success,string? Error,LiveInstance[] Instances,int FoodCount,string? Catalog=null,int HostPid=0,Guid? RequestId=null,long SnapshotTick=0);
 internal sealed class LivePet
 {
@@ -12,7 +12,8 @@ internal sealed class LivePet
     public int InstanceNumber {get;private set;}
     public double CurrentScale {get;private set;}
     public LivePet(LiveInstance data)=>Update(data);
-    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;}
+    public string? MonitorId {get;private set;}
+    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;MonitorId=data.MonitorId;}
     private bool scaling;
     private double? pendingScale;
     public async void SetInstanceScale(double scale)

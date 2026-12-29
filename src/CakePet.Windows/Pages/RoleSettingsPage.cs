@@ -77,10 +77,26 @@ internal sealed partial class RoleSettingsPage:UserControl
             if(!available)c.SetWarning(note);
             if(dependency!=null){void Refresh(){c.Visibility=dependency()?Visibility.Visible:Visibility.Collapsed;c.SetAvailable(available);}dependencies.Add(Refresh);Refresh();}return c;
         }
+        var desktopGuide=new DesktopSettingsGuide();
+        void HideDesktopGuide()=>desktopGuide.Hide();
+        void ShowDesktopGuide(string key,double value)
+        {
+            var settings=current().Settings.Normalize();
+            settings=key switch{"SnapDistance"=>settings with{SnapDistance=value},"OffsetLeft"=>settings with{OffsetLeft=value},"OffsetRight"=>settings with{OffsetRight=value},"OffsetTop"=>settings with{OffsetTop=value},"OffsetBottom"=>settings with{OffsetBottom=value},_=>settings};
+            var live=instances?.Invoke();var monitorId=live?.OrderBy(x=>x.InstanceNumber).FirstOrDefault()?.MonitorId;
+            var monitor=DesktopPlatform.Resolve(string.IsNullOrEmpty(monitorId)?settings.MonitorId:monitorId,new CakePet.Core.Point(DesktopPlatform.Primary.Full.Left+1,DesktopPlatform.Primary.Full.Top+1));
+            desktopGuide.Show(settings,monitor,key);
+        }
+        Window? guideOwner=null;
+        void GuideDeactivated(object? sender,EventArgs args)=>HideDesktopGuide();
+        Loaded+=(_,_)=>{guideOwner=Window.GetWindow(this);if(guideOwner!=null)guideOwner.Deactivated+=GuideDeactivated;};
+        Unloaded+=(_,_)=>{HideDesktopGuide();if(guideOwner!=null)guideOwner.Deactivated-=GuideDeactivated;guideOwner=null;};
+        IsVisibleChanged+=(_,_)=>{if(!IsVisible)HideDesktopGuide();};
         void Number(SettingCard c,string name,string note,double value,double min,double max,double step,string unit,Func<RoleSettings,double,RoleSettings> setter,string? key=null,double factor=1)
         {
             if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;}
-            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
+            bool guided=key is "SnapDistance" or "OffsetLeft" or "OffsetRight" or "OffsetTop" or "OffsetBottom";
+            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
         }
         void Flag(SettingCard c,string name,string note,bool value,Func<RoleSettings,bool,RoleSettings> setter){var sw=Ui.Switch(value);sw.Click+=(_,_)=>Set(r=>setter(r,sw.IsChecked==true));c.Add(Ui.Pair(Ui.Caption(name,note),sw));}
         void Directions(SettingCard c,string name,string note,Edge value,Func<RoleSettings,Edge,RoleSettings> setter,bool exclusive=false)

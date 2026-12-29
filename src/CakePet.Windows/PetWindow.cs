@@ -85,6 +85,7 @@ internal sealed class PetWindow
 #endif
     private double renderedSize;
     private string monitorId;
+    internal string CurrentMonitorId=>monitorId;
     private bool fullScreen,clickThrough,pixelHit=true,thinkingEnabled=true;
     private RoleSettings settings=new(),rawSettings=new();
     private GlobalFeatureLimits featureLimits=new();

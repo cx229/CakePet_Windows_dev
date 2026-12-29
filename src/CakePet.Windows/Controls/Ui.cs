@@ -55,7 +55,7 @@ internal static class Ui
     }
     public static TextBox NumericBox(double value,double width=68)=>new(){Text=value.ToString("0.###",CultureInfo.InvariantCulture),Width=width,Padding=new Thickness(5,4,5,4),MinHeight=26,HorizontalContentAlignment=HorizontalAlignment.Right,VerticalContentAlignment=VerticalAlignment.Center};
     public static CheckBox Switch(bool value,bool enabled=true)=>new(){IsChecked=value,IsEnabled=enabled,Width=44,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false)
+    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false,Action<double>? showGuide=null,Action? hideGuide=null)
     {
         var right=new Grid();right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(68)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var box=NumericBox(value,68);box.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -79,6 +79,22 @@ internal static class Ui
             double actual=liveValue();if(!double.IsFinite(actual))return;
             syncing=true;slider.Value=Math.Clamp(actual,min,max);last=slider.Value;box.Text=actual.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;
         });
+        if(showGuide!=null&&hideGuide!=null)
+        {
+            bool dragging=false,editing=false,keying=false;
+            void End(){if(!dragging&&!editing&&!keying)return;dragging=editing=keying=false;hideGuide();}
+            slider.PreviewMouseLeftButtonDown+=(_,_)=>{dragging=true;showGuide(slider.Value);};
+            slider.ValueChanged+=(_,_)=>{if(dragging||keying)showGuide(slider.Value);};
+            slider.PreviewMouseLeftButtonUp+=(_,_)=>End();
+            slider.LostMouseCapture+=(_,_)=>{if(dragging)End();};
+            slider.PreviewKeyDown+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or System.Windows.Input.Key.Up or System.Windows.Input.Key.Down or System.Windows.Input.Key.Home or System.Windows.Input.Key.End or System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown){keying=true;showGuide(slider.Value);}};
+            slider.PreviewKeyUp+=(_,_)=>{if(keying)End();};slider.LostKeyboardFocus+=(_,_)=>{if(keying)End();};
+            box.GotKeyboardFocus+=(_,_)=>{editing=true;showGuide(slider.Value);};
+            box.TextChanged+=(_,_)=>{if(box.IsKeyboardFocusWithin&&!syncing&&double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v)){editing=true;showGuide(Math.Clamp(v,min,max));}};
+            box.LostKeyboardFocus+=(_,_)=>{if(editing)End();};
+            box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter||e.Key==System.Windows.Input.Key.Escape)End();};
+            row.Unloaded+=(_,_)=>End();row.IsVisibleChanged+=(_,_)=>{if(!row.IsVisible)End();};
+        }
         return row;
     }
 }

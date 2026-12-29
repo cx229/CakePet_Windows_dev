@@ -64,20 +64,16 @@ internal static class DesktopPlatform
         if(spacesRevision!=ScreenRevision){spaces.Clear();spacesRevision=ScreenRevision;}
         var key=new SpaceKey(settings.ScreenConnect?"":monitor.Id,settings.FullScreen,settings.OffsetLeft,settings.OffsetTop,settings.OffsetRight,settings.OffsetBottom);
         if(spaces.TryGetValue(key,out var existing))return existing;
-        var selected=settings.ScreenConnect?all:new[]{monitor};
-        var raw=selected.Select(s=>settings.FullScreen?s.Full:s.Work).ToArray();
-        var areas=raw.Select(a=>{
-            bool left=raw.Any(b=>b.Right==a.Left&&Math.Min(a.Bottom,b.Bottom)>Math.Max(a.Top,b.Top));
-            bool right=raw.Any(b=>b.Left==a.Right&&Math.Min(a.Bottom,b.Bottom)>Math.Max(a.Top,b.Top));
-            bool top=raw.Any(b=>b.Bottom==a.Top&&Math.Min(a.Right,b.Right)>Math.Max(a.Left,b.Left));
-            bool bottom=raw.Any(b=>b.Top==a.Bottom&&Math.Min(a.Right,b.Right)>Math.Max(a.Left,b.Left));
-            double l=a.Left+(left?0:settings.OffsetLeft),t=a.Top+(top?0:settings.OffsetTop);
-            return new Bounds(l,t,Math.Max(l+1,a.Right-(right?0:settings.OffsetRight)),Math.Max(t+1,a.Bottom-(bottom?0:settings.OffsetBottom)));
-        }).Distinct().OrderBy(a=>a.Left).ThenBy(a=>a.Top).ThenBy(a=>a.Right).ThenBy(a=>a.Bottom).ToArray();
-        if(areas.Length==0)areas=new[]{settings.ApplyOffsets(settings.FullScreen?monitor.Full:monitor.Work)};
+        var original=BaseActivitySpace(monitor,settings);
+        var adjusted=original.WithOffsets(settings.OffsetLeft,settings.OffsetRight,settings.OffsetTop,settings.OffsetBottom);
         // Settings sliders can generate many unique rectangles: keep the lookup bounded.
         if(spaces.Count>=64)spaces.Clear();
-        return spaces[key]=new DesktopSpace(areas);
+        return spaces[key]=adjusted;
+    }
+    public static DesktopSpace BaseActivitySpace(DesktopScreen monitor,RoleSettings settings)
+    {
+        var selected=settings.ScreenConnect?Screens:new[]{monitor};
+        return new DesktopSpace(selected.Select(s=>settings.FullScreen?s.Full:s.Work));
     }
     public static DesktopScreen Primary{get{var all=Screens;foreach(var s in all)if(s.Primary)return s;return all[0];}}
     public static DesktopScreen At(P p)=>DesktopGeometry.Nearest(Screens,p);

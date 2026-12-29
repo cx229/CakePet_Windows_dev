@@ -49,7 +49,7 @@ internal sealed class ResidentHost:IDisposable
     private string CatalogJson(){if(!ReferenceEquals(cachedCatalog,catalog)||cachedCatalogJson==null){cachedCatalog=catalog;cachedCatalogJson=JsonSerializer.Serialize(catalog,CoreJson.Default.RoleCatalog);}return cachedCatalogJson;}
     private HostReply? publishedSnapshot;
     private long lastSnapshotAt;
-    private HostReply MakeSnapshot()=>new(true,null,pets.Select(p=>new LiveInstance(p.RoleId,p.InstanceId,p.InstanceNumber,p.CurrentScale)).ToArray(),world.Foods.Count,CatalogJson(),Environment.ProcessId,SnapshotTick:Environment.TickCount64);
+    private HostReply MakeSnapshot()=>new(true,null,pets.Select(p=>new LiveInstance(p.RoleId,p.InstanceId,p.InstanceNumber,p.CurrentScale,p.CurrentMonitorId)).ToArray(),world.Foods.Count,CatalogJson(),Environment.ProcessId,SnapshotTick:Environment.TickCount64);
     private HostReply PublishSnapshot(){var snapshot=MakeSnapshot();Volatile.Write(ref publishedSnapshot,snapshot);lastSnapshotAt=clock.ElapsedMilliseconds;return snapshot;}
     internal HostReply ReadSnapshot()=>Volatile.Read(ref publishedSnapshot)??throw new InvalidOperationException("常驻进程尚未初始化。");
     private Process? settingsProcess;

@@ -84,6 +84,47 @@ public sealed class DesktopSpace
             int j=i;while(j>=0&&labels[j]<0){labels[j]=c;j=links[j];}c++;
         }
     }
+    // Sweep the occupied union, not each monitor. On each strip merge intervals
+    // before translating the exposed ends; this also handles partial screen seams.
+    private static Bounds[] OffsetAxis(Bounds[] input,bool horizontal,double low,double high)
+    {
+        if(input.Length==0||low==0&&high==0)return input;
+        var cuts=input.SelectMany(a=>horizontal?new[]{a.Top,a.Bottom}:new[]{a.Left,a.Right}).Distinct().Order().ToArray();
+        var result=new List<Bounds>();
+        for(int i=0;i+1<cuts.Length;i++)
+        {
+            double start=cuts[i],end=cuts[i+1],mid=(start+end)/2;
+            var spans=input.Where(a=>horizontal?a.Top<mid&&a.Bottom>mid:a.Left<mid&&a.Right>mid)
+                .Select(a=>horizontal?(L:a.Left,R:a.Right):(L:a.Top,R:a.Bottom)).OrderBy(a=>a.L).ToArray();
+            if(spans.Length==0)continue;
+            double l=spans[0].L,r=spans[0].R;
+            void Emit(){double x=l+low,y=r-high;if(y>x)result.Add(horizontal?new Bounds(x,start,y,end):new Bounds(start,x,end,y));}
+            foreach(var span in spans.Skip(1)){if(span.L<=r)r=Math.Max(r,span.R);else{Emit();l=span.L;r=span.R;}}
+            Emit();
+        }
+        return result.ToArray();
+    }
+    public DesktopSpace WithOffsets(double left,double right,double top,double bottom)
+    {
+        if(left==0&&right==0&&top==0&&bottom==0)return this;
+        // Expansion first, then contraction. Each sweep operates on the union
+        // produced by the preceding sweep, including new concave/convex corners.
+        Bounds[] Calculate(double scale)
+        {
+            var expanded=OffsetAxis(areas,true,Math.Min(0,left),Math.Min(0,right));
+            expanded=OffsetAxis(expanded,false,Math.Min(0,top),Math.Min(0,bottom));
+            var inset=OffsetAxis(expanded,true,Math.Max(0,left)*scale,Math.Max(0,right)*scale);
+            return OffsetAxis(inset,false,Math.Max(0,top)*scale,Math.Max(0,bottom)*scale);
+        }
+        var adjusted=Calculate(1);
+        if(adjusted.Length>0)return new DesktopSpace(adjusted);
+        // Avoid an invalid empty activity region. Use the largest feasible
+        // proportional inset; preview and runtime receive exactly this result.
+        double lo=0,hi=1;var valid=Calculate(0);
+        for(int i=0;i<32;i++){double mid=(lo+hi)/2;var candidate=Calculate(mid);if(candidate.Any(a=>a.Right-a.Left>=1&&a.Bottom-a.Top>=1)){lo=mid;valid=candidate;}else hi=mid;}
+        return new DesktopSpace(valid){OffsetsConstrained=true};
+    }
+    public bool OffsetsConstrained {get;private init;}
     public bool IsWalkable(int segment,bool wrap=false)=>!wrap||!wrapOpen[segment];
     private static int TurnRank(Point a,Point b){double cross=a.X*b.Y-a.Y*b.X,dot=a.X*b.X+a.Y*b.Y;return cross>0?3:dot>0?2:cross<0?1:0;}
     public bool Contains(Point p)=>areas.Any(a=>p.X>=a.Left-Eps&&p.X<=a.Right+Eps&&p.Y>=a.Top-Eps&&p.Y<=a.Bottom+Eps);
