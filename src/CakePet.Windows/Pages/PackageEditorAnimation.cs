@@ -45,6 +45,7 @@ internal sealed partial class PackageEditorPage
         private readonly Dictionary<string,Button> chainButtons=new();
         private readonly Dictionary<string,(int Width,int Height)> sourceSizes=new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<Frame,FrameGeometry> geometryCache=new();
+        private Window? previewWindow;
         private AnimationCursor? cursor;private RolePackage? pack;private WpfImageCache? cache;private Frame? displayed;
         private long dx,dy,last;private int refX,refY;private bool reference,completedCycle,started;private string? highlighted;
         public AnimationPreviewPanel(PackageEditorPage owner,string id,Func<JsonObject> read,Action<string> open)
@@ -55,12 +56,13 @@ internal sealed partial class PackageEditorPage
             var header=new DockPanel();var replay=Ui.Light("↻",Replay);replay.ToolTip="重新播放";DockPanel.SetDock(replay,Dock.Right);header.Children.Add(replay);DockPanel.SetDock(state,Dock.Right);header.Children.Add(state);header.Children.Add(links);art.Children.Add(header);art.Children.Add(info);art.Children.Add(primary);art.Children.Add(secondary);
             var card=Ui.Card(art);card.Padding=new Thickness(8);Children.Add(card);
             timer.Tick+=(_,_)=>Tick();
-            Loaded+=(_,_)=>{if(!started){started=true;Replay();}else Resume();};
-            Unloaded+=(_,_)=>{timer.Stop();};
+            Loaded+=(_,_)=>{previewWindow=Window.GetWindow(this);if(previewWindow!=null)previewWindow.StateChanged+=WindowStateChanged;if(!started){started=true;Replay();}else Resume();};
+            Unloaded+=(_,_)=>{timer.Stop();if(previewWindow!=null)previewWindow.StateChanged-=WindowStateChanged;previewWindow=null;};
             IsVisibleChanged+=(_,_)=>Resume();IsEnabledChanged+=(_,_)=>Resume();
         }
         public void Reload(){timer.Stop();pack=null;geometryCache.Clear();Replay();}
-        private void Resume(){if(!IsLoaded||!IsVisible||!IsEnabled||cursor==null||cursor.Ended)timer.Stop();else{last=Environment.TickCount64;timer.Start();}}
+        private void WindowStateChanged(object? sender,EventArgs e)=>Resume();
+        private void Resume(){if(!IsLoaded||!IsVisible||!IsEnabled||previewWindow?.WindowState==WindowState.Minimized||cursor==null||cursor.Ended)timer.Stop();else{last=Environment.TickCount64;timer.Start();}}
         private void Replay()
         {
             timer.Stop();try
