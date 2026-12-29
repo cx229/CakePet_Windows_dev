@@ -159,7 +159,7 @@ internal sealed class SettingCard:Border
         expanded=(androidLayout?permitted:CanExpand||KeepDisabledRows)&&requestedExpanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
         body.IsEnabled=androidLayout||CanExpand;body.Opacity=androidLayout&&!CanExpand ? 0.48 : 1;
         foreach(var group in following){group.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;group.Opacity=CanExpand?1:.48;}
-        if(arrow!=null){if(androidLayout){if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";}arrow.IsEnabled=permitted;}else{arrow.Content=expanded?"⌄":"›";arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
+        if(arrow!=null){if(androidLayout){if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";}arrow.IsEnabled=permitted;}else{if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);}arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
     }
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
     public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;if(restrictionNote!=null){restrictionNote.Text=message;restrictionNote.Visibility=Visibility.Visible;}else{remark.Foreground=Brushes.IndianRed;remark.Text=message;}}

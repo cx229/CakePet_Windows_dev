@@ -76,12 +76,12 @@ internal sealed partial class PackageEditorPage
             {
                 var members=ids.Where(id=>{var gs=(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()).ToArray();return group=="全部"||(group=="未分组"?gs.Length==0:gs.Contains(group));}).ToArray();
                 var body=new StackPanel();
-                foreach(var id in members)
+                void Populate(){foreach(var id in members)
                 {
                     var node=editor.Function(id);var name=node["name"]?.ToString()??id;
                     TextBlock CompactLine(string value,double size,bool muted){var line=Ui.Text(value,size,muted);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;return line;}
                     var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var disabledGroup=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(g=>(node["groups"] as JsonArray??new()).Any(x=>x?.ToString()==g?.ToString()));var title=CompactLine(name+(node["enabled"]?.ToString()=="false"?"（已禁用）":disabledGroup?"（分组禁用）":""),14,false);title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
-                    labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":DescribeCondition(node["conditions"])),10,true));
+                    labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":CompactConditionSummary(node["conditions"])),10,true));
                     labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
                     var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
                     var cardContent=new Grid();cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(44)});cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
@@ -92,11 +92,11 @@ internal sealed partial class PackageEditorPage
                     buttons.Add((id,row));
                     var more=Ui.More(("编辑",()=>Open(id)),("复制",()=>{if(!FinishFunctionEdit())return;var copy=editor.Function(id).DeepClone().AsObject();copy["name"]=(copy["name"]?.ToString()??id)+" 副本";editor.Functions[Guid.NewGuid().ToString("N")]=copy;Changed();CommitChanges();RefreshList();}),("启用／禁用",()=>{if(!FinishFunctionEdit())return;var n=editor.Function(id);var next=n["enabled"]?.ToString()=="false";if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;n["enabled"]=next;Changed();CommitChanges();RefreshList();}));
                     more.Width=24;more.Margin=new Thickness(2,0,0,0);more.Padding=new Thickness(2);var itemGrid=new Grid();itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});itemGrid.Children.Add(row);Grid.SetColumn(more,1);itemGrid.Children.Add(more);var itemCard=Ui.Card(itemGrid);itemCard.Padding=new Thickness(5,3,3,3);itemCard.Margin=new Thickness(0,0,0,3);itemCard.CornerRadius=new CornerRadius(6);body.Children.Add(itemCard);
-                }
-                var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>Create(group is "全部" or "未分组"?null:group));add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
+                }}
+                var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>{expandedFolders.Add("authored:"+group);Create(group is "全部" or "未分组"?null:group);});add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
                 bool groupDisabled=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(x=>x?.ToString()==group);
                 if(group is not ("全部" or "未分组")){var groupMore=Ui.More(("重命名分组",()=>GroupOperation(group,"rename")),(groupDisabled?"启用":"禁用",()=>GroupOperation(group,"toggle")),("删除分组",()=>GroupOperation(group,"delete")));groupMore.Width=28;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);}
-                list.Children.Add(ResourceFolder("authored:"+group,group+(groupDisabled?"（已禁用）":""),members.Length+"项",body,groupActions,search:false));
+                var folder=ResourceFolder("authored:"+group,group+(groupDisabled?"（已禁用）":""),members.Length+"项",body,groupActions,search:false);LoadOnExpand(folder,Populate);list.Children.Add(folder);
             }
             scroll.ScrollToVerticalOffset(offset);
         }
@@ -241,6 +241,11 @@ internal sealed partial class PackageEditorPage
     }
     private readonly HashSet<JsonObject> collapsedActionNodes=new();
     private static string CompactActionList(IEnumerable<string> items,int limit=3){var values=items.Where(x=>!string.IsNullOrWhiteSpace(x)).ToArray();return string.Join("、",values.Take(limit))+(values.Length>limit?" 等 "+values.Length+" 项":"");}
+    private string CompactConditionSummary(JsonNode? node)
+    {
+        if(node is JsonObject o){if(o["any"] is JsonArray any)return "任一条件组合（"+any.Count+" 组）";if(o["all"] is JsonArray all){var summary=CompactActionList(all.Select(DescribeCondition),2);return summary.Length==0?"无额外条件":summary;}}
+        return DescribeCondition(node);
+    }
     private string ActionCardTitle(JsonObject a)
     {
         var type=a["type"]?.ToString()??"";
@@ -253,7 +258,7 @@ internal sealed partial class PackageEditorPage
             if(editor.Modes[mode]?["frames"] is not JsonArray frames)continue;
             foreach(var frame in frames.OfType<JsonObject>())try{if(string.IsNullOrWhiteSpace(frame["res"]?.ToString()))continue;var image=AnimationThumbnail(frame,size);if(image.Source!=null){image.Margin=new Thickness(0);return image;}}catch{}
         }
-        var icon=(System.Windows.Shapes.Path)Ui.Glyph(ids.Length==0?"M3,5 H17 V15 H3 Z M6,8 H14 M6,12 H11":"M2,3 H18 V17 H2 Z M3,15 L8,9 L12,13 L16,7",Math.Max(14,size-18));icon.Stroke=Ui.Brush("Muted");icon.HorizontalAlignment=HorizontalAlignment.Center;return icon;
+        var icon=(System.Windows.Shapes.Path)Ui.Glyph(ids.Length==0?"M3,5 H17 M3,10 H17 M3,15 H17 M7,3 V7 M13,8 V12 M9,13 V17":"M2,3 H18 V17 H2 Z M3,15 L8,9 L12,13 L16,7",Math.Max(14,size-18));icon.Stroke=Ui.Brush("Muted");icon.HorizontalAlignment=HorizontalAlignment.Center;return icon;
     }
     private void AddActionRow(StackPanel panel,JsonObject node,JsonArray parent,Action refresh,int depth,string scope,bool weighted=false)
     {
@@ -262,7 +267,7 @@ internal sealed partial class PackageEditorPage
         var box=new StackPanel();var notes=new List<string>();
         if(!group&&!string.IsNullOrWhiteSpace(summary))notes.Add(summary);
         if(group&&!open&&node["conditions"]==null)notes.Add(CompactActionList(children!.OfType<JsonObject>().Select(ActionCardTitle)));
-        if(node["conditions"] is JsonObject guard)notes.Add("执行条件："+DescribeCondition(guard));
+        if(node["conditions"] is JsonObject guard)notes.Add("执行条件："+CompactConditionSummary(guard));
         if(weighted)notes.Add("权重 "+(node["weight"]?.ToString()??"1"));
         void EditItem(){if(EditActionVisual(node,scope) is not JsonObject edited)return;var index=parent.IndexOf(node);if(index<0)return;if(weighted&&node["weight"]!=null)edited["weight"]=node["weight"]!.DeepClone();if(collapsedActionNodes.Remove(node)&&edited["actions"] is JsonArray)collapsedActionNodes.Add(edited);parent[index]=edited;Changed();refresh();}
         var options=new List<(string Label,Action Run)>{("编辑",EditItem),("上移",()=>{var index=parent.IndexOf(node);if(index<=0)return;parent.RemoveAt(index);parent.Insert(index-1,node);Changed();refresh();}),("下移",()=>{var index=parent.IndexOf(node);if(index<0||index>=parent.Count-1)return;parent.RemoveAt(index);parent.Insert(index+1,node);Changed();refresh();}),("复制",()=>{var index=parent.IndexOf(node);if(index>=0){parent.Insert(index+1,node.DeepClone());Changed();refresh();}}),("删除",()=>{parent.Remove(node);Changed();refresh();})};
@@ -289,7 +294,7 @@ internal sealed partial class PackageEditorPage
         if(type=="animation.set"){var names=CompactActionList((node["modes"] as JsonArray??new()).Select(m=>m?.ToString()??""));return names.Length==0?"未选择动画":names;}
         if(type=="thinking.set")return node["policy"]?.ToString()=="off"?"不播放碎碎念":(node["policy"]?.ToString()=="hold"?"持续":"轮播")+"（"+((node["pool"] as JsonObject)?.Count??0)+" 条）";
         if(type=="variable.set"){var op=node["operation"]?.ToString();return op=="toggle"?"反转"+Var():op=="reset"?Var()+" 恢复初始值":Var()+" "+Op()+" "+Val("value");}
-        if(type=="config.set"){var key=node["setting"]?.ToString()??"";var label=RoleSettingCapabilities.Entries.TryGetValue(key,out var setting)?setting.Name:"角色设置";var op=node["operation"]?.ToString()??"set";string value=Val("value");if(key=="alpha"&&op!="multiply"&&node["value"] is JsonValue v&&v.TryGetValue<double>(out var n))value=(n*100).ToString("0.##")+"%";return label+" · "+(op=="reset"?"恢复默认":op=="toggle"?"反转":Op()+" "+value+(op=="multiply"?" 倍":""));}
+        if(type=="config.set"){var key=node["setting"]?.ToString()??"";var label=RoleSettingCapabilities.Entries.TryGetValue(key,out var setting)?setting.Name:"角色设置";var op=node["operation"]?.ToString()??"set";string value=Val("value");if(node["value"] is JsonValue v){if(v.TryGetValue<bool>(out var flag))value=flag?"开":"关";else if(key=="alpha"&&op!="multiply")value=Val("value")+"%";}return label+" · "+(op=="reset"?"恢复默认":op=="toggle"?"反转":Op()+" "+value+(op=="multiply"?" 倍":""));}
         if(node["actions"] is JsonArray children)return children.Count+" 项行为";
         if(type.StartsWith("size."))return type switch{"size.set"=>"设置为 "+Val("value"),"size.add"=>"增加 "+Val("value"),"size.subtract"=>"减少 "+Val("value"),"size.multiply"=>"按 "+Val("value")+" 倍缩放","size.reset"=>"恢复默认大小",_=>Val("value")};
         if(type.StartsWith("facing."))return type switch{"facing.set"=>node["direction"]?.ToString()=="left"?"朝左":"朝右","facing.reverse"=>"反转朝向","facing.randomize"=>"随机朝向","facing.target"=>"朝向 "+Val("target"),_=>""};
