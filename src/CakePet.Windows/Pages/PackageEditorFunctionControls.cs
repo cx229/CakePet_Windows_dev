@@ -8,6 +8,16 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
+    private static readonly Dictionary<string,string> EventLabels=new(){
+        ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标"};
+    private static string EventLabel(string id)=>EventLabels.GetValueOrDefault(id,id);
+    private static ComboBox LabeledChoice(IEnumerable<string> ids,Func<string,string> label,string? selected)
+    {
+        var values=ids.Distinct().ToArray();if(selected!=null&&!values.Contains(selected))values=values.Append(selected).ToArray();
+        var c=new ComboBox{ItemsSource=values.Select(x=>new KeyValuePair<string,string>(x,label(x))).ToArray(),DisplayMemberPath="Value",SelectedValuePath="Key",MinWidth=145,Margin=new Thickness(4,2,0,2)};
+        c.SelectedValue=selected??values.FirstOrDefault();return c;
+    }
+    private static string OperationLabel(string id)=>id switch{"set"=>"设置为","add"=>"增加","subtract"=>"减少","multiply"=>"乘以","divide"=>"除以","toggle"=>"反转","reset"=>"还原",_=>id};
     private static JsonNode Scalar(string text)
     {
         if(bool.TryParse(text,out var b))return JsonValue.Create(b)!;
@@ -85,10 +95,10 @@ internal sealed partial class PackageEditorPage
             {
                 case "事件":
                     var events=new[]{"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","input.tap","input.clicks","physics.snapEntered","physics.throwEnded","physics.leapLanded","food.lureLost","food.consumed","food.eaten","object.created","menu.actionSelected","timer.ended","input.doubleTap","input.holdReached","input.holdReleased","food.unreachable","movement.targetReached","movement.targetLost","physics.leapStarted","physics.rollEntered","physics.snapExited"};
-                    var signal=old?["signal"] as JsonObject;var evt=Choice(events,signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap",true);
+                    var signal=old?["signal"] as JsonObject;var evt=LabeledChoice(events,EventLabel,signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap");
                     var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=Choice(new[]{"==","!=",">",">=","<","<="},(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
                     FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
-                    collect=()=>{var e=evt.Text.Trim();if(e.Length==0)return null;if(string.IsNullOrWhiteSpace(filterKey.Text))return new JsonObject{["event"]=e};var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;return new JsonObject{["signal"]=new JsonObject{["event"]=e,["filters"]=all}};};break;
+                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(string.IsNullOrWhiteSpace(filterKey.Text))return new JsonObject{["event"]=e};var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedItem as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;return new JsonObject{["signal"]=new JsonObject{["event"]=e,["filters"]=all}};};break;
                 case "角色距离":
                     var prox=old?["proximity"] as JsonObject;var mode=Choice(new[]{"inside","enter","leave"},prox?["mode"]?.ToString()??"inside");var unit=Choice(new[]{"rw","px"},prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
                     var targetType=Choice(new[]{"any","name","pack","object"},prox?["targetType"]?.ToString()??"any");var target=Choice(VariableReferences(),prox?["target"]?.ToString()??"",true);var save=Choice(ObjectVariableIds(),prox?["saveAs"]?.ToString()??"",true);
@@ -211,10 +221,10 @@ internal sealed partial class PackageEditorPage
             }
             else if(type.StartsWith("variable."))
             {
-                var vars=editor.Document["variables"] as JsonObject;var variable=Choice(vars?.Select(x=>x.Key)??Array.Empty<string>(),node["variable"]?.ToString(),true);FieldRow(fields,"变量",variable);
-                var op=Choice(new[]{"set","add","subtract","multiply","divide","toggle","reset"},node["operation"]?.ToString()??"set");Func<JsonNode?> val=()=>null;
-                if(type=="variable.set"){FieldRow(fields,"操作",op);val=ExpressionControl(fields,"表达式",node["value"]);}
-                collect=()=>{if(string.IsNullOrWhiteSpace(variable.Text))return null;node["variable"]=variable.Text; if(type=="variable.set"){node["operation"]=op.SelectedItem as string??"set";var expression=val();if(expression==null)return null;node["value"]=expression;}return node;};
+                var vars=editor.Document["variables"] as JsonObject;var variable=LabeledChoice(vars?.Select(x=>x.Key)??Array.Empty<string>(),id=>vars?[id]?["name"]?.ToString()??id,node["variable"]?.ToString());FieldRow(fields,"将",variable);
+                var op=LabeledChoice(new[]{"set","add","subtract","multiply","divide","toggle","reset"},OperationLabel,node["operation"]?.ToString()??"set");Func<JsonNode?> val=()=>null;
+                if(type=="variable.set"){FieldRow(fields,"进行",op);val=ExpressionControl(fields,"表达式",node["value"]);}
+                collect=()=>{if(variable.SelectedValue is not string variableId||string.IsNullOrWhiteSpace(variableId))return null;node["variable"]=variableId; if(type=="variable.set"){node["operation"]=op.SelectedValue as string??"set";var expression=val();if(expression==null)return null;node["value"]=expression;}return node;};
             }
             else if(type is "physics.leapTo" or "movement.approach" or "movement.retreat" or "facing.target")
             {
@@ -283,20 +293,20 @@ internal sealed partial class PackageEditorPage
                     var item=group;var entries=(item["functions"] as JsonArray)?.Select(x=>x is JsonObject o?o["id"]?.ToString()??"":x?.ToString()??"").ToArray()??Array.Empty<string>();
                     var b=new StackPanel{Orientation=Orientation.Horizontal};b.Children.Add(Ui.Light("编辑",()=>{if(EditGroup(item) is JsonObject g){groups[groups.IndexOf(item)]=g;Refresh();}}));b.Children.Add(Ui.More(("删除选择组",()=>{groups.Remove(item);Refresh();})));card.Children.Add(Ui.Pair(Ui.Caption(item["type"]?.ToString()=="random"?"随机选择":item["type"]?.ToString()=="ranked"?"优先级竞争":"顺序互斥",string.Join(" · ",entries.Select(x=>editor.Functions[x]?["name"]?.ToString()??x))),b));
                 }
-                card.Children.Add(Ui.Light("＋ 添加选择组",()=>{if(EditGroup(null) is JsonObject g){groups.Add(g);Refresh();}}));card.Children.Add(Ui.Light("删除规则",()=>{draft.Remove(id);Refresh();}));panel.Children.Add(Ui.Card(card));
+                card.Children.Add(Ui.Light("＋ 添加选择组",()=>{if(EditGroup(null) is JsonObject g){groups.Add(g);Refresh();}}));card.Children.Add(Ui.More(("删除规则",()=>{if(MessageBox.Show("删除此条件组合规则？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));var count=groups.OfType<JsonObject>().SelectMany(g=>g["functions"] as JsonArray??new JsonArray()).Select(x=>x is JsonObject o?o["id"]?.ToString():x?.ToString()).Distinct().Count();panel.Children.Add(Ui.Card(ResourceFolder("rule:"+id,"当以下条件满足时",count+" 项功能",card)));
             }
             panel.Children.Add(Ui.Light("＋ 添加规则",()=>{draft[Guid.NewGuid().ToString("N")]=new JsonObject{["conditions"]=new JsonObject{["all"]=new JsonArray()},["selection"]=new JsonArray()};Refresh();}));
         }
         JsonObject? EditGroup(JsonObject? old)
         {
-            var d=EditorDialog("选择组",550,580);var p=new StackPanel();var kind=Choice(new[]{"priority","random","ranked"},old?["type"]?.ToString()??"priority");FieldRow(p,"选择方式",kind);
+            var d=EditorDialog("选择组",550,580);var p=new StackPanel();var kind=LabeledChoice(new[]{"priority","random","ranked"},id=>id switch{"random"=>"随机选择","ranked"=>"优先级竞争",_=>"顺序互斥"},old?["type"]?.ToString()??"priority");FieldRow(p,"选择方式",kind);
             var ids=editor.FunctionPaths().ToArray();var selected=(old?["functions"] as JsonArray)?.Select(x=>x is JsonObject o?o["id"]?.ToString()??"":x?.ToString()??"").ToList()??new List<string>();
             var entries=(old?["functions"] as JsonArray)?.OfType<JsonObject>().GroupBy(x=>x["id"]?.ToString()??"").ToDictionary(x=>x.Key,x=>x.First().DeepClone().AsObject())??new Dictionary<string,JsonObject>();
             JsonObject Entry(string id){if(!entries.TryGetValue(id,out var e))entries[id]=e=new JsonObject{["id"]=id,["priority"]=1,["weight"]=1d};return e;}
             var list=new StackPanel();p.Children.Add(list);
             void Render()
             {
-                list.Children.Clear();var type=kind.SelectedItem as string??"priority";
+                list.Children.Clear();var type=kind.SelectedValue as string??"priority";
                 foreach(var id in selected.Concat(ids.Where(x=>!selected.Contains(x))).Distinct().ToArray())
                 {
                     var key=id;var check=new CheckBox{Content=editor.Functions[key]?["name"]?.ToString()??key,IsChecked=selected.Contains(key)};
@@ -321,7 +331,7 @@ internal sealed partial class PackageEditorPage
                 }
             }
             kind.SelectionChanged+=(_,_)=>Render();Render();
-            JsonObject? result=null;DialogBody(d,p,()=>{if(selected.Count==0)return;result=old?.DeepClone() as JsonObject??new JsonObject();var type=kind.SelectedItem as string??"priority";result["type"]=type;result["functions"]=new JsonArray(selected.Select(x=>type=="priority"?(JsonNode?)JsonValue.Create(x):Entry(x).DeepClone()).ToArray());d.DialogResult=true;});return d.ShowDialog()==true?result:null;
+            JsonObject? result=null;DialogBody(d,p,()=>{if(selected.Count==0)return;result=old?.DeepClone() as JsonObject??new JsonObject();var type=kind.SelectedValue as string??"priority";result["type"]=type;result["functions"]=new JsonArray(selected.Select(x=>type=="priority"?(JsonNode?)JsonValue.Create(x):Entry(x).DeepClone()).ToArray());d.DialogResult=true;});return d.ShowDialog()==true?result:null;
         }
         Refresh();DialogBody(dialog,panel,()=>{editor.Document["rules"]=draft;Changed();dialog.DialogResult=true;});return dialog.ShowDialog()==true;
     }

@@ -123,7 +123,7 @@ internal sealed partial class PackageEditorPage
         if(depth>24)return;
         var type=node["type"]?.ToString()??"未知行为";
         var title=AuthoredCapabilities.ActionName(type);
-        var summary=type=="animation.set"?string.Join(" · ",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString())):type=="variable.set"?(node["variable"]?.ToString()??"")+" · "+node["operation"]+" "+node["value"]:DescribeCondition(node["conditions"]);
+        var summary=type=="animation.set"?string.Join(" · ",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString())):type=="variable.set"?(node["variable"]?.ToString()??"")+" · "+OperationLabel(node["operation"]?.ToString()??"set")+" "+ExpressionLabel(node["value"]):DescribeCondition(node["conditions"]);
         var box=new StackPanel{Margin=new Thickness(depth==0?0:12,3,0,3)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         buttons.Children.Add(Ui.Light("编辑",()=>{
             if(type=="animation.set"){var modes=PickResources("动画",(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??""),true);if(modes==null)return;node["modes"]=new JsonArray(modes.Select(m=>(JsonNode?)JsonValue.Create(m)).ToArray());}
@@ -143,8 +143,8 @@ internal sealed partial class PackageEditorPage
         if(o["all"] is JsonArray all)return all.Count==0?"始终满足":"同时满足："+string.Join("；",all.Select(DescribeCondition));
         if(o["any"] is JsonArray any)return "任一满足："+string.Join("；",any.Select(DescribeCondition));
         if(o["not"] is JsonNode not)return "不满足："+DescribeCondition(not);
-        if(o["event"] is JsonNode evt)return "事件："+evt;
-        if(o["signal"] is JsonObject signal)return "事件："+signal["event"]+" "+string.Join("；",(signal["filters"] as JsonArray??new()).Select(DescribeCondition));
+        if(o["event"] is JsonNode evt)return "事件："+EventLabel(evt.ToString());
+        if(o["signal"] is JsonObject signal)return "事件："+EventLabel(signal["event"]?.ToString()??"")+" "+string.Join("；",(signal["filters"] as JsonArray??new()).Select(DescribeCondition));
         if(o["compound"] is JsonNode c)return "组合条件："+c;
         if(o["proximity"] is JsonObject proximity)return (proximity["mode"]?.ToString() switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"处于范围内"})+" · "+proximity["distance"]+(proximity["unit"]?.ToString()=="px"?" px":" 角色宽度")+" · "+(proximity["target"]?.ToString()??"任意角色");
         if(o["query"] is JsonObject query)return "查询"+(query["source"]?.ToString()=="food"?"食物":"角色")+" · "+query["select"]+" · "+DescribeCondition(query["where"]);
