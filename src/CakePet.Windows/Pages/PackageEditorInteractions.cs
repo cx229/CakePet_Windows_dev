@@ -30,7 +30,7 @@ internal sealed partial class PackageEditorPage
         var states=state??expandedFolders;var heading=new DockPanel{LastChildFill=true,Margin=new Thickness(0,2,0,2)};
         if(actions!=null){DockPanel.SetDock(actions,Dock.Right);heading.Children.Add(actions);}
         var badge=Ui.Text(count,11,true);badge.Margin=new Thickness(6,0,4,0);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);
-        var label=new StackPanel{Orientation=Orientation.Horizontal};var icon=new TextBlock{FontFamily=new FontFamily("Segoe MDL2 Assets"),Text="\uE8B7",Foreground=Ui.Brush("Muted"),FontSize=16,Margin=new Thickness(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};label.Children.Add(icon);label.Children.Add(Ui.Text(title,13));heading.Children.Add(label);
+        var label=new StackPanel{Orientation=Orientation.Horizontal};var icon=Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z");icon.Margin=new Thickness(0,0,7,0);label.Children.Add(icon);label.Children.Add(Ui.Text(title,13));heading.Children.Add(label);
         body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE838";if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE8B7";if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Text="\uE838";return exp;
     }
@@ -215,8 +215,8 @@ internal sealed partial class PackageEditorPage
     {
         var panel=new DockPanel{Margin=new Thickness(0,0,0,8)};var actions=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(actions,Dock.Right);
         Button Icon(string glyph,string hint,Action click){var b=Ui.Light(glyph,click);b.Width=30;b.Padding=new Thickness(4);b.Margin=new Thickness(0);b.ToolTip=hint;return b;}
-        actions.Children.Add(Icon("＋","新建"+title,create));var folder=Icon("\uE8F4","新建分组",group);folder.FontFamily=new FontFamily("Segoe MDL2 Assets");actions.Children.Add(folder);
-        var more=Icon("⋯","更多操作",()=>{});var menu=new ContextMenu();var item=new MenuItem{Header="从其他素材包导入"};item.Click+=(_,_)=>import();menu.Items.Add(item);more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);
+        actions.Children.Add(Icon("＋","新建"+title,create));var folder=Ui.IconButton("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z M10,9 L10,14 M7.5,11.5 L12.5,11.5","新建分组",group);actions.Children.Add(folder);
+        var more=Ui.IconButton("M10,3 L10,4 M10,9 L10,10 M10,15 L10,16","更多操作",()=>{});var menu=new ContextMenu();var item=new MenuItem{Header="从其他素材包导入"};item.Click+=(_,_)=>import();menu.Items.Add(item);more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);
         panel.Children.Add(actions);panel.Children.Add(Ui.Text(title,14));return panel;
     }
     private (int Min,int Max)? EditInterval(string title,int lo,int hi,int minimum)
