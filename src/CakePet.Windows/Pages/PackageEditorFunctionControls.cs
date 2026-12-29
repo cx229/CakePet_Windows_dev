@@ -11,13 +11,13 @@ internal sealed partial class PackageEditorPage
     private static readonly Dictionary<string,string> EventLabels=new(){
         ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标",["role.reset"]="角色被召回时",["input.dragStart"]="开始拖动",["input.dragEnd"]="松开角色",["food.lureStarted"]="开始食物吸引",["food.forageRequested"]="尝试寻找食物",["food.forageStarted"]="开始觅食",["config.changed"]="角色设置变更",["config.movementChanged"]="移动开关变更"};
     private static readonly string[] SupportedEvents={"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
-    private static string EventLabel(string id)=>EventLabels.GetValueOrDefault(id,id);
-    private static bool IsUnlistedEvent(string id)=>id.Length>0&&!SupportedEvents.Contains(id,StringComparer.Ordinal);
+    private static string EventLabel(string id)=>AndroidEvents.FirstOrDefault(x=>x.Id==id)?.Name??EventLabels.GetValueOrDefault(id,"当前事件");
+    private static bool IsUnlistedEvent(string id)=>id.Length>0&&!SupportedEvents.Contains(id,StringComparer.Ordinal)&&!AndroidEvents.Any(x=>x.Id==id);
     private static string? ConditionNotice(JsonObject node)
     {
         var id=node["event"]?.ToString()??node["signal"]?["event"]?.ToString()??"";
-        if(IsUnlistedEvent(id))return "当前 Windows 事件列表未收录："+id;
-        if(!new[]{"event","signal","compare","proximity","query","compound","timeRange","all","any","not"}.Any(node.ContainsKey))return "当前编辑器没有对应的可视化条件";
+        if(IsUnlistedEvent(id))return "当前平台未收录此事件";
+        if(!new[]{"event","signal","compare","proximity","query","compound","timeRange","timerState","edgeDistance","all","any","not"}.Any(node.ContainsKey))return "当前编辑器没有对应的可视化条件";
         return null;
     }
     private static ComboBox LabeledChoice(IEnumerable<string> ids,Func<string,string> label,string? selected)
@@ -50,6 +50,7 @@ internal sealed partial class PackageEditorPage
     private string ReferenceName(string reference)
     {
         var key=reference.Trim('[',']');
+        var authored=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(authored!=null)return authored.Name;
         if(VariableLabels.TryGetValue(key,out var label))return label;
         if(key.StartsWith("self.vars.")){var parts=key[10..].Split('.');var name=editor.Document["variables"]?[parts[0]]?["name"]?.ToString()??"未找到的变量";return parts.Length==1?name:name+" · "+(parts[1] switch{"name"=>"名称","packName"=>"素材包","distance"=>"距离","distancePx"=>"距离（像素）","x"=>"横坐标","y"=>"纵坐标","held"=>"持有状态","scale"=>"大小",_=>"属性"});}
         if(key.StartsWith("self.config.")&&RoleSettingCapabilities.Entries.TryGetValue(key[12..],out var setting))return setting.Name;
@@ -71,6 +72,7 @@ internal sealed partial class PackageEditorPage
     {
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.count","event.timer"})yield return "["+name+"]";
         foreach(var key in new[]{"self.name","self.weekday","self.date","self.animation","self.pressed","self.holdSeconds","event.role.distancePx","event.food","event.seconds","event.range","event.unit","event.target"})yield return "["+key+"]";
+        foreach(var d in AndroidVariables.Where(x=>!HiddenPickerVariables.Contains(x.Id)))yield return "["+d.Id+"]";
         foreach(var key in RoleSettingCapabilities.Entries.Keys)yield return "[self.config."+key+"]";
         if(editor.Document["variables"] is JsonObject vars)foreach(var v in vars){yield return "[self.vars."+v.Key+"]";if(v.Value?["type"]?.ToString()=="object")foreach(var field in new[]{"name","packName","distance","distancePx","x","y","held","scale"})yield return "[self.vars."+v.Key+"."+field+"]";}
     }
@@ -87,18 +89,18 @@ internal sealed partial class PackageEditorPage
         {
             if(depth>24)return;
             var card=new StackPanel{Margin=new Thickness(depth*10,4,0,4)};
-            var group=new[]{"all","any","not"}.FirstOrDefault(k=>node[k] is JsonArray);
+            var group=new[]{"all","any","not"}.FirstOrDefault(k=>node[k] is JsonArray||k=="not"&&node[k] is JsonObject);
             var buttons=new StackPanel{Orientation=Orientation.Horizontal};
             if(group!=null)
             {
                 var kinds=new[]{"all","any","not"};var box=Choice(new[]{"同时满足","任一满足","不满足"},group=="all"?"同时满足":group=="any"?"任一满足":"不满足");
-                box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex<0)return;var children=node[group]!.DeepClone();var next=new JsonObject{[kinds[box.SelectedIndex]]=children};replace(next);};
-                buttons.Children.Add(box);buttons.Children.Add(Ui.Light("＋ 条件",()=>{if(EditConditionLeaf(null) is JsonObject c){node[group]!.AsArray().Add(c);Refresh();}}));
+                box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex<0)return;var children=node[group]!.DeepClone();var nextKind=kinds[box.SelectedIndex];if(nextKind=="not"&&children is JsonArray a)children=a.Count==1?a[0]!.DeepClone():new JsonObject{["all"]=a};else if(nextKind!="not"&&children is JsonObject o)children=new JsonArray(o);var next=new JsonObject{[nextKind]=children};replace(next);};
+                buttons.Children.Add(box);buttons.Children.Add(Ui.Light("＋ 条件",()=>{if(EditConditionLeaf(null) is JsonObject c){if(node[group] is JsonArray a)a.Add(c);else if(node[group] is JsonObject o&&o.Count==0)node[group]=c;else node[group]=new JsonObject{["all"]=new JsonArray(node[group]!.DeepClone(),c)};Refresh();}}));
             }
             else buttons.Children.Add(Ui.Light("编辑",()=>{if(EditConditionLeaf(node) is JsonObject c)replace(c);}));
             if(remove!=null)buttons.Children.Add(Ui.More(("删除条件",remove)));
             card.Children.Add(Ui.Pair(Ui.Caption(group!=null?"条件组合":"条件 · "+DescribeCondition(node)),buttons));if(ConditionNotice(node) is string notice)card.Children.Add(Ui.Caption("兼容性",notice+"；保留原配置。"));panel.Children.Add(Ui.Card(card));
-            if(group!=null){var array=node[group]!.AsArray();foreach(var child in array.OfType<JsonObject>().ToArray()){var item=child;Render(item,x=>{var i=array.IndexOf(item);if(i>=0)array[i]=x;Refresh();},()=>{array.Remove(item);Refresh();},depth+1);}}
+            if(group!=null&&node[group] is JsonArray array){foreach(var child in array.OfType<JsonObject>().ToArray()){var item=child;Render(item,x=>{var i=array.IndexOf(item);if(i>=0)array[i]=x;Refresh();},()=>{array.Remove(item);Refresh();},depth+1);}}else if(group=="not"&&node[group] is JsonObject child&&child.Count>0)Render(child,x=>{node[group]=x;Refresh();},()=>{node[group]=new JsonObject();Refresh();},depth+1);
         }
         Refresh();DialogBody(dialog,panel,()=>dialog.DialogResult=true);return dialog.ShowDialog()==true?draft:null;
     }
@@ -106,52 +108,451 @@ internal sealed partial class PackageEditorPage
     {
         var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});choices.Margin=new Thickness(0,0,8,0);grid.Children.Add(choices);var detail=new StackPanel{Margin=new Thickness(8,0,0,0)};detail.Children.Add(Ui.Card(selected));detail.Children.Add(fields);Grid.SetColumn(detail,1);grid.Children.Add(detail);panel.Children.Add(grid);
     }
-    private JsonObject? EditConditionLeaf(JsonObject? old)
+
+    // Authoring metadata copied from Android ee388d95; the engine protocol is unchanged.
+    private sealed record PickerParameter(string Id,string Type,bool Required,string? Default);
+    private sealed record PickerCapability(string Id,string Name,string Scopes,string Category,string Type,string Help,PickerParameter[] Parameters)
+    { public bool Applies(string scope)=>scope=="all"||Scopes.Split(',').Contains(scope); }
+    private static readonly PickerCapability[] AndroidEvents={
+        new("input.clicks","点击角色","role","input","","连续点击同一角色，达到指定点击次数时匹配。一次连击按最终次数判断。",new PickerParameter[]{new("count","number",true,null)}),
+        new("input.holdReached","长按角色","role","input","","持续按住角色，达到指定时长时触发。",new PickerParameter[]{new("seconds","number",true,null)}),
+        new("input.holdReleased","长按后松手","role","input","","持续按住角色达到指定时长后，在松手时触发。拖动不属于长按。",new PickerParameter[]{new("seconds","number",true,null)}),
+        new("time.minute","到达指定时间","role","time","","手机时间到达指定时刻时触发，可指定星期。",new PickerParameter[]{new("minute","number",true,null),new("weekday","number",true,null)}),
+        new("time.dateChanged","日期变化","role","time","","手机日期发生变化时触发。",new PickerParameter[]{}),
+        new("timer.ended","倒计时结束","role","time","","指定名称的倒计时归零时触发一次。",new PickerParameter[]{new("timer","string",true,null)}),
+        new("environment.appEntered","进入指定应用","role","environment","","切换到指定前台应用时触发，需要开启无障碍服务。",new PickerParameter[]{new("package","string",true,null)}),
+        new("environment.appLeft","离开指定应用","role","environment","","离开指定前台应用时触发，需要开启无障碍服务。",new PickerParameter[]{new("package","string",true,null)}),
+        new("environment.appChanged","应用发生切换","role","environment","","手机前台应用发生切换时触发，需要开启无障碍服务。",new PickerParameter[]{new("oldPackage","string",true,null),new("package","string",true,null)}),
+        new("environment.keyboardShown","输入法弹出","role","environment","","输入法弹出时触发。",new PickerParameter[]{}),
+        new("environment.keyboardHidden","输入法收起","role","environment","","输入法收起时触发。",new PickerParameter[]{}),
+        new("environment.orientationChanged","屏幕方向变化","role","environment","","屏幕方向发生变化时触发。",new PickerParameter[]{new("orientation","string",true,null)}),
+        new("environment.screenOn","手机亮屏","role","environment","","手机亮屏时触发。",new PickerParameter[]{}),
+        new("environment.screenOff","手机熄屏","role","environment","","手机熄屏时触发。",new PickerParameter[]{}),
+        new("environment.chargingStarted","开始充电","role","environment","","手机开始充电时触发。",new PickerParameter[]{}),
+        new("environment.chargingStopped","停止充电","role","environment","","手机停止充电时触发。",new PickerParameter[]{}),
+        new("environment.batteryChanged","电量变化","role","environment","","手机剩余电量发生变化时触发。",new PickerParameter[]{new("battery","number",true,null)}),
+        new("physics.edgeEntered","靠近边缘","role","physics","","角色进入指定活动边缘的距离范围时触发。",new PickerParameter[]{new("edge","string",true,null),new("threshold","number",true,null),new("unit","string",false,null)}),
+        new("physics.edgeLeft","远离边缘","role","physics","","角色离开指定活动边缘的距离范围时触发。",new PickerParameter[]{new("edge","string",true,null),new("threshold","number",true,null),new("unit","string",false,null)}),
+        new("physics.snapExited","退出吸附","role","physics","","角色脱离吸附边缘时触发。",new PickerParameter[]{}),
+        new("physics.climbStarted","开始攀岩","role","physics","","角色开始沿边缘攀爬时触发。",new PickerParameter[]{}),
+        new("physics.climbEnded","结束攀岩","role","physics","","角色结束攀爬时触发。",new PickerParameter[]{}),
+        new("movement.targetReached","到达目标","role","roleInteraction","","向目标移动时，达到设定间距后触发。",new PickerParameter[]{new("target","object",true,null),new("target.name","string",false,null),new("target.packName","string",false,null),new("target.distance","number",false,null)}),
+        new("movement.targetLost","失去目标","role","roleInteraction","","移动目标失去或不可用时触发。",new PickerParameter[]{new("target","object",true,null),new("target.name","string",false,null),new("target.packName","string",false,null),new("target.distance","number",false,null)}),
+        new("role.instanceCreated","首次创建角色时","role","role","","每个角色首次创建时执行一次，用于设置初始大小和角色设置。",new PickerParameter[]{}),
+        new("config.changed","角色设置变化","role","config","","指定角色设置的值发生变化时触发，可按修改前后的值筛选。",new PickerParameter[]{new("setting","string",true,null),new("oldValue","value",true,null),new("newValue","value",true,null)}),
+        new("role.nearEntered","遇到角色","role","roleInteraction","","其他角色进入设定距离范围时触发，可保存本次遇到的角色。",new PickerParameter[]{}),
+        new("role.nearLeft","角色离开","role","roleInteraction","","其他角色离开设定距离范围时触发。",new PickerParameter[]{}),
+        new("input.doubleTap","双击","role","input","","连续点击角色两次时触发。",new PickerParameter[]{}),
+        new("menu.actionSelected","选择菜单动作","role","menu","","玩家选择角色菜单中的动作时触发，可根据所选动作区分反应。",new PickerParameter[]{new("mode","string",true,null)}),
+        new("input.dragStart","开始拖动","role","input","","开始拖动角色时触发。",new PickerParameter[]{}),
+        new("state.scan","持续检查条件","role","state","","持续检查条件，在条件从不满足变为满足时执行；显式使用持续检查事件时可重复执行。",new PickerParameter[]{}),
+        new("animation.selection","选择下一段动画","role,preview","animation","","角色需要选择下一段动画时触发。",new PickerParameter[]{}),
+        new("physics.rollEntered","开始抛掷","role","physics","","角色开始抛掷或进入翻滚时触发。",new PickerParameter[]{}),
+        new("role.initialized","角色出现时","role","role","","角色本次出现并开始活动时触发。",new PickerParameter[]{}),
+        new("role.reset","角色归位时","role","role","","角色归位时触发。",new PickerParameter[]{}),
+        new("state.resume","恢复活动时","role","state","","角色恢复常规活动时触发。",new PickerParameter[]{}),
+        new("config.movementChanged","移动设置变化","role","config","","角色移动相关设置发生变化时触发。",new PickerParameter[]{}),
+        new("food.consumed","吃到食物","role","food","","角色吃到食物时触发，可按食物名称筛选或保存本次食物信息。",new PickerParameter[]{new("food","object",true,null),new("food.name","string",false,null),new("food.ownerName","string",false,null),new("relativeX","number",true,null),new("relativeY","number",true,null),new("foodOwner.config.feedGrowEnabled","boolean",true,null),new("foodOwner.config.feedGrowFactor","number",true,null)}),
+        new("food.lureLost","失去食物吸引","role","food","","正在吸引角色或角色正在前往的食物目标消失、失效或结束吸引时触发。",new PickerParameter[]{}),
+        new("food.forageRequested","尝试寻找食物","role","food","","角色准备寻找觅食目标时触发。",new PickerParameter[]{}),
+        new("input.dragEnd","结束拖动","role","input","","松开正在拖动的角色时触发，可读取松手速度和可吸附边缘。",new PickerParameter[]{new("canSnap","boolean",true,null),new("snapSide","edge",false,null),new("vx","number",true,null),new("vy","number",true,null)}),
+        new("physics.throwEnded","抛掷落地","role","physics","","本次抛掷结束时触发。若在活动边缘结束，可读取对应边缘。",new PickerParameter[]{new("landingSide","edge",false,null)}),
+        new("physics.bounce","边界反弹","role","physics","","角色在边界发生反弹时触发，可读取反弹边缘和速度。",new PickerParameter[]{new("side","edge",true,null),new("speed","number",true,null)}),
+        new("physics.snapEntered","进入吸附","role","physics","","角色进入吸附状态时触发。",new PickerParameter[]{}),
+        new("physics.leapStarted","开始飞跃","role","physics","","角色开始飞跃时触发。",new PickerParameter[]{}),
+        new("food.forageStarted","开始觅食","role","food","","角色开始向觅食目标移动时触发。",new PickerParameter[]{}),
+        new("food.unreachable","当前食物长期不可达","role","food","","角色到达距离当前食物最近的位置后，持续够不着食物达到设定时长时触发一次。",new PickerParameter[]{new("seconds","number",true,null),new("food","object",true,null),new("food.name","string",false,null),new("food.ownerName","string",false,null)}),
+        new("food.lureStarted","开始吸引","role","food","","食物开始吸引角色时触发。",new PickerParameter[]{}),
+        new("physics.leapLanded","飞跃落地","role","physics","","角色飞跃到达目标边缘时触发。",new PickerParameter[]{}),
+        new("object.created","食物出现时","food","object","","食物出现时触发。",new PickerParameter[]{}),
+        new("food.eaten","食物被吃时","food","food","","当前食物被角色吃掉时触发，行为由吃掉该食物的角色执行。",new PickerParameter[]{new("role","object",true,null),new("role.name","string",true,null),new("role.packName","string",true,null),new("role.scale","number",true,null),new("food","object",false,null),new("food.name","string",false,null),new("food.ownerName","string",false,null),new("relativeX","number",false,null),new("relativeY","number",false,null),new("foodOwner.config.feedGrowEnabled","boolean",true,null),new("foodOwner.config.feedGrowFactor","number",true,null)}),
+        new("preview.started","开始预览","preview","preview","","角色开始预览时触发。",new PickerParameter[]{}),
+        new("input.tap","单击","preview","input","","在预览中单击角色时触发。",new PickerParameter[]{}),
+    };
+    private static readonly PickerCapability[] AndroidVariables={
+        new("self.pressed","按住状态","role","input","boolean","角色是否正被按住，且尚未开始拖动。",new PickerParameter[]{}),
+        new("self.holdSeconds","按住时长","role","input","number","本次持续按住角色的时间，单位为秒。",new PickerParameter[]{}),
+        new("self.sinceInteraction","未互动时长","role","input","number","距离上一次与角色互动经过的时间，单位为秒。",new PickerParameter[]{}),
+        new("self.sinceAppeared","已出现时长","role","time","number","角色从本次出现至今经过的时间，单位为秒。",new PickerParameter[]{}),
+        new("self.timeMinute","当前时间","role","time","number","手机当前时间，可按时、分设置比较值。",new PickerParameter[]{}),
+        new("self.weekday","星期","role","time","number","手机当前日期对应的星期。",new PickerParameter[]{}),
+        new("self.date","当前日期","role","time","string","手机当前日期。",new PickerParameter[]{}),
+        new("self.timers","倒计时","role","time","object","当前角色的倒计时，可按名称查看状态和剩余时间。",new PickerParameter[]{}),
+        new("self.appPackage","当前应用包名","role","environment","string","当前前台应用的包名，需要开启无障碍服务。",new PickerParameter[]{}),
+        new("self.appName","当前应用","role","environment","string","当前前台应用的名称，需要开启无障碍服务。",new PickerParameter[]{}),
+        new("self.appSeconds","应用停留时长","role","environment","number","停留在当前前台应用的时间，单位为秒，需要开启无障碍服务。",new PickerParameter[]{}),
+        new("self.keyboard","输入法状态","role","environment","boolean","输入法当前是否弹出。",new PickerParameter[]{}),
+        new("self.orientation","屏幕方向","role","environment","string","手机当前的屏幕方向。",new PickerParameter[]{}),
+        new("self.screenOn","亮屏状态","role","environment","boolean","手机当前是否亮屏。",new PickerParameter[]{}),
+        new("self.battery","当前电量","role","environment","number","手机剩余电量，以百分比表示。",new PickerParameter[]{}),
+        new("self.charging","充电状态","role","environment","boolean","手机当前是否正在充电。",new PickerParameter[]{}),
+        new("self.darkMode","系统深色模式","role","environment","boolean","手机系统当前是否开启深色模式。",new PickerParameter[]{}),
+        new("self.x","横向位置","role","self","number","角色当前的横向坐标，单位为像素。",new PickerParameter[]{}),
+        new("self.y","纵向位置","role","self","number","角色当前的纵向坐标，单位为像素。",new PickerParameter[]{}),
+        new("self.xRatio","横向位置比例","role","self","number","角色在横向活动范围内的位置，0% 为最左侧，100% 为最右侧。",new PickerParameter[]{}),
+        new("self.yRatio","纵向位置比例","role","self","number","角色在纵向活动范围内的位置，0% 为最上方，100% 为最下方。",new PickerParameter[]{}),
+        new("self.facing","朝向","role","self","string","角色当前面向的方向。",new PickerParameter[]{}),
+        new("self.snapSide","吸附边缘","role","self","number","角色当前吸附的活动边缘。",new PickerParameter[]{}),
+        new("self.climbSide","攀岩边缘","role","self","number","角色当前攀爬的活动边缘。",new PickerParameter[]{}),
+        new("self.gravitySide","重力方向","role","self","number","当前重力作用的方向。",new PickerParameter[]{}),
+        new("self.edgeLeft","距左边缘","role","self","number","角色与左侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
+        new("self.edgeRight","距右边缘","role","self","number","角色与右侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
+        new("self.edgeTop","距上边缘","role","self","number","角色与上侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
+        new("self.edgeBottom","距下边缘","role","self","number","角色与下侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
+        new("self.animation","当前动画","role","self","string","角色当前播放的动画。",new PickerParameter[]{}),
+        new("self.target","当前移动目标","role","self","object","角色当前的移动目标，可以读取对象属性或将其作为行为目标。",new PickerParameter[]{}),
+        new("self.targetDistance","当前目标距离","role","self","number","角色与当前移动目标的距离。",new PickerParameter[]{}),
+        new("self.roleCount","其他可见角色数量","role","self","number","当前其他可见角色的数量。",new PickerParameter[]{}),
+        new("self.foodCount","可见食物数量","role","self","number","当前可见食物的数量。",new PickerParameter[]{}),
+        new("self.name","角色名称","role","self","string","当前角色的名称，可由玩家单独修改。",new PickerParameter[]{}),
+        new("self.packName","素材包名称","role","self","string","当前角色使用的素材包名称。",new PickerParameter[]{}),
+        new("self.targetMoving","正在向目标移动","role","self","boolean","角色当前是否正在向目标靠近或远离。",new PickerParameter[]{}),
+        new("self.scale","大小","role","self","number","角色当前的大小倍率，1 为原始大小。",new PickerParameter[]{}),
+        new("self.climbing","攀岩状态","role","self","boolean","角色当前是否正在攀岩。",new PickerParameter[]{}),
+        new("self.speed","合速度","role","self","number","角色当前的移动快慢，综合横向和纵向速度计算，单位为像素每秒。",new PickerParameter[]{}),
+        new("self.vy","纵向速度","role","self","number","纵向速度，单位为像素每秒。负值向上，正值向下。",new PickerParameter[]{}),
+        new("self.bounds.scaleMax","大小上限","role","self","number","角色大小设置中的最大倍率。",new PickerParameter[]{}),
+        new("self.visible","可见状态","role","self","boolean","角色当前是否可见。",new PickerParameter[]{}),
+        new("self.relativeVx","横向速度","role","self","number","横向速度，以每秒移动的角色显示宽度数表示。负值向左，正值向右。",new PickerParameter[]{}),
+        new("self.relativeVy","纵向速度","role","self","number","纵向速度，以每秒移动的角色显示高度数表示。负值向上，正值向下。",new PickerParameter[]{}),
+        new("self.edgeLeftPx","距左边缘","role","self","number","角色与左侧活动边缘的间距，单位为像素。",new PickerParameter[]{}),
+        new("self.edgeRightPx","距右边缘","role","self","number","角色与右侧活动边缘的间距，单位为像素。",new PickerParameter[]{}),
+        new("self.edgeTopPx","距上边缘","role","self","number","角色与上侧活动边缘的间距，单位为像素。",new PickerParameter[]{}),
+        new("self.edgeBottomPx","距下边缘","role","self","number","角色与下侧活动边缘的间距，单位为像素。",new PickerParameter[]{}),
+        new("self.viewHeight","显示高度","role","self","number","角色当前的显示高度，单位为像素。",new PickerParameter[]{}),
+        new("self.idle","普通待机状态","role","self","boolean","角色未吸附，未被拖动、抛掷或飞跃，且没有正在进行的食物吸引或觅食表现。待机时仍可移动。",new PickerParameter[]{}),
+        new("self.interactionReady","可交互状态","role","self","boolean","角色未被拖动、抛掷或飞跃，可以接受一般互动。",new PickerParameter[]{}),
+        new("self.snapIdle","吸附待机状态","role","self","boolean","角色吸附在活动边缘，且未被拖动、抛掷、飞跃或食物吸引。",new PickerParameter[]{}),
+        new("self.foragePath","觅食路径","role","food","string","当前角色设置中的觅食路径。\\n\\n设置路径：主设置 › 觅食 › 觅食路径",new PickerParameter[]{}),
+        new("self.config.forageEnabled","可自动觅食","role","self","boolean","角色当前的设置是否允许自动觅食。",new PickerParameter[]{}),
+        new("self.vx","横向速度","role","self","number","横向速度，单位为像素每秒。负值向左，正值向右。",new PickerParameter[]{}),
+        new("self.viewWidth","显示宽度","role","self","number","角色当前的显示宽度，单位为像素。",new PickerParameter[]{}),
+        new("self.foodLureActive","吸引状态","role","self","boolean","角色当前是否受到食物吸引。",new PickerParameter[]{}),
+        new("self.forageTravelActive","觅食状态","role","self","boolean","角色当前是否正在向觅食目标移动。",new PickerParameter[]{}),
+        new("self.forageAvailable","存在觅食目标","role","self","boolean","当前是否存在角色可以前往觅食的食物。",new PickerParameter[]{}),
+        new("self.snapped","吸附状态","role","self","boolean","角色当前是否吸附在活动边缘。",new PickerParameter[]{}),
+        new("self.dragging","拖动状态","role","self","boolean","角色当前是否正在被拖动。",new PickerParameter[]{}),
+        new("self.throwing","抛掷状态","role","self","boolean","角色当前是否处于抛掷状态。",new PickerParameter[]{}),
+        new("self.flying","飞跃状态","role","self","boolean","角色当前是否处于飞跃状态。",new PickerParameter[]{}),
+        new("self.foodName","食物名称","food","self","string","当前食物的名称。",new PickerParameter[]{}),
+        new("self","自身","food","self","object","当前食物对象，可用于引用自身。",new PickerParameter[]{}),
+        new("self.previewSource","首页展示方式（旧版）","preview","self","string","",new PickerParameter[]{}),
+        new("self.previewStyle","首页展示方式","preview","self","string","",new PickerParameter[]{}),
+        new("self.previewPatEnabled","预览交互","preview","self","boolean","当前预览是否允许点击互动。",new PickerParameter[]{}),
+    };
+    private static readonly PickerCapability[] AndroidActions={
+        new("timer.start","开始倒计时","role","time","","开始指定名称的倒计时，时长以秒为单位。再次开始同名倒计时会重新计时。",new PickerParameter[]{new("timer","string",true,null),new("seconds","number",true,null)}),
+        new("timer.stop","停止倒计时","role","time","","结束指定倒计时并清零剩余时间。",new PickerParameter[]{new("timer","string",true,null)}),
+        new("timer.pause","暂停倒计时","role","time","","暂停指定倒计时，保留剩余时间。",new PickerParameter[]{new("timer","string",true,null)}),
+        new("timer.resume","恢复倒计时","role","time","","继续已暂停的倒计时，从剩余时间开始计时。",new PickerParameter[]{new("timer","string",true,null)}),
+        new("menu.open","打开角色菜单","role","menu","","打开当前角色的菜单。",new PickerParameter[]{}),
+        new("role.freeze","生成定格画面","role","property","","将角色当前画面保存为定格画面。",new PickerParameter[]{}),
+        new("role.returnHome","角色归位","role","property","","让角色回到设置中的召唤位置。",new PickerParameter[]{}),
+        new("movement.position","移动到指定位置","role","movement","","向活动范围内指定位置移动。横向和纵向位置均以活动范围的百分比表示；无法到达时停止。",new PickerParameter[]{new("xRatio","number",true,null),new("yRatio","number",true,null),new("speed","number",false,"1")}),
+        new("movement.stop","停止移动","role","movement","","结束当前目标移动和觅食移动，并在可自由活动时停下。",new PickerParameter[]{}),
+        new("food.create","投放食物","role","food","","投放当前角色的食物。",new PickerParameter[]{}),
+        new("config.set","修改角色设置","role","config","","setting:",new PickerParameter[]{new("setting","string",true,null),new("operation","string",true,null),new("value","value",false,null)}),
+        new("food.name.set","设置食物名称","food","property","","为当前食物设置名称。",new PickerParameter[]{new("name","string",true,null)}),
+        new("facing.target","朝向对象","role","facing","","根据目标对象所在的位置调整角色朝向。",new PickerParameter[]{new("target","object",true,null)}),
+        new("movement.approach","靠近对象","role","movement","","向目标对象靠近，直到达到设定间距；间距指双方之间的距离。",new PickerParameter[]{new("target","object",true,null),new("distance","number",false,"0.5"),new("speed","number",false,"1")}),
+        new("movement.retreat","远离对象","role","movement","","远离目标对象，直到达到设定间距；间距指双方之间的距离。",new PickerParameter[]{new("target","object",true,null),new("distance","number",false,"2"),new("speed","number",false,"1")}),
+        new("movement.targetStop","停止目标移动","role","movement","","结束当前靠近或远离目标的移动。",new PickerParameter[]{}),
+        new("physics.leapTo","向对象飞跃","role","physics","","向目标对象附近可以落脚的边缘飞跃。",new PickerParameter[]{new("target","object",true,null)}),
+        new("physics.detach","退出吸附","role","physics","","让角色退出吸附状态。",new PickerParameter[]{}),
+        new("physics.climbExit","退出攀岩","role","physics","","结束当前攀爬状态。",new PickerParameter[]{}),
+        new("physics.leapStop","停止飞跃","role","physics","","停止当前飞跃。",new PickerParameter[]{}),
+        new("movement.forageStop","停止觅食","role","movement","","停止当前觅食移动。",new PickerParameter[]{}),
+        new("food.forageAbandon","放弃当前觅食目标","role","food","","放弃当前觅食目标。在该食物位置改变前，不再主动前往该食物。",new PickerParameter[]{}),
+        new("food.forageSuppress","禁用自动觅食","role","food","","条件满足期间禁用自动觅食，不修改自动觅食开关。",new PickerParameter[]{}),
+        new("food.refreshSuppress","禁用食物自动刷新","role","food","","条件满足期间停止自动刷新食物，不修改投食开关。已有食物和主动投食不受影响。",new PickerParameter[]{}),
+        new("movement.drag","拖动","role","movement","","设置角色的拖动状态。",new PickerParameter[]{new("enabled","boolean",true,null)}),
+        new("size.subtract","缩小角色","role","size","","从当前大小倍率中减去指定数值，受大小下限限制。",new PickerParameter[]{new("value","number",true,null)}),
+        new("size.set","设置角色大小","role","size","","将角色大小调整为指定倍率，受大小阈值限制。",new PickerParameter[]{new("value","number",true,null)}),
+        new("size.reset","恢复默认大小","role","size","","将角色恢复为软件设定的默认大小倍率。",new PickerParameter[]{}),
+        new("facing.reverse","反转朝向","role","facing","","反转角色当前朝向。",new PickerParameter[]{}),
+        new("size.add","增加大小","role","size","","在当前大小倍率上增加指定数值，受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),
+        new("size.multiply","按倍率缩放","role","size","","将当前大小乘以指定倍率，结果受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),
+        new("facing.set","设置朝向","role","facing","","将角色朝向设置为指定方向。",new PickerParameter[]{new("direction","enum",true,null)}),
+        new("food.lure.start","开始吸引","role","food","","让指定食物吸引角色。",new PickerParameter[]{new("target","object",true,null)}),
+        new("movement.forage","开始觅食","role","movement","","让角色向指定食物移动。",new PickerParameter[]{new("target","object",true,null)}),
+        new("physics.leap","飞跃","role","physics","","向指定边缘或随机其他边缘飞跃，受攀岩与飞跃设置限制。",new PickerParameter[]{new("target","enum",true,null)}),
+        new("food.lure.stop","停止吸引","role","food","","结束当前食物吸引，并恢复常规活动。",new PickerParameter[]{new("resume","boolean",false,"false")}),
+        new("facing.food","朝向食物","role","facing","","根据提供的食物位置调整角色朝向。",new PickerParameter[]{new("x","number",true,null),new("y","number",true,null)}),
+        new("animation.set","设置动画","role,preview,food","animation","","animation",new PickerParameter[]{new("modes","animationPool",true,null),new("interrupt","boolean",false,"false"),new("avoidCurrent","boolean",false,"false")}),
+        new("thinking.set","设置碎碎念","role","thinking","","thinking",new PickerParameter[]{new("policy","enum",false,"cycle"),new("pool","thinkingPool",false,null)}),
+        new("physics.attach","吸附","role","physics","","让角色吸附到指定边缘。选择最近可吸附边时，从角色设置允许吸附的边缘中选择最近位置。",new PickerParameter[]{new("side","edge",true,"-1")}),
+        new("physics.throw","抛掷","role","physics","","根据指定速度及系数启动抛掷。",new PickerParameter[]{new("vx","number",true,null),new("vy","number",true,null),new("coefficient","number",false,"1")}),
+        new("physics.roll","翻滚","role","physics","","让角色进入翻滚状态。",new PickerParameter[]{}),
+        new("animation.reselect","重新选择动画","role","animation","","重新选择角色接下来播放的动画。",new PickerParameter[]{}),
+        new("velocity.set","设置速度","role","velocity","","system:velocity",new PickerParameter[]{new("x","number",true,null),new("y","number",true,null)}),
+        new("physics.climb","攀岩","role","physics","","让角色在指定边缘进入攀爬状态。",new PickerParameter[]{new("side","edge",true,null)}),
+        new("facing.randomize","随机朝向","role","facing","","随机选择角色朝向。",new PickerParameter[]{}),
+        new("vibration.play","振动","role","vibration","","触发指定时长的振动。",new PickerParameter[]{new("duration","number",false,"30")}),
+        new("vibration.bounce","反弹振动","role","vibration","","根据提供的反弹速度触发振动反馈。",new PickerParameter[]{new("speed","number",true,null)}),
+        new("food.consume","消耗食物","role","food","","消耗指定食物对象。",new PickerParameter[]{new("target","object",true,null)}),
+        new("variable.set","修改变量","role,preview,food","variable","","修改自定义变量的值，可直接设置或通过数值运算修改。",new PickerParameter[]{new("variable","variable",true,null),new("value","value",true,null)}),
+        new("variable.clear","清除变量","role,preview,food","variable","","清除当前实例中指定变量的记录。",new PickerParameter[]{new("variable","variable",true,null)}),
+    };
+    private static readonly HashSet<string> HiddenPickerVariables=new(new[]{"self.previewSource","self.relativeVx","self.relativeVy","self.edgeLeft","self.edgeRight","self.edgeTop","self.edgeBottom","self.config.scale","self.targetDistance","self.config.forageEnabled","self.timers","self.appPackage","self.appName","self.timeMinute","self"});
+    private static string OwnProperty(string scope)=>scope=="food"?"食物属性":scope=="preview"?"预览属性":"角色属性";
+    private static string OwnSetting(string scope)=>scope=="food"?"食物设置":scope=="preview"?"预览设置":"角色设置";
+    private static string EventGroup(PickerCapability d)=>d.Category switch{
+        "input" or "menu"=>"玩家交互","physics"=>d.Id=="physics.bounce"?"移动与位置":"角色状态","roleInteraction"=>d.Id.StartsWith("movement.")?"移动与位置":"角色交互","config"=>"角色设置","time"=>"时间与计时","environment"=>"系统环境","food"=>"食物交互","animation"=>"动画与碎碎念","object"=>"食物生命周期","preview"=>"预览生命周期",_=>"角色生命周期"};
+    private static string VariableGroup(PickerCapability d,string scope)
     {
-        var kinds=new[]{"事件","变量比较","角色距离","对象查询","引用组合","系统时间","同时满足","任一满足","不满足","高级配置"};
-        var initial=old==null?"事件":old.ContainsKey("event")||old.ContainsKey("signal")?"事件":old.ContainsKey("compare")?"变量比较":old.ContainsKey("proximity")?"角色距离":old.ContainsKey("query")?"对象查询":old.ContainsKey("compound")?"引用组合":old.ContainsKey("timeRange")?"系统时间":old.ContainsKey("all")?"同时满足":old.ContainsKey("any")?"任一满足":old.ContainsKey("not")?"不满足":"高级配置";
-        var dialog=EditorDialog("条件",600,570);var panel=new StackPanel();var kind=Choice(kinds,initial);var picker=new StackPanel();var selectedCondition=Ui.Caption("当前条件",initial);var fields=new StackPanel();AddPickerColumns(panel,picker,selectedCondition,fields);Func<JsonObject?> collect=()=>null;
-        void Refresh()
+        if(d.Category=="input"||d.Id=="self.dragging")return "玩家交互";
+        if(d.Id=="self.animation")return "动画与碎碎念";
+        if(d.Category=="time")return "时间与计时";
+        if(d.Category=="environment")return "系统环境";
+        if(d.Id.StartsWith("self.bounds."))return OwnSetting(scope);
+        if(new[]{"self.foodLureActive","self.forageTravelActive","self.forageAvailable","self.foodCount","self.foragePath"}.Contains(d.Id))return "食物交互";
+        if(d.Id=="self.roleCount")return "角色交互";
+        if(new[]{"self.snapSide","self.climbSide"}.Contains(d.Id))return "角色状态";
+        if(new[]{"self.x","self.y","self.xRatio","self.yRatio","self.vx","self.vy","self.speed","self.gravitySide","self.target","self.targetMoving"}.Contains(d.Id))return "移动与位置";
+        return d.Type=="boolean"&&d.Scopes=="role"? "角色状态":OwnProperty(scope);
+    }
+    private static string ActionGroup(PickerCapability d,string scope)=>d.Id switch{
+        "animation.set" or "thinking.set" or "animation.reselect"=>"动画与碎碎念",
+        "movement.forage" or "movement.forageStop" or "food.forageAbandon"=>"食物交互",
+        "role.freeze" or "role.returnHome" or "menu.open"=>"角色操作",
+        _=>d.Category switch{"physics" or "movement" or "velocity"=>"移动与物理","food"=>"食物交互","size" or "facing" or "property"=>OwnProperty(scope),"vibration"=>"反馈","variable"=>"自定义变量","config"=>OwnSetting(scope),"time"=>"时间与计时",_=>"角色操作"}};
+    private sealed record PickerEntry(string Group,string Label,string Help,JsonObject Node,string? Topic=null,bool Immediate=false);
+    private static string ConditionTopic(string id)=>id switch{
+        "input.holdReached" or "input.holdReleased" or "self.pressed" or "self.holdSeconds"=>"长按角色",
+        "input.dragStart" or "input.dragEnd" or "self.dragging"=>"拖动角色",
+        "self.idle" or "self.snapIdle" or "c_idle" or "c_snap_idle"=>"待机",
+        "self.snapped" or "self.snapSide" or "physics.snapEntered" or "physics.snapExited"=>"吸附",
+        "self.climbing" or "self.climbSide" or "physics.climbStarted" or "physics.climbEnded"=>"攀岩",
+        "self.throwing" or "physics.rollEntered" or "physics.throwEnded"=>"抛掷",
+        "self.flying" or "physics.leapStarted" or "physics.leapLanded"=>"飞跃",
+        "self.target" or "self.targetMoving" or "movement.targetReached" or "movement.targetLost"=>"移动目标",
+        "edgeDistance" or "physics.bounce"=>"边缘",
+        "food.forageRequested" or "food.forageStarted" or "food.unreachable" or "self.forageTravelActive" or "self.forageAvailable"=>"觅食",
+        "food.lureStarted" or "food.lureLost" or "self.foodLureActive"=>"吸引",
+        "query" or "self.foodCount"=>"食物查询","time.minute" or "timeRange"=>"时间",
+        "time.dateChanged" or "self.date" or "self.weekday"=>"日期与星期","timerState" or "timer.ended"=>"倒计时",
+        "environment.appEntered" or "environment.appLeft" or "environment.appChanged" or "environment.appCurrent" or "self.appSeconds"=>"应用",
+        "environment.keyboardShown" or "environment.keyboardHidden" or "self.keyboard"=>"输入法",
+        "environment.chargingStarted" or "environment.chargingStopped" or "self.charging"=>"充电",
+        "environment.batteryChanged" or "self.battery"=>"电量",
+        "environment.screenOn" or "environment.screenOff" or "environment.orientationChanged" or "self.screenOn" or "self.orientation"=>"屏幕",
+        "self.name" or "self.packName"=>"角色信息",_=>""};
+    private JsonObject? PickAuthored(string title,IEnumerable<PickerEntry> entries,string[] order,string[] expanded,Func<PickerEntry,JsonObject?> edit)
+    {
+        var dialog=EditorDialog(title,670,680);var panel=new StackPanel();var search=Input();FieldRow(panel,"搜索",search);var body=new StackPanel();panel.Children.Add(body);JsonObject? result=null;
+        void Draw()
         {
-            fields.Children.Clear();((TextBlock)selectedCondition.Children[1]).Text=kind.SelectedItem as string??"";
-            switch(kind.SelectedItem as string)
+            body.Children.Clear();var keyword=search.Text.Trim();
+            var groups=entries.Where(x=>keyword.Length==0||x.Label.Contains(keyword,StringComparison.OrdinalIgnoreCase)||(x.Topic??"").Contains(keyword,StringComparison.OrdinalIgnoreCase)||x.Group.Contains(keyword,StringComparison.OrdinalIgnoreCase)).GroupBy(x=>x.Group).OrderBy(g=>{var i=Array.IndexOf(order,g.Key);return i<0?999:i;});
+            FrameworkElement Row(PickerEntry item)
             {
-                case "事件":
-                    var events=SupportedEvents;
-                    var signal=old?["signal"] as JsonObject;var evt=LabeledChoice(events,id=>EventLabel(id)+(IsUnlistedEvent(id)?"（当前平台未收录）":""),signal?["event"]?.ToString()??old?["event"]?.ToString()??"input.tap");
-                    var filters=signal?["filters"] as JsonArray;var filterKey=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.FirstOrDefault()?.ToString()??"");var filterValue=Input((filters?.FirstOrDefault()?["compare"] as JsonArray)?.LastOrDefault()?.ToString()??"");var filterOp=LabeledChoice(new[]{"==","!=",">",">=","<","<="},CompareDisplay,(filters?.FirstOrDefault()?["compare"] as JsonArray)?.ElementAtOrDefault(1)?.ToString()??"==");
-                    FieldRow(fields,"事件",evt);FieldRow(fields,"事件参数（可留空）",filterKey);FieldRow(fields,"比较关系",filterOp);FieldRow(fields,"参数值",filterValue);
-                    collect=()=>{var e=evt.SelectedValue as string??"";if(e.Length==0)return null;if(IsUnlistedEvent(e)&&old!=null)return old.DeepClone().AsObject();if(string.IsNullOrWhiteSpace(filterKey.Text)){if(signal!=null){var copy=old!.DeepClone().AsObject();copy["signal"]!["event"]=e;if(filters?.Count>0){var rest=filters.DeepClone().AsArray();rest.RemoveAt(0);copy["signal"]!["filters"]=rest;}return copy;}return new JsonObject{["event"]=e};}var all=filters?.DeepClone() as JsonArray??new JsonArray();var first=new JsonObject{["compare"]=new JsonArray(JsonValue.Create(filterKey.Text.Trim()),JsonValue.Create(filterOp.SelectedValue as string??"=="),Scalar(filterValue.Text))};if(all.Count==0)all.Add(first);else all[0]=first;var result=signal!=null?old!.DeepClone().AsObject():new JsonObject{["signal"]=new JsonObject()};result["signal"]!["event"]=e;result["signal"]!["filters"]=all;return result;};break;
-                case "角色距离":
-                    var prox=old?["proximity"] as JsonObject;var mode=LabeledChoice(new[]{"inside","enter","leave"},id=>id switch{"enter"=>"进入范围","leave"=>"离开范围",_=>"范围内"},prox?["mode"]?.ToString()??"inside");var unit=LabeledChoice(new[]{"rw","px"},id=>id=="rw"?"角色宽度":"像素",prox?["unit"]?.ToString()??"rw");var distance=Input(prox?["distance"]?.ToString()??"1");
-                    var targetType=LabeledChoice(new[]{"any","name","pack","object"},id=>id switch{"name"=>"指定名称","pack"=>"指定素材包","object"=>"对象变量",_=>"任意角色"},prox?["targetType"]?.ToString()??"any");var target=ReferenceChoice(prox?["target"]?.ToString()??"");var save=ObjectChoice(prox?["saveAs"]?.ToString()??"");
-                    FieldRow(fields,"状态（范围内／进入／离开）",mode);FieldRow(fields,"距离单位（角色宽度／像素）",unit);FieldRow(fields,"距离",distance);FieldRow(fields,"目标类型（任意／名称／素材包／对象）",targetType);FieldRow(fields,"目标",target);FieldRow(fields,"保存对象到变量（可选）",save);
-                    collect=()=>{if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)||!double.IsFinite(n)||n<0)return null;var p=prox?.DeepClone() as JsonObject??new JsonObject();p["mode"]=mode.SelectedValue as string??"inside";p["unit"]=unit.SelectedValue as string??"rw";p["distance"]=n;p["targetType"]=targetType.SelectedValue as string??"any";if((targetType.SelectedValue as string)!="any")p["target"]=Scalar(ReferenceValue(target));else p.Remove("target");if(string.IsNullOrWhiteSpace(ChoiceValue(save)))p.Remove("saveAs");else p["saveAs"]=ChoiceValue(save).Trim();return new JsonObject{["proximity"]=p};};break;
-                case "对象查询":
-                    var query=old?["query"] as JsonObject;var source=LabeledChoice(new[]{"role","food"},id=>id=="food"?"食物":"角色",query?["source"]?.ToString()??"role");var alias=Input(query?["as"]?.ToString()??"candidate");var selector=LabeledChoice(new[]{"nearest","farthest","first","random"},id=>id switch{"farthest"=>"最远","first"=>"第一个","random"=>"随机",_=>"最近"},query?["select"]?.ToString()??"nearest");var output=Input(query?["output"]?.ToString()??"target");var saveQuery=ObjectChoice(query?["saveAs"]?.ToString()??"");
-                    var where=query?["where"]?.DeepClone() as JsonObject??new JsonObject{["all"]=new JsonArray()};var desc=Ui.Caption("筛选条件",DescribeCondition(where));fields.Children.Add(Ui.Pair(desc,Ui.Light("编辑筛选",()=>{var next=EditConditionTree("查询筛选（如 [candidate.name]）",where);if(next!=null){where=next;desc.ToolTip=DescribeCondition(where);}})));
-                    FieldRow(fields,"查询对象（角色／食物）",source);FieldRow(fields,"筛选时的对象名称",alias);FieldRow(fields,"选择方式",selector);FieldRow(fields,"结果名称",output);FieldRow(fields,"保存对象到变量（可选）",saveQuery);
-                    collect=()=>{if(string.IsNullOrWhiteSpace(alias.Text)||selector.SelectedValue==null)return null;var q=query?.DeepClone() as JsonObject??new JsonObject();q["source"]=source.SelectedValue as string??"role";q["as"]=alias.Text.Trim();q["select"]=selector.SelectedValue as string??"nearest";q["where"]=where.DeepClone();q["output"]=output.Text.Trim();if(string.IsNullOrWhiteSpace(ChoiceValue(saveQuery)))q.Remove("saveAs");else q["saveAs"]=ChoiceValue(saveQuery).Trim();return new JsonObject{["query"]=q};};break;
-                case "变量比较":
-                    var comp=old?["compare"] as JsonArray;var leftValue=ExpressionControl(fields,"左侧表达式",comp?.FirstOrDefault());var compareOp=LabeledChoice(new[]{"==","!=",">",">=","<","<="},CompareDisplay,comp?.ElementAtOrDefault(1)?.ToString()??"==");FieldRow(fields,"比较关系",compareOp);var rightValue=ExpressionControl(fields,"右侧表达式",comp?.LastOrDefault()??JsonValue.Create(true));collect=()=>{var l=leftValue();var r=rightValue();return l==null||r==null?null:new JsonObject{["compare"]=new JsonArray(l,JsonValue.Create(compareOp.SelectedValue as string??"=="),r)};};break;
-                case "引用组合":
-                    var compounds=editor.Document["compoundConditions"] as JsonObject;var c=Choice(compounds?.Select(x=>x.Key)??Array.Empty<string>(),old?["compound"]?.ToString(),true);FieldRow(fields,"组合名称",c);collect=()=>string.IsNullOrWhiteSpace(c.Text)?null:new JsonObject{["compound"]=c.Text};break;
-                case "系统时间":
-                    var start=Input(old?["timeRange"]?["start"]?.ToString()??"0");var end=Input(old?["timeRange"]?["end"]?.ToString()??"1439");FieldRow(fields,"起始（分钟 0–1439）",start);FieldRow(fields,"结束（分钟 0–1439）",end);collect=()=>int.TryParse(start.Text,out var x)&&int.TryParse(end.Text,out var y)&&x>=0&&x<1440&&y>=0&&y<1440?new JsonObject{["timeRange"]=new JsonObject{["start"]=x,["end"]=y}}:null;break;
-                case "同时满足":collect=()=>new JsonObject{["all"]=new JsonArray()};break;
-                case "任一满足":collect=()=>new JsonObject{["any"]=new JsonArray()};break;
-                case "不满足":collect=()=>new JsonObject{["not"]=new JsonArray()};break;
-                default:
-                    fields.Children.Add(Ui.Caption("高级配置","用于保留或编辑其他平台的条件。"));collect=()=>EditJsonNode("高级条件",old,true) as JsonObject;break;
+                var caption=Ui.Nav(item.Label,()=>{var next=edit(item);if(next==null)return;result=next;dialog.DialogResult=true;});
+                return Ui.Card(Ui.Pair(caption,Ui.Light("?",()=>MessageBox.Show(string.IsNullOrWhiteSpace(item.Help)?item.Label:item.Help,item.Label))));
+            }
+            foreach(var group in groups)
+            {
+                var list=new StackPanel();
+                foreach(var topic in group.GroupBy(x=>string.IsNullOrEmpty(x.Topic)?"#"+x.Label:x.Topic))
+                {
+                    if(topic.Count()==1){list.Children.Add(Row(topic.First()));continue;}
+                    var children=new StackPanel();foreach(var item in topic)children.Children.Add(Row(item));
+                    list.Children.Add(new Expander{Header=topic.Key,Content=children,IsExpanded=keyword.Length>0,Margin=new Thickness(0,3,0,3)});
+                }
+                body.Children.Add(new Expander{Header=group.Key,Content=list,IsExpanded=keyword.Length>0||expanded.Contains(group.Key),Margin=new Thickness(0,5,0,5)});
             }
         }
-        foreach(var (group,items) in new (string,string[])[]{("逻辑组合",new[]{"同时满足","任一满足","不满足","引用组合"}),("自定义变量",new[]{"变量比较"}),("交互事件",new[]{"事件"}),("对象与查询",new[]{"角色距离","对象查询"}),("其他引擎事件",new[]{"系统时间"}),("其他",new[]{"高级配置"})})
-        {
-            var body=new StackPanel();foreach(var item in items){var help=item switch{"变量比较"=>"比较两个值或表达式。","角色距离"=>"根据目标角色与自身的距离判断。","对象查询"=>"查找符合条件的角色或食物。","事件"=>"在指定事件发生时触发。","系统时间"=>"判断当前时间是否位于指定范围。","同时满足"=>"全部子条件都满足。","任一满足"=>"至少一个子条件满足。","不满足"=>"对子条件取反。","引用组合"=>"引用已经定义的条件组合。",_=>"编辑原始条件配置。"};body.Children.Add(Ui.Pair(Ui.Nav(item,()=>kind.SelectedItem=item),Ui.Light("?",()=>MessageBox.Show(help,item))));}picker.Children.Add(ResourceFolder("condition-picker:"+group,group,items.Length+" 项",body,search:items.Contains(initial)));
-        }
-        kind.SelectionChanged+=(_,_)=>Refresh();Refresh();JsonObject? result=null;
-        DialogBody(dialog,panel,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else if(kind.SelectedItem as string!="高级配置")MessageBox.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
+        search.TextChanged+=(_,_)=>Draw();Draw();DialogBody(dialog,panel,()=>{});return dialog.ShowDialog()==true?result:null;
     }
+    private static JsonObject Comparison(string id,string type)=>new(){["compare"]=new JsonArray(JsonValue.Create("["+id+"]"),JsonValue.Create(type=="object"?"!=":"=="),type switch{"boolean"=>JsonValue.Create(true),"number"=>JsonValue.Create(0),"object"=>null,_=>JsonValue.Create("")})};
+    private static JsonObject SignalFilter(string field,JsonNode? value,string op="==")=>new(){["compare"]=new JsonArray(JsonValue.Create("[event."+field+"]"),JsonValue.Create(op),value?.DeepClone())};
+    private static JsonObject SignalNode(string id)=>new(){["signal"]=new JsonObject{["event"]=id}};
+    private static readonly (string Id,string Label,string Type)[] PickerObjectProperties={
+        ("name","名称","string"),("packName","素材包名称","string"),("ownerName","投放者名称","string"),("scale","大小","number"),("x","横向位置","number"),("y","纵向位置","number"),("relativeX","相对横向位置","number"),("relativeY","相对纵向位置","number"),("distance","距离","number"),("distancePx","距离（像素）","number"),("viewWidth","显示宽度","number"),("viewHeight","显示高度","number"),("alpha","透明度","number"),("held","持有状态","boolean"),("snapped","吸附状态","boolean"),("dragging","拖动状态","boolean"),("throwing","抛掷状态","boolean"),("flying","飞跃状态","boolean"),("climbing","攀岩状态","boolean"),("inActivityRange","处于活动范围","boolean"),("vx","横向速度","number"),("vy","纵向速度","number"),("facing","朝向","string"),("routeDistance","沿墙距离","number")};
+    private IEnumerable<PickerEntry> ConditionEntries(string scope)
+    {
+        foreach(var (id,label) in new[]{("all","同时满足"),("any","任一满足"),("not","不满足")})
+            yield return new("逻辑组合",label,label,new JsonObject{[id]=id=="not"?(JsonNode)new JsonObject():new JsonArray()});
+        if(editor.Document["variables"] is JsonObject vars)foreach(var pair in vars)
+        {
+            var id="self.vars."+pair.Key;var name=ReferenceLabel(id);var type=pair.Value?["type"]?.ToString()??"number";
+            yield return new("自定义变量",type=="object"?"对象是否存在":name,"读取自定义变量",Comparison(id,type),type=="object"?name:null);
+            if(type=="object")foreach(var p in PickerObjectProperties)yield return new("自定义变量",p.Label,"读取对象属性",Comparison(id+"."+p.Id,p.Type),name);
+        }
+        yield return new("自定义变量","＋ 新建变量","创建供功能引用的变量。",new JsonObject{["newUserVariable"]=true});
+        var excluded=new[]{"role.nearEntered","role.nearLeft","input.doubleTap","config.movementChanged","state.scan","physics.edgeEntered","physics.edgeLeft"};
+        foreach(var d in AndroidEvents.Where(x=>x.Applies(scope)&&!excluded.Contains(x.Id)))
+        {
+            if(d.Id=="input.clicks")
+            {
+                for(int count=1;count<=4;count++){var node=SignalNode(d.Id);node["signal"]!["filters"]=new JsonArray(SignalFilter("count",JsonValue.Create(count)));yield return new(EventGroup(d),new[]{"单击角色","双击角色","三击角色","四击角色"}[count-1],d.Help,node,"点击角色",true);}
+                yield return new(EventGroup(d),"自定义点击次数",d.Help,SignalNode(d.Id),"点击角色");continue;
+            }
+            var detail=d.Parameters.Length>0;
+            yield return new(EventGroup(d),d.Name,d.Help,detail?SignalNode(d.Id):new JsonObject{["event"]=d.Id},ConditionTopic(d.Id),!detail);
+        }
+        foreach(var d in AndroidVariables.Where(x=>x.Applies(scope)&&!HiddenPickerVariables.Contains(x.Id)&&!x.Id.StartsWith("self.edge")))
+        {
+            var aliases=new Dictionary<string,string>{{"self.idle","c_idle"},{"self.snapIdle","c_snap_idle"},{"self.interactionReady","c_ready"}};
+            if(aliases.TryGetValue(d.Id,out var alias)&&editor.Document["compoundConditions"]?[alias]!=null)continue;
+            var group=VariableGroup(d,scope);var topic=ConditionTopic(d.Id);
+            yield return new(group,d.Type=="object"?"对象是否存在":d.Name,d.Help,Comparison(d.Id,d.Type),d.Type=="object"?d.Name:topic);
+            if(d.Type=="object")foreach(var p in PickerObjectProperties)yield return new(group,p.Label,"读取对象属性",Comparison(d.Id+"."+p.Id,p.Type),d.Name);
+        }
+        if(scope=="role"||scope=="all")
+        {
+            foreach(var d in RoleSettingCapabilities.Entries.Values.Where(x=>x.Key!="scale"&&x.Key!="forageEnabled"))
+                yield return new(d.Key=="alpha"?OwnProperty(scope):OwnSetting(scope),d.Name,RoleSettingCapabilities.Help(d.Key,true),Comparison("self.config."+d.Key,d.Type),d.Key=="alpha"?null:d.Group);
+            yield return new("时间与计时","当前时间范围","结束时间早于开始时间时，时间范围跨越午夜。",new JsonObject{["timeRange"]=new JsonObject()},"时间");
+            yield return new("移动与位置","边缘距离","判断角色与活动边缘的距离。",new JsonObject{["edgeDistance"]=new JsonObject()},"边缘");
+            yield return new("时间与计时","倒计时状态","读取倒计时运行状态或剩余时间。",new JsonObject{["timerState"]=new JsonObject()},"倒计时");
+            yield return new("系统环境","当前处于指定应用","判断当前应用。",SignalNode("environment.appCurrent"),"应用");
+            yield return new("角色交互","角色距离","进入、离开范围或持续判断。",new JsonObject{["proximity"]=new JsonObject{["mode"]="inside",["unit"]="px",["distance"]=100}});
+            yield return new("食物交互","存在食物","查找符合条件的食物。",new JsonObject{["query"]=new JsonObject{["source"]="food",["simple"]=true}},"食物查询");
+        }
+        if(editor.Document["compoundConditions"] is JsonObject compounds)foreach(var pair in compounds)
+            if(scope=="all"||(pair.Value?["scope"]?.ToString()??"role")==scope)
+                yield return new(pair.Value?["group"]?.ToString()??"自定义条件",pair.Value?["name"]?.ToString()??"复合条件","引用已定义的复合条件。",new JsonObject{["compound"]=pair.Key},ConditionTopic(pair.Key),true);
+    }
+    private string PickerReferenceType(string key)
+    {
+        key=key.Trim('[',']');var d=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(d!=null)return d.Type;
+        if(key.StartsWith("self.config.")&&RoleSettingCapabilities.Entries.TryGetValue(key[12..],out var setting))return setting.Type;
+        if(key.StartsWith("self.vars.")){var p=key[10..].Split('.');if(p.Length==1)return editor.Document["variables"]?[p[0]]?["type"]?.ToString()??"number";}
+        return PickerObjectProperties.FirstOrDefault(x=>key.EndsWith("."+x.Id)).Type??"string";
+    }
+    private Func<JsonNode?> TypedValue(StackPanel fields,string label,string type,JsonNode? original,string[]? fixedIds=null,string[]? fixedLabels=null)
+    {
+        var initial=original?.ToString()??(type=="boolean"?"true":type=="number"?"0":"");
+        if(type=="number"&&fixedIds==null)return ExpressionControl(fields,label,original??JsonValue.Create(0));
+        var references=VariableReferences().Where(x=>PickerReferenceType(x)==type).Distinct().ToArray();
+        var choices=new[]{"固定值","变量引用"};var mode=Choice(choices,initial.StartsWith("[")?"变量引用":"固定值");FieldRow(fields,label,mode);
+        var host=new StackPanel();fields.Children.Add(host);Func<JsonNode?> read=()=>original?.DeepClone();
+        void Draw()
+        {
+            host.Children.Clear();
+            if(mode.SelectedIndex==1){var pick=LabeledChoice(references,ReferenceLabel,initial.StartsWith("[")?initial:null);FieldRow(host,"变量",pick);read=()=>string.IsNullOrEmpty(ChoiceValue(pick))?null:JsonValue.Create(ChoiceValue(pick));}
+            else if(type=="object"){host.Children.Add(Ui.Text("无"));read=()=>null;}
+            else if(type=="boolean"||fixedIds!=null){var ids=fixedIds??new[]{"true","false"};var labels=fixedLabels??new[]{"是","否"};var pick=LabeledChoice(ids,id=>{var i=Array.IndexOf(ids,id);return i>=0?labels[i]:"其他";},ids.Contains(initial)?initial:ids[0]);FieldRow(host,"值",pick);read=()=>type=="boolean"||type=="number"?Scalar(ChoiceValue(pick)):JsonValue.Create(ChoiceValue(pick));}
+            else{var value=Input(initial.StartsWith("[")?"":initial);FieldRow(host,"值",value);read=()=>JsonValue.Create(value.Text);}
+        }
+        mode.SelectionChanged+=(_,_)=>Draw();Draw();return ()=>read();
+    }
+    private JsonObject? EditConditionLeaf(JsonObject? old,string scope="role")
+    {
+        if(old!=null)return EditConditionParameters(old,scope);
+        return PickAuthored("添加条件",ConditionEntries(scope),new[]{"逻辑组合","自定义变量","玩家交互","角色状态","移动与位置","角色交互","食物交互",OwnProperty(scope),OwnSetting(scope),"时间与计时","系统环境","动画与碎碎念","角色生命周期","食物生命周期","预览生命周期"},Array.Empty<string>(),item=>item.Immediate?item.Node.DeepClone().AsObject():EditConditionParameters(item.Node,scope));
+    }
+    private JsonObject? EditConditionParameters(JsonObject old,string scope)
+    {
+        var node=old.DeepClone().AsObject();
+        if(node.ContainsKey("newUserVariable"))
+        {
+            var before=(editor.Document["variables"] as JsonObject)?.Select(x=>x.Key).ToHashSet()??new HashSet<string>();EditVariables();
+            var next=(editor.Document["variables"] as JsonObject)?.FirstOrDefault(x=>!before.Contains(x.Key));
+            return next.HasValue&&next.Value.Key!=null?EditConditionParameters(Comparison("self.vars."+next.Value.Key,next.Value.Value?["type"]?.ToString()??"number"),scope):null;
+        }
+        if(node.ContainsKey("all")||node.ContainsKey("any")||node.ContainsKey("not"))return node;
+        if(node.ContainsKey("compound"))return node;
+        var id=node["signal"]?["event"]?.ToString()??node["event"]?.ToString()??"";
+        var compare=node["compare"] as JsonArray;var lhs=compare?.FirstOrDefault()?.ToString()??"";
+        var title=id.Length>0?EventLabel(id):compare!=null?ReferenceName(lhs):node.ContainsKey("proximity")?"角色距离":node.ContainsKey("query")?"存在食物":node.ContainsKey("timeRange")?"当前时间范围":node.ContainsKey("timerState")?"倒计时状态":node.ContainsKey("edgeDistance")?"边缘距离":"编辑条件";
+        var dialog=EditorDialog(title,580,580);var fields=new StackPanel();Func<JsonObject?> collect=()=>node;
+        if(compare!=null&&compare.Count>=3)
+        {
+            var type=PickerReferenceType(lhs);var key=lhs.Trim('[',']');var family=key switch{"self.x" or "self.y" or "self.xRatio" or "self.yRatio"=>new[]{"self.x","self.y","self.xRatio","self.yRatio"},"self.speed" or "self.vx" or "self.vy"=>new[]{"self.speed","self.vx","self.vy"},"self.viewWidth" or "self.viewHeight"=>new[]{"self.viewWidth","self.viewHeight"},_=>new[]{key}};
+            var left=LabeledChoice(VariableReferences().Where(x=>PickerReferenceType(x)==type).Concat(family.Select(x=>"["+x+"]")).Append(lhs),ReferenceLabel,lhs);FieldRow(fields,"变量",left);
+            var numeric=type=="number"&&!new[]{"self.snapSide","self.climbSide","self.gravitySide","self.weekday"}.Contains(key);
+            var op=LabeledChoice(numeric?new[]{"==","!=",">",">=","<","<="}:new[]{"==","!="},CompareDisplay,compare[1]?.ToString()??"==");FieldRow(fields,"比较方式",op);
+            string[]? ids=null,labels=null;
+            if(key=="self.snapSide"||key=="self.climbSide"||key=="self.gravitySide"){ids=new[]{"0","1","2","3"};labels=new[]{"下边","左边","右边","上边"};}
+            else if(key=="self.weekday"){ids=new[]{"1","2","3","4","5","6","7"};labels=new[]{"周一","周二","周三","周四","周五","周六","周日"};}
+            else if(key=="self.orientation"){ids=new[]{"portrait","landscape"};labels=new[]{"竖屏","横屏"};}
+            else if(key=="self.facing"||key.EndsWith(".facing")){ids=new[]{"left","right"};labels=new[]{"朝左","朝右"};}
+            else if(key=="self.foragePath"){ids=new[]{"edge","track"};labels=new[]{"边缘","跟踪"};}
+            else if(key=="self.animation"){ids=(editor.Document["modes"] as JsonObject)?.Select(x=>x.Key).ToArray();labels=ids;if(ids?.Length==0){ids=null;labels=null;}}
+            else if(key.StartsWith("self.config.")&&type=="boolean"){ids=new[]{"true","false"};labels=new[]{"开","关"};}
+            var right=TypedValue(fields,"比较值",type,compare[2],ids,labels);
+            collect=()=>new JsonObject{["compare"]=new JsonArray(JsonValue.Create(ChoiceValue(left)),JsonValue.Create(ChoiceValue(op)),right())};
+        }
+        else if(id.Length>0)
+        {
+            if(id=="input.doubleTap"){id="input.clicks";node=SignalNode(id);node["signal"]!["filters"]=new JsonArray(SignalFilter("count",JsonValue.Create(2)));}
+            var def=AndroidEvents.FirstOrDefault(x=>x.Id==id);var signal=node["signal"] as JsonObject??new JsonObject{["event"]=id};
+            if(def!=null&&!string.IsNullOrEmpty(def.Help))fields.Children.Add(Ui.Text(def.Help,12,true));
+            var filters=signal["filters"] as JsonArray??new JsonArray();
+            JsonNode? Existing(string key)=>filters.OfType<JsonObject>().Select(x=>x["compare"] as JsonArray).FirstOrDefault(x=>x?.FirstOrDefault()?.ToString()=="[event."+key+"]")?.LastOrDefault();
+            var readers=new Dictionary<string,Func<JsonNode?>>();
+            void TextField(string key,string label,string fallback="",bool numeric=false){var input=Input(Existing(key)?.ToString()??fallback);FieldRow(fields,label,input);readers[key]=()=>string.IsNullOrWhiteSpace(input.Text)?null:numeric?Scalar(input.Text):JsonValue.Create(input.Text);}
+            void Options(string key,string label,string[] ids,string[] labels,string fallback=""){var c=LabeledChoice(ids,x=>labels[Array.IndexOf(ids,x)],Existing(key)?.ToString()??fallback);FieldRow(fields,label,c);readers[key]=()=>string.IsNullOrEmpty(ChoiceValue(c))?null:Scalar(ChoiceValue(c));}
+            switch(id)
+            {
+                case "input.clicks":TextField("count","连续点击次数","1",true);break;
+                case "input.holdReached":case "input.holdReleased":TextField("seconds",id=="input.holdReached"?"达到时长（秒）":"至少按住（秒）","0.5",true);break;
+                case "food.unreachable":TextField("seconds","持续时间（秒）","3",true);break;
+                case "food.consumed":TextField("food.name","食物名称（留空为任意食物）");break;
+                case "menu.actionSelected":var modes=(editor.Document["modes"] as JsonObject)?.Select(x=>x.Key).ToArray()??Array.Empty<string>();Options("mode","菜单动作",new[]{""}.Concat(modes).ToArray(),new[]{"任意动作"}.Concat(modes).ToArray());break;
+                case "physics.bounce":case "physics.throwEnded":Options(id=="physics.bounce"?"side":"landingSide","边缘",new[]{"","0","1","2","3"},new[]{"任意边缘","下边","左边","右边","上边"});break;
+                case "environment.orientationChanged":Options("orientation","变化后方向",new[]{"","portrait","landscape"},new[]{"任意方向","竖屏","横屏"});break;
+                case "timer.ended":TextField("timer","倒计时名称");break;
+                case "time.minute":var time=Input(MinuteText(Existing("minute"),420));FieldRow(fields,"时间",time);readers["minute"]=()=>ParseMinute(time.Text) is int m?JsonValue.Create(m):null;break;
+                case "environment.appChanged":TextField("oldPackage","原应用（留空为任意应用）");TextField("package","新应用（留空为任意应用）");break;
+                case "environment.appEntered":case "environment.appLeft":case "environment.appCurrent":TextField("package","应用名称或包名");break;
+                case "movement.targetReached":case "movement.targetLost":TextField("target.name","指定名称（可选）");TextField("target.packName","指定素材包（可选）");break;
+                case "config.changed":var settings=RoleSettingCapabilities.Entries.Values.ToArray();Options("setting","设置项",settings.Select(x=>x.Key).ToArray(),settings.Select(x=>x.Name).ToArray(),settings.First().Key);Options("newValue","触发方式",new[]{"","true","false"},new[]{"发生变化时","被开启时","被关闭时"});break;
+            }
+            var captureKeys=id switch{"input.dragEnd"=>new[]{"vx","vy","snapSide"},"input.holdReleased"=>new[]{"seconds"},"physics.bounce"=>new[]{"side","speed"},"physics.throwEnded"=>new[]{"landingSide"},"food.consumed" or "food.unreachable"=>new[]{"food"},"movement.targetReached" or "movement.targetLost"=>new[]{"target"},"config.changed"=>new[]{"oldValue","newValue"},"environment.appChanged"=>new[]{"oldPackage","package"},"environment.batteryChanged"=>new[]{"battery"},_=>Array.Empty<string>()};
+            var captures=new Dictionary<string,ComboBox>();
+            foreach(var p in def?.Parameters.Where(x=>captureKeys.Contains(x.Id))??Enumerable.Empty<PickerParameter>())
+            {
+                var vars=editor.Document["variables"] as JsonObject;var choices=new[]{""}.Concat(vars?.Where(x=>p.Type=="value"||x.Value?["type"]?.ToString()==(p.Type=="edge"?"number":p.Type)).Select(x=>x.Key)??Enumerable.Empty<string>());
+                var c=LabeledChoice(choices,x=>x==""?"不保存":ReferenceLabel("self.vars."+x),signal["capture"]?[p.Id]?.ToString()??"");FieldRow(fields,"保存"+ParameterLabel(p.Id)+"至",c);captures[p.Id]=c;
+            }
+            collect=()=>{
+                var copy=signal.DeepClone().AsObject();copy["event"]=id;var updated=new JsonArray(filters.OfType<JsonObject>().Where(x=>!readers.Keys.Any(key=>x["compare"]?.AsArray().FirstOrDefault()?.ToString()=="[event."+key+"]")).Select(x=>(JsonNode?)x.DeepClone()).ToArray());
+                foreach(var p in readers){var value=p.Value();if(value!=null)updated.Add(SignalFilter(p.Key,value,id=="input.holdReleased"&&p.Key=="seconds"?">=":"=="));}
+                if(id=="environment.appCurrent"){var app=readers["package"]();return app==null?null:new JsonObject{["compare"]=new JsonArray(JsonValue.Create("[self.appPackage]"),JsonValue.Create("=="),app)};}
+                if(readers.Count==0&&captures.Count==0&&node.ContainsKey("event"))return node;
+                copy["filters"]=updated;var captured=copy["capture"] as JsonObject??new JsonObject();foreach(var c in captures){var value=ChoiceValue(c.Value);if(value.Length>0)captured[c.Key]=value;else captured.Remove(c.Key);}if(captured.Count>0&&captured.Parent==null)copy["capture"]=captured;else if(captured.Count==0)copy.Remove("capture");
+                return new JsonObject{["signal"]=copy};
+            };
+        }
+        else if(node.ContainsKey("timeRange"))
+        {
+            var start=Input(MinuteText(node["timeRange"]?["start"],1380));var end=Input(MinuteText(node["timeRange"]?["end"],420));FieldRow(fields,"开始时间",start);FieldRow(fields,"结束时间",end);fields.Children.Add(Ui.Text("结束时间早于开始时间时，时间范围跨越午夜。",12,true));collect=()=>ParseMinute(start.Text) is int a&&ParseMinute(end.Text) is int b?new JsonObject{["timeRange"]=new JsonObject{["start"]=a,["end"]=b}}:null;
+        }
+        else if(node.ContainsKey("timerState"))
+        {
+            var t=node["timerState"]!;var name=Input(t["name"]?.ToString());FieldRow(fields,"倒计时名称",name);var field=LabeledChoice(new[]{"state","remaining"},x=>x=="state"?"运行状态":"剩余时间",t["field"]?.ToString()??"state");FieldRow(fields,"判断内容",field);
+            var state=LabeledChoice(new[]{"running","paused","stopped","ended"},x=>x switch{"paused"=>"已暂停","stopped"=>"已停止","ended"=>"已结束",_=>"运行中"},t["field"]?.ToString()=="state"?t["value"]?.ToString():"running");var op=LabeledChoice(new[]{"==","<=",">=","<",">"},CompareDisplay,t["op"]?.ToString()??"<=");var remain=Input(t["field"]?.ToString()=="remaining"?t["value"]?.ToString():"10");FieldRow(fields,"运行状态",state);FieldRow(fields,"比较方式",op);FieldRow(fields,"剩余时间（秒）",remain);
+            collect=()=>string.IsNullOrWhiteSpace(name.Text)?null:new JsonObject{["timerState"]=new JsonObject{["name"]=name.Text.Trim(),["field"]=ChoiceValue(field),["op"]=ChoiceValue(field)=="state"?"==":ChoiceValue(op),["value"]=ChoiceValue(field)=="state"?JsonValue.Create(ChoiceValue(state)):Scalar(remain.Text)}};
+        }
+        else if(node.ContainsKey("edgeDistance"))
+        {
+            var edge=LabeledChoice(new[]{"left","right","top","bottom"},EdgeText,"bottom");var mode=LabeledChoice(new[]{"inside","enter","leave"},x=>x=="inside"?"处于范围内":x=="enter"?"进入范围时":"离开范围时","inside");var distance=Input("100");var unit=Choice(new[]{"px","rw"},"px");FieldRow(fields,"边缘",edge);FieldRow(fields,"满足方式",mode);FieldRow(fields,"距离",distance);FieldRow(fields,"单位",unit);
+            collect=()=>{if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)||n<0||!double.IsFinite(n))return null;var e=ChoiceValue(edge);if(ChoiceValue(mode)=="inside")return new JsonObject{["compare"]=new JsonArray(JsonValue.Create("[self.edge"+char.ToUpperInvariant(e[0])+e[1..]+(unit.Text=="px"?"Px":"")+"]"),JsonValue.Create("<="),JsonValue.Create(n))};return new JsonObject{["signal"]=new JsonObject{["event"]=ChoiceValue(mode)=="enter"?"physics.edgeEntered":"physics.edgeLeft",["unit"]=unit.Text,["filters"]=new JsonArray(SignalFilter("edge",JsonValue.Create(e)),SignalFilter("threshold",JsonValue.Create(n)))}};};
+        }
+        else if(node["proximity"] is JsonObject p)
+        {
+            var mode=LabeledChoice(new[]{"enter","leave","inside"},x=>x=="inside"?"处于范围内":x=="enter"?"进入范围时":"离开范围时",p["mode"]?.ToString()??"inside");var targetType=LabeledChoice(new[]{"any","name","pack","object"},x=>x switch{"name"=>"指定角色名称","pack"=>"指定素材包","object"=>"对象变量",_=>"任意角色"},p["targetType"]?.ToString()??"any");var target=ReferenceChoice(p["target"]?.ToString()??"");var distance=Input(p["distance"]?.ToString()??"100");var unit=Choice(new[]{"px","rw"},p["unit"]?.ToString()??"px");var save=ObjectChoice(p["saveAs"]?.ToString()??"");FieldRow(fields,"满足方式",mode);FieldRow(fields,"目标角色",targetType);FieldRow(fields,"名称／对象",target);FieldRow(fields,"距离",distance);FieldRow(fields,"单位",unit);FieldRow(fields,"保存对象至",save);
+            collect=()=>{if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var n)||n<0||!double.IsFinite(n))return null;p["mode"]=ChoiceValue(mode);p["targetType"]=ChoiceValue(targetType);p["distance"]=n;p["unit"]=unit.Text;if(ChoiceValue(targetType)=="any")p.Remove("target");else p["target"]=ReferenceValue(target);if(ChoiceValue(save).Length==0)p.Remove("saveAs");else p["saveAs"]=ChoiceValue(save);return node;};
+        }
+        else if(node["query"] is JsonObject query)
+        {
+            if(query["simple"]?.ToString()=="true"||query.Count<=1)
+            {
+                var all=query["where"]?["all"] as JsonArray??new JsonArray();JsonNode? Old(string key)=>all.OfType<JsonObject>().Select(x=>x["compare"] as JsonArray).FirstOrDefault(x=>x?.FirstOrDefault()?.ToString()=="[candidate."+key+"]")?.LastOrDefault();
+                var name=Input(Old("name")?.ToString());var distance=Input(Old("distancePx")?.ToString());var reachable=new CheckBox{Content="仅活动范围内",IsChecked=Old("inActivityRange")?.ToString()=="true"};var held=new CheckBox{Content="仅被拿起的食物",IsChecked=Old("held")?.ToString()=="true"};FieldRow(fields,"食物名称（留空为任意食物）",name);FieldRow(fields,"最大距离（px，留空不限）",distance);fields.Children.Add(reachable);fields.Children.Add(held);var save=ObjectChoice(query["saveAs"]?.ToString()??"");var selector=LabeledChoice(new[]{"nearest","shortestWallRoute"},x=>x=="nearest"?"最近":"沿墙最短路线",query["select"]?.ToString()??"nearest");FieldRow(fields,"保存对象至",save);FieldRow(fields,"选择方式",selector);
+                collect=()=>{var list=new JsonArray();void Add(string key,string op,JsonNode? val)=>list.Add(new JsonObject{["compare"]=new JsonArray(JsonValue.Create("[candidate."+key+"]"),JsonValue.Create(op),val)});if(!string.IsNullOrWhiteSpace(name.Text))Add("name","==",JsonValue.Create(name.Text.Trim()));if(!string.IsNullOrWhiteSpace(distance.Text)){if(!double.TryParse(distance.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var d)||d<0||!double.IsFinite(d))return null;Add("distancePx","<=",JsonValue.Create(d));}if(reachable.IsChecked==true)Add("inActivityRange","==",JsonValue.Create(true));if(held.IsChecked==true)Add("held","==",JsonValue.Create(true));var q=new JsonObject{["source"]="food",["simple"]=true,["as"]="candidate",["select"]=ChoiceValue(selector),["where"]=new JsonObject{["all"]=list}};if(ChoiceValue(save).Length>0)q["saveAs"]=ChoiceValue(save);return new JsonObject{["query"]=q};};
+            }
+            else{var save=ObjectChoice(query["saveAs"]?.ToString()??"");FieldRow(fields,"保存结果",save);var where=query["where"]?.DeepClone();fields.Children.Add(Ui.Light("编辑筛选条件",()=>{var next=EditConditionTree("筛选条件",where);if(next!=null)where=next;}));collect=()=>{query["where"]=where?.DeepClone();if(ChoiceValue(save).Length==0)query.Remove("saveAs");else query["saveAs"]=ChoiceValue(save);return node;};}
+        }
+        else fields.Children.Add(Ui.Caption("当前条件","保留现有配置。"));
+        JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else MessageBox.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
+    }
+    private static string EdgeText(string x)=>x switch{"left"=>"左边","right"=>"右边","top"=>"上边","bottom"=>"下边",_=>"最近可吸附边"};
+    private static string MinuteText(JsonNode? node,int fallback){var n=int.TryParse(node?.ToString(),out var m)?m:fallback;return $"{n/60:00}:{n%60:00}";}
+    private static int? ParseMinute(string value){var p=value.Split(':');return p.Length==2&&int.TryParse(p[0],out var h)&&int.TryParse(p[1],out var m)&&h>=0&&h<24&&m>=0&&m<60?h*60+m:null;}
+    private static string ParameterLabel(string id)=>id switch{"vx"=>"横向速度","vy"=>"纵向速度","snapSide"=>"吸附边缘","side"=>"边缘","landingSide"=>"落地边缘","seconds"=>"时长","speed"=>"速度","food"=>"食物","target"=>"目标对象","oldValue"=>"修改前的值","newValue"=>"修改后的值","oldPackage"=>"原应用","package"=>"新应用","battery"=>"电量","x"=>"横向速度","y"=>"纵向速度","duration"=>"时长","coefficient"=>"抛掷系数","distance"=>"距离",_=>"值"};
     private string ExpressionLabel(JsonNode? value)
     {
         if(value is JsonObject o)
