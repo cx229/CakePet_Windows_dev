@@ -178,7 +178,7 @@ internal sealed class Launcher : IDisposable
         foreach(var sync in globalGateRefresh)sync();
         if(navigationHost?.Content is RoleSettingsPage rolePage)rolePage.RefreshGlobalLimits();
     }
-    private StackPanel packCards=null!;
+    private WrapPanel packCards=null!;
     private readonly List<LivePet> pets=new();
     private int foodCount;
     private long lastPoll,lastActivation;
@@ -316,7 +316,7 @@ internal sealed class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        roleCards=new WrapPanel();packCards=new StackPanel();navigationHost=new ContentControl();status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)};
+        roleCards=new WrapPanel();packCards=new WrapPanel();navigationHost=new ContentControl();status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)};
         var shell=new DockPanel{Margin=new Thickness(16,8,16,8)};homeShell=shell;window!.Content=navigationHost;navigationHost.Content=shell;
         var nav=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(12,8,12,8)};DockPanel.SetDock(nav,Dock.Top);shell.Children.Add(nav);var logo=Ui.Text("CakePet",24);logo.FontWeight=FontWeights.SemiBold;logo.Margin=new Thickness(0,0,18,0);nav.Children.Add(logo);
         var pages=new ContentControl{Margin=new Thickness(20,18,20,18)};shell.Children.Add(pages);
@@ -620,15 +620,17 @@ internal sealed class Launcher : IDisposable
         }
         foreach(var p in catalog.Packs)
         {
-            var left=new StackPanel{Orientation=Orientation.Horizontal};
-            var preview=new Image{Width=62,Height=62,Margin=new Thickness(0,0,12,0),Stretch=System.Windows.Media.Stretch.Uniform};left.Children.Add(preview);
+            var left=new StackPanel{Width=240};
+            var preview=new Image{Height=126,Stretch=System.Windows.Media.Stretch.Uniform};
+            var previewArea=new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(9),Padding=new Thickness(8),Margin=new Thickness(0,0,0,8),Child=preview};left.Children.Add(previewArea);
+            previewArea.MouseLeftButtonUp+=(_,_)=>EditPack(p);
             string detail="素材包 · "+catalog.Roles.Count(r=>r.PackId==p.Id)+" 个角色使用";
             try{var pair=GetPack(p.Id);detail="v"+pair.Pack.Version+" · "+catalog.Roles.Count(r=>r.PackId==p.Id)+" 个角色使用";var id=pair.Pack.Candidates("standby/static_pool").Concat(pair.Pack.Candidates("standby/pool")).Concat(pair.Pack.PlayableModes).FirstOrDefault();if(id!=null)preview.Source=pair.Images.Get(pair.Pack.Modes[id].Frames[0]);}catch{}
             left.Children.Add(Ui.Caption(p.Name,detail,true));
             var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Button("编辑",()=>EditPack(p)));var more=Ui.Light("⋯",()=>{});more.Width=32;more.ToolTip="素材包操作";var menu=new ContextMenu();
             void Menu(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>Safe(action);menu.Items.Add(item);}
             Menu("加入首页",()=>{catalog.AddRole(p.Id,p.Name);QueueSave();RefreshCards();});Menu("复制素材包",()=>CreateNamedPack(storage.Resolve(p),false,p.Name));Menu("导出素材包",()=>ExportPack(p));Menu("删除素材包",()=>{var count=catalog.Roles.Count(r=>r.PackId==p.Id);if(MessageBox.Show(window!,count==0?"删除这个素材包？":$"删除素材包及使用它的 {count} 个角色？相关角色设置也将删除。","删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(p);return null;});});
-            more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);packCards.Children.Add(Ui.Card(Ui.Pair(left,actions)));
+            more.ContextMenu=menu;more.Click+=(_,_)=>menu.IsOpen=true;actions.Children.Add(more);actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=new Thickness(0,8,0,0);left.Children.Add(actions);var card=Ui.Card(left);card.Margin=new Thickness(0,0,12,12);packCards.Children.Add(card);
         }
         foreach(var pair in packages.Values)if(!previews.Any(p=>ReferenceEquals(p.Cache,pair.Images)))pair.Images.Clear();
         Refresh();

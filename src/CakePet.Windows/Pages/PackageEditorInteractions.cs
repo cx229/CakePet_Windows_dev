@@ -80,15 +80,18 @@ internal sealed partial class PackageEditorPage
             if(parent!=null)parent.IsEnabled=false;
             frame=new System.Windows.Threading.DispatcherFrame();
             root.Children.Add(overlay);overlay.Focus();
+            RoutedEventHandler? unloaded=null;
+            unloaded=(_,_)=>{if(frame!=null)frame.Continue=false;};
+            root.Unloaded+=unloaded;
             try
             {
-                Loaded?.Invoke(this,new RoutedEventArgs());
+                root.UpdateLayout();Loaded?.Invoke(this,new RoutedEventArgs());
                 if(result==null)System.Windows.Threading.Dispatcher.PushFrame(frame);
                 return result;
             }
             finally
             {
-                root.Children.Remove(overlay);if(parent!=null)parent.IsEnabled=true;
+                root.Unloaded-=unloaded;root.Children.Remove(overlay);if(parent!=null)parent.IsEnabled=true;
                 if(focus!=null)System.Windows.Input.Keyboard.Focus(focus);
                 frame=null;
             }
