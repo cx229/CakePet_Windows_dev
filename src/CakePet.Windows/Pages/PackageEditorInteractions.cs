@@ -34,7 +34,7 @@ internal sealed partial class PackageEditorPage
         body.Margin=new Thickness(18,4,0,2);var exp=new Expander{Header=heading,Content=body,IsExpanded=search||states.Contains(key),Foreground=Ui.Brush("Ink"),Background=Ui.Brush("Surface"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(0),Margin=new Thickness(0,3,0,3)};
         exp.Expanded+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE838";if(!search)states.Add(key);};exp.Collapsed+=(_,e)=>{if(e.Source!=exp)return;icon.Text="\uE8B7";if(!search)states.Remove(key);};if(exp.IsExpanded)icon.Text="\uE838";return exp;
     }
-    private Window EditorDialog(string title,double width,double height)=>new(){Title=title,Width=width,Height=height,MinWidth=380,MinHeight=260,Background=Ui.Brush("Canvas"),Foreground=Ui.Brush("Ink"),Owner=Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner};
+    private Window EditorDialog(string title,double width,double height)=>new(){Title=title,Width=width,Height=height,MinWidth=380,MinHeight=260,Background=Ui.Brush("Canvas"),Foreground=Ui.Brush("Ink"),Owner=Application.Current.Windows.OfType<Window>().FirstOrDefault(w=>w.IsActive)??Window.GetWindow(this),WindowStartupLocation=WindowStartupLocation.CenterOwner};
     private static void DialogBody(Window dialog,FrameworkElement body,Action confirm)
     {
         var dock=new DockPanel{Margin=new Thickness(20)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};

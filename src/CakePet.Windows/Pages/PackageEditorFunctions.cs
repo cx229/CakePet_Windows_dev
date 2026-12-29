@@ -19,7 +19,7 @@ internal sealed partial class PackageEditorPage
         DockPanel.SetDock(header,Dock.Top);header.Margin=new Thickness(0,0,0,12);layout.Children.Add(header);
         var list=new StackPanel{MaxWidth=900};var listView=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         layout.Children.Add(listView);host.Content=layout;
-        var ids=editor.FunctionPaths().ToArray();var buttons=new Dictionary<string,Button>();var scopeDrafts=new Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)>();
+        var ids=editor.FunctionPaths().ToArray();var buttons=new Dictionary<string,Button>();
         var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);var grouped=ids.GroupBy(id=>(editor.Function(id)["groups"] as JsonArray)?.FirstOrDefault()?.ToString()??"未分组").ToDictionary(x=>x.Key,x=>x.ToArray());var disabledGroups=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").ToHashSet();
         foreach(var group in declared.Concat(grouped.Keys).Distinct())
         {
@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage
             foreach(var id in grouped.GetValueOrDefault(group)??Array.Empty<string>())
             {
                 var node=editor.Function(id);var name=node["name"]?.ToString()??id;
-                var button=ResourceRow(name,node["enabled"]?.ToString()=="false"?"已禁用":(node["groups"] as JsonArray??new()).Any(x=>disabledGroups.Contains(x?.ToString()??""))?"分组已禁用":"",null,null,()=>Open(id));buttons[id]=button;body.Children.Add(button);
+                var note=node["enabled"]?.ToString()=="false"?"已禁用":(node["groups"] as JsonArray??new()).Any(x=>disabledGroups.Contains(x?.ToString()??""))?"分组已禁用":DescribeCondition(node["conditions"])+" · "+(node["actions"] as JsonArray??new()).Count+" 项行为";var button=ResourceRow(name,note,null,null,()=>Open(id));buttons[id]=button;var enabled=Ui.Switch(node["enabled"]?.ToString()!="false");enabled.Click+=(_,_)=>{node["enabled"]=enabled.IsChecked==true;Changed();CommitChanges();};body.Children.Add(Ui.Card(Ui.Pair(button,enabled)));
             }
             list.Children.Add(ResourceFolder("authored:"+group,group+(disabledGroups.Contains(group)?"（已禁用）":""),(grouped.GetValueOrDefault(group)?.Length??0)+" 项",body));
         }
@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
             if(!(creating&&id==selected)&&!CommitChanges())return;
             var snapshot=editor.Document.DeepClone().AsObject();var wasDirty=dirty;var previousStatus=status.Text;
             if(creating&&id==selected)snapshot["functions"]?.AsObject().Remove(id);
-            var dialog=EditorDialog("功能",820,720);
+            var dialog=EditorDialog("功能",820,720);var scopeDrafts=new Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)>();
             void Show(string targetId)
             {
             foreach(var pair in buttons)pair.Value.Background=Ui.Brush(pair.Key==id?"AccentSoft":"Sidebar");
