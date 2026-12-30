@@ -20,6 +20,8 @@ public sealed class PetEngine : IDisposable
     public bool HorizontalWrap {get;private set;}
     private int? surfaceSegment;
     private bool startingLeap;
+    private bool forageEatPending;
+    private bool forageEatHolding;
     private long automaticDecision;
     public Func<JsonElement,Func<JsonElement,object?>,bool>? HostAction {get;set;}
     public Func<string,object?>? ReadHostValue {get;set;}
@@ -376,11 +378,19 @@ public sealed class PetEngine : IDisposable
     public bool Eat(Point target,IReadOnlyDictionary<string,object?>? data=null)
     {
         if(!CanInteract)return false;
+        forageEatPending=ForagePathSetting=="track"&&Foraging;
         Face(target,true);forageTarget=null;
         var path=FeedPath("eat");
         if(IsLuring||Role.StateFunction==ForagePath)return Role.EndSustainedWithEvent(path,data);
         if(Role.Functions!=null)Role.RefreshFunctions();
         return Role.Trigger(path,data);
+    }
+    internal void CompleteFoodConsumption()
+    {
+        if(!forageEatPending)return;
+        forageEatPending=false;
+        forageEatHolding=Role.PresentationProtected;
+        if(forageEatHolding)Body.StopMotion();
     }
     public void Grow(double amount)
     {
@@ -467,6 +477,7 @@ public sealed class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
+        if(forageEatHolding&&Role.PresentationProtected)return;
         if(Role.UsesFallback||movementTarget!=null||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
@@ -569,7 +580,9 @@ public sealed class PetEngine : IDisposable
     {
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
         elapsedSinceAppeared+=milliseconds;elapsedSinceInteraction+=milliseconds;
-        RefreshGeometry();if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
+        RefreshGeometry();var holdForageReaction=forageEatHolding&&Role.PresentationProtected;
+        if(forageEatHolding&&!holdForageReaction)forageEatHolding=false;
+        if(holdForageReaction)Body.StopMotion();else if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
         if(ForageDriving&&!Role.PresentationProtected){UpdateForageFacing();if(Role.Functions==null||ForagePathSetting=="track")AdvanceForage(milliseconds/1000.0);}
         AdvanceTargetMovement(milliseconds/1000d);
         if(Role.Functions!=null)

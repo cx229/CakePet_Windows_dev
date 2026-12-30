@@ -298,6 +298,7 @@ public sealed class FoodWorld
             }
         }
         else if(food.Owner.GrowOnFeed)pet.Grow(pet.Role.Package.AnchorRes*food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes);
+        pet.CompleteFoodConsumption();
         Remove(food);
     }
     private static bool InRange(PetEngine pet,FoodInstance f)
