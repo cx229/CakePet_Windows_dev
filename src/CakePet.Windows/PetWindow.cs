@@ -75,6 +75,12 @@ internal sealed class PetWindow
     private bool pressed,dragging,closed;
     private bool? lastInputPass;
     private nint lastInputHandle;
+    private bool inputHitCached,inputHitResult;
+    private P inputHitPointer,inputHitOrigin;
+    private Frame? inputHitFrame;
+    private double inputHitSize;
+    private int inputHitFacing;
+    private Edge inputHitEdge;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
     private double Side=>engine.RenderSize;
@@ -166,7 +172,17 @@ internal sealed class PetWindow
     private void ApplyInputStyle()
     {
         var control=DesktopPlatform.ControlDown;
-        var pass=!pressed&&!menuOpen&&!control&&(clickThrough||(pixelHit&&!HitAt(DesktopPlatform.Cursor())));
+        var pass=!pressed&&!menuOpen&&!control&&clickThrough;
+        if(!pressed&&!menuOpen&&!control&&!clickThrough&&pixelHit)
+        {
+            var snapshot=engine.RenderGeometry;var pointer=DesktopPlatform.Cursor();
+            if(!inputHitCached||!pointer.Equals(inputHitPointer)||!snapshot.Origin.Equals(inputHitOrigin)||!Equals(snapshot.Frame,inputHitFrame)||snapshot.Size!=inputHitSize||snapshot.Facing!=inputHitFacing||snapshot.Edge!=inputHitEdge)
+            {
+                inputHitCached=true;inputHitPointer=pointer;inputHitOrigin=snapshot.Origin;inputHitFrame=snapshot.Frame;inputHitSize=snapshot.Size;inputHitFacing=snapshot.Facing;inputHitEdge=snapshot.Edge;
+                inputHitResult=HitAt(pointer);
+            }
+            pass=!inputHitResult;
+        }
         var handle=layer.Handle;if(handle==0)return;
         if(lastInputPass==pass&&lastInputHandle==handle)return;
         layer.Pass(pass);lastInputPass=pass;lastInputHandle=handle;

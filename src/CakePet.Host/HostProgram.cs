@@ -253,7 +253,12 @@ internal sealed class ResidentHost:IDisposable
             case "shutdown":loop.Post(loop.Stop);break;
             default:throw new InvalidOperationException("Unknown command: "+req.Command);
         }
-        return PublishSnapshot();
+        var snapshot=PublishSnapshot();
+        // Runtime controls do not need the complete settings catalog in their IPC reply.
+        // Keep it in the shared snapshot for normal polling, but avoid serializing and
+        // copying it on every summon, home, recall, debug, and scale command.
+        return req.Command is "save-catalog" or "set-global-limit" or "register-pack" or "reload-pack" or "reload" or "reload-assets"
+            ?snapshot:snapshot with{Catalog=null};
     }
     internal void ConfigureProbe(int count,int interval)
     {

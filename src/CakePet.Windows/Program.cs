@@ -92,7 +92,7 @@ internal sealed partial class Launcher : IDisposable
     private ContentControl navigationHost=null!;
     private FrameworkElement? homeShell;private Action? openGlobalPage;
     private FrameworkElement? materialShell,globalShell;
-    private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
+    private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(180)};
     private bool dirty,saving,commandBusy;
     private Task? pendingSave;
     private Task commandTail=Task.CompletedTask;

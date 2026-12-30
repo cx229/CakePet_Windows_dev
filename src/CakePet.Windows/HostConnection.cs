@@ -27,6 +27,9 @@ internal sealed class LivePet
                 pendingScale=null;
                 var reply=await HostConnection.CallAsync(new("scale",InstanceId:InstanceId,Scale:nextScale));
                 var next=reply.Instances.FirstOrDefault(i=>i.InstanceId==InstanceId);if(next!=null)Update(next);
+                // Keep dragging responsive without queueing one host round-trip for every
+                // slider event. The next iteration always takes the newest pending value.
+                if(pendingScale.HasValue)await Task.Delay(40);
             }
         }
         catch(Exception e){pendingScale=null;
