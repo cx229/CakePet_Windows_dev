@@ -232,25 +232,8 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         if(!defaults&&instances!=null&&debugInstance!=null)
         {
-            var diagnostics=Section("调试","查看指定运行实例的实时状态。");
-            var list=new StackPanel();diagnostics.Children.Add(list);
-            Guid[] previousDebug=Array.Empty<Guid>();bool initial=true;
-            void RefreshDebug()
-            {
-                var live=instances().OrderBy(p=>p.InstanceNumber).ToArray();var ids=live.Select(p=>p.InstanceId).ToArray();
-                if(!initial&&previousDebug.SequenceEqual(ids))return;initial=false;previousDebug=ids;list.Children.Clear();
-                if(live.Length==0){list.Children.Add(Ui.Card(Ui.Caption("角色尚未召唤","召唤后可打开调试窗口。")));return;}
-                foreach(var pet in live)
-                {
-                    var id=pet.InstanceId;
-                    list.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("实例 "+pet.InstanceNumber),Ui.Light("打开调试窗口 ›",()=>debugInstance(id)))));
-                }
-            }
-            var debugTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
-            debugTimer.Tick+=(_,_)=>{if(Window.GetWindow(this)?.WindowState!=WindowState.Minimized)RefreshDebug();};
-            diagnostics.Loaded+=(_,_)=>{RefreshDebug();if(diagnostics.IsVisible)debugTimer.Start();};
-            diagnostics.Unloaded+=(_,_)=>debugTimer.Stop();
-            diagnostics.IsVisibleChanged+=(_,_)=>{if(diagnostics.IsVisible&&diagnostics.IsLoaded){RefreshDebug();debugTimer.Start();}else debugTimer.Stop();};
+            var diagnostics=Section("调试","查看所选实例的运行状态和变量当前值。");
+            SetupDebugPage(diagnostics,instances,debugInstance);
         }
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)

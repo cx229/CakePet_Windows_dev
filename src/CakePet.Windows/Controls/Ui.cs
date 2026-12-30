@@ -33,6 +33,24 @@ internal static class Ui
         var p=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var t=Text(title,main?16:14);if(main)t.FontWeight=FontWeights.SemiBold;p.Children.Add(t);
         if(note.Length>0){var n=Text(note,12,true);n.Margin=new Thickness(0,2,0,0);p.Children.Add(n);}return p;
     }
+    public static FrameworkElement TitleWithAccessory(TextBlock title,FrameworkElement? accessory)
+    {
+        if(accessory==null)return title;
+        var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        row.Children.Add(title);Grid.SetColumn(accessory,1);row.Children.Add(accessory);
+        void Fit(){title.MaxWidth=Math.Max(0,row.ActualWidth-accessory.DesiredSize.Width);}
+        row.SizeChanged+=(_,_)=>Fit();row.Loaded+=(_,_)=>Fit();return row;
+    }
+    public static Border DisabledBadge(Action enable)
+    {
+        var label=Text("禁用",10);label.Foreground=Brushes.White;label.TextWrapping=TextWrapping.NoWrap;
+        var badge=new Border{Child=label,Background=new SolidColorBrush(Color.FromRgb(179,38,30)),CornerRadius=new CornerRadius(3),Padding=new Thickness(4,2,4,2),Margin=new Thickness(5,0,0,0),VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand,Focusable=true,ToolTip="点击启用"};
+        System.Windows.Automation.AutomationProperties.SetName(badge,"禁用，点击启用");
+        badge.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;badge.Focus();};
+        badge.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;enable();};
+        badge.KeyDown+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space){e.Handled=true;enable();}};
+        return badge;
+    }
     public static Border ContentPane(FrameworkElement child)=>new(){Child=child,Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(12),Margin=new Thickness(8,0,0,0)};
     public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
     public static Border EditableCard(UIElement content,Action edit)

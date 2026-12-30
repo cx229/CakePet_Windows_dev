@@ -283,7 +283,14 @@ internal sealed class PetWindow
         if(debug!=null){debug.Close();return;}
         var window=new NativeDebugWindow((string.IsNullOrWhiteSpace(RoleName)?role.Package.Name:RoleName)+" #"+InstanceNumber);debug=window;window.Closed+=(_,_)=>debug=null;UpdateDebug();window.Show();
     }
-    private void UpdateDebug()=>debug?.Refresh(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,CurrentScale,settings.Count);
+    internal bool DebugWindowOpen=>debug!=null;
+    internal PetDebugSnapshot CaptureDebugSnapshot()
+    {
+        var target=engine.ForageTargetPosition;
+        var food=target is CakePet.Core.Point point?foodWorld.Foods.FirstOrDefault(f=>(f.Center-point).Length<.1):null;
+        return PetDiagnostics.Capture(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),lastInputPass??ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,settings.Count,DebugWindowOpen,food?.Name);
+    }
+    private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
     internal void Step(long dt)
     {
         if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;

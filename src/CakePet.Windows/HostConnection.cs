@@ -3,8 +3,8 @@ using System.IO.Pipes;
 using System.Text.Json;
 namespace CakePet.Windows;
 internal sealed record HostRequest(string Command,Guid? RoleId=null,Guid? InstanceId=null,double? Scale=null,string? Baseline=null,string? Catalog=null,CakePet.Core.PackEntry? Pack=null,string? Feature=null,bool? Allowed=null,Guid? RequestId=null);
-internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale,string? MonitorId=null);
-internal sealed record HostReply(bool Success,string? Error,LiveInstance[] Instances,int FoodCount,string? Catalog=null,int HostPid=0,Guid? RequestId=null,long SnapshotTick=0);
+internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale,string? MonitorId=null,bool DebugWindowOpen=false);
+internal sealed record HostReply(bool Success,string? Error,LiveInstance[] Instances,int FoodCount,string? Catalog=null,int HostPid=0,Guid? RequestId=null,long SnapshotTick=0,PetDebugSnapshot? DebugSnapshot=null);
 internal sealed class LivePet
 {
     public Guid RoleId {get;private set;}
@@ -13,7 +13,8 @@ internal sealed class LivePet
     public double CurrentScale {get;private set;}
     public LivePet(LiveInstance data)=>Update(data);
     public string? MonitorId {get;private set;}
-    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;MonitorId=data.MonitorId;}
+    public bool DebugWindowOpen {get;private set;}
+    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;MonitorId=data.MonitorId;DebugWindowOpen=data.DebugWindowOpen;}
     private bool scaling;
     private double? pendingScale;
     public async void SetInstanceScale(double scale)
@@ -143,7 +144,7 @@ internal sealed class HostServer:IDisposable
                 var done=new TaskCompletionSource<HostReply>(TaskCreationOptions.RunContinuationsAsynchronously);
                 stage="queue";
                 // Read-only polling should not dismiss a user's context menu.
-                if(req.Command is not ("snapshot" or "diagnostics"))NativeMenu.CancelForRequest();
+                if(req.Command is not ("snapshot" or "diagnostics" or "debug-snapshot"))NativeMenu.CancelForRequest();
                 else if(NativeMenu.IsOpen)
                 {
                     var busy=new HostReply(false,"原生菜单正在交互，请稍后重试。",Array.Empty<LiveInstance>(),0,HostPid:Environment.ProcessId,RequestId:req.RequestId);

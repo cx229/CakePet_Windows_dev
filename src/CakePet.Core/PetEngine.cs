@@ -156,6 +156,7 @@ public sealed class PetEngine : IDisposable
     public bool Foraging=>forageTarget.HasValue&&(ForagePathSetting=="track"?Body.State==PhysicalState.Free:Body.State==PhysicalState.Climbing)&&(Role.Functions!=null||Role.StateFunction==ForagePath);
     public bool ForageDriving=>Foraging&&!Role.PresentationProtected&&!Role.UsesFallback&&(Role.Functions==null?Role.FunctionPath==ForagePath:Role.StateAnimationActive);
     private Point? forageTarget;
+    public Point? ForageTargetPosition=>forageTarget;
     public Func<bool>? ChooseForage { get; set; }
     public bool IsLuring=>Role.StateFunction is "feed/lure" or "snap/feed/lure";
     private string FeedPath(string leaf)=>(Body.SnappedEdge==Edge.None?"feed/":"snap/feed/")+leaf;

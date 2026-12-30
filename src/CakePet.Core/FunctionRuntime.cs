@@ -39,6 +39,7 @@ public sealed class FunctionRuntime
     private readonly HashSet<string> pausedTimers=new(StringComparer.Ordinal);
     public Func<string,JsonElement,bool,bool>? ExecuteAction {get;set;}
     public IReadOnlyDictionary<string,object?> Values=>values;
+    public (string Name,bool Running,double RemainingSeconds)[] DebugTimers()=>timers.OrderBy(pair=>pair.Key,StringComparer.Ordinal).Select(pair=>(pair.Key,!pausedTimers.Contains(pair.Key),pair.Value/1000d)).ToArray();
     public FunctionRuntime(FunctionProgram program,Random random,string scope="role",string? onlyFunction=null)
     {
         this.program=program;this.random=random;this.scope=scope;this.onlyFunction=onlyFunction;

@@ -66,6 +66,12 @@ internal sealed partial class PackageEditorPage
             }
             editor.Document["functionGroups"]=StringNodes(declared);editor.Document["disabledFunctionGroups"]=StringNodes(disabled);Changed();CommitChanges();RefreshList();
         }
+        void ToggleFunction(string id)
+        {
+            if(!FinishFunctionEdit())return;var node=editor.Function(id);var enable=node["enabled"]?.ToString()=="false";
+            if(MessageBox.Show(enable?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            node["enabled"]=enable;Changed();CommitChanges();RefreshList();
+        }
         void RefreshList()
         {
             var offset=scroll.VerticalOffset;list.Children.Clear();buttons.Clear();
@@ -80,7 +86,8 @@ internal sealed partial class PackageEditorPage
                 {
                     var node=editor.Function(id);var name=node["name"]?.ToString()??id;
                     TextBlock CompactLine(string value,double size,bool muted){var line=Ui.Text(value,size,muted);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;return line;}
-                    var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var disabledGroup=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(g=>(node["groups"] as JsonArray??new()).Any(x=>x?.ToString()==g?.ToString()));var title=CompactLine(name+(node["enabled"]?.ToString()=="false"?"（已禁用）":disabledGroup?"（分组禁用）":""),14,false);title.FontWeight=FontWeights.Medium;labels.Children.Add(title);
+                    var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var title=CompactLine(name,14,false);title.FontWeight=FontWeights.Medium;
+                    labels.Children.Add(Ui.TitleWithAccessory(title,node["enabled"]?.ToString()=="false"?Ui.DisabledBadge(()=>ToggleFunction(id)):null));
                     labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":CompactConditionSummary(node["conditions"])),10,true));
                     labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
                     var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
@@ -90,13 +97,13 @@ internal sealed partial class PackageEditorPage
                     preview.Child=ActionPreview(modes,40);
                     Grid.SetColumn(labels,1);labels.Margin=new Thickness(3,0,0,0);cardContent.Children.Add(labels);row.Content=cardContent;row.Background=Ui.Brush(id==active?"AccentSoft":"Surface");row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                     buttons.Add((id,row));
-                    var more=Ui.More(("编辑",()=>Open(id)),("复制",()=>{if(!FinishFunctionEdit())return;var copy=editor.Function(id).DeepClone().AsObject();copy["name"]=(copy["name"]?.ToString()??id)+" 副本";editor.Functions[Guid.NewGuid().ToString("N")]=copy;Changed();CommitChanges();RefreshList();}),("启用／禁用",()=>{if(!FinishFunctionEdit())return;var n=editor.Function(id);var next=n["enabled"]?.ToString()=="false";if(MessageBox.Show(next?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;n["enabled"]=next;Changed();CommitChanges();RefreshList();}));
+                    var more=Ui.More(("编辑",()=>Open(id)),("复制",()=>{if(!FinishFunctionEdit())return;var copy=editor.Function(id).DeepClone().AsObject();copy["name"]=(copy["name"]?.ToString()??id)+" 副本";editor.Functions[Guid.NewGuid().ToString("N")]=copy;Changed();CommitChanges();RefreshList();}),(node["enabled"]?.ToString()=="false"?"启用":"禁用",()=>ToggleFunction(id)));
                     more.Width=24;more.Margin=new Thickness(2,0,0,0);more.Padding=new Thickness(2);var itemGrid=new Grid();itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});itemGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(24)});itemGrid.Children.Add(row);Grid.SetColumn(more,1);itemGrid.Children.Add(more);var itemCard=Ui.Card(itemGrid);itemCard.Padding=new Thickness(5,3,3,3);itemCard.Margin=new Thickness(0,0,0,3);itemCard.CornerRadius=new CornerRadius(6);body.Children.Add(itemCard);
                 }}
                 var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>{expandedFolders.Add("authored:"+group);Create(group is "全部" or "未分组"?null:group);});add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
                 bool groupDisabled=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(x=>x?.ToString()==group);
                 if(group is not ("全部" or "未分组")){var groupMore=Ui.More(("重命名分组",()=>GroupOperation(group,"rename")),(groupDisabled?"启用":"禁用",()=>GroupOperation(group,"toggle")),("删除分组",()=>GroupOperation(group,"delete")));groupMore.Width=28;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);}
-                var folder=ResourceFolder("authored:"+group,group+(groupDisabled?"（已禁用）":""),members.Length+"项",body,groupActions,search:false);LoadOnExpand(folder,Populate);list.Children.Add(folder);
+                var folder=ResourceFolder("authored:"+group,group,members.Length+"项",body,groupActions,search:false,titleAccessory:groupDisabled?Ui.DisabledBadge(()=>GroupOperation(group,"toggle")):null);LoadOnExpand(folder,Populate);list.Children.Add(folder);
             }
             scroll.ScrollToVerticalOffset(offset);
         }
@@ -124,7 +131,8 @@ internal sealed partial class PackageEditorPage
 
             var memberships=(node["groups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0).ToArray();
             var settings=new StackPanel{Orientation=Orientation.Horizontal};
-            var enabled=Ui.Light(node["enabled"]?.ToString()=="false"?"禁用 ▾":"启用 ▾",()=>{node["enabled"]=node["enabled"]?.ToString()=="false";Changed();Render();});
+            var enabled=Ui.Light(node["enabled"]?.ToString()=="false"?"禁用 ▾":"启用 ▾",()=>{});
+            var statusMenu=new ContextMenu();foreach(var state in new[]{true,false}){var item=new MenuItem{Header=state?"启用":"禁用",IsCheckable=true,IsChecked=(node["enabled"]?.ToString()!="false")==state};item.Click+=(_,_)=>{node["enabled"]=state;Changed();Render();};statusMenu.Items.Add(item);}enabled.ContextMenu=statusMenu;enabled.Click+=(_,_)=>{statusMenu.PlacementTarget=enabled;statusMenu.IsOpen=true;};
 
             settings.Children.Add(Ui.More(("删除功能",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
             var titleTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleTools.Children.Add(scopeBox);

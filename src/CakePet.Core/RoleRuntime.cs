@@ -40,6 +40,7 @@ public sealed class RoleRuntime
         if(package.Authored!=null){Functions=new FunctionRuntime(package.Authored,this.random){ReadSystem=ReadSystem,ExecuteAction=ExecuteAuthored,StatePresentationSelected=CompleteStatePresentation};Fallback();}
         else Resume();
     }
+    public object? ReadDebugValue(string key)=>ReadSystem(key);
     private object? ReadSystem(string key)=>key switch{
         "self.snapped"=>Snapped,"self.dragging"=>Physics==PhysicalState.Dragging,"self.throwing"=>Physics==PhysicalState.Throwing,
         "self.flying"=>Physics==PhysicalState.Flying,"self.climbing"=>Physics==PhysicalState.Climbing,
