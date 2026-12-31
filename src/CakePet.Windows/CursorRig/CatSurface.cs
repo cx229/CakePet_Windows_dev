@@ -292,14 +292,15 @@ internal sealed partial class CatSurface
     // Catmull-Rom weights blend the tangent and radius across each joint.
     private void Tail(bool front,List<PointF>? body=null)
     {
-        if(!front && pose.TailFront>=.92f)return;
+        // A partial ribbon exposes an open cross-section when it passes the hip.
+        // Change depth once, as a whole, while the root is inside the haunch.
+        float layer=pose.Procedural?.68f:.92f;
+        if(!front && pose.TailFront>=layer)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
         if(front&&pose.Procedural)
         {
-            // Only bring the tip forward once it reaches the chest.
-            float cover=Math.Clamp((pose.TailFront-.61f)/.32f,0,1);
-            if(cover<=0)return;
-            begin=Math.Clamp((int)(58-53*cover),5,56);
+            if(pose.TailFront<layer)return;
+            begin=5;
         }
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
         const int last=CatPose.TailSteps;
@@ -321,6 +322,15 @@ internal sealed partial class CatSurface
         float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
         float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
         float plush=Math.Clamp(stride+seat+prone,0,1);
+        if(pose.Procedural&&!front)
+        {
+            float tuck=Math.Clamp(pose.TailFront*4,0,1);
+            for(int n=0;n<7;n++)
+            {
+                float u=1-n/7f;
+                nodes[n]=Vector2.Lerp(nodes[n],bones[1].Translation,tuck*u*u);
+            }
+        }
         Vector2 dir=default;
         float radius=0;
         for(int i=begin;i<=60;i++)
@@ -357,8 +367,8 @@ internal sealed partial class CatSurface
             float settle=Math.Clamp((f-.24f)*4,0,1);
             if(seat>0)
             {
-                float rest=987-4*MathF.Cos(f*6);
-                float pressure=Math.Clamp((center.Y-865)/54,0,1);
+                float rest=987-8*MathF.Pow(1-f,3)-4*MathF.Cos(f*6);
+                float pressure=Math.Clamp((center.Y-883)/43,0,1);
                 p.Y+=(rest-p.Y)*seat*settle*pressure;
                 q.Y+=seat*(7*bloom-8*tuft);
             }
@@ -394,7 +404,7 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
-        if(front && pose.TailFront>.85f && edgeA.Count>16)
+        if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
         {
             var root=B(23,-26,8-16*seat);
             // Join the actual haunch, carrying its tangent into the ribbon.

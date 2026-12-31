@@ -261,8 +261,8 @@ internal sealed partial class CatSurface
         left.AddBezier(L(-54,-30),L(-46,-7),L(-44,31),L(-31,46));
         left.AddBezier(L(-31,46),L(-15,73),M(-17,77),join);
         using var right=new GraphicsPath();
-        right.AddBezier(join,M(14,78),R(25,85),R(35,58));
-        right.AddBezier(R(34,42),R(44,27),R(46,-9),R(53,-25));
+        right.AddBezier(join,M(14,78),R(34,89),R(44,57));
+        right.AddBezier(R(34,42),R(50,27),R(46,-9),R(53,-25));
         using var crease=Stroke(Fade(Detail,opacity),10);
         if(look.WrapPaw)
         {
@@ -301,7 +301,7 @@ internal sealed partial class CatSurface
                 Pads(j,arch,paw,hang);
             }
         }
-        float paired=pose.Procedural?Math.Clamp((sit-.64f)/.30f,0,1):0;
+        float paired=pose.Procedural?Math.Clamp((sit-.44f)/.23f,0,1):0;
         if(paired>0)RestingPaws(paired);
         if(paired>=1)return;
         float w=Math.Clamp(sit+hang+gait,0,1);
@@ -326,7 +326,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-43,-32),Q(-41,drop-11),Q(-32,drop+3),Q(shift,drop));
             hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(47+shift,drop-16),Q(44+shift,-25));
             }
-            float ink=Math.Clamp(sit+hang*1.8f+.025f*gait,0,1);
+            float ink=Math.Clamp((pose.Procedural?0:sit)+hang*1.8f+.025f*gait,0,1);
             if(sit>.01f&&!pose.Procedural)g.FillPath(fur,hand);
             bool wrapped=look.WrapPaw&&j==13;
             if(wrapped&&pose.Procedural&&gait>.84f)

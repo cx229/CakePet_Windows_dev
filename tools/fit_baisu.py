@@ -58,7 +58,7 @@ def motion(key):
             if n==4: head=(560,803);squash=.77;tilt=-6
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
-        tail=[v+(n-1)*w for v,w in zip(tail,[0,0,-3,-9,-17,-24])]
+        tail=[v+(n-1)*w for v,w in zip(tail,[0,0,-2,-8,-14,-19])]
         front[0]=(476,860)
         head=(545,596+3*(n-1)); tilt=-.8*(n-1); ear=1.4*(n-1)
     if group.startswith("炸毛"):
@@ -215,7 +215,10 @@ def motion(key):
             put(foot,angle)
     put(tail_start,tail[0])
     for j,a in enumerate(tail):
-        local(73 if spin else (57 if seated else 61 if group=="走路" else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
+        length=73 if spin else 57 if seated else 61 if group=="走路" else 51 if not moving and not raised else 55
+        # The tip arcs towards the viewer during a flick, shortening its projection.
+        if group=="安静" and j>=4:length-=9*(n-1)
+        local(length,0,tail[min(j+1,5)]-a)
     drive={}
     if group=="走路":
         # Four toe contacts on a common baseline. Offsets are in leg lengths.
