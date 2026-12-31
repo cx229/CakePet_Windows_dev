@@ -117,8 +117,8 @@ def motion(key):
             tucked=n==1
             hip=(466,844) if tucked else (438,873)
             chest=(620,858);head=(768,856)
-            tail_start=(409,784) if tucked else (401,822)
-            tail=[141,143,148,155,163,179] if tucked else [153,155,157,160,164,178]
+            tail_start=(380,777) if tucked else (382,815)
+            tail=[140,142,145,149,161,171] if tucked else [153,155,157,159,161,170]
         if group=="落地":
             reach=.3
             floor=[929,890,929][n-1]
@@ -136,7 +136,7 @@ def motion(key):
         if flat:rear=[(358,955),(458,950)];front=[(570,953),(737,947)]
         if group=="蠕动":
             front=[(507,963),(572,960)]
-            rear=[(324,966),(394,963)] if tucked else [(288,967),(359,964)]
+            rear=[(324,966),(394,963)] if tucked else [(304,967),(367,964)]
         if group=="扒鱼" and n<6:
             front=[(597-11*tension,949),(719-23*tension,945)]
             rear=[(363-15*tension,949),(461-8*tension,948)]
@@ -228,7 +228,7 @@ def motion(key):
             bend=min(45,max(13,(205-length)*.38))*sign
             put(origin)
             if group=="蠕动":
-                put((origin[0]+dx*.46,foot[1]-32))
+                put((origin[0]+dx*.46,foot[1]-(32 if sign>0 else 69 if tucked else 26)))
             else:put((origin[0]+dx*.5-bend*dy/length,origin[1]+dy*.5+bend*dx/length))
             # Pad orientation is local to the paw and stays editable.
             angle=0

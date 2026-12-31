@@ -98,8 +98,8 @@ internal sealed partial class CatSurface
         var belly=B(2,-60,191);
         belly.Y=Math.Min(belly.Y,B(13,0,29).Y);
         c.To(B(13,-32,29),belly,B(19,35,25),40);
-        c.To(B(19,-60,27),B(19,-21,-12),B(18,-18,-30));
-        c.To(B(1,-146,7),B(1,-124,-68),B(1,-87,-104));
+        c.To(B(19,-54,27),B(19,-27,-12),B(18,-15,0));
+        c.To(B(1,-127,9),B(1,-115,-56),B(1,-77,-96));
         c.To(B(1,-45,-143),B(2,-71,-103),back);
         return c;
     }
@@ -225,7 +225,7 @@ internal sealed partial class CatSurface
                 // The far hind paw passes behind the near one during push-off.
                 visible=j==22?Math.Clamp(pose.Side*1.5f,0,1)*(1-pose.Hang):0;
             }
-            visible*=1-Air;
+            visible*=pose.Flat>0&&pose.Reach>0?0:1-Air;
             if(visible<.015f)continue;
             var root=At(j-2);
             if(pose.Procedural)
@@ -414,7 +414,7 @@ internal sealed partial class CatSurface
     {
         float air=Air,roll=pose.Dizzy;
         float w=Math.Max(air,roll);
-        if(w<.06f)return;
+        if(w<.06f||air>0&&pose.Flat>.22f)return;
         PointF Q(float x,float y)=>B(13,x*paw*w,y*paw*w);
         using var hand=new GraphicsPath();
         if(air>roll)

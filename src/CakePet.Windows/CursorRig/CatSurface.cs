@@ -293,6 +293,9 @@ internal sealed partial class CatSurface
         {
             using var fold=Stroke(Fade(Detail,flat),8);
             g.DrawBezier(fold,B(13,48,-57),B(13,3,-40),B(13,-38,-1),B(13,12,28));
+            float stretch=Math.Clamp((At(18).Y-At(19).Y+69)/43,0,1);
+            using var crease=Stroke(Fade(Detail,stretch*flat),8);
+            g.DrawBezier(crease,B(18,-15,0),B(18,-14,9),B(18,-12,19),B(18,-7,29));
         }
         var pawState=g.Save();
         if(pose.Procedural&&upright>.02f)
@@ -557,7 +560,7 @@ internal sealed partial class CatSurface
         if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
-            Trace(c.Points,fine,108,117);
+            Trace(c.Points,fine,111,117);
         }
         else if(fit<=0)
         {
