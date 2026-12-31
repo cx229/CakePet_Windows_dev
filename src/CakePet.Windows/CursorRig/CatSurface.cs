@@ -131,7 +131,7 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false)
     {
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
@@ -147,6 +147,12 @@ internal sealed partial class CatSurface
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             var cat=new CatSurface(graphics,pen,pose,form,look,fur);
+            if(tailOnly)
+            {
+                if(pose.HasBody)cat.Body(true);
+                if(overlay&&pose.HasBody)cat.Overlay(true);
+                return buffer;
+            }
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {
@@ -193,7 +199,7 @@ internal sealed partial class CatSurface
     }
     private static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
 
-    private void Body()
+    private void Body(bool tailOnly=false)
     {
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
@@ -240,6 +246,11 @@ internal sealed partial class CatSurface
         if(curl>0)Fit(c.Points,Coil(),curl);
         bool pulling=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil");
         if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
+        if(tailOnly)
+        {
+            if(pose.TailFront>.01f)Tail(true,c.Points);
+            return;
+        }
         using var limbs=pulling?new GraphicsPath():LimbSkin();
         if(limbs.PointCount>0)
         {
@@ -290,6 +301,23 @@ internal sealed partial class CatSurface
 
     // A tapered ribbon, with its two edges bound to the same seven joints.
     // Catmull-Rom weights blend the tangent and radius across each joint.
+    // Radii in design units, before outline. The terminal dome extends past
+    // the seventh control point, so the widest section sits on link five.
+    private static readonly float[] FreeRadii=[32,35,40,47,55,61,56];
+    private static readonly float[] LapRadii=[43,43,42,43,46,52,49];
+    private static float TailRadius(float[] radii,int link,float t)
+    {
+        float Slope(int k)
+        {
+            if(k==0||k==6)return 0;
+            float a=radii[k]-radii[k-1],b=radii[k+1]-radii[k];
+            return a*b<=0?0:2*a*b/(a+b);
+        }
+        float smooth=t*t*(3-2*t);
+        return radii[link]*(1-smooth)+radii[link+1]*smooth
+            +t*(1-t)*((1-t)*Slope(link)-t*Slope(link+1));
+    }
+
     private void Tail(bool front,List<PointF>? body=null)
     {
         // A partial ribbon exposes an open cross-section when it passes the hip.
@@ -321,7 +349,7 @@ internal sealed partial class CatSurface
         float seat=pose.Procedural?Math.Clamp((pose.TailFront-.7f)/.3f,0,1):0;
         float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
         float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
-        float plush=Math.Clamp(stride+seat+prone,0,1);
+        float plush=Math.Clamp(stride+seat+prone+(pose.Procedural?pose.Hang:0),0,1);
         if(pose.Procedural&&!front)
         {
             float tuck=Math.Clamp(pose.TailFront*4,0,1);
@@ -354,23 +382,24 @@ internal sealed partial class CatSurface
             radius=width*(26+12*MathF.Sin(f*2.7f)+17*tip+sit*(14-5*f)
                 +pose.Dizzy*(21-11*f)+loose*(7+9*bloom));
             float tuft=MathF.Exp(-MathF.Pow((f-.84f)/.29f,2));
-            float rounded=width*(44+9*bloom+15*tuft+seat*(9+4*bloom));
+            float free=TailRadius(FreeRadii,link,blend);
+            float rounded=width*(free+(TailRadius(LapRadii,link,blend)-free)*seat);
             radius+=(rounded-radius)*plush;
             radius=Math.Min(radius,Math.Max(12,Math.Min(Math.Min(center.X,1000-center.X),
                 Math.Min(center.Y,1000-center.Y))-6));
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
             // Project the contact side onto the floor without flattening the lifted edge.
-            float bias=plush*(4*bloom-3*tuft)*normal.Y;
+            float bias=plush*(2*bloom-2*tuft)*normal.Y;
             var p=center+normal*(radius+bias);
             var q=center-normal*(radius-bias);
             float floor=Math.Clamp(seat+prone,0,1);
             float settle=Math.Clamp((f-.24f)*4,0,1);
             if(seat>0)
             {
-                float rest=987-8*MathF.Pow(1-f,3)-4*MathF.Cos(f*6);
+                float rest=989-39*(f-.66f)*(f-.66f);
                 // Contact can compress the coat but must never pull a rising segment down.
                 p.Y-=Math.Max(0,p.Y-rest)*seat*settle;
-                q.Y+=seat*(7*bloom-8*tuft);
+                q.Y+=seat*(2*bloom-3*tuft);
             }
             if(floor>0)
             {
@@ -382,14 +411,23 @@ internal sealed partial class CatSurface
         using var stroke=Stroke(Black,look.Stroke);
         using var ink=Stroke(Detail,7+3*seat);
         var cap=new Contour(edgeA[^1]);
-        var handle=dir*(1.34f*radius);
-        var aTip=V(edgeA[^1])+handle*(1-.08f*plush);
-        var bTip=V(edgeB[^1])+handle*(.84f+.19f*plush);
         if(plush>0)
         {
-            aTip.Y=Math.Min(aTip.Y,991);bTip.Y=Math.Min(bTip.Y,991);
+            // Join two quarter arcs at the nose with a shared tangent.
+            var a=V(edgeA[^1]);var b=V(edgeB[^1]);
+            var half=(a-b)*.5f;
+            float reach=radius*(1.01f-.06f*seat);
+            var nose=(a+b)*.5f+dir*reach+half*.055f;
+            var lead=Unit(a-V(edgeA[^3]))*(reach*.58f);
+            var trail=Unit(b-V(edgeB[^3]))*(reach*.53f);
+            cap.To(P(a+lead),P(nose+half*.55f),P(nose),10);
+            cap.To(P(nose-half*.55f),P(b+trail),edgeB[^1],10);
         }
-        cap.To(P(aTip),P(bTip),edgeB[^1]);
+        else
+        {
+            var handle=dir*(1.34f*radius);
+            cap.To(P(V(edgeA[^1])+handle),P(V(edgeB[^1])+handle*.84f),edgeB[^1]);
+        }
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
@@ -631,10 +669,19 @@ internal sealed partial class CatSurface
         g.Restore(state);
     }
 
-    private void Overlay()
+    private void Overlay(bool tailOnly=false)
     {
         using var link=Stroke(Color.FromArgb(220,0,145,192),6);
         using var dot=new SolidBrush(Color.FromArgb(255,101,48));
+        if(tailOnly)
+        {
+            for(int j=23;j<=29;j++)
+            {
+                if(j>23)g.DrawLine(link,At(j-1),At(j));
+                g.FillEllipse(dot,Box(At(j),8,8));
+            }
+            return;
+        }
         for(int i=2;i<bones.Length;i++)g.DrawLine(link,At(CatPose.Parent(i)),At(i));
         // The world anchor can lie outside the skin. Mark it separately.
         using var anchor=Stroke(Color.DimGray,4);

@@ -51,10 +51,10 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,rows=23+2*30+6+12+6+4+12;
-        var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
-        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
+        var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
+        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
-            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack);
+            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
             // Neutral backing keeps white fur and fine ink visible in both themes.
             for(int i=0;i<data.Length;i+=4)
             {
@@ -74,6 +74,18 @@ internal static class CatSheet
             CatTemplates.Apply(data,n==0?"白酥":"芝麻酥");
             using var form=JsonDocument.Parse(data.ToJsonString());
             var look=form.RootElement;
+            // Adjacent proof columns share the same evaluated pose, including spring offsets.
+            data["tailWidths"]=new JsonArray(1.04,1.04,1.04,1.04,1.04,1.04,1.04);
+            using var fuller=JsonDocument.Parse(data.ToJsonString());
+            data["tailWidths"]=new JsonArray(1.0,1.0,1.02,1.05,1.08,1.08,1.08);
+            using var tufted=JsonDocument.Parse(data.ToJsonString());
+            void Proof(int slot,CatPose sample)
+            {
+                int rowIndex=n*54+slot;
+                Put(rowIndex,columns,sample,fuller.RootElement);
+                Put(rowIndex,columns+1,sample,tufted.RootElement);
+                Put(rowIndex,columns+2,sample,look,true,tailOnly:true);
+            }
             for(int i=0;i<columns;i++)
             {
                 Put(n,i,Key(modes[i]),look);
@@ -112,6 +124,8 @@ internal static class CatSheet
                         if(!float.IsFinite(pose.Joint(j).LengthSquared()))
                             throw new InvalidDataException($"Invalid {id} joint {j} at {tick}");
                     Put(23+n*30+tick/columns,tick%columns,pose,look);
+                    if(tick>=36&&tick<42)Proof(24+tick-36,pose);
+                    if(tick>=66&&tick<78)Proof(42+tick-66,pose);
                 }
             }
             Play("静坐",8);
@@ -163,6 +177,7 @@ internal static class CatSheet
                 int elapsed=t<12?t%4:t-12;
                 var frame=lap.Sample(Key("静坐",index),"静坐",index==0?2400:160,elapsed*40,40+t*40)!;
                 Put(111+n*4+t/6,t%6,frame,look);
+                Proof(t,frame);
                 if(n==0)Put(119+t/6,t%6,frame,look,true);
             }
             var crawl=new CatTransition();
@@ -171,7 +186,9 @@ internal static class CatSheet
                 int index=t==0?0:t<7?1:2;
                 int duration=index==0?40:index==1?240:200;
                 int age=(t-(index==0?0:index==1?1:7))*40;
-                Put(107+n*2+t/6,t%6,crawl.Sample(Key("蠕动",index),"蠕动",duration,age,t*40)!,look);
+                var sample=crawl.Sample(Key("蠕动",index),"蠕动",duration,age,t*40)!;
+                Put(107+n*2+t/6,t%6,sample,look);
+                Proof(30+t,sample);
             }
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);
