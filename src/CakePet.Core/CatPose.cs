@@ -243,6 +243,12 @@ public sealed class CatTransition
             if(opposite!=""&&package.Modes.TryGetValue(opposite,out var alternate)
                &&package.CatAt(alternate.Frames[0]) is {Drive:"carry"} other)key=other;
         }
+        return key;
+    }
+    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
+    {
+        var key=package.CatAt(cursor.Current);
+        key=ResolveFacing(package,key,cursor.Mode.Id,facing);
         var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
         sample=Follow(sample,body,now,facing);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
@@ -282,10 +288,4 @@ public sealed class CatTransition
     }
     private CatPose At(long now)=>from==goal || span==0 ? goal! :
         CatPose.Blend(from!,goal!,Math.Clamp((now-started)/(float)span,0,1));
-}        return key;
-    }
-    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
-    {
-        var key=package.CatAt(cursor.Current);
-        key=ResolveFacing(package,key,cursor.Mode.Id,facing);
-
+}
