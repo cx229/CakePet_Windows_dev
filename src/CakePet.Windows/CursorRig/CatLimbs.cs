@@ -36,22 +36,31 @@ internal sealed partial class CatSurface
         var toe=F(16,0,29);
         c.To(B(2,142,-188+36*t),B(3,183,-81),F(16,36,-36));
         c.To(F(16,42,6),F(16,29,34),toe);
-        var notch=Mix(F(16,-42,-17+41*t),F(13,35,-17+41*t),.5f);
+        var notch=Mix(F(16,-42,-17+27*t),F(13,35,-17+27*t),.5f);
         c.To(F(16,-20,28),OffsetRoot(notch,14,0),notch);
         c.To(OffsetRoot(notch,-17,0),F(13,31,33),F(13,0,29));
-        c.To(F(13,-22,28),F(13,-40,7+20*t),F(13,-52,-9+32*t));
-        c.To(F(13,-84,-13+38*t),F(19,95,-17+39*t),F(19,44,-22+42*t));
+        c.To(F(13,-22,28),F(13,-40,7+20*t),F(13,-52,-9+23*t));
+        c.To(F(13,-84,-13+34*t),F(19,95,-17+36*t),F(19,44,-22+42*t));
         c.To(F(19,43,19),F(19,23,31),F(19,-1,29));
         c.To(F(19,-45,25),B(1,-154,114),B(1,-132,13));
         c.To(B(1,-125,-126+39*t),B(2,-131,-185+36*t),back);
         Coat(c.Points,2);
-        if(look.WrapPaw)
-        {
-            using var pawClip=new GraphicsPath();
-            pawClip.AddPolygon(c.Points.ToArray());
-            Wrap(pawClip,Finger,1);
-            PointF Finger(float x,float y)=>F(13,x,y+4);
-        }
+        // As the chest descends the near foot folds across the belly.
+        // Draw its inner edge only where it overlaps the torso.
+        PointF Finger(float x,float y)=>F(13,x,y);
+        using var foot=new GraphicsPath();
+        foot.AddBezier(Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(5,-35));
+        foot.AddBezier(Finger(5,-35),Finger(25,-33),Finger(41,-15),Finger(43,10));
+        using var sole=(GraphicsPath)foot.Clone();
+        sole.AddBezier(Finger(43,10),Finger(29,34),Finger(-25,37),Finger(-49,14));
+        var save=g.Save();
+        using var body=new GraphicsPath();
+        body.AddPolygon(c.Points.ToArray());
+        g.SetClip(body,CombineMode.Intersect);
+        if(look.WrapPaw)Wrap(sole,Finger,1);
+        using var edge=Stroke(Fade(look.Line,t),8);
+        g.DrawPath(edge,foot);
+        g.Restore(save);
         Trace(c.Points,line,0,c.Points.Count-1);
     }
 
@@ -381,7 +390,7 @@ internal sealed partial class CatSurface
         {
             using var sleeve=(GraphicsPath)left.Clone();
             sleeve.AddLine(join,M(0,-132));
-            Wrap(sleeve,(x,y)=>L(x,y-79),opacity);
+            Wrap(sleeve,(x,y)=>L(x,y-64),opacity);
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
@@ -543,7 +552,7 @@ internal sealed partial class CatSurface
         float dx=Vector2.Dot(along,u),dy=Vector2.Dot(along,v);
         float slope=-Math.Clamp(dx*dy/(dy*dy+900f),-.46f,.46f);
         PointF Tape(float x,float y)=>at(x,y+slope*x);
-        float width=pose.TailFront>.8f?27:21;
+        float width=pose.TailFront>.8f?22:21;
         using var strip=new GraphicsPath();
         strip.AddPolygon(new PointF[]{Tape(-53,-width),Tape(53,-width),Tape(53,width),Tape(-53,width)});
         g.SetClip(strip,CombineMode.Intersect);

@@ -449,6 +449,13 @@ internal static class CatSheet
                 Put(206+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
                 Put(209+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
             }
+            var touchdownTrack=new CatTransition();
+            for(int i=0;i<15;i++)
+            {
+                var contact=touchdownTrack.Sample(Key("落地",i/5),"落地",100,20*(i%5),20*i)!;
+                if(contact.Landing<0)throw new InvalidDataException("Landing pose");
+                Put(203+i,profile,contact,doc.RootElement);
+            }
             var patTrack=new CatTransition();
             patTrack.Sample(Key("静坐"),"静坐",200,0,0);
             for(int i=0;i<15;i++)

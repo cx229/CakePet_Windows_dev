@@ -34,9 +34,9 @@ public sealed partial class CatPose
         local=(Vector3[])local.Clone();
         shape=(float[])shape.Clone();
         shape[6]=.98f-.08f*t;
-        local[1].Y=4+65*t;
-        local[3].Y=8+13*t;
-        local[5].Y=-30+23*t;
+        local[1].Y=4+52*t;
+        local[3].Y=8+6*t;
+        local[5].Y=-30-7*t;
         // Place all four soles against the same plane. Bend the elbows
         // and hocks rather than shrinking the feet with the abdomen.
         void Plant(int j,float x,float y,float bend)
@@ -47,10 +47,10 @@ public sealed partial class CatPose
             local[j-1]=new Vector3(delta.X*.43f+bend*t,delta.Y*.52f,0);
             local[j]=delta-local[j-1];
         }
-        Plant(13,650+14*t,961,-38);
+        Plant(13,650+25*t,961,-38);
         Plant(16,782-19*t,959,-22);
         Plant(19,390-22*t,961,33);
-        Plant(22,491,955,30);
+        Plant(22,491,955-15*t,30);
     }
 
     // A leap is one continuous physical action. Avoid replaying the launch
