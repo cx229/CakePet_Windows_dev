@@ -616,8 +616,9 @@ internal sealed partial class CatSurface
         {
             var m=pose.Mouth;
             if(m<.2f){g.DrawBezier(thin,At(10,-32,1),At(10,-4,-7),At(10,20,-6),At(10,32,5));return;}
+            float open=look.Still=="芝麻酥"?1.75f:1;
             using var mouth=new GraphicsPath();
-            mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m),At(10,18,59*m),At(10,46,-12));
+            mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m*open),At(10,18,59*m*open),At(10,46,-12));
             mouth.AddBezier(At(10,46,-12),At(10,20,-13),At(10,-16,-13),At(10,-43,-10));
             using var inside=new SolidBrush(look.Mouth);
             g.FillPath(inside,mouth);

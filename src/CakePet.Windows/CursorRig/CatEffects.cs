@@ -182,7 +182,12 @@ internal sealed partial class CatSurface
                 var saved=g.Save();
                 if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
                 float startX=look.SesameFood?Math.Min(282,839-head.X):282;
-                Fish(Offset(head,startX*(1-t)+38*t,(-320-193*pose.Peek)*(1-t)-48*t),126,.74f-.22f*t*t);
+                // The original fish retains its size until its nose enters
+                // the open mouth. Place its centre one half-length upstream.
+                float biteX=look.SesameFood?108:38;
+                float biteY=look.SesameFood?134:48;
+                Fish(Offset(head,startX*(1-t)+biteX*t,(-320-193*pose.Peek)*(1-t)-biteY*t),
+                    126,look.SesameFood?.80f:.74f-.22f*t*t);
                 g.Restore(saved);
                 break;
             case "catch":
