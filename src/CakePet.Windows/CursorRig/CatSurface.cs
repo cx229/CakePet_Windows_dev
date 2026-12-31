@@ -37,6 +37,23 @@ internal sealed partial class CatSurface
         for(int i=0;i<bones.Length;i++)
         {
             var v=pose.Joint(i);
+            // Compress at ground contact in roll space. Keep the endpoints
+            // periodic across the last-to-first key, including blended frames.
+            if(pose.Dizzy>0 && i>0)
+            {
+                float angle=pose.Joint(0).Z*MathF.PI/180;
+                float tuck=pose.Dizzy*MathF.Cos(angle);
+                float sway=pose.Dizzy*MathF.Sin(angle);
+                switch(i)
+                {
+                    case 2: v.Y-=14*tuck; break;
+                    case 3: v.Y+=10*tuck; break;
+                    case 5: v.X-=8*sway; v.Y+=7*tuck; break;
+                    case 12: case 15: v.Y-=9*sway; break;
+                    case 18: case 21: v.X+=10*tuck; v.Y-=7*sway; break;
+                    case 26: v.Z+=3*sway; break;
+                }
+            }
             if(i is 8 or 9)v.X*=Size("eyeSpacing");
             if(i>=24)v.X*=Size("tailLength");
             float scale=i switch
@@ -188,7 +205,8 @@ internal sealed partial class CatSurface
         {
             int j=feet[k];
             float u=k*.25f;
-            float weight=step+(k<2?peek:0);
+            // Retract the walking silhouette before the lifted paw turns outward.
+            float weight=(step+(k<2?peek:0))*MathF.Pow(1-Math.Clamp(hang,0,1),2);
             // Retract the far pair first as the chest turns, retaining the
             // near paws at full extension longer.
             if(k==0||k==2)weight*=1-.7f*hang;
@@ -245,7 +263,8 @@ internal sealed partial class CatSurface
         using var limbs=LimbSkin(flying,hang);
         if(limbs.PointCount>0)
         {
-            g.DrawPath(line,limbs);
+            using var border=Stroke(look.Line,look.Stroke*1.85f);
+            g.DrawPath(border,limbs);
             g.FillPath(fur,limbs);
         }
         Coat(c.Points,2);
@@ -269,7 +288,7 @@ internal sealed partial class CatSurface
             g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
         }
         if(pose.TailFront>.01f)Tail(true);
-        Paws(upright,hang,curl);
+        Paws(upright,hang);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));

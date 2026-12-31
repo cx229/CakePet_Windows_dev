@@ -119,7 +119,7 @@ internal sealed partial class CatSurface
         foreach(int j in new[]{22,19,16,13})
         {
             bool rear=j>=19;
-            float w=rear?reach:hang;
+            float w=rear?reach:Math.Max(air*.8f,hang);
             if(w<=.001f)continue;
             var root=At(j-2);
             var knee=At(j-1);
@@ -144,9 +144,15 @@ internal sealed partial class CatSurface
         return OffsetRoot(tip,x,y);
     }
 
-    private void Paws(float sit,float hang,float curl)
+    private void Paws(float sit,float hang)
     {
-        if(sit>.05f)
+        static float Reveal(float t)
+        {
+            float u=Math.Clamp((t-.38f)/.52f,0,1);
+            return u*u*(3-2*u);
+        }
+        float seated=Reveal(sit),raised=Reveal(hang);
+        if(seated>0)
         {
             for(int j=13;j<=16;j+=3)
             {
@@ -155,14 +161,14 @@ internal sealed partial class CatSurface
                 using var foot=new GraphicsPath();
                 foot.AddBezier(Q(-49,-39),Q(-43,0),Q(-54,30),Q(-8,31));
                 foot.AddBezier(Q(-8,31),Q(23,32),Q(54,30),Q(48,-21));
-                using var edge=Stroke(Fade(Detail,sit),8);
+                using var edge=Stroke(Fade(Detail,seated),8);
                 g.FillPath(fur,foot);
                 if(j==16&&look.WrapPaw)Wrap(foot,Q);
                 g.DrawPath(edge,foot);
-                Pads(j,foot,paw*sit,sit);
+                Pads(j,foot,paw*sit,seated);
             }
         }
-        if(hang>.08f)
+        if(raised>0)
         {
             for(int j=19;j<=22;j+=3)
             {
@@ -172,10 +178,10 @@ internal sealed partial class CatSurface
                 using var foot=new GraphicsPath();
                 foot.AddBezier(Q(-48,13),Q(-57,-65),Q(37,-70),Q(51,-19));
                 foot.AddBezier(Q(51,-19),Q(65,40),Q(-7,52),Q(-35,32));
-                using var edge=Stroke(Fade(Detail,hang),10);
+                using var edge=Stroke(Fade(Detail,raised),10);
                 g.FillPath(fur,foot);
                 g.DrawPath(edge,foot);
-                Pads(j,foot,r,hang);
+                Pads(j,foot,r,raised);
             }
             for(int j=13;j<=16;j+=3)
             {
@@ -185,20 +191,19 @@ internal sealed partial class CatSurface
                 wrist.AddBezier(Q(-49,-39),Q(-39,79),Q(41,59),Q(42,-40));
                 g.FillPath(fur,wrist);
                 if(j==16&&look.WrapPaw)Wrap(wrist,Q);
-                using var edge=Stroke(Fade(Detail,hang),9);
+                using var edge=Stroke(Fade(Detail,raised),9);
                 g.DrawPath(edge,wrist);
-                Pads(j,wrist,paw*hang,hang);
+                Pads(j,wrist,paw*hang,raised);
             }
         }
-        // Coil already draws the folded hind leg along the inside of the arc.
-        float walking=pose.Side*(1-Air)*(1-pose.Flat);
-        if(walking>.01f&&look.WrapPaw&&hang<.01f)
+        float walking=pose.Side*(1-Air)*(1-pose.Flat)*Math.Clamp(1-2*hang,0,1);
+        if(walking>.08f&&look.WrapPaw)
         {
-            PointF Q(float x,float y)=>B(13,x*walking,y*walking);
+            PointF Q(float x,float y)=>RaisedPoint(13,x*walking,y*walking,walking);
             using var foot=new GraphicsPath();
             foot.AddBezier(Q(-37,-8),Q(-44,56),Q(32,62),Q(38,-8));
             Wrap(foot,Q);
-            using var outline=Stroke(Detail,8);
+            using var outline=Stroke(Fade(Detail,walking),8);
             g.DrawPath(outline,foot);
         }
     }
