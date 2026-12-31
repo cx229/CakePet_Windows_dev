@@ -118,7 +118,7 @@ internal sealed class WpfImageCache(RolePackage pack)
             live.Freeze();
             return live;
         }
-        var key=(frame.Resource,frame.Transform+"|"+(frame.Pose??""));
+        var key=(frame.Resource,frame.Transform+"|"+(frame.Pose??"")+"|"+frame.LayerMode);
         if(cache.TryGetValue(key,out var cached)){recent.Remove(cached.Node);recent.AddLast(cached.Node);return cached.Bitmap;}
         var path=pack.ResolveAsset(frame.Resource);
         if(SkeletalRigAsset.IsAsset(path))

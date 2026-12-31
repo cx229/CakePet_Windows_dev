@@ -58,6 +58,15 @@ internal sealed class MotionPlayer(RolePackage package)
     {
         if(package.CatAt(frame) is {} cat)
             return CatSurface.Draw(cat,package.Appearance,side,facing,pack:package);
+        if(package.HasCatAttachments&&SkeletalMotion.FromResource(frame.Resource)==null&&SkeletalRigAsset.IsAsset(frame.Resource))
+        {
+            var model=SkeletalRigAsset.Model(package.ResolveAsset(frame.Resource));
+            if(CatPose.IsCat(model))
+            {
+                var pose=CatPose.Read(model.GetProperty("poses").GetProperty(frame.Pose??"idle"));
+                return CatSurface.Draw(pose,package.Appearance,side,facing,pack:package);
+            }
+        }
         var clip = SkeletalMotion.FromResource(frame.Resource);
         if (clip == null)
             return SkeletalRigRenderer.Render(package.ResolveAsset(frame.Resource),frame.Pose,side,facing,style,package.Appearance);

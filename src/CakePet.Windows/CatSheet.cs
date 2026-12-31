@@ -44,7 +44,7 @@ internal static class CatSheet
             Sample("走路",0);Sample("快速向左提起",0);
             for(int i=0;i<columns;i++)Put(4+n,i,Sample("快速向左提起",i*27),look,i==2);
             data["attachments"]=new JsonArray(
-                new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=76,["y"]=30,["z"]=0},
+                new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["y"]=0,["z"]=0},
                 new JsonObject{["clip"]="食物",["mount"]="头顶",["x"]=106,["y"]=-90,["width"]=340});
             using var dressed=JsonDocument.Parse(data.ToJsonString());
             for(int i=0;i<3;i++)Put(6,n*3+i,Key(modes[i]),dressed.RootElement);

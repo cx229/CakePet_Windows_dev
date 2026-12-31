@@ -15,10 +15,21 @@ internal sealed partial class CatSurface
     {
         "头顶"=>Matrix3x2.CreateTranslation(0,-153)*bones[5],
         "头"=>bones[5],"左耳"=>bones[6],"右耳"=>bones[7],
-        "嘴巴"=>bones[10],"脖子"=>bones[4],"左前爪"=>bones[13],
+        "嘴巴"=>bones[10],"脖子"=>Collar(),"左前爪"=>bones[13],
         "右前爪"=>bones[16],"尾尖"=>bones[29],"重心"=>bones[0],
         _=>Matrix3x2.CreateTranslation(500,500)
     };
+
+    private Matrix3x2 Collar()
+    {
+        // The neck joint sits inside the head. Project the fastening point onto
+        // the lower cheek and move it towards the shoulder in a profile view.
+        float side=Math.Clamp(pose.Side+.82f*pose.Peek,0,1);
+        var position=At(5,-176*side,163-65*side-53*pose.Flat-17*pose.Hang);
+        var mount=bones[4];
+        mount.Translation=V(position);
+        return mount;
+    }
 
     // Negative depth sits behind the body, zero between body and head,
     // positive depth in front. Scene-only clips never inherit wearables.
@@ -66,7 +77,7 @@ internal sealed partial class CatSurface
                     {
                         if((pos-=Math.Max(1,frame.Delay.Min))>=0)continue;
                         if(SkeletalRigAsset.IsAsset(frame.Resource))
-                            DrawChild(pack,frame,width);
+                            DrawChild(pack,frame,width,form);
                         else DrawPicture(pack,frame.Resource,width,elapsed);
                         break;
                     }
@@ -96,11 +107,11 @@ internal sealed partial class CatSurface
         g.FillEllipse(Brushes.LemonChiffon,-27,-33,18,10);
     }
 
-    private unsafe void DrawChild(RolePackage pack,Frame frame,float width)
+    private unsafe void DrawChild(RolePackage pack,Frame frame,float width,JsonElement form)
     {
         int size=Math.Clamp((int)width,32,400);
         var pixels=SkeletalMotion.FromResource(frame.Resource)!=null?MotionPlayer.For(pack).Render(frame,size,1):
-            SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,size,1,form:pack.Appearance);
+            SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,size,1,form:form);
         fixed(byte* ptr=pixels)
         {
             using var bitmap=new Bitmap(size,size,size*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);
@@ -122,6 +133,7 @@ internal sealed partial class CatSurface
             if((long)Source.Width*Source.Height>16777216){Dispose();throw new InvalidDataException();}
             if(Source.RawFormat.Guid!=ImageFormat.Gif.Guid)return;
             int count=Source.GetFrameCount(FrameDimension.Time);
+            if(count>4096){Dispose();throw new InvalidDataException();}
             if(count<=1)return;
             var times=Source.PropertyIdList.Contains(0x5100)?Source.GetPropertyItem(0x5100)?.Value:null;
             ends=new int[count];

@@ -189,8 +189,9 @@ internal sealed partial class PackageEditorPage
                 }
                 var frame=clip.Frames[index];
                 using var form=JsonDocument.Parse(data.ToJsonString());
-                bool timed=CatTemplates.HasAttachments(form.RootElement);
+                bool timed=CatTemplates.NeedsClock(form.RootElement,key);
                 var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now,timed);
+                if(!timed&&sample!=null&&sample.Mode!=key)sample=sample.Timed(key,0);
                 byte[] pixels;
                 if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,1,overlay.IsChecked==true,pack);
                 else

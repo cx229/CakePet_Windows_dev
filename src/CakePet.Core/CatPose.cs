@@ -136,7 +136,7 @@ public sealed class CatTransition
     private int span;
     public bool Moving=>goal!=current;
     public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now) =>
-        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasCatAttachments);
+        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;

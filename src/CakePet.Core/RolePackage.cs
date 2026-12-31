@@ -24,6 +24,8 @@ public sealed class RolePackage
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
+    private readonly HashSet<string> timedModes=new(StringComparer.Ordinal);
+    public bool HasTimedLayers(string mode)=>timedModes.Contains(mode);
     public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
     public JsonElement Appearance { get; }
     public string Root { get; }
@@ -63,6 +65,7 @@ public sealed class RolePackage
         {
             try
             {
+                if(CatTemplates.NeedsClock(Appearance,entry.Name))timedModes.Add(entry.Name);
                 var m = entry.Value;
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,

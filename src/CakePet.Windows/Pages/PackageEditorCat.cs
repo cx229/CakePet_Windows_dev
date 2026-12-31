@@ -23,7 +23,7 @@ internal sealed partial class PackageEditorPage
         panel.Children.Add(presets);
         var patterns=new[]{"plain","tabby","spots"};
         var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
-        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];update();}};
+        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];form.Remove("preset");update();}};
         panel.Children.Add(Ui.Pair(Ui.Caption("花纹"),choice));
         void Paint(string key,string label)
         {
@@ -72,7 +72,7 @@ internal sealed partial class PackageEditorPage
                 Redraw(items.Count-1);update();
             }
             var add=new WrapPanel();
-            add.Children.Add(Ui.Light("＋ 铃铛",()=>Add(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=76,["y"]=30,["z"]=0})));
+            add.Children.Add(Ui.Light("＋ 铃铛",()=>Add(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["y"]=0,["z"]=0})));
             void From(bool clip)
             {
                 var names=clip?editor.Modes.Select(x=>x.Key).ToArray():editor.Images()

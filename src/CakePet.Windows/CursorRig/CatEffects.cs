@@ -114,7 +114,8 @@ internal sealed partial class CatSurface
                 {
                     float a=j*MathF.PI/4;
                     var c=head;
-                    using var spoke=Stroke(Color.FromArgb(45+(j+8-(int)(8*t))%8*30,29,33,39),21);
+                    using var spoke=Stroke(Color.FromArgb(45+(j+8-(int)(8*t))%8*30,
+                        look.Fur.GetBrightness()<.55f?Color.White:Color.FromArgb(29,33,39)),21);
                     g.DrawLine(spoke,Offset(c,40*MathF.Cos(a),40*MathF.Sin(a)),Offset(c,77*MathF.Cos(a),77*MathF.Sin(a)));
                 }
                 break;
@@ -170,7 +171,7 @@ internal sealed partial class CatSurface
                 break;
 
             case "caption":
-                using(var font=new Font("Microsoft YaHei",92,FontStyle.Bold,GraphicsUnit.Pixel))
+                using(var font=new Font("Microsoft YaHei",Math.Min(92,690f/Math.Max(1,look.Caption.Length)),FontStyle.Bold,GraphicsUnit.Pixel))
                 {
                     var state=g.Save();
                     using var world=g.Transform;
