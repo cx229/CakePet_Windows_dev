@@ -160,7 +160,7 @@ internal sealed class CatSurface
         // The spine carries the back. The free edges are weighted to the
         // pelvis, shoulder girdle and knees, including when the limbs fold.
         var top=B(2,4-25*peek,-147-27*side+14*flat+24*peek+30*hang);
-        top=Mix(top,B(3,-150,-146),curl);
+        top=Mix(top,B(3,-170,-156),curl);
         var right=Mix(B(1,226,45),B(3,180,66),side+peek);
         right=Mix(right,B(1,183,3),hang);
         right=Mix(right,B(3,169,-179),curl);
@@ -172,9 +172,10 @@ internal sealed class CatSurface
         var lowerL=Mix(B(19,9,60),B(19,-51,-26),side);
         lowerL=Mix(lowerL,B(19,-23,35),flat);
         lowerL=Mix(lowerL,B(1,-123,99),peek);
-        lowerL=Mix(lowerL,B(19,-33,-15),hang);
+        lowerL=Mix(lowerL,B(19,35,54),hang);
         lowerL=Mix(lowerL,B(1,-193,24),curl);
         var left=B(1,-187+57*side+60*peek+35*hang,9+30*side+69*peek-29*hang);
+        left=Mix(left,B(19,-59,-14),hang);
         left=Mix(left,B(1,-253,-136),curl);
         var c=new Contour(top);
         c.To(Mix(B(2,108+31*side,-144-32*side+15*flat),B(3,-51,-161),curl),
@@ -196,6 +197,9 @@ internal sealed class CatSurface
             int j=feet[k];
             float u=k*.25f;
             float weight=step+(k<2?peek:0);
+            // Retract the far pair first as the chest turns, retaining the
+            // near paws at full extension longer.
+            if(k==0||k==2)weight*=1-.7f*hang;
             float width=(k==0?44:k==1?47:k==2?37:53)*paw;
             float lift=k==2?31:47;
             // As the chest turns toward the viewer, paws can overlap in projection.
@@ -214,6 +218,7 @@ internal sealed class CatSurface
             if(k<2)pivot=Mix(pivot,At(j),peek*peek);
             width=Math.Min(width,gap*.88f+step*3);
             float spread=(k%2==0?1:-1)*leap*26;
+            spread+=step*(k==0?4:k==3?-6:0);
             var toe=OffsetRoot(pivot,spread+(k==0?7:k==3?-8:0),lift*paw);
             var entry=OffsetRoot(pivot,width,-2-12*leap);
             var exit=OffsetRoot(pivot,-width,-2-12*leap);
@@ -238,9 +243,10 @@ internal sealed class CatSurface
                  k==3?lowerL:Mix(Base(u+.214f),exit,weight),10);
         }
         int end=c.Points.Count-1;
-        c.To(OffsetRoot(lowerL,-48+47*peek+42*step-12*curl+23*hang,-5+6*peek-63*curl-31*step-41*hang),OffsetRoot(left,-8,62-46*peek+27*curl-25*step+23*hang),left);
-        c.To(OffsetRoot(left,10-11*side+104*curl,-95-47*side-46*peek+76*curl),
-             OffsetRoot(top,-140-16*side,-6-61*curl),top);
+        c.To(Mix(OffsetRoot(lowerL,-48+47*peek+42*step-12*curl,-5+6*peek-63*curl-31*step),B(19,-10,51),hang),
+             Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
+        c.To(Mix(OffsetRoot(left,10-11*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
+             Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
         Ruff(c.Points,pose.Fur*.75f,false);
         g.FillPolygon(Brushes.White,c.Points.ToArray());
         Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
@@ -258,6 +264,7 @@ internal sealed class CatSurface
         if(hang>.63f)
         {
             using var seam=Stroke(Detail,Math.Max(.5f,10*(hang-.63f)/.37f));
+            g.DrawBezier(seam,B(19,0,-48),B(19,25,-50),B(19,38,-36),B(19,45,-21));
             g.DrawBezier(seam,B(22,-44,21),B(22,-81,-78),B(22,79,-83),B(22,56,2));
             for(int j=13;j<=16;j+=3)
                 g.DrawBezier(seam,B(j,-50,-42),B(j,-30,31*paw),B(j,32,54*paw),B(j,51,-46));
@@ -266,7 +273,7 @@ internal sealed class CatSurface
         if(curl>.01f)
         {
             var back=new Contour(B(19,-6,14));
-            back.To(B(19,17,-133),B(19,24,-128),B(19,122,-38));
+            back.To(B(19,17,-149),B(19,24,-148),B(19,122,-38));
             Fold(back,curl,B(1,-55,-58));
         }
         if(upright>.01f)
@@ -533,19 +540,21 @@ internal sealed class CatSurface
         g.TranslateTransform(At(0).X,At(0).Y);g.RotateTransform(360*phase);
         g.ScaleTransform(pose.Wind,pose.Wind);
         g.FillEllipse(Brushes.White,-206,-206,412,412);
-        for(int i=0;i<11;i++)
+        for(int i=0;i<9;i++)
         {
-            g.RotateTransform(360/11f);
+            g.RotateTransform(360/9f);
             using var plume=new GraphicsPath();
-            plume.AddBezier(0,-249,115,-248,245,-134,246,-12);
+            plume.AddBezier(0,-249,112,-258,261,-100,239,-12);
             plume.AddBezier(246,-12,208,-85,83,-138,23,-101);
             plume.AddBezier(23,-101,15,-142,32,-194,0,-249);
             g.FillPath(Brushes.White,plume);
             using var sweep=Stroke(Paper,20);
-            g.DrawBezier(sweep,-21,-258,83,-259,164,-202,201,-134);
+            g.DrawBezier(sweep,4,-252,84,-259,164,-186,201,-122);
+            g.DrawBezier(sweep,5,-231,56,-191,81,-168,117,-124);
             using var edge=Stroke(Color.FromArgb(77,77,77),13);
-            g.DrawBezier(edge,7,-245,71,-231,120,-218,168,-166);
-            g.DrawBezier(edge,16,-106,82,-140,102,-125,134,-119);
+            g.DrawBezier(edge,27,-228,100,-217,153,-161,159,-136);
+            g.DrawBezier(edge,44,-247,66,-241,88,-230,99,-220);
+            g.DrawBezier(edge,4,-72,56,-100,97,-98,129,-72);
         }
         g.Restore(state);
     }
