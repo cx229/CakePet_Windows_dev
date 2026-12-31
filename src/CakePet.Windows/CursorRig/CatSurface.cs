@@ -67,6 +67,33 @@ internal sealed partial class CatSurface
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
             if(i>=24)ConstrainTail(i);
         }
+        FitTailMotion();
+    }
+
+    private void FitTailMotion()
+    {
+        // Apply the roll and gait after FK so child offsets do not
+        // accumulate. Attachments and the overlay share these points.
+        float stride=pose.Side*(1-pose.Flat)*(1-Air);
+        for(int j=23;j<=29;j++)
+        {
+            float u=(j-23)/6f;
+            float arc=(167+96*u)*MathF.PI/180;
+            float r=291-12*MathF.Sin(MathF.PI*u);
+            var target=V(B(0,r*MathF.Cos(arc),r*MathF.Sin(arc)));
+            var shift=Vector2.TransformNormal(new Vector2(-22,32),bones[0])*stride*u*u;
+            bones[j].Translation=Vector2.Lerp(bones[j].Translation+shift,target,pose.Dizzy);
+        }
+        // Reserve space for the tuft and its ink. Spread corrections
+        // across the distal links instead of kinking the last segment.
+        var tip=bones[29].Translation;
+        var correction=Vector2.Clamp(tip,new Vector2(64),new Vector2(936))-tip;
+        for(int j=24;j<=29;j++)
+        {
+            float u=(j-23)/6f;
+            bones[j].Translation=Vector2.Clamp(bones[j].Translation+correction*u*u,
+                new Vector2(60),new Vector2(940));
+        }
     }
 
     // A sweep between two in-bounds poses may take the tip below the floor.
@@ -256,16 +283,6 @@ internal sealed partial class CatSurface
             var axis=Unit(b-a);
             var normal=new Vector2(-axis.Y,axis.X);
             nodes[j]=(a+b)*.5f+bend+normal*(pose.TipFlex*u*u*.18f);
-        }
-        for(int j=0;j<=12;j++)
-        {
-            float u=j/12f;
-            float arc=(167+96*u)*MathF.PI/180;
-            float radiusAt=291-12*MathF.Sin(MathF.PI*u);
-            var ring=V(B(0,radiusAt*MathF.Cos(arc),radiusAt*MathF.Sin(arc)));
-            float stride=pose.Side*(1-pose.Flat)*(1-Air);
-            nodes[j]+=Vector2.TransformNormal(new Vector2(-22,32),bones[0])*stride*u*u;
-            nodes[j]=Vector2.Lerp(nodes[j],ring,pose.Dizzy);
         }
         Vector2 dir=default;
         float radius=0;
