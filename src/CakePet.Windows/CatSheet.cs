@@ -10,7 +10,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=176,columns=6,rows=6;
+        const int side=240,columns=6,rows=7;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,bool overlay=false)
         {
@@ -39,6 +39,10 @@ internal static class CatSheet
         for(int i=0;i<3;i++)Put(5,i,Sample("快速向左提起",i*30),true);
         Sample("静坐",60);
         for(int i=3;i<columns;i++)Put(5,i,Sample("静坐",60+(i-2)*45),true);
+        string[] samples=["安静·2","安静·3","走路·2","走路·3","提起·5","探头摸摸头·2"];
+        var frames=pack.Modes.Values.SelectMany(m=>m.Frames).ToArray();
+        for(int i=0;i<columns;i++)
+            Put(6,i,pack.CatAt(frames.First(f=>f.Pose==samples[i]))!);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(sheet));
         using var file=File.Create(output);

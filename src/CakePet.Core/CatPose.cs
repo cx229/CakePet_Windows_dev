@@ -12,7 +12,7 @@ public sealed class CatPose
     public static int Parent(int index)=>Parents[index];
     public static int Count=>Names.Length;
     private readonly Vector3[] local=new Vector3[Count];
-    private readonly float[] shape=new float[8];
+    private readonly float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
     public float Blink=>shape[0];
     public float Fur=>shape[1];
@@ -22,6 +22,12 @@ public sealed class CatPose
     public float TailFront=>shape[5];
     public float Squash=>shape[6];
     public float Anger=>shape[7];
+    public float Side=>shape[8];
+    public float Peek=>shape[9];
+    public float Hang=>shape[10];
+    public float Flat=>shape[11];
+    public float Reach=>shape[12];
+    public float Yaw=>shape[13];
     public string Effect{get;private init;}="";
     public float Phase{get;private init;}
     private CatPose(){}
@@ -43,10 +49,10 @@ public sealed class CatPose
             var offsets=p.GetProperty("joints");
             if(p.TryGetProperty("skin",out _) || p.TryGetProperty("visible",out _) ||
                offsets.EnumerateObject().Count()!=Count || Names.Any(n=>!offsets.TryGetProperty(n,out _)))return false;
-            if(p.GetProperty("shape").GetArrayLength()!=8)return false;
+            if(p.GetProperty("shape").GetArrayLength() is not (8 or 14))return false;
             var sample=Read(p);
             if(!float.IsFinite(sample.Phase)||sample.Phase<0||sample.Phase>1 ||
-                sample.shape.Any(n=>!float.IsFinite(n)||n<0||n>1.5f)||sample.Squash<.4f ||
+                sample.shape.Take(13).Any(n=>!float.IsFinite(n)||n<0||n>1.5f)||!float.IsFinite(sample.Yaw)||Math.Abs(sample.Yaw)>1||sample.Squash<.4f ||
                 sample.local.Any(v=>Math.Abs(v.X)>4000||Math.Abs(v.Y)>4000||Math.Abs(v.Z)>3600))return false;
         }
         return true;
@@ -62,6 +68,17 @@ public sealed class CatPose
         }
         int k=0;
         foreach(var n in p.GetProperty("shape").EnumerateArray())result.shape[k++]=n.GetSingle();
+        if(k==8)
+        {
+            // Old custom rigs retain their authored joints. Estimate missing
+            // perspective controls from spine extension and head position.
+            var spine=result.local[2]+result.local[3];
+            result.shape[8]=Math.Clamp((spine.X-90)/80,0,1);
+            result.shape[9]=Math.Clamp((result.local[0].X-500)/80,0,1);
+            result.shape[10]=Math.Clamp((420-result.local[0].Y)/170,0,1);
+            result.shape[11]=Math.Clamp((1-result.Squash)*4,0,1)*result.Side;
+            result.shape[13]=result.Side*.7f;
+        }
         return result;
     }
     internal static CatPose Blend(CatPose a,CatPose b,float t)
