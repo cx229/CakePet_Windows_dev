@@ -107,7 +107,7 @@ internal static class SkeletalRigRenderer
     {
         float x=p.X*MathF.Cos(yaw)-p.Z*MathF.Sin(yaw),z=p.X*MathF.Sin(yaw)+p.Z*MathF.Cos(yaw);
         float perspective=model.Focal/MathF.Max(.2f,model.Focal-z);
-        return(side*.5f+x*model.XScale*model.Scale*side*.5f*perspective,side*.52f-p.Y*model.Scale*side*.5f*perspective,z);
+        return(side*.45f+x*model.XScale*model.Scale*side*.5f*perspective,side*.52f-p.Y*model.Scale*side*.5f*perspective,z);
     }
     private static void DrawFace(byte[] pixels,int side,Model model,Dictionary<string,V> joints,float yaw,int facing)
     {
