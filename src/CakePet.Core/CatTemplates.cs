@@ -16,6 +16,19 @@ public static class CatTemplates
     public static string Default(string field,string? preset)=>
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
+    // Presets supply a default. An explicit selection survives a coat change.
+    public static string Food(JsonElement form)
+    {
+        string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
+            form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
+        string choice=Field("foodChoice");
+        if(choice is "白酥" or "芝麻酥" or "milk")return choice;
+        string art=Field("foodArt");
+        if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
+        // Early Yuan packages shipped with the white fish placeholder.
+        return art=="milk"||Field("faceStyle")=="yuan"?"milk":"白酥";
+    }
+
     // Export a complete palette with the package, independent of installed presets.
     public static void Apply(JsonObject form,string name)
     {

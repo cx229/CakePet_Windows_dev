@@ -47,44 +47,21 @@ internal sealed partial class CatSurface
         for(int i=-1;i<=1;i++)g.FillEllipse(red,54*i-20,188+21*Math.Abs(i),40,45);
         g.Restore(state);
         if(mouth is not PointF lip)return;
-        var bend=Offset(socket,-10,pose.Sip>0?-19:-39);
-        using var straw=new GraphicsPath();
-        straw.AddBezier(socket,Offset(socket,-4,pose.Sip>0?-14:-30),bend,Offset(bend,-14,1));
-        var elbow=Offset(bend,-14,1);
-        // On the ledge the muzzle is below the lid. Route down the outside
-        // of the cheek, then enter the mouth nearly horizontally.
-        float drop=Math.Max(0,lip.Y-elbow.Y);
-        straw.AddBezier(elbow,Offset(elbow,-12,drop*.92f),Offset(lip,62+drop*.18f,drop*.10f),lip);
-        using var edge=Stroke(Black,17);
-        using var fill=Stroke(red.Color,8);
-        g.DrawPath(edge,straw);
-        g.DrawPath(fill,straw);
+        using var edge=Stroke(Black,14);
+        using var fill=Stroke(red.Color,7);
+        g.DrawLine(edge,socket,lip);
+        g.DrawLine(fill,socket,lip);
     }
 
-    private void GroundMilk()
-    {
-        PointF lip=At(10);
-        var jar=new PointF(931,859);
-        MilkJar(jar,.32f,0,Mix(Offset(jar,-56,78),lip,pose.Sip));
-        if(pose.Sip<.95f)return;
-        using var mouth=Stroke(Black,8);
-        g.DrawBezier(mouth,Offset(lip,-17,-6),Offset(lip,-10,8),Offset(lip,0,8),Offset(lip,6,3));
-    }
+    private void GroundMilk()=>SipMilk(At(10),pose.Sip,true);
 
     private void SipMilk(PointF lip,float phase,bool pull)
     {
-        // Keep the bottle inside the canvas even when the pet is on the ledge.
+        // The straw stays vertical. Its tip, not the can centre, meets the lip.
         float t=Math.Clamp(phase,0,1);
-        float size=pull?.32f:.51f-.12f*pose.Peek;
-        float x=Math.Min(990-214*size,lip.X+(pull?144:224)+36*(1-t));
-        float y=Math.Min(986-425*size,lip.Y+(pull?27:47)-(pull?0:242)*(1-t));
-        var socket=new PointF(x,y);
-        var tip=Mix(Offset(socket,-103,-44),lip,pull?1:t);
-        MilkJar(socket,size,pull?6-11*t:6-14*t+3*pose.Chew,tip);
-        if(pull||t>.85f)
-        {
-            using var lips=Stroke(Black,8);
-            g.DrawBezier(lips,Offset(lip,-16,-7),Offset(lip,-12,9),Offset(lip,-3,11),Offset(lip,4,5));
-        }
+        float size=Math.Clamp((988-lip.Y)/506f,.16f,pull?.34f:.43f);
+        float drop=Math.Max(0,990-lip.Y-490*size)*(1-t);
+        var socket=Offset(lip,0,88*size+Math.Min(88,drop));
+        MilkJar(socket,size,0,Offset(socket,0,-88*size));
     }
 }

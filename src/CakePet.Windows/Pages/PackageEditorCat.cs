@@ -22,6 +22,20 @@ internal sealed partial class PackageEditorPage
             }));
         panel.Children.Add(Ui.Caption("套用配色","保留比例与挂件。"));
         panel.Children.Add(presets);
+        string[] foods=["","白酥","芝麻酥","milk"];
+        var food=new ComboBox
+        {
+            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","牛奶"},
+            SelectedIndex=Math.Max(0,Array.IndexOf(foods,form["foodChoice"]?.ToString())),Width=140
+        };
+        food.SelectionChanged+=(_,_)=>
+        {
+            if(food.SelectedIndex<0)return;
+            if(food.SelectedIndex==0)form.Remove("foodChoice");
+            else form["foodChoice"]=foods[food.SelectedIndex];
+            update();
+        };
+        panel.Children.Add(Ui.Pair(Ui.Caption("投喂食物"),food));
         var patterns=new[]{"plain","tabby","spots","mask"};
         var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点","面罩"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
         choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];form.Remove("preset");update();}};

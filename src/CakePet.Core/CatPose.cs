@@ -24,8 +24,35 @@ public sealed partial class CatPose
         var sample=(CatPose)MemberwiseClone();
         sample.Mode=mode;
         sample.Elapsed=Math.Max(0,elapsed);
+        if(mode=="落地"&&Side>.95f&&MathF.Abs(Reach-.3f)<.01f)sample.FoldLegs();
         return sample;
     }
+    public float Landing {get;private set;}=-1;
+    private void FoldLegs()
+    {
+        float t=Landing=Math.Clamp((.93f-Squash)/.14f,0,1);
+        local=(Vector3[])local.Clone();
+        shape=(float[])shape.Clone();
+        shape[6]=.98f-.08f*t;
+        local[1].Y=4+65*t;
+        local[3].Y=8+13*t;
+        local[5].Y=-30+23*t;
+        // Place all four soles against the same plane. Bend the elbows
+        // and hocks rather than shrinking the feet with the abdomen.
+        void Plant(int j,float x,float y,float bend)
+        {
+            var joint=local[0]+local[1]+local[j-2];
+            if(j<17)joint+=local[2]+local[3];
+            var delta=new Vector3(x,y,0)-joint;
+            local[j-1]=new Vector3(delta.X*.43f+bend*t,delta.Y*.52f,0);
+            local[j]=delta-local[j-1];
+        }
+        Plant(13,650+14*t,961,-38);
+        Plant(16,782-19*t,959,-22);
+        Plant(19,390-22*t,961,33);
+        Plant(22,491,955,30);
+    }
+
     // A leap is one continuous physical action. Avoid replaying the launch
     // on long flights. The landing reach starts only when the target is near.
     public CatPose Flight(float launch,float land)
@@ -62,13 +89,11 @@ public sealed partial class CatPose
         float nod=drinking?MathF.Sin(phase*MathF.PI):0;
         float lift=Has("recoil")?1:0;
         p.Sip=drinking?1:Has("pull")?.35f+.4f*Blink:lift*.28f;
-        // Leave room for the lid throughout approach and release. Only
-        // the muzzle reaches forward as the straw meets the lips.
         if(p.Sip<=0)return p;
-        p.local[3].X-=37;
-        p.local[4].X-=43;
-        p.local[4].Y-=13*p.Sip+14*lift;
-        p.local[5]+=new Vector3(-12+18*p.Sip,9*nod,3*nod-5*lift);
+        // Lift the chest with the neck so the jaw clears the upright jar.
+        p.local[3]+=new Vector3(-18,-31,0);
+        p.local[4]+=new Vector3(-14,-48,0);
+        p.local[5]+=new Vector3(0,-22+10*nod-6*lift,-3+3*nod);
         p.local[6].Z-=9*nod;
         p.local[7].Z+=9*nod;
         p.local[23].Z+=6*p.Sip;
@@ -198,6 +223,19 @@ public sealed partial class CatPose
             result.shape[11]=Math.Clamp((1-result.Squash)*4,0,1)*result.Side;
             result.shape[13]=result.Side*.7f;
         }
+        if(result.Drive=="rest"&&result.Has("pat")&&result.Peek==0)
+        {
+            // Keep the seated support and tail drive. Limit pressure to the
+            // neck, crown and ears instead of compressing the whole face.
+            result.local[4]=Vector3.Lerp(new(5.59f,-73.1f,0),result.local[4],.23f);
+            result.local[5]=Vector3.Lerp(new(7.41f,-96.9f,0),result.local[5],.23f);
+            result.local[5].Z*=1.8f;
+            result.local[6].Z*=.55f;
+            result.local[7].Z*=.55f;
+            result.shape[6]=1-(1-result.shape[6])*.15f;
+            ReadOnlySpan<float> restAngles=[110,-81,-26,-3,-4,0,0];
+            for(int j=23;j<=29;j++)result.local[j].Z=restAngles[j-23];
+        }
         // Keep contact continuous even when the glove layer changes at a cut.
         if(result.Has("pat")&&result.Peek>.99f)
             result.PeekPress=Math.Clamp((1-result.Squash)/.08f,0,1);
@@ -321,7 +359,7 @@ public sealed class CatTransition
             from=change?current:At(now-frameAge);
             started=change?now:now-frameAge;
             goal=next;
-            span=next.Has("roll")?Math.Clamp(duration,16,60):change?135:Math.Clamp(duration-6,20,155);
+            span=id=="落地"?Math.Clamp(duration-6,18,65):next.Has("roll")?Math.Clamp(duration,16,60):change?135:Math.Clamp(duration-6,20,155);
         }
         mode=id;
         return Display(current=At(now));

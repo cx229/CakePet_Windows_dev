@@ -51,7 +51,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24+24;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24+24+24;
         var sheet=new WriteableBitmap(side*(columns+6),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -440,6 +440,19 @@ internal static class CatSheet
                     Put(tickRow++,9+profile,motion,doc.RootElement);
                 }
             }
+            var meals=new[]{"白酥","芝麻酥","milk"};
+            for(int meal=0;meal<meals.Length;meal++)
+            {
+                preset["foodChoice"]=meals[meal];
+                using var chosen=JsonDocument.Parse(preset.ToJsonString());
+                Put(203+meal,9+profile,Key("投食",1),chosen.RootElement);
+                Put(206+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
+                Put(209+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
+            }
+            var patTrack=new CatTransition();
+            patTrack.Sample(Key("静坐"),"静坐",200,0,0);
+            for(int i=0;i<15;i++)
+                Put(212+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             var home=new BitmapImage();
             home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
             home.DecodePixelWidth=side;
@@ -447,7 +460,7 @@ internal static class CatSheet
             home.EndInit();
             var homePixels=new byte[side*side*4];
             new FormatConvertedBitmap(home,PixelFormats.Pbgra32,null,0).CopyPixels(homePixels,side*4,0);
-            sheet.WritePixels(new System.Windows.Int32Rect((9+profile)*side,(rows-1)*side,side,side),homePixels,side*4,0);
+            sheet.WritePixels(new System.Windows.Int32Rect((9+profile)*side,202*side,side,side),homePixels,side*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

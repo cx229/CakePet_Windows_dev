@@ -22,6 +22,39 @@ internal sealed partial class CatSurface
 
     // The projected pads are part of the silhouette. A single point at the
     // toe joins curves with different tangents, without a circular end cap.
+    private void LandingBody(float t)
+    {
+        PointF F(int j,float x,float y)=>B(j,x*paw,y*paw);
+        // The far hock disappears behind the belly as weight settles.
+        using var far=new GraphicsPath();
+        far.AddBezier(F(22,-61,-77),F(22,-45,6),F(22,25,57),F(22,32,25));
+        far.AddBezier(F(22,32,25),F(22,39,-4),F(22,29,-54),F(22,18,-82));
+        g.FillPath(fur,far);
+        g.DrawPath(line,far);
+        var back=B(2,0,-178+36*t);
+        var c=new Contour(back);
+        var toe=F(16,0,29);
+        c.To(B(2,142,-188+36*t),B(3,183,-81),F(16,36,-36));
+        c.To(F(16,42,6),F(16,29,34),toe);
+        var notch=Mix(F(16,-42,-17+41*t),F(13,35,-17+41*t),.5f);
+        c.To(F(16,-20,28),OffsetRoot(notch,14,0),notch);
+        c.To(OffsetRoot(notch,-17,0),F(13,31,33),F(13,0,29));
+        c.To(F(13,-22,28),F(13,-40,7+20*t),F(13,-52,-9+32*t));
+        c.To(F(13,-84,-13+38*t),F(19,95,-17+39*t),F(19,44,-22+42*t));
+        c.To(F(19,43,19),F(19,23,31),F(19,-1,29));
+        c.To(F(19,-45,25),B(1,-154,114),B(1,-132,13));
+        c.To(B(1,-125,-126+39*t),B(2,-131,-185+36*t),back);
+        Coat(c.Points,2);
+        if(look.WrapPaw)
+        {
+            using var pawClip=new GraphicsPath();
+            pawClip.AddPolygon(c.Points.ToArray());
+            Wrap(pawClip,Finger,1);
+            PointF Finger(float x,float y)=>F(13,x,y+4);
+        }
+        Trace(c.Points,line,0,c.Points.Count-1);
+    }
+
     private Contour StrideBody()
     {
         PointF Toe(int j,float x,float y)=>B(j,x*paw,y*paw);
@@ -317,7 +350,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-5,38),Q(28,39),Q(46,-13),Q(47,-83));
             using var skin=new SolidBrush(Fade(look.Fur,amount));
             g.FillPath(skin,hand);
-            if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(y,-x-8),amount);
+            if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(x,y-8),amount);
             using var ink=Stroke(Fade(look.Line,amount),look.Stroke);
             g.DrawPath(ink,hand);
         }
@@ -348,7 +381,7 @@ internal sealed partial class CatSurface
         {
             using var sleeve=(GraphicsPath)left.Clone();
             sleeve.AddLine(join,M(0,-132));
-            Wrap(sleeve,(x,y)=>L(x*.73f,y-79),opacity);
+            Wrap(sleeve,(x,y)=>L(x,y-79),opacity);
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
@@ -442,7 +475,7 @@ internal sealed partial class CatSurface
                 hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
                 hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
             }
-            if(wrapped&&paired<.5f)Wrap(hand,Q,w*(1-paired));
+            if(wrapped&&paired<.5f)Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
             // Keep the exact projected cuff for the later collar pass.
@@ -502,15 +535,22 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.SetClip(shape,CombineMode.Intersect);
-        // A short band in wrist space, clipped by the visible paw.
+        // The tape runs across the forearm in every pose. Project the
+        // elbow-to-wrist vector into the same local basis as the cuff.
+        var along=V(At(13))-V(At(12));
+        var u=V(at(1,0))-V(at(0,0));
+        var v=V(at(0,1))-V(at(0,0));
+        float dx=Vector2.Dot(along,u),dy=Vector2.Dot(along,v);
+        float slope=-Math.Clamp(dx*dy/(dy*dy+900f),-.46f,.46f);
+        PointF Tape(float x,float y)=>at(x,y+slope*x);
+        float width=pose.TailFront>.8f?27:21;
         using var strip=new GraphicsPath();
-        strip.AddPolygon(new PointF[]{at(-39,-61),at(29,-61),at(40,58),at(-27,58)});
+        strip.AddPolygon(new PointF[]{Tape(-53,-width),Tape(53,-width),Tape(53,width),Tape(-53,width)});
         g.SetClip(strip,CombineMode.Intersect);
         using var cloth=new SolidBrush(Fade(Color.White,opacity));
         g.FillPath(cloth,shape);
         using var thread=Stroke(Fade(Color.FromArgb(160,162,164),opacity),5);
-        for(int i=-1;i<=0;i++)
-            g.DrawBezier(thread,at(i*29+8,-66),at(i*29+6,-12),at(i*29+13,27),at(i*29+23,67));
+        g.DrawBezier(thread,Tape(-54,-9),Tape(-17,3),Tape(24,6),Tape(54,6));
         g.Restore(state);
     }
 }

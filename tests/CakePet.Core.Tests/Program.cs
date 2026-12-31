@@ -18,6 +18,16 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
+  foreach(string meal in new[]{"白酥","芝麻酥","milk"})
+  {
+   catForm["foodChoice"]=meal;
+   foreach(string profile in CatTemplates.Names)
+   {
+    CatTemplates.Apply(catForm,profile);
+    Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(catForm))==meal,"food choice independent of preset");
+   }
+  }
+  catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
   foreach(string name in new[]{"元咪","芝麻酥","元咪","白酥"})

@@ -16,6 +16,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         string Text(string key,string fallback)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:fallback;
         string preset=Text("preset",Text("still","白酥"));
+        string food=CatTemplates.Food(form);
         Color Paint(string key)
         {
             string hex=Text(key,"").TrimStart('#');
@@ -30,8 +31,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
             Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪",_=>"白酥"},Paint("mouthColor"),
-            Text("foodArt",preset)=="芝麻酥",Text("faceStyle","")=="yuan",
-            Text("foodArt","")=="milk"||(Text("faceStyle","")=="yuan"&&Text("foodArt","白酥")=="白酥"));
+            food=="芝麻酥",Text("faceStyle","")=="yuan",food=="milk");
     }
 }
 
@@ -52,9 +52,14 @@ internal sealed partial class CatSurface
             using var transform=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
             g.MultiplyTransform(transform,MatrixOrder.Prepend);
             using var shade=new SolidBrush(look.Mark);
-            float x=pose.Yaw*30;
+            // Project the ellipse into head space using the two actual eye centres.
+            Matrix3x2.Invert(head,out var inv);
+            var a=Vector2.Transform(bones[8].Translation,inv);
+            var b=Vector2.Transform(bones[9].Translation,inv);
+            float radius=Math.Max(1,Math.Abs(b.X-a.X)*.5f);
+            var center=(a+b)*.5f;
             using var mask=new GraphicsPath();
-            mask.AddEllipse(x-133,-32,266,117);
+            mask.AddEllipse(center.X-radius,center.Y-48,2*radius,96);
             g.FillPath(shade,mask);
             g.Restore(original);
             return;

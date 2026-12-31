@@ -10,14 +10,6 @@ internal sealed partial class CatSurface
     private bool Low=>pose.Mode is "摸头低落" or "摸头低落-探头";
     private float Reaction=>.68f+.32f*MathF.Sin(pose.Layers.First(l=>l.Kind=="wait").Phase*MathF.Tau);
 
-    private void ReactionMouth()
-    {
-        using var ink=Stroke(look.Line,8);
-        PointF M(float x,float y)=>At(10,x,y-8);
-        if(Low)g.DrawBezier(ink,M(-18,3),M(-9,-12),M(9,-12),M(18,3));
-        else g.DrawEllipse(ink,Box(M(0,0),10,9+5*Reaction));
-    }
-
     private void ReactionMark(PointF ear,float t)
     {
         using var dark=Stroke(Black,16);

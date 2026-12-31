@@ -60,6 +60,11 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
+            if(look.Milk&&pose.Peek>0&&(pose.Has("feed")||Math.Abs(pose.Chew)>.01f))
+            {
+                if(i==4)v.Y-=18*pose.Peek;
+                if(i==5)v.Y-=15*pose.Peek;
+            }
             if(pose.Has("wait")&&(Missed||Low))
             {
                 float beat=Reaction;
@@ -216,6 +221,7 @@ internal sealed partial class CatSurface
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
         if(peek<=0)Tail(false);
+        if(pose.Landing>=0){if(!tailOnly)LandingBody(pose.Landing);return;}
 
         // The spine carries the back. The free edges are weighted to the
         // pelvis, shoulder girdle and knees, including when the limbs fold.
@@ -665,7 +671,6 @@ internal sealed partial class CatSurface
         }
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
-        if(pose.Has("wait")&&(Low||Missed))ReactionMouth();
         if(look.Milk)
         {
             // Keep the straw at the jaw through the two alternating swallow
@@ -675,7 +680,7 @@ internal sealed partial class CatSurface
                 SipMilk(P(Mount("嘴巴").Translation),1,false);
                 return;
             }
-            if(pose.Layers.Any(l=>l.Kind=="feed"&&l.Phase>.85f))return;
+            if(pose.Has("feed"))return;
         }
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
