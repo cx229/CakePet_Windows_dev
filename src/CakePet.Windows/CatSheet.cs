@@ -460,6 +460,21 @@ internal static class CatSheet
             patTrack.Sample(Key("静坐"),"静坐",200,0,0);
             for(int i=0;i<15;i++)
                 Put(212+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
+            for(int k=0;k<6;k++)
+                Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
+            if(profiles[profile]=="元咪")
+            {
+                var tug=Key("扒鱼",3).Timed("扒鱼",0);
+                byte[] PullWith(string meal)
+                {
+                    preset["foodChoice"]=meal;
+                    using var selected=JsonDocument.Parse(preset.ToJsonString());
+                    return CursorRig.CatSurface.Draw(tug,selected.RootElement,side,1,false,pack);
+                }
+                if(!PullWith("白酥").SequenceEqual(PullWith("milk"))||
+                   !PullWith("白酥").SequenceEqual(PullWith("芝麻酥")))
+                    throw new InvalidDataException("Yuan tug prop must be independent of meals");
+            }
             var home=new BitmapImage();
             home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
             home.DecodePixelWidth=side;

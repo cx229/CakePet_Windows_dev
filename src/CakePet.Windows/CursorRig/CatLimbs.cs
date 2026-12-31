@@ -171,7 +171,7 @@ internal sealed partial class CatSurface
         c.To(R(-155,342),R(-296,238),R(-333,88));
         c.To(R(-298,87),R(-278,69),B(19,-75,12));
         c.To(B(19,-68,-37),B(19,-22,-116),B(19,28,-110));
-        c.To(B(22,-21,-116),B(13,-64,82),B(13,-33,-25));
+        c.To(B(22,-21,-116),B(13,-100,96),B(13,-69,-11));
         c.To(R(33,-110),R(59,-213),start);
         return c;
     }
@@ -390,7 +390,7 @@ internal sealed partial class CatSurface
         {
             using var sleeve=(GraphicsPath)left.Clone();
             sleeve.AddLine(join,M(0,-132));
-            Wrap(sleeve,(x,y)=>L(x,y-64),opacity);
+            Wrap(sleeve,(x,y)=>L(x,y-62),opacity,15);
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
@@ -508,10 +508,15 @@ internal sealed partial class CatSurface
         using var hand=new GraphicsPath();
         if(roll>air+flat)
         {
-            hand.AddBezier(Q(53,79),Q(36,22),Q(19,-35),Q(58,-44));
-            hand.AddBezier(Q(58,-44),Q(96,-50),Q(123,4),Q(141,37));
+            // Local origin is the near wrist. Follow the elbow instead of
+            // offsetting the wrap across the face onto the far foreleg.
+            var axis=Unit(V(At(12))-V(At(13)));
+            var cross=new Vector2(axis.Y,-axis.X);
+            PointF Cuff(float x,float y)=>P(V(At(13))+(cross*x+axis*y)*paw*w);
+            hand.AddBezier(Cuff(-47,72),Cuff(-44,25),Cuff(-35,-29),Cuff(0,-29));
+            hand.AddBezier(Cuff(0,-29),Cuff(34,-29),Cuff(47,24),Cuff(47,72));
             g.FillPath(fur,hand);
-            if(look.WrapPaw)Wrap(hand,(x,y)=>Q(x+84,y+12),w);
+            if(look.WrapPaw)Wrap(hand,(x,y)=>Cuff(x,y+10),w);
         }
         else
         {
@@ -540,7 +545,7 @@ internal sealed partial class CatSurface
         Pads(13,hand,paw*w,w);
     }
 
-    private void Wrap(GraphicsPath shape,Func<float,float,PointF> at,float opacity)
+    private void Wrap(GraphicsPath shape,Func<float,float,PointF> at,float opacity,float width=21)
     {
         var state=g.Save();
         g.SetClip(shape,CombineMode.Intersect);
@@ -552,7 +557,6 @@ internal sealed partial class CatSurface
         float dx=Vector2.Dot(along,u),dy=Vector2.Dot(along,v);
         float slope=-Math.Clamp(dx*dy/(dy*dy+900f),-.46f,.46f);
         PointF Tape(float x,float y)=>at(x,y+slope*x);
-        float width=pose.TailFront>.8f?22:21;
         using var strip=new GraphicsPath();
         strip.AddPolygon(new PointF[]{Tape(-53,-width),Tape(53,-width),Tape(53,width),Tape(-53,width)});
         g.SetClip(strip,CombineMode.Intersect);

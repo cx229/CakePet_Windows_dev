@@ -55,15 +55,14 @@ internal sealed partial class CatSurface
                     case 2: v.Y-=14*tuck; break;
                     case 3: v.Y+=10*tuck; break;
                     case 5: v.X-=(32+8*sway)*pose.Dizzy; v.Y+=(36+7*tuck)*pose.Dizzy; break;
-                    case 12: case 15: v.Y-=9*sway; break;
+                    // Fold the near elbow back and keep wrist 13 below the
+                    // chin. Mirror the whole rig, never exchange wrist IDs.
+                    case 12: v.X+=23*pose.Dizzy; v.Y+=46*pose.Dizzy-9*sway; break;
+                    case 13: v.X+=13*pose.Dizzy; v.Y-=60*pose.Dizzy; break;
+                    case 15: v.Y-=9*sway; break;
                     case 18: case 21: v.X+=10*tuck; v.Y-=7*sway; break;
                     case 26: v.Z+=3*sway; break;
                 }
-            }
-            if(look.Milk&&pose.Peek>0&&(pose.Has("feed")||Math.Abs(pose.Chew)>.01f))
-            {
-                if(i==4)v.Y-=18*pose.Peek;
-                if(i==5)v.Y-=15*pose.Peek;
             }
             if(pose.Has("wait")&&(Missed||Low))
             {
@@ -150,6 +149,10 @@ internal sealed partial class CatSurface
             using var bitmap=new Bitmap(side,side,side*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);
             using var graphics=Graphics.FromImage(bitmap);
             var look=CatLook.Read(form);
+            // Yuan's tug prop is always the white fish. Leave the saved
+            // meal preference alone for the food icon and both feed modes.
+            if(look.Yuan&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+                look=look with { Milk=false, SesameFood=false };
             if(look.Milk&&pose.Mode=="扒鱼"&&pack!=null&&pack.Modes.TryGetValue("趴着",out var rest)&&
                 rest.Frames.Count>0&&pack.CatAt(rest.Frames[0]) is {} prone)
                 pose=pose.DrinkOnGround(prone);

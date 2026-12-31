@@ -59,7 +59,8 @@ internal sealed partial class CatSurface
     {
         // The straw stays vertical. Its tip, not the can centre, meets the lip.
         float t=Math.Clamp(phase,0,1);
-        float size=Math.Clamp((988-lip.Y)/506f,.16f,pull?.34f:.43f);
+        // Fit the jar below the unchanged jaw, including ledge poses.
+        float size=Math.Clamp((988-lip.Y)/506f,.05f,pull?.34f:.43f);
         float drop=Math.Max(0,990-lip.Y-490*size)*(1-t);
         var socket=Offset(lip,0,88*size+Math.Min(88,drop));
         MilkJar(socket,size,0,Offset(socket,0,-88*size));
