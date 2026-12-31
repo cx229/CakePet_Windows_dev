@@ -18,7 +18,7 @@ internal static class SkeletalRigRenderer
     }
     private readonly record struct Rgb(byte R,byte G,byte B);
     private sealed record Bone(string From,string To,float Radius,float RadiusTo,string Part,float Depth,Rgb? Color);
-    private sealed record Model(Dictionary<string,V> Joints,Bone[] Bones,float Yaw,float Focal,float Scale,float Blend,float Outline,Rgb Fur,Rgb Light,Rgb Shade,Rgb Edge,Rgb Eye,Rgb Pupil,Rgb Glint,Rgb Ear,Rgb Nose,float EyeSize);
+    private sealed record Model(Dictionary<string,V> Joints,Bone[] Bones,float Yaw,float Focal,float Scale,float XScale,float Blend,float Outline,Rgb Fur,Rgb Light,Rgb Shade,Rgb Edge,Rgb Eye,Rgb Pupil,Rgb Glint,Rgb Ear,Rgb Nose,float EyeSize);
     private readonly record struct Segment(float Ax,float Ay,float Az,float Bx,float By,float Bz,float Ra,float Rb,float Depth,string Part,Rgb Color);
     private static readonly Dictionary<string,Model> Models=new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<(string,string,int,int),byte[]> Cache=new();
@@ -107,7 +107,7 @@ internal static class SkeletalRigRenderer
     {
         float x=p.X*MathF.Cos(yaw)-p.Z*MathF.Sin(yaw),z=p.X*MathF.Sin(yaw)+p.Z*MathF.Cos(yaw);
         float perspective=model.Focal/MathF.Max(.2f,model.Focal-z);
-        return(side*.5f+x*model.Scale*side*.5f*perspective,side*.52f-p.Y*model.Scale*side*.5f*perspective,z);
+        return(side*.5f+x*model.XScale*model.Scale*side*.5f*perspective,side*.52f-p.Y*model.Scale*side*.5f*perspective,z);
     }
     private static void DrawFace(byte[] pixels,int side,Model model,Dictionary<string,V> joints,float yaw,int facing)
     {
@@ -158,7 +158,7 @@ internal static class SkeletalRigRenderer
         var bones=root.GetProperty("bones").EnumerateArray().Select(x=>new Bone(x.GetProperty("from").GetString()!,x.GetProperty("to").GetString()!,x.GetProperty("radius").GetSingle(),x.TryGetProperty("radiusTo",out var rt)?rt.GetSingle():x.GetProperty("radius").GetSingle(),x.TryGetProperty("part",out var pt)?pt.GetString()??"body":"body",x.TryGetProperty("depth",out var d)?d.GetSingle():0,x.TryGetProperty("color",out var c)?ReadColor(c,new Rgb(250,249,246)):null)).ToArray();
         var pal=root.TryGetProperty("palette",out var palette)?palette:default;
         Rgb Read(string name,Rgb fallback)=>pal.ValueKind==JsonValueKind.Object&&pal.TryGetProperty(name,out var e)?ReadColor(e,fallback):fallback;
-        var result=new Model(joints,bones,ReadFloat(root,"yaw",0),ReadFloat(root,"focalLength",3.4f),ReadFloat(root,"scale",.68f),ReadFloat(root,"blend",.035f),ReadFloat(root,"outlineWidth",.028f),Read("fur",new Rgb(249,248,244)),Read("light",new Rgb(255,254,250)),Read("shade",new Rgb(215,214,211)),Read("outline",new Rgb(82,78,78)),Read("eye",new Rgb(22,21,24)),Read("pupil",new Rgb(15,14,16)),Read("glint",new Rgb(255,255,255)),Read("ear",new Rgb(230,170,180)),Read("nose",new Rgb(175,115,124)),ReadFloat(pal,"eyeSize",1));
+        var result=new Model(joints,bones,ReadFloat(root,"yaw",0),ReadFloat(root,"focalLength",3.4f),ReadFloat(root,"scale",.68f),ReadFloat(root,"horizontalScale",1f),ReadFloat(root,"blend",.035f),ReadFloat(root,"outlineWidth",.028f),Read("fur",new Rgb(249,248,244)),Read("light",new Rgb(255,254,250)),Read("shade",new Rgb(215,214,211)),Read("outline",new Rgb(82,78,78)),Read("eye",new Rgb(22,21,24)),Read("pupil",new Rgb(15,14,16)),Read("glint",new Rgb(255,255,255)),Read("ear",new Rgb(230,170,180)),Read("nose",new Rgb(175,115,124)),ReadFloat(pal,"eyeSize",1));
         return Models[path]=result;
     }
     private static float ReadFloat(JsonElement e,string key,float fallback)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(key,out var v)&&v.TryGetSingle(out var n)?n:fallback;
