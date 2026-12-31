@@ -34,15 +34,18 @@ internal sealed partial class CatSurface
 
     private Contour Coil()
     {
-        var nape=B(3,-60,-122);
-        var c=new Contour(nape);
-        c.To(B(3,58,-219),B(3,163,-225),B(3,136,-32));
-        c.To(B(3,128,126),B(1,280,126),B(1,141,128));
-        c.To(B(1,6,132),B(1,-190,15),B(1,-259,-176));
-        c.To(B(1,-239,-180),B(1,-210,-169),B(19,-80,-9));
-        c.To(B(19,-67,-158),B(19,-44,-223),B(19,62,-70));
-        c.To(B(22,-40,-138),B(13,-78,29),B(13,-8,-30));
-        c.To(B(13,30,-67),B(3,-75,-92),nape);
+        // A circular outside arc in root space is invariant under rotation.
+        // The inside edge follows the knee and the tucked forepaw.
+        PointF R(float x,float y)=>B(0,x,y);
+        var start=R(117,-258);
+        var c=new Contour(start);
+        c.To(R(254,-248),R(342,-142),R(342,0));
+        c.To(R(342,189),R(189,342),R(0,342));
+        c.To(R(-155,342),R(-296,238),R(-333,88));
+        c.To(R(-305,88),R(-281,78),B(19,-68,10));
+        c.To(B(19,-57,-90),B(19,15,-117),B(19,84,-66));
+        c.To(B(22,-18,-130),B(13,-58,65),B(13,-33,-25));
+        c.To(R(33,-110),R(59,-213),start);
         return c;
     }
 
@@ -102,109 +105,101 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var pad=new SolidBrush(Fade(look.Pad,opacity));
-        PointF Center(float x,float y)=>pose.Hang>.08f?RaisedPoint(joint,x*radius*face,y*radius,pose.Hang):B(joint,x*radius*face,y*radius);
+        PointF Center(float x,float y)=>PawPoint(joint,x*face,y);
         g.FillEllipse(pad,Box(Center(0,12),17*radius*face,12*radius));
         for(int i=-1;i<=1;i++)
             g.FillEllipse(pad,Box(Center(21*i,-15+7*i*i),6.5f*radius*face,8*radius));
         g.Restore(state);
     }
 
-    // Build overlapping shoulder/elbow and hip/knee strokes before the
-    // torso. Clip only the torso ink at each join, leaving one outer edge.
-    private GraphicsPath LimbSkin(float air,float hang)
+    // Use the same endpoint for the silhouette, markings and toe creases.
+    private PointF PawPoint(int j,float x=0,float y=0)
+    {
+        float swing=Math.Clamp(-pose.Joint(0).Z/11f,-1,1)*pose.Hang;
+        float reach=(j==19?Math.Min(0,swing):j==22?-Math.Max(0,swing):0);
+        return B(j,x*paw+reach*(j==19?27:-27),y*paw+reach*49);
+    }
+
+    private GraphicsPath LimbSkin()
     {
         var skin=new GraphicsPath(FillMode.Winding);
-        float reach=Math.Max(air,hang);
-        if(reach<=.001f)return skin;
-        foreach(int j in new[]{22,19,16,13})
+        foreach(int j in new[]{22,16,19,13})
         {
-            bool rear=j>=19;
-            float w=rear?reach:Math.Max(air*.8f,hang);
-            if(w<=.001f)continue;
+            bool rear=j>=19,near=j==19||j==13;
+            float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang+(rear?0:pose.Peek),0,1);
+            if(visible<.015f)continue;
             var root=At(j-2);
             var knee=At(j-1);
-            var end=At(j);
-            float width=(rear?42:36)*paw;
-            // Pull the tip into the torso during the first part of a blend.
-            float extend=1-MathF.Pow(1-w,3);
-            var tip=Mix(root,end,extend);
-            var bend=Mix(root,knee,extend);
-            using var limb=new GraphicsPath();
-            limb.AddBezier(root,Mix(root,bend,.85f),bend,tip);
-            using var brush=Stroke(look.Fur,2*width*MathF.Sqrt(w));
-            limb.Widen(brush);
-            skin.AddPath(limb,false);
+            var end=Mix(root,PawPoint(j),Math.Min(1,visible*1.55f));
+            // Taper from the shoulder/hip to the wrist. Each side bends
+            // through its own control point so the sole can flatten in stance.
+            float flight=rear?Air:0;
+            float stride=(pose.Side-pose.Flat)*(1-Air);
+            float width=(near?48:38)*paw;
+            float h=(near?41:33)*paw;
+            float scale=Math.Min(1,visible*2);
+            float lean=(rear?-1:1)*(near?11:19)*stride;
+            PointF R(float x,float y)=>OffsetRoot(root,x*scale,y*scale);
+            PointF K(float x,float y)=>OffsetRoot(knee,x*scale,y*scale);
+            PointF T(float x,float y)=>OffsetRoot(end,x*scale,y*scale);
+            float outer=width*(1+.23f*flight);
+            float inner=width*(1+.46f*flight);
+            var start=R(-56,-8);
+            var limb=new Contour(start);
+            limb.To(K(-62-18*flight,-40),T(-outer+lean,-34),T(-outer+lean,5),12);
+            limb.To(T(-outer+lean,31),T(-width*.6f+lean,h),T(lean,h),10);
+            limb.To(T(width*.74f+lean,h),T(inner+lean,20),T(inner+lean,-3),10);
+            limb.To(K(62,8),K(72,-34),R(56,-8),12);
+            limb.To(R(35,-29),R(-35,-29),start,6);
+            skin.AddPolygon(limb.Points.ToArray());
         }
         return skin;
     }
 
-    private PointF RaisedPoint(int j,float x,float y,float weight)
+    private void Paws(float sit,float hang,float curl)
     {
-        var tip=Mix(At(j-2),At(j),1-MathF.Pow(1-weight,3));
-        return OffsetRoot(tip,x,y);
-    }
-
-    private void Paws(float sit,float hang)
-    {
-        static float Reveal(float t)
+        if(curl>.01f)
         {
-            float u=Math.Clamp((t-.38f)/.52f,0,1);
-            return u*u*(3-2*u);
+            // One folded hock, separate from the outer coil and the tail.
+            using var crease=Stroke(Fade(Detail,curl),8);
+            g.DrawBezier(crease,B(19,-32,41),B(19,18,20),B(19,66,38),B(19,95,81));
         }
-        float seated=Reveal(sit),raised=Reveal(hang);
-        if(seated>0)
+        float gait=Math.Clamp((pose.Side-pose.Flat)*(1-Air)+pose.Peek,0,1);
+        if(gait+hang>.01f)
         {
-            for(int j=13;j<=16;j+=3)
-            {
-                float sign=j==13?-1:1;
-                PointF Q(float x,float y)=>B(j,x*sign*paw*sit,y*paw*sit);
-                using var foot=new GraphicsPath();
-                foot.AddBezier(Q(-49,-39),Q(-43,0),Q(-54,30),Q(-8,31));
-                foot.AddBezier(Q(-8,31),Q(23,32),Q(54,30),Q(48,-21));
-                using var edge=Stroke(Fade(Detail,seated),8);
-                g.FillPath(fur,foot);
-                if(j==16&&look.WrapPaw)Wrap(foot,Q);
-                g.DrawPath(edge,foot);
-                Pads(j,foot,paw*sit,seated);
-            }
-        }
-        if(raised>0)
-        {
-            for(int j=19;j<=22;j+=3)
+            foreach(int j in new[]{19,22})
             {
                 float sign=j==19?-1:1;
-                float r=hang*paw;
-                PointF Q(float x,float y)=>RaisedPoint(j,x*sign*r,y*r,hang);
-                using var foot=new GraphicsPath();
-                foot.AddBezier(Q(-48,13),Q(-57,-65),Q(37,-70),Q(51,-19));
-                foot.AddBezier(Q(51,-19),Q(65,40),Q(-7,52),Q(-35,32));
-                using var edge=Stroke(Fade(Detail,raised),10);
-                g.FillPath(fur,foot);
-                g.DrawPath(edge,foot);
-                Pads(j,foot,r,raised);
-            }
-            for(int j=13;j<=16;j+=3)
-            {
-                float sign=j==13?-1:1;
-                PointF Q(float x,float y)=>RaisedPoint(j,x*sign*paw*hang,y*paw*hang,hang);
-                using var wrist=new GraphicsPath();
-                wrist.AddBezier(Q(-49,-39),Q(-39,79),Q(41,59),Q(42,-40));
-                g.FillPath(fur,wrist);
-                if(j==16&&look.WrapPaw)Wrap(wrist,Q);
-                using var edge=Stroke(Fade(Detail,raised),9);
-                g.DrawPath(edge,wrist);
-                Pads(j,wrist,paw*hang,raised);
+                PointF Q(float x,float y)=>PawPoint(j,x*sign,y);
+                using var arch=new GraphicsPath();
+                arch.AddBezier(Q(-46,14),Q(-52,-26),Q(-14,-51),Q(16,-44));
+                arch.AddBezier(Q(16,-44),Q(36,-40),Q(51,-21),Q(45,6));
+                using var edge=Stroke(Fade(Detail,hang),8);
+                g.DrawPath(edge,arch);
+                arch.AddBezier(Q(45,6),Q(38,42),Q(-36,47),Q(-46,14));
+                Pads(j,arch,paw,hang);
             }
         }
-        float walking=pose.Side*(1-Air)*(1-pose.Flat)*Math.Clamp(1-2*hang,0,1);
-        if(walking>.08f&&look.WrapPaw)
+        float w=Math.Clamp(sit+hang+gait,0,1);
+        if(w<.02f)return;
+        foreach(int j in new[]{13,16})
         {
-            PointF Q(float x,float y)=>RaisedPoint(13,x*walking,y*walking,walking);
-            using var foot=new GraphicsPath();
-            foot.AddBezier(Q(-37,-8),Q(-44,56),Q(32,62),Q(38,-8));
-            Wrap(foot,Q);
-            using var outline=Stroke(Fade(Detail,walking),8);
-            g.DrawPath(outline,foot);
+            float sign=j==13?-1:1;
+            PointF Q(float x,float y)=>PawPoint(j,x*sign,y);
+            using var hand=new GraphicsPath();
+            // A shallow curved cuff for a seated paw, a turned wrist when
+            // carried and a flattened supporting foot during the stride.
+            float drop=23+12*gait+19*hang;
+            float shift=hang*12;
+            hand.AddBezier(Q(-40,-21),Q(-37,drop-6),Q(-29,drop+2),Q(shift,drop));
+            hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(42+shift,drop-14),Q(44+shift,-12));
+            float ink=Math.Clamp(sit+hang+.14f*gait,0,1);
+            if(sit>.01f)g.FillPath(fur,hand);
+            bool wrapped=look.WrapPaw&&j==13;
+            if(wrapped)Wrap(hand,Q);
+            using var pen=Stroke(Fade(Detail,wrapped?w:ink),8);
+            g.DrawPath(pen,hand);
+            Pads(j,hand,paw,w);
         }
     }
 
@@ -221,7 +216,11 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-7,-18),Q(62,16),Q(48,61),Q(-49,62));
             hand.AddBezier(Q(-49,62),Q(-89,62),Q(-94,56),Q(-109,46));
         }
-        else hand.AddBezier(Q(57,83),Q(49,-78),Q(83,-90),Q(158,39));
+        else
+        {
+            hand.AddBezier(Q(53,79),Q(36,22),Q(19,-35),Q(58,-44));
+            hand.AddBezier(Q(58,-44),Q(96,-50),Q(123,4),Q(141,37));
+        }
         g.FillPath(fur,hand);
         if(look.WrapPaw)Wrap(hand,Q);
         using var stroke=Stroke(Fade(look.Line,w),10);

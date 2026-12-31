@@ -49,6 +49,7 @@ public sealed class CatPose
         Move(26,0,0,-9*launch+9*land);
         return result;
     }
+    public float TipFlex {get;private set;}
     public float CollarSwing {get;private set;}
     internal CatPose Swing(float baseAngle,float tipAngle)
     {
@@ -56,12 +57,14 @@ public sealed class CatPose
         var p=(CatPose)MemberwiseClone();
         p.local=(Vector3[])local.Clone();
         p.CollarSwing=Hang*baseAngle;
+        p.TipFlex=Hang*(tipAngle-baseAngle);
         // The tail hangs along +Y. Rotate its base into the drag wake,
         // then let the distal links catch up with a softer reverse bend.
         p.local[23].Z+=Hang*baseAngle;
         p.local[25].Z+=Hang*(tipAngle-baseAngle)*.65f;
         p.local[27].Z-=Hang*tipAngle*.45f;
-        p.local[28].Z-=Hang*(tipAngle*.25f+3);
+        p.local[28].Z-=Hang*(tipAngle*.38f+4);
+        p.local[27].Z+=p.TipFlex*.48f;
         return p;
     }
     public float Blink=>shape[0];

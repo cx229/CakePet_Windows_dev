@@ -48,7 +48,7 @@ internal sealed partial class CatSurface
                 {
                     case 2: v.Y-=14*tuck; break;
                     case 3: v.Y+=10*tuck; break;
-                    case 5: v.X-=8*sway; v.Y+=7*tuck; break;
+                    case 5: v.X-=(15+8*sway)*pose.Dizzy; v.Y+=(36+7*tuck)*pose.Dizzy; break;
                     case 12: case 15: v.Y-=9*sway; break;
                     case 18: case 21: v.X+=10*tuck; v.Y-=7*sway; break;
                     case 26: v.Z+=3*sway; break;
@@ -171,87 +171,31 @@ internal sealed partial class CatSurface
         var top=B(2,4-25*peek,-147-27*side+14*flat+24*peek+30*hang);
         top=Mix(top,B(3,-170,-156),curl);
         var right=Mix(B(1,226,45),B(3,180,66),side+peek);
-        right=Mix(right,B(1,183,3),hang);
+        right=Mix(right,B(1,181,-8),hang);
         right=Mix(right,B(3,169,-179),curl);
-        var lowerR=Mix(B(22,0,59),B(16,31,-23),side);
+        var lowerR=Mix(B(22,0,59),B(3,122,125),side);
         lowerR=Mix(lowerR,B(16,56,42),flat);
         lowerR=Mix(lowerR,B(3,233,82),peek);
-        lowerR=Mix(lowerR,B(1,75,136),hang);
+        lowerR=Mix(lowerR,B(1,68,122),hang);
         lowerR=Mix(lowerR,B(1,80,160),curl);
-        var lowerL=Mix(B(19,9,60),B(19,-51,-26),side);
+        var lowerL=Mix(B(19,9,60),B(1,-73,130),side);
         lowerL=Mix(lowerL,B(19,-23,35),flat);
         lowerL=Mix(lowerL,B(1,-123,99),peek);
-        lowerL=Mix(lowerL,B(19,35,54),hang);
+        lowerL=Mix(lowerL,B(19,35,52),hang);
         lowerL=Mix(lowerL,B(1,-193,24),curl);
         var left=B(1,-187+57*side+60*peek+35*hang,9+30*side+69*peek-29*hang);
-        left=Mix(left,B(19,-59,-14),hang);
+        left=Mix(left,B(19,-45,-12),hang);
         left=Mix(left,B(1,-253,-136),curl);
         var c=new Contour(top);
         c.To(Mix(B(2,108+31*side,-144-32*side+15*flat),B(3,-51,-161),curl),
              Mix(Mix(B(1,225,-85),B(3,185,-122),side+peek),B(3,110,-330),curl),right);
         c.To(OffsetRoot(right,0,56-34*side+151*curl),OffsetRoot(lowerR,61-51*side+144*curl,0),lowerR);
 
-        // The same lower contour is bound to all four paws. Each foot owns a
-        // span and contracts back to the belly as the limb folds. No alpha
-        // blending between different shapes, even on interrupted transitions.
+        // One uninterrupted abdomen; the four feet have their own outlines.
         float step=Math.Max(0,side-flat);
-        PointF Base(float t)
-        {
-            var p=Mix(lowerR,lowerL,t);
-            return OffsetRoot(p,0,t*(1-t)*(17*upright+43*step+20*hang+155*curl));
-        }
-        int[] feet=[16,13,22,19];
-        for(int k=0;k<4;k++)
-        {
-            int j=feet[k];
-            float u=k*.25f;
-            // Retract the walking silhouette before the lifted paw turns outward.
-            float weight=(step+(k<2?peek:0))*MathF.Pow(1-Math.Clamp(hang,0,1),2);
-            // Retract the far pair first as the chest turns, retaining the
-            // near paws at full extension longer.
-            if(k==0||k==2)weight*=1-.7f*hang;
-            float width=(k==0?44:k==1?47:k==2?37:53)*paw;
-            float lift=k==2?31:47;
-            // As the chest turns toward the viewer, paws can overlap in projection.
-            // Bound each projected pad to its share of the underside. Tangential
-            // displacement comes from the joint, depth from its distance to the floor.
-            var middle=Base(u+.125f);
-            var offset=V(At(j))-V(middle);
-            var axis=Unit(V(lowerR)-V(lowerL));
-            var normal=new Vector2(-axis.Y,axis.X);
-            float gap=Vector2.Distance(V(lowerL),V(lowerR))/8;
-            float stride=Math.Clamp(Vector2.Dot(offset,axis),-.55f*gap,.55f*gap);
-            float contact=Math.Clamp(Vector2.Dot(offset,normal),-6,23);
-            float separate=1-Math.Clamp((step-.70f)/.30f,0,1);
-            var pivot=P(V(middle)+axis*stride+normal*contact);
-            pivot=Mix(At(j),pivot,Math.Max(peek,separate));
-            if(k<2)pivot=Mix(pivot,At(j),peek*peek);
-            width=Math.Min(width,gap*.88f+step*3);
-            float spread=(k%2==0?1:-1)*leap*26;
-            spread+=step*(k==0?4:k==3?-6:0);
-            var toe=OffsetRoot(pivot,spread+(k==0?7:k==3?-8:0),lift*paw);
-            var entry=OffsetRoot(pivot,width,-2-12*leap);
-            var exit=OffsetRoot(pivot,-width,-2-12*leap);
-            if(k==0)entry=lowerR;
-            if(k==3)exit=lowerL;
-            if(k==3)entry=OffsetRoot(pivot,width*.76f,3);
-            var start=Mix(Base(u+.036f),entry,weight);
-            if(k!=0)
-            {
-                var last=c.Points[^1];
-                c.To(OffsetRoot(Mix(last,start,.33f),0,3*step),
-                     OffsetRoot(Mix(last,start,.67f),0,3*step),start,6);
-            }
-            // Three weights tie the pad to its elbow, ankle and belly.
-            var rightKnuckle=Mix(OffsetRoot(entry,2,23),At(j-1),.06f);
-            var leftKnuckle=Mix(OffsetRoot(exit,-3,22),At(j-1),.06f);
-            var tip=Mix(Base(u+.125f),toe,weight);
-            c.To(Mix(Base(u+.06f),rightKnuckle,weight),
-                 Mix(Base(u+.09f),OffsetRoot(toe,width*.66f,-1),weight),tip,10);
-            c.To(Mix(Base(u+.16f),OffsetRoot(toe,-width*.68f,0),weight),
-                 Mix(Base(u+.20f),leftKnuckle,weight),
-                 k==3?lowerL:Mix(Base(u+.214f),exit,weight),10);
-        }
+        float sag=9+12*step+13*hang;
+        c.To(OffsetRoot(Mix(lowerR,lowerL,.27f),0,sag),
+             OffsetRoot(Mix(lowerR,lowerL,.73f),0,sag),lowerL,60);
         int end=c.Points.Count-1;
         c.To(Mix(OffsetRoot(lowerL,-48+47*peek+42*step-12*curl,-5+6*peek-63*curl-31*step),B(19,-10,51),hang),
              Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
@@ -260,7 +204,7 @@ internal sealed partial class CatSurface
         float flying=Air;
         if(flying>0)Fit(c.Points,AirBody(),flying);
         if(curl>0)Fit(c.Points,Coil(),curl);
-        using var limbs=LimbSkin(flying,hang);
+        using var limbs=LimbSkin();
         if(limbs.PointCount>0)
         {
             using var border=Stroke(look.Line,look.Stroke*1.85f);
@@ -288,7 +232,7 @@ internal sealed partial class CatSurface
             g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
         }
         if(pose.TailFront>.01f)Tail(true);
-        Paws(upright,hang);
+        Paws(upright,hang,curl);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -300,13 +244,32 @@ internal sealed partial class CatSurface
         if(!front && pose.TailFront>=.92f)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
-        Vector2 T(int k)=>bones[Math.Clamp(23+k,23,29)].Translation;
+        // Six flexible mid-links retain compatibility with the seven
+        // authored joints. Deflection follows neighboring tangents and drag.
+        Span<Vector2> nodes=stackalloc Vector2[13];
+        for(int j=0;j<7;j++)nodes[2*j]=bones[23+j].Translation;
+        for(int j=1;j<12;j+=2)
+        {
+            float u=j/12f;
+            var a=nodes[j-1];var b=nodes[j+1];
+            var bend=(a-nodes[Math.Max(0,j-3)]+b-nodes[Math.Min(12,j+3)])*.0625f;
+            var axis=Unit(b-a);
+            var normal=new Vector2(-axis.Y,axis.X);
+            nodes[j]=(a+b)*.5f+bend+normal*(pose.TipFlex*u*u*.18f);
+        }
+        for(int j=0;j<=12;j++)
+        {
+            float u=j/12f;
+            float arc=(167+85*u)*MathF.PI/180;
+            var ring=V(B(0,297*MathF.Cos(arc),297*MathF.Sin(arc)));
+            nodes[j]=Vector2.Lerp(nodes[j],ring,pose.Dizzy);
+        }
         Vector2 dir=default;
         float radius=0;
         for(int i=begin;i<=60;i++)
         {
-            int k=Math.Min(5,i/10);float t=(i-k*10)/10f;
-            var a=T(k-1);var b=T(k);var c=T(k+1);var d=T(k+2);
+            int k=Math.Min(11,i/5);float t=(i-k*5)/5f;
+            var a=nodes[Math.Max(0,k-1)];var b=nodes[k];var c=nodes[k+1];var d=nodes[Math.Min(12,k+2)];
             var u=c-a;var v=2*a-5*b+4*c-d;var w=3*(b-c)+d-a;
             var center=b+.5f*t*(u+t*(v+t*w));
             dir=Unit(u+2*t*v+3*t*t*w);
@@ -314,8 +277,8 @@ internal sealed partial class CatSurface
             float f=i/60f;
             // A narrow flexible base, soft midsection and an asymmetric tuft.
             float tip=MathF.Exp(-MathF.Pow((f-.89f)/.21f,2));
-            radius=29+12*MathF.Sin(f*2.7f)+18*tip+pose.TailFront*(16-9*f)+pose.Dizzy*6;
-            center+=normal*(MathF.Sin(6*f)*4+tip*4)*(1-pose.TailFront);
+            radius=26+13*MathF.Sin(f*2.7f)+15*tip+pose.TailFront*(11-6*f)+pose.Dizzy*(18-11*f);
+            center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
             var p=center+normal*radius;var q=center-normal*radius;
             edgeA.Add(P(p));edgeB.Add(P(q));
         }
@@ -368,16 +331,16 @@ internal sealed partial class CatSurface
         var r=Mix(H(34,-131),E(7,-87,-12,1),.35f);
         var edgeR=E(7,48-10*yaw,25,.8f);
         var edgeL=E(6,-47+6*yaw,23,.82f);
-        var chinR=H(141+9*side,120+12*down);
-        var chinL=H(-145,115-16*side+9*down);
+        var chinR=H(148+9*side,116+12*down);
+        var chinL=H(-152,114-12*side+9*down);
         var c=new Contour(l);
         c.To(H(-10,-132),H(10,-131),r);
-        c.To(E(7,-28,-94,1),E(7,11,-111,1),edgeR);
-        c.To(H(213,3),H(223+9*yaw,82),chinR);
-        c.To(H(99,141+down*3),H(48,164),H(0,165));
-        c.To(H(-49,164),H(-111,139-16*side),chinL);
-        c.To(H(-222,76-20*side),H(-213,-3),edgeL);
-        c.To(E(6,-11,-111,1),E(6,25,-107,1),l);
+        c.To(E(7,-28,-81,1),E(7,11,-102,1),edgeR);
+        c.To(H(213,3),H(229+9*yaw,80),chinR);
+        c.To(H(111,143+down*3),H(65,148),H(0,148));
+        c.To(H(-63,148),H(-111,143-12*side),chinL);
+        c.To(H(-229,76-20*side),H(-213,-3),edgeL);
+        c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
 
         Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
@@ -392,13 +355,13 @@ internal sealed partial class CatSurface
         Trace(c.Points,line,0,39);
         Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
         Trace(c.Points,line,59,61);
-        Trace(c.Points,fine,61,68);
+        Trace(c.Points,fine,61,72);
         if(raised+down+pose.Dizzy>.01f)
         {
             using var bridge=Stroke(Fade(Detail,raised+down+pose.Dizzy),9);
-            Trace(c.Points,bridge,68,90);
+            Trace(c.Points,bridge,72,87);
         }
-        Trace(c.Points,fine,90,99);Dot(c.Points[88],3.8f);
+        Trace(c.Points,fine,87,99);Dot(c.Points[85],3.8f);
         Trace(c.Points,line,99,101);Dot(c.Points[102],4.5f);
         Trace(c.Points,side>.5f?fine:line,103,117);
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
