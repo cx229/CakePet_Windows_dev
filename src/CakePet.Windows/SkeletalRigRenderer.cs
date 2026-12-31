@@ -92,8 +92,9 @@ internal static class SkeletalRigRenderer
     }
     private static V TailPoint(V a,V b,V c,float t)
     {
-        if(t<=.5f){float q=t*2;return V.Mix(V.Mix(a,a,b,q),V.Mix(a,b,b,q),q);}
-        else{float q=(t-.5f)*2;return V.Mix(V.Mix(a,b,c,q),V.Mix(b,c,c,q),q);}
+        static V Quad(V p,V q,V r,float u)=>V.Mix(V.Mix(p,q,u),V.Mix(q,r,u),u);
+        if(t<=.5f){float q=t*2;return Quad(a,V.Mix(a,b,.55f),b,q);}
+        else{float q=(t-.5f)*2;return Quad(b,V.Mix(b,c,.55f),c,q);}
     }
     private static void AddSegment(List<Segment> list,Model model,V a,V b,float ra,float rb,string part,float depth,Rgb? color,float yaw,int side)
     {
