@@ -83,6 +83,7 @@ internal sealed class WpfImageCache(RolePackage pack)
     private readonly Dictionary<string,(int W,int H)> sourceSizes=new(StringComparer.Ordinal);
     private (int W,int H) SourceSize(string resource)
     {
+        if(SkeletalRigAsset.IsAsset(resource))return (pack.SourceRes,pack.SourceRes);
         if(sourceSizes.TryGetValue(resource,out var size))return size;
         using var input=File.OpenRead(pack.ResolveAsset(resource));
         var metadata=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand).Frames[0];
@@ -91,7 +92,6 @@ internal sealed class WpfImageCache(RolePackage pack)
     public FrameGeometry Geometry(Frame frame)
     {
         if(geometries.TryGetValue(frame,out var g))return g;
-        if(SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return geometries[frame]=FrameGeometry.Calculate(pack.SourceRes,pack.SourceRes,pack.AnchorRes,frame,pack.SourceRes);
         var (w,h)=SourceSize(frame.Resource);
         return geometries[frame]=FrameGeometry.Calculate(w,h,pack.AnchorRes,frame,pack.SourceRes);
     }
