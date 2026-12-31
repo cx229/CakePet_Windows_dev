@@ -66,7 +66,7 @@ internal sealed partial class Launcher
         {
             var body=new DockPanel();
             var actions=new Grid{Margin=new Thickness(0,0,0,12)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            var create=StretchButton("+ 创建(模版)",()=>CreateNamedPack(defaultRoot,true));create.Margin=new Thickness(0,0,4,0);create.Height=44;actions.Children.Add(create);
+            var create=StretchButton("＋ 新建角色",()=>CreateNamedPack(defaultRoot,true));create.Margin=new Thickness(0,0,4,0);create.Height=44;actions.Children.Add(create);
             var imports=new Grid{Margin=new Thickness(4,0,0,0)};imports.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});imports.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(imports,1);actions.Children.Add(imports);
             var import=StretchButton("= 导入(.ZIP)",ImportMaterialZip);import.Height=44;imports.Children.Add(import);
             // Keep ZIP as the Android default; expose Windows directory import via an adjacent dropdown.

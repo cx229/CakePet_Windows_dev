@@ -23,15 +23,16 @@ internal static class SkeletalRigRenderer
     private static readonly Dictionary<string,Model> Models=new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<(string,string,int,int),byte[]> Cache=new();
 
-    public static byte[] Render(string path,string? pose,int side,int facing, CursorRig.Style? appearance = null)
+    public static byte[] Render(string path,string? pose,int side,int facing, CursorRig.Style? appearance = null, JsonElement form = default)
     {
         pose=string.IsNullOrWhiteSpace(pose)?"idle":pose;
         var full=Path.GetFullPath(path);var key=(full,pose,side,facing);
         if(Cache.TryGetValue(key,out var hit))return hit;
-        using var doc=JsonDocument.Parse(File.ReadAllText(full));
-        var root=doc.RootElement;var poseRoot=root.GetProperty("poses").GetProperty(pose);
+        var root=CakePet.Core.SkeletalRigAsset.Model(full);var poseRoot=root.GetProperty("poses").GetProperty(pose);
         if (root.TryGetProperty("renderer", out var renderer) && renderer.ValueEquals("cursor-run/1"))
             return CursorRig.RunCycle.Render(poseRoot, side, facing, appearance);
+        if (renderer.ValueKind==JsonValueKind.String && renderer.ValueEquals("baisu/1"))
+            return CursorRig.BaiSuSkin.Draw(root,poseRoot,form,side,facing);
         var model=Load(full);
         var joints=new Dictionary<string,V>(model.Joints,StringComparer.Ordinal);
         if(poseRoot.TryGetProperty("joints",out var changed))foreach(var joint in changed.EnumerateObject())joints[joint.Name]=V.Read(joint.Value);
@@ -182,5 +183,5 @@ internal static class SkeletalRigRenderer
     private static float SmoothStep(float a,float b,float x){float t=Math.Clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
     private static byte Byte(float x)=>(byte)Math.Clamp((int)MathF.Round(x),0,255);
     private static Rgb Mix(Rgb a,Rgb b,float t)=>new(Byte(a.R+(b.R-a.R)*t),Byte(a.G+(b.G-a.G)*t),Byte(a.B+(b.B-a.B)*t));
-    public static void Invalidate(string path){var full=Path.GetFullPath(path);Models.Remove(full);foreach(var key in Cache.Keys.Where(k=>string.Equals(k.Item1,full,StringComparison.OrdinalIgnoreCase)).ToArray())if(Cache.Remove(key,out var removed))cachedBytes-=removed.LongLength;}
+    public static void Invalidate(string path){var full=Path.GetFullPath(path);CakePet.Core.SkeletalRigAsset.Invalidate(full);Models.Remove(full);foreach(var key in Cache.Keys.Where(k=>string.Equals(k.Item1,full,StringComparison.OrdinalIgnoreCase)).ToArray())if(Cache.Remove(key,out var removed))cachedBytes-=removed.LongLength;}
 }

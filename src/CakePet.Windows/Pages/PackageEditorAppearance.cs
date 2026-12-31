@@ -65,9 +65,10 @@ internal sealed partial class PackageEditorPage
             b.MinHeight=48;
             panel.Children.Add(b);
         }
-        Option("motion","骨骼动作 · 使用素材包形象");
+        if(IsBaiSu)Option("rig","白酥骨骼 · 选择关键姿态");
+        else Option("motion","骨骼动作 · 使用素材包形象");
         Option("frames","图片帧 / GIF");
-        Option("rig","自定义骨骼 · 导入模型与关键姿态");
+        if(!IsBaiSu)Option("rig","自定义骨骼 · 导入模型与关键姿态");
         window.Content=panel;
         window.ShowDialog();
         return result;
@@ -138,8 +139,90 @@ internal sealed partial class PackageEditorPage
         return image;
     }
 
+    private bool IsBaiSu => editor.Document["appearance"]?["model"]?.ToString()=="baisu/1";
+
+    private void BaiSuAppearance()
+    {
+        var pack=editor.Preview();
+        var data=editor.Document["appearance"]!.AsObject();
+        var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
+            m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
+            SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
+            && type.ValueEquals("baisu/1")).ToDictionary(m=>m.Id);
+        var layout=new Grid{MaxWidth=980};
+        layout.ColumnDefinitions.Add(new ColumnDefinition());
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320)});
+        var left=new StackPanel{Margin=new Thickness(0,0,16,0)};
+        var right=new StackPanel();
+        layout.Children.Add(left);
+        Grid.SetColumn(right,1);
+        layout.Children.Add(right);
+        var choice=new ComboBox{ItemsSource=clips.Keys.ToArray(),MinWidth=145};
+        var overlay=Ui.Switch(false);
+        var stage=new WriteableBitmap(400,400,96,96,PixelFormats.Pbgra32,null);
+        var image=new Image{Source=stage,MaxHeight=400,Stretch=Stretch.Uniform};
+        var caption=Ui.Text("",12,true);
+        left.Children.Add(Ui.Pair(Ui.Caption("预览动作"),choice));
+        left.Children.Add(Ui.Card(image));
+        left.Children.Add(Ui.Pair(caption,Ui.Pair(Ui.Text("显示骨骼",12,true),overlay)));
+        var clock=new DispatcherTimer();
+        int index=0;
+        void Render()
+        {
+            clock.Stop();
+            if(choice.SelectedItem is not string key || !clips.TryGetValue(key,out var clip))return;
+            try
+            {
+                var frame=clip.Frames[index%clip.Frames.Count];
+                var model=SkeletalRigAsset.Model(pack.ResolveAsset(frame.Resource));
+                var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
+                using var form=JsonDocument.Parse(data.ToJsonString());
+                var pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,1,overlay.IsChecked==true);
+                stage.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
+                caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}";
+                clock.Interval=TimeSpan.FromMilliseconds(Math.Max(25,frame.Delay.Sample(Random.Shared)));
+                if(image.IsLoaded && clip.Frames.Count>1)clock.Start();
+            }
+            catch(Exception e){caption.Text=e.Message;}
+        }
+        clock.Tick+=(_,_)=>{
+            if(choice.SelectedItem is string key){index=(index+1)%clips[key].Frames.Count;Render();}
+        };
+        image.Loaded+=(_,_)=>Render();
+        image.Unloaded+=(_,_)=>clock.Stop();
+        overlay.Checked+=(_,_)=>Render();
+        overlay.Unchecked+=(_,_)=>Render();
+        choice.SelectionChanged+=(_,_)=>{index=0;Render();};
+        choice.SelectedItem=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault();
+        var sliders=new List<Slider>();
+        right.Children.Add(Ui.Pair(Ui.Caption("白酥","修改后同步到所有白酥骨骼动作。"),Ui.Button("保存",Save,true)));
+        void Control(string key,string label,double min,double max)
+        {
+            var value=double.TryParse(data[key]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
+            var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,Margin=new Thickness(0,4,0,12)};
+            sliders.Add(slider);
+            var amount=Ui.Text(slider.Value.ToString("P0"),12,true);
+            right.Children.Add(Ui.Pair(Ui.Caption(label),amount));
+            right.Children.Add(slider);
+            slider.ValueChanged+=(_,_)=>{
+                amount.Text=slider.Value.ToString("P0");
+                data[key]=Math.Round(slider.Value,2);
+                thumbnailCache.Clear();Changed();Render();
+            };
+        }
+        Control("headSize","头部大小",.9,1.1);
+        Control("earSize","耳朵大小",.75,1.25);
+        Control("eyeSize","眼睛大小",.75,1.2);
+        Control("eyeSpacing","眼距",.9,1.1);
+        Control("pawSize","爪子大小",.8,1.2);
+        Control("tailLength","尾巴长度",.85,1.1);
+        right.Children.Add(Ui.Light("恢复原版比例",()=>{foreach(var slider in sliders)slider.Value=1;}));
+        host.Content=new ScrollViewer{Content=layout,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    }
+
     private void AppearancePage()
     {
+        if(IsBaiSu){Safe(BaiSuAppearance);return;}
         var data = editor.Document["appearance"]?.DeepClone() as JsonObject ?? new JsonObject();
         var style = ReadStyle(data);
         var root = new Grid {MaxWidth=1120};

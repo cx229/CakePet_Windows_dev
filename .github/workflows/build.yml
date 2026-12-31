@@ -37,6 +37,8 @@ jobs:
         run: |
           dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish desktop executable
         shell: pwsh
         run: |

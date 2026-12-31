@@ -249,7 +249,8 @@ internal sealed partial class PackageEditorPage:UserControl
             if(kind=="rig")
             {
                 var rigs=editor.SkeletalAssets();string rig;
-                if(rigs.Count>0)rig=rigs[0];
+                if(IsBaiSu&&rigs.Contains("skeletal/baisu.cp3d.json"))rig="skeletal/baisu.cp3d.json";
+                else if(rigs.Count>0)rig=rigs[0];
                 else
                 {
                     var file=new OpenFileDialog{Title="导入骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
@@ -342,10 +343,10 @@ internal sealed partial class PackageEditorPage:UserControl
         var chosen=BrowseResources(type,Array.Empty<string>(),false,true);if(chosen==null||chosen.Count==0)return;Safe(()=>accept(chosen[0].Source,chosen[0].Id));
     }
     private readonly Dictionary<string,BitmapSource> thumbnailCache=new(StringComparer.OrdinalIgnoreCase);
-    private Image Thumbnail(PackageEditor source,string res,int size)
+    private Image Thumbnail(PackageEditor source,string res,int size,string? pose=null)
     {
         if (SkeletalMotion.FromResource(res) is { } motion) return MotionThumbnail(source, motion, size);
-        var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,8,0)};try{var path=source.ResourcePath(res);var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;if(!thumbnailCache.TryGetValue(key,out var bitmap)){if(SkeletalRigAsset.IsAsset(path)){var pack=source.Preview();bitmap=new WpfImageCache(pack).Get(new Frame(res,new Interval(100,100),0,0,-1,null,"bottom","none","idle"));}else{var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=256;b.UriSource=new Uri(path);b.EndInit();b.Freeze();bitmap=b;}if(thumbnailCache.Count>=512)thumbnailCache.Clear();thumbnailCache[key]=bitmap;}image.Source=bitmap;}catch{}return image;
+        var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,8,0)};try{var path=source.ResourcePath(res);var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks+"|"+pose+"|"+source.Document["appearance"]?.ToJsonString();if(!thumbnailCache.TryGetValue(key,out var bitmap)){if(SkeletalRigAsset.IsAsset(path)){var pack=source.Preview();bitmap=new WpfImageCache(pack).Get(new Frame(res,new Interval(100,100),0,0,-1,null,"bottom","none",pose??"idle"));}else{var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=256;b.UriSource=new Uri(path);b.EndInit();b.Freeze();bitmap=b;}if(thumbnailCache.Count>=512)thumbnailCache.Clear();thumbnailCache[key]=bitmap;}image.Source=bitmap;}catch{}return image;
     }
     private void Images()
     {

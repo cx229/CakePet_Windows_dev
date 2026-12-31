@@ -36,6 +36,21 @@ internal sealed class NativeSpriteCache:IDisposable
     private long foodBytes;
     private readonly record struct FoodKey(string Start,Frame Frame,int Width,int Height);
     internal sealed record FoodVisual(string Start,int Canvas,int Left,int Top,int Width,int Height,double LogicalWidth,double LogicalHeight);
+    private unsafe void DrawFood(GdiSurface surface,Frame frame,int side,float x,float y,float width,float height)
+    {
+        if(!SkeletalRigAsset.IsAsset(frame.Resource))
+        {
+            surface.DrawRect(images.Get(frame).Handle,x,y,width,height);
+            return;
+        }
+        var raw=Get(frame,side,1,Edge.None,false);
+        fixed(byte* data=raw)
+        {
+            Gdi.Check(Gdi.GdipCreateBitmapFromScan0(side,side,side*4,Gdi.Pargb32,(nint)data,out var image));
+            try{surface.DrawRect(image,x,y,width,height);}
+            finally{Gdi.GdipDisposeImage(image);}
+        }
+    }
     public FoodVisual GetFoodVisual(string start)
     {
         if(foodVisuals.TryGetValue(start,out var hit))return hit;
@@ -47,8 +62,8 @@ internal sealed class NativeSpriteCache:IDisposable
         int left=side,top=side,right=-1,bottom=-1;
         using(var surface=new GdiSurface(side))foreach(var frame in all)
         {
-            var image=images.Get(frame);var g=images.Geometry(frame);float scale=(float)side/pack.AnchorRes;
-            surface.DrawRect(image.Handle,g.Left*scale,g.Top*scale,g.Width*scale,g.Height*scale);
+            var g=Geometry(frame);float scale=(float)side/pack.AnchorRes;
+            DrawFood(surface,frame,side,g.Left*scale,g.Top*scale,g.Width*scale,g.Height*scale);
             var pixels=surface.CopyPixels();
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)if(pixels[(y*side+x)*4+3]>8){left=Math.Min(left,x);top=Math.Min(top,y);right=Math.Max(right,x);bottom=Math.Max(bottom,y);}
         }
@@ -60,9 +75,9 @@ internal sealed class NativeSpriteCache:IDisposable
     {
         var key=new FoodKey(visual.Start,frame,w,h);
         if(foodFrames.TryGetValue(key,out var hit)){foodRecent.Remove(hit.Node);foodRecent.AddLast(hit.Node);return hit.Pixels;}
-        var image=images.Get(frame);var g=images.Geometry(frame);float scale=(float)visual.Canvas/pack.AnchorRes;
+        var g=Geometry(frame);float scale=(float)visual.Canvas/pack.AnchorRes;
         using var surface=new GdiSurface(w,h);float sx=(float)w/visual.Width,sy=(float)h/visual.Height;
-        surface.DrawRect(image.Handle,(g.Left*scale-visual.Left)*sx,(g.Top*scale-visual.Top)*sy,g.Width*scale*sx,g.Height*scale*sy);
+        DrawFood(surface,frame,visual.Canvas,(g.Left*scale-visual.Left)*sx,(g.Top*scale-visual.Top)*sy,g.Width*scale*sx,g.Height*scale*sy);
         var pixels=surface.CopyPixels();foodFrames.Add(key,(pixels,foodRecent.AddLast(key)));foodBytes+=pixels.LongLength;
         while(foodBytes>8L*1024*1024&&foodFrames.Count>1&&foodRecent.First is {} oldest){foodBytes-=foodFrames[oldest.Value].Pixels.LongLength;foodFrames.Remove(oldest.Value);foodRecent.RemoveFirst();}
         return pixels;

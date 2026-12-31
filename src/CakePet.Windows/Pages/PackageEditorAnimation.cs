@@ -69,7 +69,7 @@ internal sealed partial class PackageEditorPage
             timer.Stop();try
             {
                 if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache??=new WpfImageCache(pack);DrawChain();}
-                var isStride = read()["type"]?.ToString()=="skeletal";
+                var isStride = read()["motion"]!=null;
                 timer.Interval=TimeSpan.FromMilliseconds(isStride ? 16 : 50);
                 cursor=new AnimationCursor(pack,id,new Random());dx=isStride?0:cursor.Current.Dx;dy=isStride?0:cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
                 var oldMode=cursor.Mode.Id;
@@ -128,7 +128,7 @@ internal sealed partial class PackageEditorPage
     }
     private Image AnimationThumbnail(JsonObject frame,int size)
     {
-        var res=frame["res"]?.ToString()??"";var image=Thumbnail(editor,res,size);var transform=frame["transform"]?.ToString();
+        var res=frame["res"]?.ToString()??"";var image=Thumbnail(editor,res,size,frame["pose"]?.ToString());var transform=frame["transform"]?.ToString();
         if(image.Source is BitmapSource source&&transform is not null and not "none")
         {
             var key="frame|"+editor.ResourcePath(res)+"|"+transform+"|"+FileStamp(res);
@@ -176,6 +176,7 @@ internal sealed partial class PackageEditorPage
         var tempRel="skeletal/.editor-"+Guid.NewGuid().ToString("N")+SkeletalRigAsset.Extension;
         var tempPath=editor.ResourcePath(tempRel);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(tempPath)!);
         var rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
+        bool planar=rigDoc["renderer"]?.ToString()=="baisu/1";bool jointChanged=false;
         var poses=rigDoc["poses"]!.AsObject();var poseNames=poses.Select(x=>x.Key).ToArray();
         var keys=original["keyframes"] as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
         var draft=(JsonObject)original.DeepClone();draft["type"]="skeletal";draft["rig"]=tempRel;draft["keyframes"]=keys.DeepClone();draft.Remove("frames");
@@ -192,7 +193,7 @@ internal sealed partial class PackageEditorPage
         var status=Ui.Text("",11,true);
         var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
             var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
-            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
+            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();planar=rigDoc["renderer"]?.ToString()=="baisu/1";jointChanged=false;poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
         })));
         side.Children.Add(rigLabel);
         void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
@@ -212,18 +213,19 @@ internal sealed partial class PackageEditorPage
         poseBox.SelectionChanged+=(_,_)=>{jointBox.ItemsSource=rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();if(jointBox.Items.Count>0)jointBox.SelectedIndex=0;LoadJoint();};
         jointBox.SelectionChanged+=(_,_)=>LoadJoint();
         keyIndex.SelectionChanged+=(_,_)=>{if(keyIndex.SelectedIndex>=0&&keyIndex.SelectedIndex<keys.Count){var pose=keys[keyIndex.SelectedIndex]?["pose"]?.ToString();if(pose!=null)poseBox.SelectedItem=pose;}};
+        jointBox.ItemsSource=rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();jointBox.SelectedIndex=0;
         side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
         side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
         var keyActions=new WrapPanel();keyActions.Children.Add(Ui.Light("添加当前姿态",()=>{keys.Add(new JsonObject{["pose"]=poseBox.SelectedItem?.ToString()??"idle",["delay"]=120});RefreshKeyframes();WriteTemp();}));
-        keyActions.Children.Add(Ui.Light("上移",()=>{var i=keyIndex.SelectedIndex;if(i>0){(keys[i],keys[i-1])=(keys[i-1],keys[i]);RefreshKeyframes();keyIndex.SelectedIndex=i-1;WriteTemp();}}));
-        keyActions.Children.Add(Ui.Light("下移",()=>{var i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count-1){(keys[i],keys[i+1])=(keys[i+1],keys[i]);RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();}}));
+        keyActions.Children.Add(Ui.Light("上移",()=>{var i=keyIndex.SelectedIndex;if(i>0){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i-1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i-1;WriteTemp();}}));
+        keyActions.Children.Add(Ui.Light("下移",()=>{var i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count-1){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i+1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();}}));
         side.Children.Add(keyActions);side.Children.Add(keysPanel);
-        side.Children.Add(Ui.Caption("调整骨骼关节", "选择关节并编辑三维坐标；修改只作用于当前姿态。"));
+        side.Children.Add(Ui.Caption("调整骨骼关节", planar?"坐标相对于父关节，旋转角度以度为单位。使用这一姿态的动作会同步变化。":"选择关节并编辑三维坐标。"));
         side.Children.Add(Ui.Pair(Ui.Caption("关节"),jointBox));
-        side.Children.Add(Ui.Pair(Ui.Caption("X / Y / Z"),new WrapPanel{Children={xBox,yBox,zBox}}));
+        side.Children.Add(Ui.Pair(Ui.Caption(planar?"X / Y / 旋转角度":"X / Y / Z"),new WrapPanel{Children={xBox,yBox,zBox}}));
         side.Children.Add(Ui.Light("应用关节坐标",()=>{
-            if(poseBox.SelectedItem is not string pose||jointBox.SelectedItem is not string joint||!float.TryParse(xBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var x)||!float.TryParse(yBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var y)||!float.TryParse(zBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var z)){status.Text="请输入有效的 X、Y、Z 数值。";return;}
-            var poseJoints=poses[pose]!["joints"] as JsonObject??new JsonObject();poses[pose]!["joints"]=poseJoints;poseJoints[joint]=new JsonArray(x,y,z);status.Text="姿态已更新。";WriteTemp();
+            if(poseBox.SelectedItem is not string pose||jointBox.SelectedItem is not string joint||!float.TryParse(xBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var x)||!float.TryParse(yBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var y)||!float.TryParse(zBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var z)||!float.IsFinite(x)||!float.IsFinite(y)||!float.IsFinite(z)){status.Text="请输入有效数值。";return;}
+            var poseJoints=poses[pose]!["joints"] as JsonObject??new JsonObject();if(poses[pose]!["joints"]==null)poses[pose]!["joints"]=poseJoints;jointChanged=true;poseJoints[joint]=new JsonArray(x,y,z);status.Text="姿态已更新。";WriteTemp();
         }));
         side.Children.Add(status);RefreshKeyframes();
         poseBox.SelectedIndex=poseBox.SelectedIndex<0?0:poseBox.SelectedIndex;
@@ -233,7 +235,16 @@ internal sealed partial class PackageEditorPage
             try
             {
                 if(keys.Count==0){MessageBox.Show("至少添加一个关键姿态。");return;}
-                var targetRel="skeletal/"+System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(id))+".cp3d.json";var target=editor.ResourcePath(targetRel);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);File.Copy(tempPath,target,true);
+                if(keys.Any(k=>!poses.ContainsKey(k?["pose"]?.ToString()??"idle"))){MessageBox.Show("模型缺少所选姿态。");return;}
+                var targetRel=planar?rig:"skeletal/"+System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(id))+".cp3d.json";
+                if(!planar||jointChanged)
+                {
+                    var target=editor.ResourcePath(targetRel);
+                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+                    File.Copy(tempPath,target,true);
+                    SkeletalRigRenderer.Invalidate(target);
+                    thumbnailCache.Clear();
+                }
                 draft["rig"]=targetRel;draft["type"]="skeletal";draft["keyframes"]=keys.DeepClone();editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;
             }
             catch(Exception ex){MessageBox.Show(ex.Message,"保存骨骼动画");}

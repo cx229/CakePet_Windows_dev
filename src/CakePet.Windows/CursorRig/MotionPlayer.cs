@@ -58,7 +58,7 @@ internal sealed class MotionPlayer(RolePackage package)
     {
         var clip = SkeletalMotion.FromResource(frame.Resource);
         if (clip == null)
-            return SkeletalRigRenderer.Render(package.ResolveAsset(frame.Resource),frame.Pose,side,facing,style);
+            return SkeletalRigRenderer.Render(package.ResolveAsset(frame.Resource),frame.Pose,side,facing,style,package.Appearance);
         if (!cycles.TryGetValue((clip.Id, facing), out var states))
             cycles[(clip.Id, facing)] = states = Sample(clip, facing);
         int.TryParse(frame.Pose, NumberStyles.None, CultureInfo.InvariantCulture, out int index);
