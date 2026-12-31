@@ -14,7 +14,13 @@ public sealed partial class CatPose
     private Vector3[] local=new Vector3[Count];
     private float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
-    public CatLayer[] Layers {get;private init;}=[];
+    public CatLayer[] Layers {get;private set;}=[];
+    internal CatPose BlendProps(CatPose source,float amount)
+    {
+        var sample=(CatPose)MemberwiseClone();
+        sample.Layers=CatLayer.Blend(source.Layers,Layers,amount);
+        return sample;
+    }
     public bool HasBody {get;private init;}=true;
     public bool Has(string kind)=>Array.Exists(Layers,l=>l.Kind==kind);
     public string Mode {get;private set;}="";
@@ -303,7 +309,7 @@ public sealed class CatTransition
     private long started,modeStart;
     private int span;
     private readonly CatPose.Dynamics motor=new();
-    public bool Moving=>goal?.Driven==true?motor.Active:goal!=current;
+    public bool Moving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
     private long lastTime=-1;
     private double lastX;
     private float swing,speed,tip,tipSpeed;
@@ -366,8 +372,19 @@ public sealed class CatTransition
         if(next is {Driven:true})
         {
             if(goal?.Driven!=true)motor.Reset();
+            // A seated feed can keep every joint still while the meal travels.
+            // Advance the prop separately so it does not snap straight to the jaw.
+            if(mode!=id||goal!=next)
+                from=mode==id&&goal?.Has("feed")==true&&next.Has("feed")?goal:null;
             mode=id;goal=next;span=0;
-            current=motor.Advance(next,Math.Clamp(frameAge/(float)Math.Max(1,duration),0,1),now);
+            float age=Math.Clamp(frameAge/(float)Math.Max(1,duration),0,1);
+            current=motor.Advance(next,age,now);
+            if(from!=null)
+            {
+                float u=Math.Min(1,age/.72f);
+                if(u>=1)from=null;
+                else current=current.BlendProps(from,u*u*(3-2*u));
+            }
             return Display(current);
         }
         // Enter the ledge from below and cut on takeoff and impact. A

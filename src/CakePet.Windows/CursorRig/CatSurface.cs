@@ -492,6 +492,7 @@ internal sealed partial class CatSurface
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
+        else if(look.Wolf&&look.Pattern=="tabby")WolfTail(edgeA,edgeB,begin,shell);
         else if(look.Nuomi)Constellation(edgeA,edgeB,begin,shell);
         else if(look.Pattern is "tabby" or "spots")
         {
@@ -624,6 +625,7 @@ internal sealed partial class CatSurface
             jaw.To(H(-205,110),H(-209,-3),edgeL);
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],prone);
         }
+        if(look.Wolf&&pose.Fur<=.25f)WolfCheeks(c.Points);
         Coat(c.Points,5);
         if(look.Nuomi)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
@@ -694,7 +696,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(pose.Fur<.9f||pose.Mode=="炸毛")
+        if(!look.Wolf&&(pose.Fur<.9f||pose.Mode=="炸毛"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
@@ -706,6 +708,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
+        if(look.Wolf)WolfAccessories();
         if(look.EarTag)EarTag(edgeR,bones[7]);
         if(look.Bow)
         {
@@ -834,6 +837,7 @@ internal sealed partial class CatSurface
                     g.DrawBezier(shut,-w,0,-w*.3f,1,w*.3f,1,w,0);
                 }
             }
+            else if(look.Wolf)WolfEye(j,open);
             else
             {
                 float h=67*open;

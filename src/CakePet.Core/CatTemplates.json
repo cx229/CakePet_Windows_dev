@@ -38,5 +38,13 @@
     "wrapColor": "DF4030", "earTag": true,
     "pads": true, "padColor": "EA6665", "still": "雪花酥",
     "mouthColor": "A82F2A", "foodArt": "雪花酥", "faceStyle": "snow"
+  },
+  "狼咪": {
+    "furColor": "CEC1DC", "outlineColor": "514163", "irisColor": "C9B9DF",
+    "pupilColor": "554563", "markColor": "8F80A3", "pattern": "tabby",
+    "gradientEyes": false, "irisTop": "72C7E1", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "visor": true,
+    "pads": true, "padColor": "F8B8AE", "still": "狼咪",
+    "mouthColor": "FFD0BD", "foodArt": "狼咪", "faceStyle": "wolf"
   }
 }

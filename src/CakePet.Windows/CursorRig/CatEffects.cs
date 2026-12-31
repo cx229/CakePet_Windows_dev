@@ -31,6 +31,7 @@ internal sealed partial class CatSurface
             g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
             if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
         }
+        if(look.Wolf)WolfAccessories();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
         if(look.Yuan)
@@ -201,6 +202,7 @@ internal sealed partial class CatSurface
         {
             case "still": Original("Still."+look.Still,false);break;
             case "food":
+                if(look.Food=="狼咪"){Handheld(head,-12,1.35f);break;}
                 if(look.Milk){MilkJar(new PointF(500,285),1.08f,0);break;}
                 if(look.FishArt is {} fishArt)Original(fishArt,false,true);
                 else Fish(head,42,1);
@@ -252,6 +254,7 @@ internal sealed partial class CatSurface
                 ShakeHead(head,t);
                 break;
             case "feed":
+                if(look.Food=="狼咪"){FeedHandheld(head,t);break;}
                 if(look.Milk){SipMilk(head,t,false);break;}
                 // The cavity and upper rim are already painted. Bring the
                 // complete prop to the jaw, then draw only the near lip over it.
@@ -273,6 +276,11 @@ internal sealed partial class CatSurface
                 }
                 break;
             case "catch":
+                if(look.Food=="狼咪")
+                {
+                    Handheld(new PointF(head.X,Math.Min(head.Y+39,941)),-5+10*t,.56f);
+                    break;
+                }
                 if(look.Milk){SipMilk(head,t,true);break;}
                 // Keep the nose of the fish at the jaw. The tail stays low as
                 // the head leans back, then swings free on the last pull.

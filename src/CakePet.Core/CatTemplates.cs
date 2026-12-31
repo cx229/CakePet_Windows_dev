@@ -22,8 +22,9 @@ public static class CatTemplates
         string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
         string choice=Field("foodChoice");
-        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥")return choice;
+        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪")return choice;
         string art=Field("foodArt");
+        if(art=="狼咪"||art==""&&(Field("preset")=="狼咪"||Field("faceStyle")=="wolf"))return "狼咪";
         // The initial snow preset inherited sesame art. Explicit choices above still win.
         if(art=="雪花酥"||art is ("" or "芝麻酥")&&(Field("preset")=="雪花酥"||Field("faceStyle")=="snow"))
             return "雪花酥";
@@ -42,6 +43,7 @@ public static class CatTemplates
         form.Remove("faceStyle");
         form.Remove("bow");
         form.Remove("earTag");
+        form.Remove("visor");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     public static void SelectStill(JsonObject doc,string name,string root)
@@ -50,7 +52,18 @@ public static class CatTemplates
             frames[0] is not JsonObject frame || !Palettes.ContainsKey(name)||
             !Names.Any(n=>frame["res"]?.ToString()=="外出/"+n+".png"))return;
         var path="外出/"+name+".png";
-        if(File.Exists(Path.Combine(root,path)))frame["res"]=path;
+        var target=Path.Combine(root,path);
+        // Packages made before a preset shipped lack its still. Only fill in
+        // missing built-in files, keeping personal artwork and custom clips.
+        if(!File.Exists(target))
+        {
+            using var image=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name);
+            if(image==null)return;
+            Directory.CreateDirectory(Path.Combine(root,"外出"));
+            using var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write);
+            image.CopyTo(output);
+        }
+        frame["res"]=path;
     }
 
     // Recognize the unmodified experimental preset. Leave custom colours intact.

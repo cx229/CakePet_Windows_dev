@@ -370,6 +370,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-5,38),Q(28,39),Q(46,-13),Q(47,-83));
             using var skin=new SolidBrush(Fade(look.Fur,amount));
             g.FillPath(skin,hand);
+            if(look.Wolf)WolfSock(hand,Q,amount);
             if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(x,y-8),amount);
             using var ink=Stroke(Fade(look.Line,amount),look.Stroke);
             g.DrawPath(ink,hand);
@@ -397,6 +398,16 @@ internal sealed partial class CatSurface
         right.AddBezier(R(0,sole),R(20,sole),R(34,24),R(38,7));
         right.AddBezier(R(38,7),R(45,-24),R(40,-84),R(53,-120));
         using var crease=Stroke(Fade(Detail,opacity),10);
+        if(look.Wolf)
+        {
+            // Close each cuff up the shared centre line before clipping.
+            using var near=(GraphicsPath)left.Clone();
+            near.AddLine(join,M(0,-132));
+            using var far=(GraphicsPath)right.Clone();
+            far.AddLine(R(53,-120),M(0,-132));
+            WolfSock(near,L,opacity,true);
+            WolfSock(far,R,opacity,true);
+        }
         if(look.WrapPaw)
         {
             using var sleeve=(GraphicsPath)left.Clone();
@@ -496,6 +507,7 @@ internal sealed partial class CatSurface
                 hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
                 hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
             }
+            if(look.Wolf&&hang>.5f)WolfSock(hand,Q,hang);
             if(wrapped&&paired<.5f)Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
@@ -540,6 +552,7 @@ internal sealed partial class CatSurface
             sleeve.AddPath(inside,true);
             using var fill=new SolidBrush(Fade(look.Fur,w));
             g.FillPath(fill,sleeve);
+            if(look.Wolf)WolfSock(sleeve,Q,w);
             if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
             using var innerInk=Stroke(Fade(look.Line,w*t),8);
             g.DrawPath(innerInk,inside);

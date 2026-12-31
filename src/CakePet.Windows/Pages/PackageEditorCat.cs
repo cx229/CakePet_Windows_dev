@@ -22,10 +22,10 @@ internal sealed partial class PackageEditorPage
             }));
         panel.Children.Add(Ui.Caption("套用配色","保留比例与挂件。"));
         panel.Children.Add(presets);
-        string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥"];
+        string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪"];
         var food=new ComboBox
         {
-            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼"},
+            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch"},
             SelectedIndex=Math.Max(0,Array.IndexOf(foods,form["foodChoice"]?.ToString())),Width=140
         };
         food.SelectionChanged+=(_,_)=>
@@ -74,6 +74,7 @@ internal sealed partial class PackageEditorPage
         }
         Toggle("bow","灰色小蝴蝶结");
         Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
+        if(form["faceStyle"]?.ToString()=="wolf")Toggle("visor","反光护目镜");
         Toggle("earTag","红色耳饰");
         Paint("wrapColor","绷带颜色");
         Toggle("wrapPaw","前爪绷带");Toggle("wrapTail","尾巴绷带");

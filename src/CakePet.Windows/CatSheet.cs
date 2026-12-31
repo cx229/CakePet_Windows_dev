@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
