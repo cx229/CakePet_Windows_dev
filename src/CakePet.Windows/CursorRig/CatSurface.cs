@@ -644,6 +644,17 @@ internal sealed partial class CatSurface
         }
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
+        if(look.Milk)
+        {
+            // Keep the straw at the jaw through the two alternating swallow
+            // keys. During a blend the feed layer may already own the jar.
+            if(!pose.Has("feed")&&!pose.Has("joy")&&Math.Abs(pose.Chew)>.01f)
+            {
+                SipMilk(P(Mount("嘴巴").Translation),1,false);
+                return;
+            }
+            if(pose.Layers.Any(l=>l.Kind=="feed"&&l.Phase>.85f))return;
+        }
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;

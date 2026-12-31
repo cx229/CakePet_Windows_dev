@@ -50,7 +50,11 @@ internal sealed partial class CatSurface
         var bend=Offset(socket,-10,-39);
         using var straw=new GraphicsPath();
         straw.AddBezier(socket,Offset(socket,-4,-30),bend,Offset(bend,-14,1));
-        straw.AddLine(Offset(bend,-14,1),lip);
+        var elbow=Offset(bend,-14,1);
+        // On the ledge the muzzle is below the lid. Route down the outside
+        // of the cheek, then enter the mouth nearly horizontally.
+        float drop=Math.Max(0,lip.Y-elbow.Y);
+        straw.AddBezier(elbow,Offset(elbow,-12,drop*.92f),Offset(lip,62+drop*.18f,drop*.10f),lip);
         using var edge=Stroke(Black,17);
         using var fill=Stroke(red.Color,8);
         g.DrawPath(edge,straw);
@@ -61,10 +65,16 @@ internal sealed partial class CatSurface
     {
         // Keep the bottle inside the canvas even when the pet is on the ledge.
         float t=Math.Clamp(phase,0,1);
-        float x=Math.Min(pull?918:879,lip.X+(pull?138:224)+36*(1-t));
-        float y=Math.Min(pull?846:753,lip.Y+(pull?27:35)-(pull?0:242)*(1-t));
+        float size=pull?.32f:.51f-.12f*pose.Peek;
+        float x=Math.Min(990-214*size,lip.X+(pull?144:224)+36*(1-t));
+        float y=Math.Min(986-425*size,lip.Y+(pull?27:47)-(pull?0:242)*(1-t));
         var socket=new PointF(x,y);
         var tip=Mix(Offset(socket,-103,-44),lip,pull?1:t);
-        MilkJar(socket,pull?.34f:.51f,pull?6-11*t:6-14*t,tip);
+        MilkJar(socket,size,pull?6-11*t:6-14*t+3*pose.Chew,tip);
+        if(pull||t>.85f)
+        {
+            using var lips=Stroke(Black,8);
+            g.DrawBezier(lips,Offset(lip,-16,-7),Offset(lip,-12,9),Offset(lip,-3,11),Offset(lip,4,5));
+        }
     }
 }
