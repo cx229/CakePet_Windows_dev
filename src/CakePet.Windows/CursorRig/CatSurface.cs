@@ -547,6 +547,22 @@ internal sealed partial class CatSurface
             jaw.To(H(-205,110),H(-209,-3),edgeL);
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],prone);
         }
+        float press=pose.PeekPress;
+        if(press>0)
+        {
+            // Ease the lower cheeks outwards. The jaw bears against the
+            // ledge while the upper face and eyes still rotate with the head.
+            var jaw=new Contour(edgeR);
+            var pivot=H(0,148);
+            float unit=Vector2.Distance(V(H(100,0)),V(H(0,0)))/100f;
+            PointF J(float x,float y)=>Offset(pivot,x*unit,y*unit);
+            jaw.To(H(221,3),H(245,83),J(164,-21));
+            jaw.To(J(127,-2),J(60,0),J(0,0));
+            jaw.To(J(-70,0),J(-132,-4),J(-166,-26));
+            jaw.To(H(-244,72),H(-222,-6),edgeL);
+            for(int i=1;i<80;i++)
+                c.Points[40+i]=Mix(c.Points[40+i],jaw.Points[i],press);
+        }
         Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
@@ -560,7 +576,10 @@ internal sealed partial class CatSurface
         if(pose.Peek>.99f)
         {
             Trace(c.Points,line,0,58);Dot(c.Points[59],4);
-            Trace(c.Points,line,60,91);
+            Trace(c.Points,line,60,84);
+            // Leave the seam open where the cheek rests on the shoulder.
+            using var seam=Stroke(Fade(look.Line,1-press),look.Stroke);
+            Trace(c.Points,seam,84,91);
             Trace(c.Points,fine,96,113);Dot(c.Points[115],4);
         }
         else if(prone>.99f)

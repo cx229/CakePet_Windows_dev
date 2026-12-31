@@ -89,18 +89,20 @@ def motion(key):
         tilt=[-10,5,9][n-5];blink=1;head=(head[0]+tilt*2,head[1]-31)
         effect="joy";progress=(n-5)*.5;ear=3*tilt/4
     if probe:
-        # Hold the support line and wrist contacts while the shoulder follows
-        # the neck. The chin can dip a little below the edge under pressure.
+        # Rotate about the resting chin. Most compression goes into the
+        # crown and the pressed ear, with only a small load on the chest.
         if pat:
             tilt=[6,8,-6,-8,2][n-1]
-            head=[(659,793),(665,799),(637,794),(633,798),(647,788)][n-1]
-            squash=[.91,.87,.91,.88,.94][n-1]
+            squash=[.94,.92,.95,.93,.97][n-1]
+            angle=radians(tilt)
+            radius=148*squash
+            head=(645+radius*sin(angle),919-radius*cos(angle))
             ear=0
         elif eat:
             head=(639,770 if n<3 else 776)
         elif happy:
             head=(645+tilt,763)
-        chest=(570+.52*(head[0]-645),812+.55*(head[1]-771))
+        chest=(570+.52*(head[0]-645),812+(.35 if pat else .55)*(head[1]-771))
     if moving:
         side=1;yaw=.86
         tail_front=0
@@ -233,8 +235,8 @@ def motion(key):
     if probe and pat:
         # Lower only the ear underneath the moving glove.
         left,right=[(0,1),(0,1),(1,0),(1,0),(.6,.15)][n-1]
-        local(-123-12*left,-119+24*left,-36*left)
-        local(123+12*right,-119+24*right,36*right)
+        local(-123-15*left,-119+32*left,-43*left)
+        local(123+15*right,-119+32*right,43*right)
     else:
         local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
     local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,109+mouth*2)

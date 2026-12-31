@@ -80,6 +80,7 @@ public sealed partial class CatPose
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
+    public float PeekPress {get;private set;}
     public float Chew {get;private set;}
     public float Dizzy=>shape[4];
     public float TailFront=>shape[5];
@@ -170,6 +171,9 @@ public sealed partial class CatPose
             result.shape[11]=Math.Clamp((1-result.Squash)*4,0,1)*result.Side;
             result.shape[13]=result.Side*.7f;
         }
+        // Keep contact continuous even when the glove layer changes at a cut.
+        if(result.Has("pat")&&result.Peek>.99f)
+            result.PeekPress=Math.Clamp((1-result.Squash)/.08f,0,1);
         return result;
     }
     internal static CatPose Blend(CatPose a,CatPose b,float t)
@@ -181,6 +185,7 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
+        pose.PeekPress=a.PeekPress+(b.PeekPress-a.PeekPress)*ease;
         pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
         {

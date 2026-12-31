@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -171,6 +171,8 @@ internal static class CatSheet
             Put(foodRow+1,4,Key("投食",0),look,false,-1);
             Put(foodRow+1,5,Key("投食",2),look);
             int pawRow=131+n*5;
+            // Stress test only: interrupt the third pose directly. Do not
+            // use these four samples as the normal head-pat playback.
             var edgePlayer=new CatTransition();
             int edgeTick=0;
             void Edge(string name,int index,int count)
@@ -214,6 +216,38 @@ internal static class CatSheet
                 Put(rail+5,i,pat,look);
                 Put(rail+6,i,pat,look,false,-1);
             }
+            // Full snapped interaction. Use every authored pat key once
+            // before interrupting at the cycle boundary with the food lure.
+            var cycle=new CatTransition();
+            int time=0,slotIndex=0;
+            void SampleEdge(string id,int frameIndex,int samples,int ms)
+            {
+                var target=Key(id,frameIndex);
+                for(int s=0;s<samples;s++,slotIndex++)
+                {
+                    int age=s*ms/samples;
+                    var snapshot=cycle.Sample(target,id,ms,age,time+age)!;
+                    Put(155+12*n+slotIndex/6,slotIndex%6,snapshot,look);
+                }
+                time+=ms;
+            }
+            void EdgeCycle(string id,int samples)
+            {
+                var frames=pack.Modes[id].Frames;
+                for(int k=0;k<frames.Count;k++)
+                {
+                    var delay=frames[k].Delay;
+                    SampleEdge(id,k,samples,(delay.Min+delay.Max)/2);
+                }
+            }
+            EdgeCycle("探头中",2);
+            SampleEdge("探头",0,4,200);
+            EdgeCycle("摸摸头-探头",5);
+            SampleEdge("吸引-探头",0,5,240);
+            EdgeCycle("投食-探头",3);
+            EdgeCycle("高兴-探头",3);
+            SampleEdge("探头",0,7,280);
+            if(slotIndex!=72)throw new InvalidDataException("Snapped interaction length");
             var feeding=new CatTransition();
             int slot=0;
             void Feed(string name,int frame,int count)
