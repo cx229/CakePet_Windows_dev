@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -170,6 +170,25 @@ internal static class CatSheet
             Put(foodRow+1,3,Key("投食-探头",0),look,false,-1);
             Put(foodRow+1,4,Key("投食",0),look,false,-1);
             Put(foodRow+1,5,Key("投食",2),look);
+            int pawRow=131+n*5;
+            var edgePlayer=new CatTransition();
+            int edgeTick=0;
+            void Edge(string name,int index,int count)
+            {
+                for(int i=0;i<count;i++,edgeTick++)
+                    Put(pawRow+edgeTick/6,edgeTick%6,
+                        edgePlayer.Sample(Key(name,index),name,count*40,i*40,edgeTick*40)!,look);
+            }
+            Edge("探头中",0,2);Edge("探头中",1,2);Edge("探头",0,4);
+            Edge("摸摸头-探头",2,4);Edge("吸引-探头",0,4);
+            for(int k=0;k<4;k++)Edge("投食-探头",k,2);
+            for(int k=0;k<6;k++)
+            {
+                var bite=Key("投食",k);
+                Put(pawRow+4,k,bite,look);
+                if(k is 2 or 3 && (bite.Mouth>.2f || bite.Chew*Key("投食-探头",k).Chew<=0))
+                    throw new InvalidDataException("Missing chew pose");
+            }
             var feeding=new CatTransition();
             int slot=0;
             void Feed(string name,int frame,int count)

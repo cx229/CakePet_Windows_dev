@@ -219,7 +219,7 @@ internal sealed partial class CatSurface
         foreach(int j in new[]{22,16,19,13})
         {
             bool rear=j>=19,near=j==19||j==13;
-            float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang+(rear?0:pose.Peek),0,1);
+            float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang,0,1);
             if(pose.Procedural)
             {
                 // The far hind paw passes behind the near one during push-off.
@@ -284,6 +284,24 @@ internal sealed partial class CatSurface
         return skin;
     }
 
+    // Draw a single pair behind the ledge, independent of the head.
+    private void PeekPaws(float amount)
+    {
+        foreach(int j in new[]{13,16})
+        {
+            float scale=paw*(j==13?1:.91f);
+            PointF Q(float x,float y)=>B(j,x*scale,y*scale-60*(1-amount));
+            using var hand=new GraphicsPath();
+            hand.AddBezier(Q(-55,-83),Q(-53,-20),Q(-38,37),Q(-5,38));
+            hand.AddBezier(Q(-5,38),Q(28,39),Q(46,-13),Q(47,-83));
+            using var skin=new SolidBrush(Fade(look.Fur,amount));
+            g.FillPath(skin,hand);
+            if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(y,-x-8),amount);
+            using var ink=Stroke(Fade(look.Line,amount),look.Stroke);
+            g.DrawPath(ink,hand);
+        }
+    }
+
     // Two wrists share a single crease while their toes rest behind the tail.
     // Use the midpoint of the moving paw bones so the crease cannot double up.
     private void RestingPaws(float opacity)
@@ -309,7 +327,7 @@ internal sealed partial class CatSurface
         {
             using var sleeve=(GraphicsPath)left.Clone();
             sleeve.AddLine(join,M(0,-132));
-            Wrap(sleeve,(x,y)=>L(x,1.25f*y-52));
+            Wrap(sleeve,(x,y)=>L(x*.73f,y-79),opacity);
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
@@ -324,7 +342,7 @@ internal sealed partial class CatSurface
             using var crease=Stroke(Fade(Detail,curl),8);
             g.DrawBezier(crease,B(19,-75,12),B(19,-20,4),B(19,17,24),B(19,31,62));
         }
-        float gait=Math.Clamp((pose.Side-pose.Flat)*(1-Air)+pose.Peek,0,1);
+        float gait=Math.Clamp((pose.Side-pose.Flat)*(1-Air),0,1);
         if(pose.Procedural&&hang>.01f)
         {
             float show=Math.Clamp((hang-.3f)/.55f,0,1);
@@ -368,6 +386,7 @@ internal sealed partial class CatSurface
                 Pads(j,arch,paw,hang);
             }
         }
+        if(pose.Flat>0&&pose.Reach>0)return;
         float paired=pose.Procedural?Math.Clamp((sit-.44f)/.23f,0,1):0;
         if(paired>0)RestingPaws(paired);
         if(paired>=1)return;
@@ -402,46 +421,60 @@ internal sealed partial class CatSurface
                 hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
                 hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
             }
-            if(wrapped&&paired<.5f)Wrap(hand,Q);
+            if(wrapped&&paired<.5f)Wrap(hand,Q,w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
             Pads(j,hand,paw,w);
         }
     }
 
-    // The tucked forepaw crosses the lower cheek while the rear legs trail.
+    // A single left paw follows joint 13 through the entire landing.
     private void Forelimbs()
     {
-        float air=Air,roll=pose.Dizzy;
-        float w=Math.Max(air,roll);
-        if(w<.06f||air>0&&pose.Flat>.22f)return;
+        float flat=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil")?0:pose.Flat;
+        float air=flat>0?pose.Reach:Air,roll=pose.Dizzy;
+        float w=Math.Clamp(Math.Max(air+flat,roll),0,1);
+        if(w<.06f)return;
         PointF Q(float x,float y)=>B(13,x*paw*w,y*paw*w);
         using var hand=new GraphicsPath();
-        if(air>roll)
-        {
-            hand.AddBezier(Q(-7,-18),Q(62,16),Q(48,61),Q(-49,62));
-            hand.AddBezier(Q(-49,62),Q(-89,62),Q(-94,56),Q(-109,46));
-        }
-        else
+        if(roll>air+flat)
         {
             hand.AddBezier(Q(53,79),Q(36,22),Q(19,-35),Q(58,-44));
             hand.AddBezier(Q(58,-44),Q(96,-50),Q(123,4),Q(141,37));
+            g.FillPath(fur,hand);
+            if(look.WrapPaw)Wrap(hand,(x,y)=>Q(x+84,y+12),w);
         }
-        g.FillPath(fur,hand);
-        if(look.WrapPaw)Wrap(hand,Q);
-        using var stroke=Stroke(Fade(look.Line,w),10);
+        else
+        {
+            float t=flat/(air+flat);
+            PointF F(float x,float y,float u,float v)=>Q(x+(u-x)*t,y+(v-y)*t);
+            var start=F(-12,-17,48,-57);
+            var end=F(10,56,12,28);
+            hand.AddBezier(start,F(36,3,3,-40),F(46,47,-38,-1),end);
+            using var sleeve=(GraphicsPath)hand.Clone();
+            sleeve.AddBezier(end,F(-47,69,53,28),F(-80,43,54,-23),start);
+            using var fill=new SolidBrush(Fade(look.Fur,w));
+            g.FillPath(fill,sleeve);
+            if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
+        }
+        using var stroke=Stroke(Fade(look.Line,w),10-2*flat);
         g.DrawPath(stroke,hand);
-        Pads(13,hand,paw*w,w);
+        if(flat==0)Pads(13,hand,paw*w,w);
     }
 
-    private void Wrap(GraphicsPath shape,Func<float,float,PointF> at)
+    private void Wrap(GraphicsPath shape,Func<float,float,PointF> at,float opacity)
     {
         var state=g.Save();
         g.SetClip(shape,CombineMode.Intersect);
-        g.FillPath(Brushes.White,shape);
-        using var thread=Stroke(Color.FromArgb(146,153,161),6);
-        for(int i=-4;i<=5;i++)
-            g.DrawBezier(thread,at(i*29-14,-66),at(i*29-20,-12),at(i*29,27),at(i*29+20,67));
+        // A short band in wrist space, clipped by the visible paw.
+        using var strip=new GraphicsPath();
+        strip.AddPolygon(new PointF[]{at(-39,-61),at(29,-61),at(40,58),at(-27,58)});
+        g.SetClip(strip,CombineMode.Intersect);
+        using var cloth=new SolidBrush(Fade(Color.White,opacity));
+        g.FillPath(cloth,shape);
+        using var thread=Stroke(Fade(Color.FromArgb(160,162,164),opacity),5);
+        for(int i=-1;i<=0;i++)
+            g.DrawBezier(thread,at(i*29+8,-66),at(i*29+6,-12),at(i*29+13,27),at(i*29+23,67));
         g.Restore(state);
     }
 }

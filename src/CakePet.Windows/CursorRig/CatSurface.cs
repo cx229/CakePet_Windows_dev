@@ -260,6 +260,7 @@ internal sealed partial class CatSurface
             if(pose.TailFront>.01f)Tail(true,c.Points);
             return;
         }
+        if(peek>0)PeekPaws(peek);
         using var limbs=pulling?new GraphicsPath():LimbSkin();
         if(limbs.PointCount>0)
         {
@@ -291,8 +292,6 @@ internal sealed partial class CatSurface
         g.Restore(contourState);
         if(flat>.01f&&!pulling)
         {
-            using var fold=Stroke(Fade(Detail,flat),8);
-            g.DrawBezier(fold,B(13,48,-57),B(13,3,-40),B(13,-38,-1),B(13,12,28));
             float stretch=Math.Clamp((At(18).Y-At(19).Y+69)/43,0,1);
             using var crease=Stroke(Fade(Detail,stretch*flat),8);
             g.DrawBezier(crease,B(18,-15,0),B(18,-14,9),B(18,-12,19),B(18,-7,29));
@@ -615,7 +614,15 @@ internal sealed partial class CatSurface
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
-            if(m<.2f){g.DrawBezier(thin,At(10,-32,1),At(10,-4,-7),At(10,20,-6),At(10,32,5));return;}
+            if(m<.2f||Math.Abs(pose.Chew)>.5f)
+            {
+                // Alternate the full cheek and the short crease at the lip.
+                float beat=pose.Chew;
+                PointF Lip(float x,float y)=>At(10,x,y-10);
+                g.DrawBezier(thin,Lip(-35,0),Lip(-19,8+7*beat),Lip(13,8-7*beat),Lip(35,0));
+                g.DrawBezier(thin,Lip(-43,-10),Lip(-36,-6),Lip(-33,5),Lip(-36,15+5*beat));
+                return;
+            }
             float open=look.Still=="芝麻酥"?1.75f:1;
             using var mouth=new GraphicsPath();
             mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m*open),At(10,18,59*m*open),At(10,46,-12));

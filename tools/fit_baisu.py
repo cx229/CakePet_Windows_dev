@@ -53,7 +53,7 @@ def motion(key):
         root=(580,800,0)
         hip=(438,815);chest=(570,812);head=(645,771)
         rear=[(366,887),(488,883)]
-        front=[(590,941),(765,940)]
+        front=[(559,941),(740,939)]
         tail_start=(397,811);tail=[-120,-49,4,52,135,200];tail_front=0
         if group=="探头":
             blink=[0,1,.64,1][n-1]
@@ -82,7 +82,7 @@ def motion(key):
         tilt=0;head=(529 if n==1 else 552,614);progress=n-1
         blink=1;effect="shake";ear=9
     if eat:
-        tilt=-9;gaze=1;yaw=.52;mouth=.9 if "吸引" in group or n in (1,2,4) else .1
+        tilt=-9;gaze=1;yaw=.52;mouth=.9 if "吸引" in group or n in (1,2) else .1
         head=(head[0]-6,head[1]-16+10*(n==3))
         if "吸引" not in group and n<=2:effect="feed";progress=n-1
     if happy:
@@ -248,6 +248,7 @@ def motion(key):
         drive=dict(drive="stride",phase=round((n-1)/3,7),contacts=sum(contacts,[]))
     elif group=="提起":drive=dict(drive="carry")
     elif seated:drive=dict(drive="rest")
+    if eat and n in (3,4):drive["chew"]=1 if n==3 else -1
     return dict(joints=joints,**drive,shape=[round(float(v),3) for v in
         (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],layers=layers)
 

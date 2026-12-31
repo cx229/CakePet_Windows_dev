@@ -80,6 +80,7 @@ public sealed partial class CatPose
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
+    public float Chew {get;private set;}
     public float Dizzy=>shape[4];
     public float TailFront=>shape[5];
     public float Squash=>shape[6];
@@ -130,6 +131,11 @@ public sealed partial class CatPose
             layers.Any(l=>l.Kind is "wind" or "food" or "still");
         var result=new CatPose{Layers=layers,HasBody=!scene};
         if(scene)return result;
+        if(p.TryGetProperty("chew",out var chew))
+        {
+            result.Chew=chew.GetSingle();
+            if(!float.IsFinite(result.Chew)||Math.Abs(result.Chew)>1)throw new FormatException();
+        }
         if(p.TryGetProperty("drive",out var drive))result.Drive=drive.GetString()??"";
         if(p.TryGetProperty("phase",out var phase))result.Phase=Math.Clamp(phase.GetSingle(),0,1);
         var offsets=p.GetProperty("joints");
@@ -175,6 +181,7 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
+        pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
         {
             // Delay tail and ear response without extending the playback clock.
