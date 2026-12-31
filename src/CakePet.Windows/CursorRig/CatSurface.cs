@@ -60,7 +60,7 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
-            if(i is 8 or 9)v.X*=Size("eyeSpacing")*(look.Gradient?1.045f:1);
+            if(i is 8 or 9)v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
             if(i>=24)v.X*=Size("tailLength");
             float scale=i switch
             {
@@ -462,10 +462,12 @@ internal sealed partial class CatSurface
         }
     }
 
+    private bool SesameEyes=>look.Gradient&&look.Still=="芝麻酥";
+
     private void Eye(int j)
     {
         var state=g.Save();
-        using Brush iris=look.Gradient
+        using Brush iris=SesameEyes?new SolidBrush(look.IrisTop):look.Gradient
             ?new LinearGradientBrush(new PointF(0,-80),new PointF(0,80),look.IrisTop,look.Iris)
             :new SolidBrush(look.Iris);
         if(iris is LinearGradientBrush gradient)
@@ -512,8 +514,18 @@ internal sealed partial class CatSurface
                 ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
-                g.FillPath(iris,ring);g.DrawPath(line,ring);
-                float pupil=(look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
+                g.FillPath(iris,ring);
+                if(SesameEyes)
+                {
+                    // The gold disc rises behind the pupil and squashes with the eyelids.
+                    var clip=g.Save();
+                    g.SetClip(ring,CombineMode.Intersect);
+                    using var gold=new SolidBrush(look.Iris);
+                    g.FillEllipse(gold,-42,20*open,84,84*open);
+                    g.Restore(clip);
+                }
+                g.DrawPath(line,ring);
+                float pupil=(SesameEyes?39:look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);
