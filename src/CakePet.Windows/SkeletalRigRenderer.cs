@@ -112,27 +112,23 @@ internal static class SkeletalRigRenderer
     private static void DrawFace(byte[] pixels,int side,Model model,Dictionary<string,V> joints,float yaw,int facing)
     {
         if(!joints.TryGetValue("head",out var head))return;
-        var neck=joints.TryGetValue("neck",out var n)?n:head-new V(.2f,0,0);
-        var forward=new V(head.X-neck.X,head.Y-neck.Y,0).Unit;var up=new V(-forward.Y,forward.X,0).Unit;
-        float radius=model.Bones.FirstOrDefault(b=>b.Part=="head")?.Radius??.24f;
-        int near=MathF.Cos(yaw)>=0?1:-1;
-        foreach(int sideSign in MathF.Abs(MathF.Cos(yaw))<.34f?new[]{-1,1}:new[]{near})
+        float radius=model.Bones.FirstOrDefault(b=>b.Part=="head")?.Radius??.30f;
+        // CakePet's original side-view sprites keep both eyes visible toward the viewer.
+        // Place the pair in screen space so yaw and depth do not hide the far eye.
+        var center=Project(head,yaw,model,side);
+        float perspective=model.Focal/MathF.Max(.2f,model.Focal-center.Z);
+        float r=radius*model.Scale*side*.5f*perspective;
+        float eyeX=Math.Clamp(r*.34f,3,side*.07f),eyeY=center.Y-r*.035f;
+        float rx=Math.Clamp(r*.205f,3,side*.055f),ry=Math.Clamp(r*.285f,4,side*.075f);
+        foreach(float sign in new[]{-1f,1f})
         {
-            var eye=head+forward*(radius*.52f)+up*(radius*.06f)+new V(0,0,sideSign*radius*.48f);
-            var p=Project(eye,yaw,model,side);float perspective=model.Focal/MathF.Max(.2f,model.Focal-p.Z);
-            float rx=Math.Clamp(radius*model.EyeSize*model.Scale*side*.5f*.20f*perspective,2.2f,side*.05f);
-            float ry=Math.Clamp(radius*model.EyeSize*model.Scale*side*.5f*.28f*perspective,2.8f,side*.065f);
-            DrawEllipse(pixels,side,p.X,p.Y,rx,ry,model.Pupil,1);
-            DrawEllipse(pixels,side,p.X-rx*.22f,p.Y-ry*.30f,Math.Max(1,rx*.25f),Math.Max(1,ry*.23f),model.Glint,1);
+            float ex=center.X+eyeX*sign;
+            // Dark contour, a slim white rim, then the large black oval seen in the GIF.
+            DrawEllipse(pixels,side,ex,eyeY,rx+1.8f,ry+1.8f,model.Edge,1);
+            DrawEllipse(pixels,side,ex,eyeY,rx+.4f,ry+.4f,model.Glint,1);
+            DrawEllipse(pixels,side,ex,eyeY,rx,ry,model.Pupil,1);
+            DrawEllipse(pixels,side,ex-rx*.24f,eyeY-ry*.29f,Math.Max(1.4f,rx*.22f),Math.Max(1.6f,ry*.17f),model.Glint,1);
         }
-        var nose=head+forward*(radius*.84f)-up*(radius*.27f);
-        var np=Project(nose,yaw,model,side);float sc=model.Scale*side*.5f*model.Focal/MathF.Max(.2f,model.Focal-np.Z);
-        float nr=Math.Clamp(radius*sc*.105f,1.2f,side*.025f);
-        DrawEllipse(pixels,side,np.X,np.Y,nr*1.20f,nr*.78f,model.Nose,1);
-        var mouthA=nose-up*(radius*.14f)+new V(0,0,radius*.02f);
-        var mouthB=nose-up*(radius*.27f)+new V(0,0,radius*.02f);
-        var ma=Project(mouthA,yaw,model,side);var mb=Project(mouthB,yaw,model,side);
-        DrawStroke(pixels,side,ma.X,ma.Y,mb.X,mb.Y,Math.Max(1,nr*.28f),model.Edge);
     }
     private static void DrawEllipse(byte[] pixels,int side,float cx,float cy,float rx,float ry,Rgb color,float alpha)
     {

@@ -1,7 +1,7 @@
 {
   "format": "cakepet.skeletal/1",
   "focalLength": 3.4,
-  "scale": 0.68,
+  "scale": 1.7,
   "yaw": 0.08,
   "joints": {
     "tailRoot": [
@@ -151,30 +151,21 @@
       "from": "shoulder",
       "to": "neck",
       "radius": 0.23,
-      "color": [
-        248,
-        248,
-        251
-      ],
       "depth": 0.02,
       "part": "neck"
     },
     {
       "from": "neck",
       "to": "head",
-      "radius": 0.24,
-      "color": [
-        250,
-        250,
-        253
-      ],
+      "radius": 0.3,
       "depth": 0.03,
-      "part": "neck"
+      "part": "neck",
+      "radiusTo": 0.29
     },
     {
       "from": "head",
       "to": "earLeftMid",
-      "radius": 0.105,
+      "radius": 0.12,
       "radiusTo": 0.085,
       "part": "ear",
       "depth": 0.04
@@ -190,7 +181,7 @@
     {
       "from": "head",
       "to": "earRightMid",
-      "radius": 0.105,
+      "radius": 0.12,
       "radiusTo": 0.085,
       "part": "ear",
       "depth": 0.04
@@ -221,11 +212,6 @@
       "from": "hip",
       "to": "backLegNear",
       "radius": 0.085,
-      "color": [
-        242,
-        242,
-        247
-      ],
       "depth": 0.14,
       "part": "body"
     },
@@ -233,11 +219,6 @@
       "from": "backLegNear",
       "to": "backFootNear",
       "radius": 0.075,
-      "color": [
-        242,
-        242,
-        247
-      ],
       "depth": 0.14,
       "part": "limb"
     },
@@ -253,11 +234,6 @@
       "from": "hip",
       "to": "backLegFar",
       "radius": 0.08,
-      "color": [
-        232,
-        232,
-        238
-      ],
       "depth": -0.12,
       "part": "body"
     },
@@ -265,11 +241,6 @@
       "from": "backLegFar",
       "to": "backFootFar",
       "radius": 0.07,
-      "color": [
-        232,
-        232,
-        238
-      ],
       "depth": -0.12,
       "part": "limb"
     },
@@ -285,11 +256,6 @@
       "from": "shoulder",
       "to": "frontLegNear",
       "radius": 0.08,
-      "color": [
-        244,
-        244,
-        249
-      ],
       "depth": 0.15,
       "part": "neck"
     },
@@ -297,11 +263,6 @@
       "from": "frontLegNear",
       "to": "frontFootNear",
       "radius": 0.07,
-      "color": [
-        244,
-        244,
-        249
-      ],
       "depth": 0.15,
       "part": "limb"
     },
@@ -317,11 +278,6 @@
       "from": "shoulder",
       "to": "frontLegFar",
       "radius": 0.075,
-      "color": [
-        233,
-        233,
-        239
-      ],
       "depth": -0.13,
       "part": "neck"
     },
@@ -329,11 +285,6 @@
       "from": "frontLegFar",
       "to": "frontFootFar",
       "radius": 0.065,
-      "color": [
-        233,
-        233,
-        239
-      ],
       "depth": -0.13,
       "part": "limb"
     },
@@ -344,14 +295,6 @@
       "radiusTo": 0.03,
       "part": "paw",
       "depth": -0.12
-    },
-    {
-      "from": "head",
-      "to": "muzzle",
-      "radius": 0.12,
-      "radiusTo": 0.055,
-      "part": "muzzle",
-      "depth": 0.06
     }
   ],
   "poses": {
@@ -611,37 +554,37 @@
     }
   },
   "blend": 0.035,
-  "outlineWidth": 0.028,
+  "outlineWidth": 0.026,
   "palette": {
     "fur": [
-      249,
-      248,
-      244
+      255,
+      255,
+      255
     ],
     "light": [
       255,
-      254,
-      250
+      255,
+      255
     ],
     "shade": [
-      216,
-      214,
-      211
+      247,
+      247,
+      247
     ],
     "outline": [
-      78,
-      74,
-      75
+      14,
+      17,
+      22
     ],
     "eye": [
-      24,
-      23,
-      25
+      8,
+      10,
+      14
     ],
     "pupil": [
-      13,
-      12,
-      14
+      3,
+      4,
+      7
     ],
     "glint": [
       255,
@@ -649,15 +592,15 @@
       255
     ],
     "ear": [
-      230,
-      170,
-      180
+      240,
+      240,
+      240
     ],
     "nose": [
-      177,
-      118,
-      127
+      8,
+      10,
+      14
     ],
-    "eyeSize": 1.1
+    "eyeSize": 1.08
   }
 }
