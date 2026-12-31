@@ -79,7 +79,20 @@ internal sealed partial class CatSurface
         glove.AddBezier(67,-7,76,9,62,42,49,56);
         glove.AddBezier(49,56,13,69,-41,57,-46,34);
         glove.AddBezier(-46,34,-63,34,-69,22,-69,14);
-        g.FillPath(Brushes.White,glove);g.DrawPath(line,glove);
+        bool sesame=look.Still=="芝麻酥"&&pose.Peek>0;
+        using var fabric=new SolidBrush(sesame?Color.FromArgb(68,66,66):Color.White);
+        g.FillPath(fabric,glove);
+        if(sesame)
+        {
+            var clip=g.Save();
+            g.SetClip(glove,CombineMode.Intersect);
+            using var trim=new SolidBrush(Color.FromArgb(222,164,40));
+            g.FillEllipse(trim,-47,8,119,63);
+            using var seam=Stroke(trim.Color,8);
+            g.DrawBezier(seam,-41,-20,-17,-40,6,-45,35,-36);
+            g.Restore(clip);
+        }
+        g.DrawPath(line,glove);
         using var pen=Stroke(Black,9);
         g.DrawBezier(pen,-42,32,-17,1,31,0,64,25);
         g.DrawBezier(pen,-43,6,-13,-19,36,-16,65,4);

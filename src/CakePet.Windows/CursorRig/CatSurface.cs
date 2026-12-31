@@ -203,7 +203,7 @@ internal sealed partial class CatSurface
     {
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
-        Tail(false);
+        if(peek<=0)Tail(false);
 
         // The spine carries the back. The free edges are weighted to the
         // pelvis, shoulder girdle and knees, including when the limbs fold.
@@ -258,7 +258,7 @@ internal sealed partial class CatSurface
         if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
         if(tailOnly)
         {
-            if(pose.TailFront>.01f)Tail(true,c.Points);
+            if(peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
             return;
         }
         if(peek>0)PeekPaws(peek);
@@ -306,7 +306,7 @@ internal sealed partial class CatSurface
         }
         Paws(upright,hang,curl);
         g.Restore(pawState);
-        if(pose.TailFront>.01f)Tail(true,c.Points);
+        if(peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -557,7 +557,13 @@ internal sealed partial class CatSurface
         }
         else
         {
-        if(prone>.99f)
+        if(pose.Peek>.99f)
+        {
+            Trace(c.Points,line,0,58);Dot(c.Points[59],4);
+            Trace(c.Points,line,60,91);
+            Trace(c.Points,fine,96,113);Dot(c.Points[115],4);
+        }
+        else if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
             Trace(c.Points,fine,111,117);
@@ -720,8 +726,10 @@ internal sealed partial class CatSurface
     {
         using var link=Stroke(Color.FromArgb(220,0,145,192),6);
         using var dot=new SolidBrush(Color.FromArgb(255,101,48));
+        int count=pose.Peek>.99f?17:bones.Length;
         if(tailOnly)
         {
+            if(pose.Peek>0)return;
             for(int j=23;j<=29;j++)
             {
                 if(j>23)g.DrawLine(link,At(j-1),At(j));
@@ -729,12 +737,12 @@ internal sealed partial class CatSurface
             }
             return;
         }
-        for(int i=2;i<bones.Length;i++)g.DrawLine(link,At(CatPose.Parent(i)),At(i));
+        for(int i=2;i<count;i++)g.DrawLine(link,At(CatPose.Parent(i)),At(i));
         // The world anchor can lie outside the skin. Mark it separately.
         using var anchor=Stroke(Color.DimGray,4);
         g.DrawLine(anchor,B(0,-12,0),B(0,12,0));
         g.DrawLine(anchor,B(0,0,-12),B(0,0,12));
-        for(int i=1;i<bones.Length;i++)
+        for(int i=1;i<count;i++)
         {
             g.FillEllipse(dot,Box(At(i),9,9));
             g.DrawEllipse(Pens.White,Box(At(i),9,9));

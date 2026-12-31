@@ -50,10 +50,10 @@ def motion(key):
         front=[(476,wrist_y),(568,wrist_y)]
     if probe:
         peek=1
-        root=(580,800,0)
+        root=(500,914,0)  # centre, 86 units above the canvas bottom
         hip=(438,815);chest=(570,812);head=(645,771)
         rear=[(366,887),(488,883)]
-        front=[(559,941),(740,939)]
+        front=[(558,944),(736,939)]
         tail_start=(397,811);tail=[-120,-49,4,52,135,200];tail_front=0
         if group=="探头":
             blink=[0,1,.64,1][n-1]
@@ -88,6 +88,19 @@ def motion(key):
     if happy:
         tilt=[-10,5,9][n-5];blink=1;head=(head[0]+tilt*2,head[1]-31)
         effect="joy";progress=(n-5)*.5;ear=3*tilt/4
+    if probe:
+        # Hold the support line and wrist contacts while the shoulder follows
+        # the neck. The chin can dip a little below the edge under pressure.
+        if pat:
+            tilt=[6,8,-6,-8,2][n-1]
+            head=[(659,793),(665,799),(637,794),(633,798),(647,788)][n-1]
+            squash=[.91,.87,.91,.88,.94][n-1]
+            ear=0
+        elif eat:
+            head=(639,770 if n<3 else 776)
+        elif happy:
+            head=(645+tilt,763)
+        chest=(570+.52*(head[0]-645),812+.55*(head[1]-771))
     if moving:
         side=1;yaw=.86
         tail_front=0
@@ -217,7 +230,13 @@ def motion(key):
     if group=="蠕动":spine=(524,801) if tucked else (507,838)
     put((spine[0],spine[1]-13))
     put(chest);put(between(chest,head,.43));put(head,tilt)
-    local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
+    if probe and pat:
+        # Lower only the ear underneath the moving glove.
+        left,right=[(0,1),(0,1),(1,0),(1,0),(.6,.15)][n-1]
+        local(-123-12*left,-119+24*left,-36*left)
+        local(123+12*right,-119+24*right,36*right)
+    else:
+        local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
     local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,109+mouth*2)
     # Two links per limb. Solve an elbow/knee offset perpendicular to reach.
     for feet,base_point,sign in [(front,chest,1),(rear,hip,-1)]:

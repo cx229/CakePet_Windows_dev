@@ -2509,10 +2509,12 @@
       "keyframes": [
         {
           "pose": "探头·1",
+          "anchorY": 86,
           "delay": 650
         },
         {
           "pose": "探头·3",
+          "anchorY": 86,
           "delay": 280
         }
       ]

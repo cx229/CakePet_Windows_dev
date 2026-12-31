@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -188,6 +188,31 @@ internal static class CatSheet
                 Put(pawRow+4,k,bite,look);
                 if(k is 2 or 3 && (bite.Mouth>.2f || bite.Chew*Key("投食-探头",k).Chew<=0))
                     throw new InvalidDataException("Missing chew pose");
+            }
+            // Keep the edge anchor when switching from the experimental
+            // preview to any snapped interaction. Use the runtime rounding.
+            foreach(var frame in pack.Modes.Values.SelectMany(m=>m.Frames))
+            {
+                if(pack.CatAt(frame) is not {Peek: >.99f})continue;
+                var geometry=FrameGeometry.Calculate(pack.SourceRes,pack.SourceRes,pack.AnchorRes,frame,pack.SourceRes);
+                if(geometry.AnchorX!=64||geometry.AnchorY!=117||frame.AnchorY!=86)
+                    throw new InvalidDataException($"Unexpected edge anchor: {frame.Pose}");
+            }
+            int rail=141+n*7;
+            var rub=new CatTransition();
+            rub.Sample(Key("探头"),"探头",1000,0,0);
+            for(int i=0;i<30;i++)
+            {
+                int k=i/5;
+                string id=k==5?"探头":"摸摸头-探头";
+                var current=rub.Sample(Key(id,k%5),id,105,i%5*21,105+i*21)!;
+                Put(rail+i/6,i%6,current,look);
+            }
+            for(int i=0;i<6;i++)
+            {
+                var pat=i==0?Key("探头"):Key("摸摸头-探头",i-1);
+                Put(rail+5,i,pat,look);
+                Put(rail+6,i,pat,look,false,-1);
             }
             var feeding=new CatTransition();
             int slot=0;

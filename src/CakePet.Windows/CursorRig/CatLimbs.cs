@@ -286,13 +286,17 @@ internal sealed partial class CatSurface
 
     private Contour PeekBody()
     {
-        var start=B(2,-12,-120);
-        var c=new Contour(start);
-        c.To(B(2,94,-125),B(3,164,-86),B(3,175,14));
-        c.To(B(3,180,57),B(3,167,88),B(3,130,88));
-        c.To(B(3,18,88),B(1,-13,85),B(1,-122,85),60);
-        c.To(B(1,-129,85),B(1,-130,77),B(1,-130,57));
-        c.To(B(1,-130,-34),B(1,-67,-120),start);
+        // Pin the bottom to the authored hip-to-edge distance, even for
+        // earlier rigs whose scene root was not at the frame anchor.
+        PointF Rail(float x)=>B(1,x,99);
+        var shoulder=Mix(B(2,-23,-119),B(4,-116,-103),.45f);
+        var neck=Mix(B(4,111,-53),B(5,78,-7),.55f);
+        var c=new Contour(shoulder);
+        c.To(B(4,-38,-117),B(5,54,-62),neck);
+        c.To(B(5,118,71),Rail(327),Rail(272));
+        c.To(Rail(152),Rail(-32),Rail(-121),60);
+        c.To(Rail(-124),B(1,-125,78),B(1,-125,61));
+        c.To(B(1,-125,-14),B(2,-102,-117),shoulder);
         return c;
     }
 
