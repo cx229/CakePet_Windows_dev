@@ -173,18 +173,18 @@ internal sealed partial class CatSurface
         var right=Mix(B(1,226,45),B(3,180,66),side+peek);
         right=Mix(right,B(1,181,-8),hang);
         right=Mix(right,B(3,169,-179),curl);
-        var lowerR=Mix(B(22,0,59),B(3,122,125),side);
+        var lowerR=Mix(B(22,0,59),B(3,122,137),side);
         lowerR=Mix(lowerR,B(16,56,42),flat);
         lowerR=Mix(lowerR,B(3,233,82),peek);
         lowerR=Mix(lowerR,B(1,68,122),hang);
         lowerR=Mix(lowerR,B(1,80,160),curl);
-        var lowerL=Mix(B(19,9,60),B(1,-73,130),side);
+        var lowerL=Mix(B(19,9,60),B(1,-73,143),side);
         lowerL=Mix(lowerL,B(19,-23,35),flat);
         lowerL=Mix(lowerL,B(1,-123,99),peek);
-        lowerL=Mix(lowerL,B(19,35,52),hang);
+        lowerL=Mix(lowerL,B(19,32,49),hang);
         lowerL=Mix(lowerL,B(1,-193,24),curl);
         var left=B(1,-187+57*side+60*peek+35*hang,9+30*side+69*peek-29*hang);
-        left=Mix(left,B(19,-45,-12),hang);
+        left=Mix(left,B(19,-43,-20),hang);
         left=Mix(left,B(1,-253,-136),curl);
         var c=new Contour(top);
         c.To(Mix(B(2,108+31*side,-144-32*side+15*flat),B(3,-51,-161),curl),
@@ -260,8 +260,8 @@ internal sealed partial class CatSurface
         for(int j=0;j<=12;j++)
         {
             float u=j/12f;
-            float arc=(167+85*u)*MathF.PI/180;
-            var ring=V(B(0,297*MathF.Cos(arc),297*MathF.Sin(arc)));
+            float arc=(167+92*u)*MathF.PI/180;
+            var ring=V(B(0,290*MathF.Cos(arc),290*MathF.Sin(arc)));
             nodes[j]=Vector2.Lerp(nodes[j],ring,pose.Dizzy);
         }
         Vector2 dir=default;
@@ -277,7 +277,7 @@ internal sealed partial class CatSurface
             float f=i/60f;
             // A narrow flexible base, soft midsection and an asymmetric tuft.
             float tip=MathF.Exp(-MathF.Pow((f-.89f)/.21f,2));
-            radius=26+13*MathF.Sin(f*2.7f)+15*tip+pose.TailFront*(11-6*f)+pose.Dizzy*(18-11*f);
+            radius=26+12*MathF.Sin(f*2.7f)+17*tip+pose.TailFront*(14-5*f)+pose.Dizzy*(21-11*f);
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
             var p=center+normal*radius;var q=center-normal*radius;
             edgeA.Add(P(p));edgeB.Add(P(q));
@@ -303,7 +303,7 @@ internal sealed partial class CatSurface
         }
         if(front && pose.TailFront>.85f)
         {
-            var root=B(23,-27,6);
+            var root=B(23,-26,8);
             g.DrawBezier(stroke,root,OffsetRoot(root,-21,2),OffsetRoot(edgeA[3],-1,-14),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=B(23,-13,39);

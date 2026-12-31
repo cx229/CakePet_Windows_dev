@@ -51,13 +51,21 @@ public sealed class CatPose
     }
     public float TipFlex {get;private set;}
     public float CollarSwing {get;private set;}
-    internal CatPose Swing(float baseAngle,float tipAngle)
+    internal CatPose Swing(float baseAngle,float tipAngle,float phase)
     {
-        if(Hang<=0||!HasBody)return this;
+        float step=Side*(1-Flat)*(1-Reach)*(1-Dizzy);
+        if(!HasBody||(Hang<=0&&step<=0))return this;
         var p=(CatPose)MemberwiseClone();
         p.local=(Vector3[])local.Clone();
         p.CollarSwing=Hang*baseAngle;
-        p.TipFlex=Hang*(tipAngle-baseAngle);
+        p.TipFlex=Hang*(tipAngle-baseAngle)+step*6*MathF.Sin(phase-1.5f);
+        // Phase travels from the root to the tip; the clock belongs to this pet.
+        for(int j=23;j<29;j++)
+        {
+            float f=(j-23)/5f;
+            p.local[j].Z+=step*((1.4f+2.6f*f)*MathF.Sin(phase-2.8f*f)
+                +.13f*f*(tipAngle-baseAngle));
+        }
         // The tail hangs along +Y. Rotate its base into the drag wake,
         // then let the distal links catch up with a softer reverse bend.
         p.local[23].Z+=Hang*baseAngle;
@@ -187,7 +195,7 @@ public sealed class CatTransition
         double x=body.WorldPosition.X;
         long elapsed=now-lastTime;
         double dx=x-lastX;
-        if(lastTime<0||elapsed>160||elapsed<0||pose==null||pose.Hang<=0)
+        if(lastTime<0||elapsed>160||elapsed<0||pose==null||(pose.Hang<=0&&pose.Side<=0))
             swing=speed=tip=tipSpeed=0;
         else if(elapsed>0)
         {
@@ -203,7 +211,7 @@ public sealed class CatTransition
             }
         }
         if(lastTime!=now){lastX=x;lastTime=now;}
-        return pose?.Swing(swing*facing,tip*facing);
+        return pose?.Swing(swing*facing,tip*facing,(now%1100)*(2*MathF.PI/1100));
     }
     public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
     {

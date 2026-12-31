@@ -12,7 +12,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=19;
+        const int side=220,columns=6,rows=23;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -41,6 +41,12 @@ internal static class CatSheet
                 Put(n,i,Key(modes[i]),look);
                 Put(2+n,i,Key("翻滚",i),look);
                 Put(4+n,i,Key("风滚草",i),look);
+            }
+            string[] lifts=["轻晃提起","轻晃提起","中速向右提起","中速向左提起","快速向右提起","快速向左提起"];
+            for(int i=0;i<6;i++)
+            {
+                Put(19+n,i,Key(lifts[i],i==1?1:0),look);
+                Put(21+n,i,Key("走路",i%3),look,i>=3);
             }
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);

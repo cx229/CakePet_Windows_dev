@@ -42,9 +42,9 @@ internal sealed partial class CatSurface
         c.To(R(254,-248),R(342,-142),R(342,0));
         c.To(R(342,189),R(189,342),R(0,342));
         c.To(R(-155,342),R(-296,238),R(-333,88));
-        c.To(R(-305,88),R(-281,78),B(19,-68,10));
-        c.To(B(19,-57,-90),B(19,15,-117),B(19,84,-66));
-        c.To(B(22,-18,-130),B(13,-58,65),B(13,-33,-25));
+        c.To(R(-298,87),R(-278,69),B(19,-75,12));
+        c.To(B(19,-74,-113),B(19,9,-167),B(19,90,-107));
+        c.To(B(22,-32,-183),B(13,-58,30),B(13,-33,-25));
         c.To(R(33,-110),R(59,-213),start);
         return c;
     }
@@ -117,7 +117,7 @@ internal sealed partial class CatSurface
     {
         float swing=Math.Clamp(-pose.Joint(0).Z/11f,-1,1)*pose.Hang;
         float reach=(j==19?Math.Min(0,swing):j==22?-Math.Max(0,swing):0);
-        return B(j,x*paw+reach*(j==19?27:-27),y*paw+reach*49);
+        return B(j,x*paw+reach*(j==19?19:-19),y*paw+reach*32);
     }
 
     private GraphicsPath LimbSkin()
@@ -135,21 +135,21 @@ internal sealed partial class CatSurface
             // through its own control point so the sole can flatten in stance.
             float flight=rear?Air:0;
             float stride=(pose.Side-pose.Flat)*(1-Air);
-            float width=(near?48:38)*paw;
-            float h=(near?41:33)*paw;
+            float width=((near?43:32)+(rear?3:0)+pose.Hang*5)*paw;
+            float h=((near?38:26)-(j==22?7:0))*paw;
             float scale=Math.Min(1,visible*2);
-            float lean=(rear?-1:1)*(near?11:19)*stride;
+            float lean=(rear?-1:1)*(near?7:10)*stride;
             PointF R(float x,float y)=>OffsetRoot(root,x*scale,y*scale);
             PointF K(float x,float y)=>OffsetRoot(knee,x*scale,y*scale);
             PointF T(float x,float y)=>OffsetRoot(end,x*scale,y*scale);
-            float outer=width*(1+.23f*flight);
-            float inner=width*(1+.46f*flight);
+            float outer=width*(1-.20f*flight);
+            float inner=width*(1+.66f*flight);
             var start=R(-56,-8);
             var limb=new Contour(start);
-            limb.To(K(-62-18*flight,-40),T(-outer+lean,-34),T(-outer+lean,5),12);
-            limb.To(T(-outer+lean,31),T(-width*.6f+lean,h),T(lean,h),10);
-            limb.To(T(width*.74f+lean,h),T(inner+lean,20),T(inner+lean,-3),10);
-            limb.To(K(62,8),K(72,-34),R(56,-8),12);
+            limb.To(K(-60-8*flight,-40),T(-outer+lean,-34),T(-outer+lean,5),12);
+            limb.To(T(-outer+lean,h*.65f),T(-width*.4f+lean,h+4),T(lean,h),10);
+            limb.To(T(width*.48f+lean,h-3),T(inner+lean,17),T(inner+lean,-3),10);
+            limb.To(K(49+36*flight,10),K(58,-34),R(56,-8),12);
             limb.To(R(35,-29),R(-35,-29),start,6);
             skin.AddPolygon(limb.Points.ToArray());
         }
@@ -162,7 +162,7 @@ internal sealed partial class CatSurface
         {
             // One folded hock, separate from the outer coil and the tail.
             using var crease=Stroke(Fade(Detail,curl),8);
-            g.DrawBezier(crease,B(19,-32,41),B(19,18,20),B(19,66,38),B(19,95,81));
+            g.DrawBezier(crease,B(19,-75,12),B(19,-20,4),B(19,17,24),B(19,31,62));
         }
         float gait=Math.Clamp((pose.Side-pose.Flat)*(1-Air)+pose.Peek,0,1);
         if(gait+hang>.01f)
@@ -172,11 +172,12 @@ internal sealed partial class CatSurface
                 float sign=j==19?-1:1;
                 PointF Q(float x,float y)=>PawPoint(j,x*sign,y);
                 using var arch=new GraphicsPath();
-                arch.AddBezier(Q(-46,14),Q(-52,-26),Q(-14,-51),Q(16,-44));
-                arch.AddBezier(Q(16,-44),Q(36,-40),Q(51,-21),Q(45,6));
-                using var edge=Stroke(Fade(Detail,hang),8);
+                arch.AddBezier(Q(-43,9),Q(-47,-23),Q(-16,-42),Q(13,-37));
+                arch.AddBezier(Q(13,-37),Q(32,-35),Q(42,-19),Q(41,4));
+                using var edge=Stroke(Fade(Detail,hang*hang),8);
+                if(hang>.5f)g.FillPath(fur,arch);
                 g.DrawPath(edge,arch);
-                arch.AddBezier(Q(45,6),Q(38,42),Q(-36,47),Q(-46,14));
+                arch.AddBezier(Q(41,4),Q(38,42),Q(-36,47),Q(-43,9));
                 Pads(j,arch,paw,hang);
             }
         }
@@ -189,11 +190,11 @@ internal sealed partial class CatSurface
             using var hand=new GraphicsPath();
             // A shallow curved cuff for a seated paw, a turned wrist when
             // carried and a flattened supporting foot during the stride.
-            float drop=23+12*gait+19*hang;
-            float shift=hang*12;
-            hand.AddBezier(Q(-40,-21),Q(-37,drop-6),Q(-29,drop+2),Q(shift,drop));
-            hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(42+shift,drop-14),Q(44+shift,-12));
-            float ink=Math.Clamp(sit+hang+.14f*gait,0,1);
+            float drop=22+8*gait+22*hang;
+            float shift=-hang*15;
+            hand.AddBezier(Q(-43,-32),Q(-41,drop-11),Q(-32,drop+3),Q(shift,drop));
+            hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(47+shift,drop-16),Q(44+shift,-25));
+            float ink=Math.Clamp(sit+hang+.025f*gait,0,1);
             if(sit>.01f)g.FillPath(fur,hand);
             bool wrapped=look.WrapPaw&&j==13;
             if(wrapped)Wrap(hand,Q);
