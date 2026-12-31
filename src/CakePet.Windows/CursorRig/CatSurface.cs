@@ -131,7 +131,7 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,Cheeks cheeks=Cheeks.Reference)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null)
     {
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
@@ -152,7 +152,7 @@ internal sealed partial class CatSurface
             {
                 cat.Body();
                 cat.Layers(form,pack,0);
-                if(!pose.Has("shake"))cat.Head(cheeks);
+                if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
             }
             cat.Layers(form,pack,1);
@@ -313,6 +313,10 @@ internal sealed partial class CatSurface
             float flex=(pose.TailOffset(n)+pose.TipFlex*f*.25f)*MathF.Sin(MathF.PI*f);
             nodes[n]=center+new Vector2(-axis.Y,axis.X)*flex;
         }
+        float seat=pose.Procedural?Math.Clamp((pose.TailFront-.7f)/.3f,0,1):0;
+        float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
+        float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
+        float plush=Math.Clamp(stride+seat+prone,0,1);
         Vector2 dir=default;
         float radius=0;
         for(int i=begin;i<=60;i++)
@@ -335,17 +339,43 @@ internal sealed partial class CatSurface
             float width=widths[link]+(widths[link+1]-widths[link])*blend;
             radius=width*(26+12*MathF.Sin(f*2.7f)+17*tip+sit*(14-5*f)
                 +pose.Dizzy*(21-11*f)+loose*(7+9*bloom));
+            float tuft=MathF.Exp(-MathF.Pow((f-.84f)/.29f,2));
+            float rounded=width*(44+9*bloom+15*tuft+seat*(9+4*bloom));
+            radius+=(rounded-radius)*plush;
             radius=Math.Min(radius,Math.Max(12,Math.Min(Math.Min(center.X,1000-center.X),
                 Math.Min(center.Y,1000-center.Y))-6));
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
-            var p=center+normal*radius;var q=center-normal*radius;
+            // Project the contact side onto the floor without flattening the lifted edge.
+            float bias=plush*(5*bloom-4*tuft)*normal.Y;
+            var p=center+normal*(radius+bias);
+            var q=center-normal*(radius-bias);
+            float floor=Math.Clamp(seat+prone,0,1);
+            float settle=Math.Clamp((f-.24f)*4,0,1);
+            if(seat>0)
+            {
+                float rest=987-4*MathF.Cos(f*6);
+                float pressure=Math.Clamp((center.Y-865)/54,0,1);
+                p.Y+=(rest-p.Y)*seat*settle*pressure;
+                q.Y+=seat*(7*bloom-8*tuft);
+            }
+            if(floor>0)
+            {
+                p.Y-=Math.Max(0,p.Y-988)*floor;
+                q.Y-=Math.Max(0,q.Y-988)*floor;
+            }
             edgeA.Add(P(p));edgeB.Add(P(q));
         }
         using var stroke=Stroke(Black,look.Stroke);
-        using var ink=Stroke(Detail,7);
+        using var ink=Stroke(Detail,7+3*seat);
         var cap=new Contour(edgeA[^1]);
         var handle=dir*(1.34f*radius);
-        cap.To(P(V(edgeA[^1])+handle),P(V(edgeB[^1])+handle*.84f),edgeB[^1]);
+        var aTip=V(edgeA[^1])+handle*(1-.08f*plush);
+        var bTip=V(edgeB[^1])+handle*(.84f+.19f*plush);
+        if(plush>0)
+        {
+            aTip.Y=Math.Min(aTip.Y,991);bTip.Y=Math.Min(bTip.Y,991);
+        }
+        cap.To(P(aTip),P(bTip),edgeB[^1]);
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
@@ -379,7 +409,12 @@ internal sealed partial class CatSurface
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=Mix(root,edgeB[11],.46f);
             g.DrawBezier(ink,inner,OffsetRoot(inner,17,25),OffsetRoot(edgeB[16],-36,1),edgeB[16]);
-            Trace(edgeB,ink,16,edgeB.Count-1);
+            if(seat>.95f && edgeB.Count>29)
+            {
+                Trace(edgeB,ink,16,23);
+                Trace(edgeB,ink,26,edgeB.Count-1);
+            }
+            else Trace(edgeB,ink,16,edgeB.Count-1);
         }
         else
         {
@@ -391,9 +426,7 @@ internal sealed partial class CatSurface
         Dot(cap.Points[7],4);
     }
 
-    internal enum Cheeks { Reference, Full, LowerOnly }
-
-    private void Head(Cheeks cheeks)
+    private void Head()
     {
         // One weighted face cage. Ear bases also follow the temple so moving
         // an ear preserves the cheek and the short bridge above the eyes.
@@ -420,7 +453,7 @@ internal sealed partial class CatSurface
         float turn=Math.Clamp(side,0,1);
         if(fit>0)
         {
-            float extra=cheeks==Cheeks.Full?9:0;
+            const float extra=0;
             float front=202-3*turn+extra, back=-202+5*turn-extra;
             float baseY=152+4*turn+extra*.55f;
             float center=31*turn;
@@ -434,13 +467,7 @@ internal sealed partial class CatSurface
             jaw.To(H(back,-9),H(-182,-61),edgeL,11);
             for(int k=1;k<80;k++)
             {
-                float weight=fit;
-                if(cheeks==Cheeks.LowerOnly)
-                {
-                    float blend=Math.Clamp((Math.Min(k,80-k)-10)/10f,0,1);
-                    weight*=blend*blend*(3-2*blend);
-                }
-                c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],weight);
+                c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],fit);
             }
         }
         Coat(c.Points,5);

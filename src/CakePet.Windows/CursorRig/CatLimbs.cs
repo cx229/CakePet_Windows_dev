@@ -28,19 +28,19 @@ internal sealed partial class CatSurface
         var far=Toe(16,0,29);
         var fore=Toe(13,0,29);
         var rear=Toe(19,0,29);
-        var frontNotch=Mix(Toe(16,-31,-9),Toe(13,41,-9),.5f);
+        var frontNotch=Mix(Toe(16,-34,-16),Toe(13,40,-16),.5f);
         var back= B(2,0,-177);
         var edge=new Contour(back);
         edge.To(B(2,141,-188),B(3,174,-115),B(3,174,68));
-        edge.To(B(3,173,102),Toe(16,22,14),far);
-        edge.To(Toe(16,-12,27),OffsetRoot(frontNotch,15,6),frontNotch,9);
-        edge.To(OffsetRoot(frontNotch,-12,-1),Toe(13,23,27),fore,10);
-        edge.To(Toe(13,-20,26),Toe(13,-36,14),Toe(13,-43,-13),9);
+        edge.To(B(3,173,102),Toe(16,18,29),far);
+        edge.To(Toe(16,-19,29),OffsetRoot(frontNotch,13,0),frontNotch,9);
+        edge.To(OffsetRoot(frontNotch,-14,0),Toe(13,22,29),fore,10);
+        edge.To(Toe(13,-19,29),Toe(13,-37,11),Toe(13,-43,-13),9);
         float push=Math.Clamp((pose.Joint(18).X+pose.Joint(19).X-12)*(-1f/85),0,1);
         var hock=Toe(19,39+39*push,-22+11*push);
         edge.To(B(3,-65,163),B(1,45,168),hock,22);
-        edge.To(Toe(19,34+35*push,6),Toe(19,24,28-9*push),rear,10);
-        edge.To(Toe(19,-41+29*push,37-19*push),B(1,-136,118),B(1,-130,40));
+        edge.To(Toe(19,34+35*push,6),Toe(19,22,28-3*push),rear,10);
+        edge.To(Toe(19,-34+13*push,33-8*push),B(1,-137,130),B(1,-130,40));
         edge.To(B(1,-135,-82),B(2,-150,-176),back);
         return edge;
     }
@@ -248,6 +248,33 @@ internal sealed partial class CatSurface
         return skin;
     }
 
+    // Two wrists share a single crease while their toes rest behind the tail.
+    // Use the midpoint of the moving paw bones so the crease cannot double up.
+    private void RestingPaws(float opacity)
+    {
+        var mid=Mix(B(13,0,0),B(16,0,0),.5f);
+        PointF M(float x,float y)=>OffsetRoot(mid,x*paw,y*paw);
+        PointF L(float x,float y)=>B(13,x*paw,y*paw);
+        PointF R(float x,float y)=>B(16,x*paw,y*paw);
+        var join=M(0,49);
+        using var left=new GraphicsPath();
+        left.AddBezier(L(-54,-30),L(-46,-7),L(-44,31),L(-31,46));
+        left.AddBezier(L(-31,46),L(-15,63),M(-17,65),join);
+        using var right=new GraphicsPath();
+        right.AddBezier(join,M(13,64),R(22,64),R(34,42));
+        right.AddBezier(R(34,42),R(45,22),R(46,-9),R(53,-25));
+        using var crease=Stroke(Fade(Detail,opacity),10);
+        if(look.WrapPaw)
+        {
+            using var sleeve=(GraphicsPath)left.Clone();
+            sleeve.AddLine(join,M(0,-34));
+            Wrap(sleeve,L);
+        }
+        g.DrawPath(crease,left);
+        g.DrawPath(crease,right);
+        g.DrawBezier(crease,M(-2,-37),M(0,-14),M(-2,27),join);
+    }
+
     private void Paws(float sit,float hang,float curl)
     {
         if(curl>.01f)
@@ -274,6 +301,9 @@ internal sealed partial class CatSurface
                 Pads(j,arch,paw,hang);
             }
         }
+        float paired=pose.Procedural?Math.Clamp((sit-.64f)/.30f,0,1):0;
+        if(paired>0)RestingPaws(paired);
+        if(paired>=1)return;
         float w=Math.Clamp(sit+hang+gait,0,1);
         if(w<.02f)return;
         foreach(int j in new[]{13,16})
@@ -306,8 +336,8 @@ internal sealed partial class CatSurface
                 hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
                 hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
             }
-            if(wrapped)Wrap(hand,Q);
-            using var pen=Stroke(Fade(Detail,wrapped?w:ink),8);
+            if(wrapped&&paired<.5f)Wrap(hand,Q);
+            using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
             Pads(j,hand,paw,w);
         }

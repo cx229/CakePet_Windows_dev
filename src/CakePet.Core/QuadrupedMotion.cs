@@ -51,7 +51,10 @@ public sealed partial class CatPose
         p.local[1].Y+=5*bob;
         p.local[3].Y-=8*bob;
         p.local[5].X+=3*MathF.Sin(2*w+.6f);
-        p.local[5].Z+=1.8f*MathF.Sin(w);
+        p.local[5].Y+=4.5f*MathF.Sin(2*w-.8f);
+        p.local[5].Z+=1.25f*MathF.Sin(w-.38f);
+        p.local[6].Z+=1.6f*MathF.Sin(2*w-1.3f);
+        p.local[7].Z-=1.3f*MathF.Sin(2*w-1.5f);
         p.shape[6]+=.009f*MathF.Sin(2*w+.5f);
         for(int j=13;j<=22;j+=3)
         {
@@ -70,12 +73,12 @@ public sealed partial class CatPose
             p.local[j-1]+=delta*.43f;
             p.local[j]+=delta*.57f;
         }
-        float wave=Contacts==null?1:.16f;
+        float wave=Contacts==null?1:.38f;
         p.local[23].Z+=3*wave*MathF.Sin(w);
         for(int j=24;j<29;j++)
         {
             float u=(j-23)/5f;
-            p.local[j].Z+=wave*(1+u)*MathF.Sin(w-3.4f*u);
+            p.local[j].Z+=wave*(1+6*u*u)*MathF.Sin(w-3.7f*u);
         }
         return p;
     }

@@ -50,11 +50,11 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+32;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
-        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,CursorRig.CatSurface.Cheeks cheeks=CursorRig.CatSurface.Cheeks.Reference)
+        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
-            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,cheeks);
+            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack);
             // Neutral backing keeps white fur and fine ink visible in both themes.
             for(int i=0;i<data.Length;i+=4)
             {
@@ -112,13 +112,6 @@ internal static class CatSheet
                         if(!float.IsFinite(pose.Joint(j).LengthSquared()))
                             throw new InvalidDataException($"Invalid {id} joint {j} at {tick}");
                     Put(23+n*30+tick/columns,tick%columns,pose,look);
-                    // Compare both alternative cheek profiles on the same evaluated pose.
-                    if(tick<24 || tick>=36 && tick<60)
-                    {
-                        int frame=tick<24?tick:tick-12;
-                        Put(107+n*8+frame/6,frame%6,pose,look,cheeks:CursorRig.CatSurface.Cheeks.Full);
-                        Put(123+n*8+frame/6,frame%6,pose,look,cheeks:CursorRig.CatSurface.Cheeks.LowerOnly);
-                    }
                 }
             }
             Play("静坐",8);
@@ -161,6 +154,14 @@ internal static class CatSheet
             for(int k=0;k<6;k++)Feed("投食",k,2);
             for(int k=0;k<3;k++)Feed("高兴",k,3);
             Feed("静坐",0,4);
+            var crawl=new CatTransition();
+            for(int t=0;t<12;t++)
+            {
+                int index=t==0?0:t<7?1:2;
+                int duration=index==0?40:index==1?240:200;
+                int age=(t-(index==0?0:index==1?1:7))*40;
+                Put(107+n*2+t/6,t%6,crawl.Sample(Key("蠕动",index),"蠕动",duration,age,t*40)!,look);
+            }
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);
             Put(6+n,1,flight,look,true);
@@ -207,7 +208,7 @@ internal static class CatSheet
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
         preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);
-        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-38)*side,320,1280),pixels,320*4,0);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-10)*side,320,1280),pixels,320*4,0);
         var roll=new CatTransition();
         roll.Sample(Key("翻滚",5),"翻滚",32,0,0);
         for(int i=0;i<columns;i++)

@@ -44,8 +44,8 @@ def motion(key):
     seated=not (probe or moving or raised or spin or group=="支鱼")
     if seated:
         tail_start=(343,852)
-        tail=[109,32,4,-2,-5,-4]
-        front=[(461,876),(583,875)]
+        tail=[110,29,3,0,-4,-2]
+        front=[(476,860),(568,860)]
     if probe:
         peek=1
         root=(580,800,0)
@@ -58,8 +58,9 @@ def motion(key):
             if n==4: head=(560,803);squash=.77;tilt=-6
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
-        tail=[v+(n-1)*w for v,w in zip(tail,[0,-2,-4,-10,-16,-14])]
-        front[0]=(461-2*n,876-2*n)
+        tail=[v+(n-1)*w for v,w in zip(tail,[0,0,-1,-5,-11,-19])]
+        front[0]=(476,860)
+        head=(545,596+3*(n-1)); tilt=-.8*(n-1); ear=1.4*(n-1)
     if group.startswith("炸毛"):
         fluff=1
         ear=2+n;head=(545,591-5*n)
@@ -98,7 +99,7 @@ def motion(key):
             flat=1;yaw=.65
             crouch=n==2 or (group=="扒鱼" and n in (3,4,5))
             hip=(465,858-31*crouch);chest=(612,856);head=(752,851)
-            tail_start=(400,771);tail=[135,139,146,162,178,197] if not crouch else [155,160,178,192,193,182]
+            tail_start=(400,771);tail=[138,140,144,152,166,183] if not crouch else [144,145,148,155,174,192]
             squash=.91
             if group=="扒鱼" and n<6:
                 tension=[0,.06,.2,.56,1][n-1]
@@ -132,7 +133,7 @@ def motion(key):
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
         rear=[(399,955),(500,959)];front=[(651,955),(770,959)]
-        tail_start=(390,682);tail=[145,151,158,172,181,181]
+        tail_start=(390,682);tail=[146,151,159,173,184,189]
     if group=="扒鱼" and n==6:
         # Recoil is a backward spring with the hind leg kicked out.
         effect="recoil";flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
