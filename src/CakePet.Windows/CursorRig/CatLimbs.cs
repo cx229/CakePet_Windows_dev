@@ -87,15 +87,33 @@ internal sealed partial class CatSurface
         return outline;
     }
 
+    // The chin and paws stay down. The spine draws the belly up slightly
+    // between the two contact patches as the pelvis slides forward.
+    private Contour ProneBody()
+    {
+        var back=B(2,0,-103);
+        var c=new Contour(back);
+        c.To(B(2,112,-107),B(3,124,-58),B(16,163,-54));
+        c.To(B(16,191,17),B(16,147,31),B(13,25,29));
+        var belly=B(2,-60,191);
+        belly.Y=Math.Min(belly.Y,B(13,0,29).Y);
+        c.To(B(13,-32,29),belly,B(19,35,25),40);
+        c.To(B(19,-60,27),B(19,-21,-12),B(18,-18,-30));
+        c.To(B(1,-146,7),B(1,-124,-68),B(1,-87,-104));
+        c.To(B(1,-45,-143),B(2,-71,-103),back);
+        return c;
+    }
+
     private Contour AirBody()
     {
-        var top=B(2,-10,-119);
+        var top=B(2,-10,-135);
         var c=new Contour(top);
-        c.To(B(2,79,-132),B(3,89,-58),B(16,32,-46));
-        c.To(B(16,68,30),B(16,22,58),B(13,11,43));
-        c.To(B(13,-24,83),B(12,-9,106),B(1,58,115));
-        c.To(B(1,-39,128),B(1,-149,92),B(1,-133,17));
-        c.To(B(1,-120,-80),B(1,-94,-122),top);
+        c.To(B(2,98,-142),B(3,103,-80),B(16,35,-47));
+        c.To(B(16,79,18),B(16,45,50),B(13,-2,39));
+        c.To(B(13,-71,63),B(1,79,129),B(1,36,118),40);
+        c.To(B(19,84,42),B(19,-86,61),B(19,-4,-46));
+        c.To(B(1,-157,18),B(1,-126,-57),B(1,-85,-95));
+        c.To(B(1,-42,-130),B(2,-80,-136),top);
         return c;
     }
 
@@ -207,6 +225,7 @@ internal sealed partial class CatSurface
                 // The far hind paw passes behind the near one during push-off.
                 visible=j==22?Math.Clamp(pose.Side*1.5f,0,1)*(1-pose.Hang):0;
             }
+            visible*=1-Air;
             if(visible<.015f)continue;
             var root=At(j-2);
             if(pose.Procedural)

@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -194,6 +194,21 @@ internal static class CatSheet
             Put(6+n,0,flight.Flight(1,0),look);
             Put(6+n,1,flight,look,true);
             Put(6+n,2,flight.Flight(0,1),look);
+            var prone=Key("趴着");
+            var longPose=Key("蠕动",0);
+            foreach(var key in new[]{prone,longPose})
+            foreach(int toe in new[]{13,16,19,22})
+                if(key.Joint(toe).X+key.Joint(toe-1).X>=0)
+                    throw new InvalidDataException($"Prone paw {toe} must trail its shoulder or hip");
+            if(prone.Joint(1).Y>=longPose.Joint(1).Y)
+                throw new InvalidDataException("The compressed torso must rise");
+            var touchdown=new CatTransition();
+            touchdown.Sample(flight.Flight(0,1),"跳起",400,0,0);
+            for(int t=0;t<6;t++)
+            {
+                Put(123+n*2,t,flight.Flight(Math.Max(0,1-t*.5f),Math.Max(0,(t-3)*.5f)),look);
+                Put(124+n*2,t,touchdown.Sample(prone,"趴着",120,t*30,30+t*30)!,look);
+            }
             var still=new BitmapImage();
             still.BeginInit();still.CacheOption=BitmapCacheOption.OnLoad;
             still.DecodePixelWidth=side;

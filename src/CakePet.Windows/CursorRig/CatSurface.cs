@@ -243,7 +243,15 @@ internal sealed partial class CatSurface
         if(pose.Procedural&&side>0)Fit(c.Points,StrideBody(),side);
         if(pose.Procedural&&hang>0)Fit(c.Points,CarryBody(),hang);
         float flying=Air;
-        if(flying>0)Fit(c.Points,AirBody(),flying);
+        if(flat>0&&leap>0&&!pose.Has("pull")&&!pose.Has("catch"))
+        {
+            // Blend matching contour samples directly on touchdown.
+            var down=ProneBody();
+            Fit(down.Points,AirBody(),leap/(flat+leap));
+            Fit(c.Points,down,Math.Min(1,flat+leap));
+        }
+        else if(flying>0)Fit(c.Points,AirBody(),flying);
+        else if(flat>0&&!pose.Has("pull")&&!pose.Has("catch"))Fit(c.Points,ProneBody(),flat);
         if(curl>0)Fit(c.Points,Coil(),curl);
         bool pulling=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil");
         if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
@@ -284,7 +292,7 @@ internal sealed partial class CatSurface
         if(flat>.01f&&!pulling)
         {
             using var fold=Stroke(Fade(Detail,flat),8);
-            g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
+            g.DrawBezier(fold,B(13,48,-57),B(13,3,-40),B(13,-38,-1),B(13,12,28));
         }
         var pawState=g.Save();
         if(pose.Procedural&&upright>.02f)
@@ -526,6 +534,16 @@ internal sealed partial class CatSurface
                 c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],fit);
             }
         }
+        float prone=pose.Has("pull")||pose.Has("catch")?0:down;
+        if(prone>0)
+        {
+            var jaw=new Contour(edgeR);
+            jaw.To(H(213,3),H(241,146),H(139,149));
+            jaw.To(H(102,150),H(58,150),H(0,150));
+            jaw.To(H(-61,150),H(-110,150),H(-153,150));
+            jaw.To(H(-205,110),H(-209,-3),edgeL);
+            for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],prone);
+        }
         Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
@@ -536,7 +554,12 @@ internal sealed partial class CatSurface
         }
         else
         {
-        if(fit<=0)
+        if(prone>.99f)
+        {
+            Trace(c.Points,line,0,99);
+            Trace(c.Points,fine,108,117);
+        }
+        else if(fit<=0)
         {
             Trace(c.Points,line,0,39);
             Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);

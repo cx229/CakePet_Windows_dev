@@ -112,6 +112,13 @@ def motion(key):
                 head=(756-55*tension,851-94*tension)
                 blink=min(1,(n-1)*.6);tilt=-(n-1)*3
                 if n>=3:effect="catch";mouth=.45;progress=(n-3)/2
+        if group=="蠕动":
+            # Compressed rest and elongated glide. The paws trail passively.
+            tucked=n==1
+            hip=(466,844) if tucked else (438,873)
+            chest=(620,858);head=(768,856)
+            tail_start=(409,784) if tucked else (401,822)
+            tail=[141,143,148,155,163,179] if tucked else [153,155,157,160,164,178]
         if group=="落地":
             reach=.3
             floor=[929,890,929][n-1]
@@ -123,14 +130,17 @@ def motion(key):
         if group=="跳起":
             reach=1
             floor=731;hip=(472,611);chest=(645,583);head=(735,517);tilt=-9
-            tail_start=(399,581);tail=[168,176,186,201,216,223];stride=41
+            tail_start=(399,581);tail=[178,181,186,194,204,214];stride=41
         front=[(650-stride,floor),(776+stride,floor-6)]
         rear=[(405+stride,floor),(488-stride,floor-5)]
         if flat:rear=[(358,955),(458,950)];front=[(570,953),(737,947)]
+        if group=="蠕动":
+            front=[(507,963),(572,960)]
+            rear=[(324,966),(394,963)] if tucked else [(288,967),(359,964)]
         if group=="扒鱼" and n<6:
             front=[(597-11*tension,949),(719-23*tension,945)]
             rear=[(363-15*tension,949),(461-8*tension,948)]
-        if reach==1:rear=[(365,758),(441,717)];front=[(728,663),(798,642)]
+        if reach==1:rear=[(363,752),(422,733)];front=[(741,652),(808,633)]
     if group=="走路":
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
@@ -204,6 +214,7 @@ def motion(key):
         return tuple(x*(1-t)+y*t for x,y in zip(a,b))
     put(root[:2],root[2]);put(hip)
     spine=between(hip,chest)
+    if group=="蠕动":spine=(524,801) if tucked else (507,838)
     put((spine[0],spine[1]-13))
     put(chest);put(between(chest,head,.43));put(head,tilt)
     local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
@@ -216,7 +227,9 @@ def motion(key):
             length=max(1,hypot(dx,dy))
             bend=min(45,max(13,(205-length)*.38))*sign
             put(origin)
-            put((origin[0]+dx*.5-bend*dy/length,origin[1]+dy*.5+bend*dx/length))
+            if group=="蠕动":
+                put((origin[0]+dx*.46,foot[1]-32))
+            else:put((origin[0]+dx*.5-bend*dy/length,origin[1]+dy*.5+bend*dx/length))
             # Pad orientation is local to the paw and stays editable.
             angle=0
             if raised and sign<0:angle=(62 if sign_x<0 else 83)-abs(swing)*.46
