@@ -59,7 +59,7 @@ def motion(key):
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
         # Lift the arc across the lap from its base. The final links follow the bend.
-        tail=[111,24,-4,-12,-18,-16] if n==2 else [112,19,-10,-24,-32,-30]
+        tail=[111,24,-4,-12,-15,-10] if n==2 else [112,19,-10,-24,-26,-16]
         front[0]=(476,860)
         head=(545,596+3*(n-1)); tilt=-.8*(n-1); ear=1.4*(n-1)
     if group.startswith("炸毛"):
