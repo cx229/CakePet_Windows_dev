@@ -68,8 +68,16 @@ public sealed class CatPose
     {
         if(t<=0)return a;
         if(t>=1)return b;
-        var pose=new CatPose{Effect=b.Effect,Phase=b.Phase};
         float ease=t*t*(3-2*t);
+        float phase=b.Phase;
+        if(a.Effect==b.Effect)
+        {
+            float delta=b.Phase-a.Phase;
+            if(delta<-.5f && (b.Effect is "wait" or "wind" or "roll"))delta++;
+            phase=a.Phase+delta*ease;
+            if(phase>1)phase--;
+        }
+        var pose=new CatPose{Effect=b.Effect,Phase=phase};
         for(int i=0;i<Count;i++)
         {
             // Delay tail and ear response without extending the playback clock.

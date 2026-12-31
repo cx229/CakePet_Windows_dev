@@ -10,7 +10,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=176,columns=6,rows=5;
+        const int side=176,columns=6,rows=6;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,bool overlay=false)
         {
@@ -33,6 +33,12 @@ internal static class CatSheet
             var pose=Sample("快速向左提起",i*27);
             Put(3,i,pose);Put(4,i,pose,true);
         }
+        // Reverse the pickup mid-flight and show the exact pose at interruption.
+        track=new CatTransition();
+        Sample("走路",0);Sample("快速向左提起",0);
+        for(int i=0;i<3;i++)Put(5,i,Sample("快速向左提起",i*30),true);
+        Sample("静坐",60);
+        for(int i=3;i<columns;i++)Put(5,i,Sample("静坐",60+(i-2)*45),true);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(sheet));
         using var file=File.Create(output);

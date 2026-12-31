@@ -34,9 +34,9 @@ def motion(key):
     hip=(501,851); chest=(532,766); head=(545,596)
     tilt=0
     front=[(452,929),(576,933)]
-    rear=[(348,932),(660,935)]
-    tail_start=(628,818)
-    tail=[61,110,160,180,183,188]
+    rear=[(348,927),(660,927)]
+    tail_start=(591,838)
+    tail=[28,69,159,180,185,187]
     tail_front=1
     if probe:
         root=(580,800,0)
@@ -80,9 +80,9 @@ def motion(key):
         tail_front=0
         stride=[45,0,-43][n-1] if group=="走路" else 0
         bob=[0,-17,4][n-1] if group=="走路" else 0
-        floor=947
+        floor=929
         hip=(456,789+bob);chest=(639,793+bob);head=(753,731+bob)
-        tail_start=(389,752+bob)
+        tail_start=(399,752+bob)
         tail=[177,165,171,177,186,197]
         if group=="走路":
             tail=[v+stride*j*.095 for j,v in enumerate(tail)]
@@ -90,15 +90,15 @@ def motion(key):
         if group in ("蠕动","扒鱼"):
             crouch=n==2 or (group=="扒鱼" and n in (3,4,5))
             hip=(465,858-31*crouch);chest=(612,856);head=(770,855)
-            tail_start=(364,841);tail=[150,159,163,167,172,182]
+            tail_start=(384,841);tail=[150,159,163,167,172,182]
             squash=.77
             if group=="扒鱼" and n<6:
-                tail_start=(394,741);tail=[186,169,177,189,180,171]
+                tail_start=(401,741);tail=[186,169,177,189,180,171]
                 hip=(470,766);head=(756-20*max(0,n-3),845-36*max(0,n-3))
                 blink=min(1,(n-1)*.6);tilt=-(n-1)*3
                 if n>=4:effect="catch";mouth=1;progress=n-4
         if group=="落地":
-            floor=[942,890,939][n-1]
+            floor=[929,890,929][n-1]
             squash=[.93,.79,.82][n-1]
             blink=1
             head=(757,floor-199);hip=(462,floor-139);chest=(621,floor-146)
@@ -116,8 +116,8 @@ def motion(key):
         k=n-1 if group=="提起" else 5
         swing=[-5,6,-21,19,-41,43][k]
         tail_front=0
-        head=(454,239);tilt=-swing*.18
-        root=(454,239,-swing*.34)
+        head=(454,260);tilt=-swing*.18
+        root=(454,260,-swing*.34)
         hip=(465+swing,418);chest=(460,351)
         front=[(406+swing,460),(525+swing,469)]
         rear=[(342+2*swing,445),(565+2*swing,421)]

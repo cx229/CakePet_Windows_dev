@@ -74,14 +74,14 @@ internal sealed class CatSurface
     private void Body()
     {
         PointF[] tail=Enumerable.Range(23,7).Select(i=>At(i)).ToArray();
-        void Tail()
+        void Tail(PointF[] curve,float depth)
         {
-            using var border=Stroke(Ink,116);
-            using var fill=Stroke(Paper,94);
-            g.DrawCurve(border,tail,.46f);
-            g.DrawCurve(fill,tail,.46f);
+            using var border=Stroke(Ink,116*depth);
+            using var fill=Stroke(Paper,94*depth);
+            g.DrawCurve(border,curve,.46f);
+            g.DrawCurve(fill,curve,.46f);
         }
-        if(pose.TailFront<.5f)Tail();
+        Tail(tail,1);
         // Overlapping radial envelopes: outline the union first and then fill
         // the same geometry. No seams at the shoulders, hips or neck.
         void Envelope(Color color,float margin)
@@ -96,7 +96,7 @@ internal sealed class CatSurface
             for(int j=11;j<=20;j+=3)
             {
                 using var leg=Stroke(color,(j>=17?112:92)+margin);
-                g.DrawCurve(leg,new PointF[]{At(j),At(j+1),At(j+2)},.34f);
+                g.DrawCurve(leg,new PointF[]{At(j),At(j+1),At(j+2)},.28f);
                 g.FillEllipse(fill,Box(At(j+2),53*paw+margin/2,42*paw+margin/2));
             }
         }
@@ -104,7 +104,9 @@ internal sealed class CatSurface
         using var seam=Stroke(Color.FromArgb(46,54,66),7);
         foreach(int j in new[]{13,16})
             g.DrawBezier(seam,At(j,-46,-20),At(j,-52,10),At(j,-30,34),At(j,6,32));
-        if(pose.TailFront>=.5f)Tail();
+        // The tail base stays behind the pelvis. Only its distal section
+        // wraps forward over the paws as it curls into the sitting pose.
+        if(pose.TailFront>.01f)Tail(tail[2..],pose.TailFront);
     }
 
     private void Head()
