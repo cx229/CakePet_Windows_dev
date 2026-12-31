@@ -171,6 +171,26 @@ internal sealed partial class PackageEditorPage:UserControl
         var left=new DockPanel();var search=Input();search.ToolTip="搜索动画";search.Margin=new Thickness(0,0,0,6);DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
         var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>Safe(()=>{var n=AskName("新建动画组","动画组名称");if(n==null)return;if(n=="全部"||n=="未分组"||!ValidAnimationName(n)||editor.Groups(false).Contains(n))throw new InvalidDataException("动画组名称不合法或已存在。");editor.AddGroup(false,n);Changed();refreshAnimationList?.Invoke();}),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
         DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
+        var sampleRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "assets", "black-cat"));
+        if (File.Exists(System.IO.Path.Combine(sampleRoot, "modes.jsonc")))
+        {
+            var sample = Ui.Light("黑猫奔跑 · 骨骼示例", () => Safe(() =>
+            {
+                var name = editor.Modes.FirstOrDefault(pair => pair.Value?["rig"]?.ToString() is string rig &&
+                    System.IO.Path.GetFileName(rig) == "black-cat.cp3d.json" && File.Exists(editor.ResourcePath(rig))).Key;
+                if (name == null)
+                {
+                    name = editor.ImportAnimation(new PackageEditor(sampleRoot), "黑猫奔跑", "导入");
+                    Changed();
+                }
+                search.Text = "";
+                refreshAnimationList?.Invoke();
+                OpenAnimation(name);
+            }));
+            sample.ToolTip = "首次点击将示例添加到当前素材包并播放";
+            DockPanel.SetDock(sample, Dock.Top);
+            left.Children.Add(sample);
+        }
         animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);animationDetail.Margin=new Thickness(0);var pane=Ui.ContentPane(animationDetail);Grid.SetColumn(pane,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(pane);host.Content=split;
         refreshAnimationList=()=>{

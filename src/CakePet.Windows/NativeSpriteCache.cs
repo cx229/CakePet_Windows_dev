@@ -68,9 +68,31 @@ internal sealed class NativeSpriteCache:IDisposable
     }
     public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit,FrameGeometry? geometry=null)
     {
-        if(SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,side,facing);
         var key=new Key(frame,side,facing,edge,canvasHit);
         if(frames.TryGetValue(key,out var hit)){recent.Remove(hit.Node);recent.AddLast(hit.Node);return hit.Pixels;}
+        var path = pack.ResolveAsset(frame.Resource);
+        if (SkeletalRigAsset.IsAsset(path))
+        {
+            var raw = SkeletalRigRenderer.Render(path, frame.Pose, side, facing);
+            if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return raw;
+            var oriented = new byte[raw.Length];
+            var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(raw.AsSpan());
+            var dest = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(oriented.AsSpan());
+            for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++)
+            {
+                int index = edge switch
+                {
+                    Edge.Top => (side-1-y)*side + side-1-x,
+                    Edge.Left => x*side + side-1-y,
+                    Edge.Right => (side-1-x)*side + y,
+                    _ => y*side + x
+                };
+                uint color = source[y*side+x];
+                dest[index] = canvasHit && color == 0 ? 0x01000000u : color;
+            }
+            return Remember(key, oriented);
+        }
         if(!surfaces.TryGetValue(side,out var surface))
         {
             if(surfaces.Count>=2){foreach(var old in surfaces.Values)old.Dispose();surfaces.Clear();}
@@ -78,7 +100,11 @@ internal sealed class NativeSpriteCache:IDisposable
         }
         var image=images.Get(frame);
         surface.Draw(image.Handle,geometry??images.Geometry(frame),pack.AnchorRes,facing,edge,canvasHit);
-        var pixels=surface.CopyPixels();frames.Add(key,(pixels,recent.AddLast(key)));bytes+=pixels.LongLength;
+        return Remember(key, surface.CopyPixels());
+    }
+    private byte[] Remember(Key key, byte[] pixels)
+    {
+        frames.Add(key,(pixels,recent.AddLast(key)));bytes+=pixels.LongLength;
         while(bytes>Budget&&frames.Count>1&&recent.First is {} oldest){bytes-=frames[oldest.Value].Pixels.LongLength;frames.Remove(oldest.Value);recent.RemoveFirst();}
         return pixels;
     }

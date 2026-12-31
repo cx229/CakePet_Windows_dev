@@ -28,9 +28,11 @@ internal static class SkeletalRigRenderer
         pose=string.IsNullOrWhiteSpace(pose)?"idle":pose;
         var full=Path.GetFullPath(path);var key=(full,pose,side,facing);
         if(Cache.TryGetValue(key,out var hit))return hit;
-        var model=Load(full);
         using var doc=JsonDocument.Parse(File.ReadAllText(full));
         var root=doc.RootElement;var poseRoot=root.GetProperty("poses").GetProperty(pose);
+        if (root.TryGetProperty("renderer", out var renderer) && renderer.ValueEquals("cursor-run/1"))
+            return SaveFrame(key, CursorRig.RunCycle.Render(poseRoot, side, facing));
+        var model=Load(full);
         var joints=new Dictionary<string,V>(model.Joints,StringComparer.Ordinal);
         if(poseRoot.TryGetProperty("joints",out var changed))foreach(var joint in changed.EnumerateObject())joints[joint.Name]=V.Read(joint.Value);
         float yaw=model.Yaw+(poseRoot.TryGetProperty("yaw",out var y)?y.GetSingle():0)+(facing<0?MathF.PI:0);
@@ -61,7 +63,20 @@ internal static class SkeletalRigRenderer
             pixels[i]=Byte(model.Edge.B*rim+shade.B*fill);pixels[i+1]=Byte(model.Edge.G*rim+shade.G*fill);pixels[i+2]=Byte(model.Edge.R*rim+shade.R*fill);pixels[i+3]=Byte(alpha*255);
         }
         DrawFace(pixels,side,model,joints,yaw,facing);
-        if(Cache.Count>192)Cache.Clear();Cache[key]=pixels;return pixels;
+        return SaveFrame(key, pixels);
+    }
+
+    private static long cachedBytes;
+    private static byte[] SaveFrame((string,string,int,int) key, byte[] pixels)
+    {
+        if (Cache.Count >= 192 || cachedBytes + pixels.LongLength > 48L * 1024 * 1024)
+        {
+            Cache.Clear();
+            cachedBytes = 0;
+        }
+        Cache[key] = pixels;
+        cachedBytes += pixels.LongLength;
+        return pixels;
     }
 
     private static List<Segment> BuildSegments(Model model,Dictionary<string,V> joints,float yaw,int side)
@@ -167,5 +182,5 @@ internal static class SkeletalRigRenderer
     private static float SmoothStep(float a,float b,float x){float t=Math.Clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
     private static byte Byte(float x)=>(byte)Math.Clamp((int)MathF.Round(x),0,255);
     private static Rgb Mix(Rgb a,Rgb b,float t)=>new(Byte(a.R+(b.R-a.R)*t),Byte(a.G+(b.G-a.G)*t),Byte(a.B+(b.B-a.B)*t));
-    public static void Invalidate(string path){var full=Path.GetFullPath(path);Models.Remove(full);foreach(var key in Cache.Keys.Where(k=>string.Equals(k.Item1,full,StringComparison.OrdinalIgnoreCase)).ToArray())Cache.Remove(key);}
+    public static void Invalidate(string path){var full=Path.GetFullPath(path);Models.Remove(full);foreach(var key in Cache.Keys.Where(k=>string.Equals(k.Item1,full,StringComparison.OrdinalIgnoreCase)).ToArray())if(Cache.Remove(key,out var removed))cachedBytes-=removed.LongLength;}
 }

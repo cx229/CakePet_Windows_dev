@@ -1,0 +1,130 @@
+{
+  "version": "1.21",
+  "id": "cakepet_black_cat_run",
+  "name": "黑猫奔跑",
+  "shortName": "黑猫",
+  "anchorRes": 192,
+  "sourceRes": 1000,
+  "decodeTarget": 256,
+  "functions": {
+    "run": {
+      "name": "奔跑",
+      "conditions": {
+        "all": []
+      },
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "黑猫奔跑"
+          ]
+        }
+      ]
+    },
+    "preview": {
+      "name": "首页展示",
+      "scope": "preview",
+      "conditions": {
+        "all": []
+      },
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "黑猫奔跑"
+          ]
+        }
+      ]
+    }
+  },
+  "modes": {
+    "黑猫奔跑": {
+      "type": "skeletal",
+      "rig": "skeletal/black-cat.cp3d.json",
+      "loopMode": "infinite",
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-1",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-2",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-3",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-4",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-5",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-6",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-7",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-8",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-9",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-10",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-11",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-12",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-13",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-14",
+          "delay": 25,
+          "dx": 3
+        },
+        {
+          "pose": "run-15",
+          "delay": 25,
+          "dx": 3
+        }
+      ]
+    }
+  },
+  "thinkings": {}
+}

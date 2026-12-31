@@ -68,9 +68,11 @@ internal sealed partial class PackageEditorPage
             timer.Stop();try
             {
                 if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache??=new WpfImageCache(pack);DrawChain();}
-                cursor=new AnimationCursor(pack,id,new Random());dx=cursor.Current.Dx;dy=cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
+                var isStride = read()["type"]?.ToString()=="skeletal" && read()["keyframes"] is JsonArray steps && steps.Count>1;
+                timer.Interval=TimeSpan.FromMilliseconds(isStride ? 16 : 50);
+                cursor=new AnimationCursor(pack,id,new Random());dx=isStride?0:cursor.Current.Dx;dy=isStride?0:cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
                 var oldMode=cursor.Mode.Id;
-                cursor.FrameEntered+=f=>{dx+=f.Dx;dy+=f.Dy;if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
+                cursor.FrameEntered+=f=>{if(!isStride){dx+=f.Dx;dy+=f.Dy;}if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
                 Render();Resume();
             }
             catch(Exception){cursor=null;image.Source=null;state.Text="无法播放";info.Text="当前动画没有可播放的图片";primary.Value=secondary.Value=0;}

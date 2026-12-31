@@ -14,4 +14,12 @@
     <Content Include="../CakePet.Windows/Assets/CakePet.ico" Condition="Exists('../CakePet.Windows/Assets/CakePet.ico')" Link="assets/CakePet.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Compile Include="../CakePet.Windows/NativeLayer.cs;../CakePet.Windows/NativeMenu.cs;../CakePet.Windows/RoleMenus.cs;../CakePet.Windows/TrayIcon.cs;../CakePet.Windows/GdiSurface.cs;../CakePet.Windows/NativeSpriteCache.cs;../CakePet.Windows/SkeletalRigRenderer.cs;../CakePet.Windows/PetWindow.cs;../CakePet.Windows/FoodWindow.cs;../CakePet.Windows/FreezeWindow.cs;../CakePet.Windows/ThinkingPresenter.cs;../CakePet.Windows/TypingInput.cs;../CakePet.Windows/DesktopPlatform.cs;../CakePet.Windows/NativeDebugWindow.cs;../CakePet.Windows/PetDiagnostics.cs;../CakePet.Windows/MemoryDiagnostics.cs;../CakePet.Windows/CatalogStorage.cs;../CakePet.Windows/HostConnection.cs;../CakePet.Windows/HostJson.cs" Link="Shared/%(Filename)%(Extension)"/>
   </ItemGroup>
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../CakePet.Windows/CursorRig/*.cs" Link="Shared/CursorRig/%(Filename)%(Extension)" />
+    <Content Include="../../assets/black-cat/**/*" Link="assets/black-cat/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../CakePet.Windows/CursorRig/cat.hlsl" LogicalName="CakePet.CursorRig.cat.hlsl" />
+  </ItemGroup>
 </Project>

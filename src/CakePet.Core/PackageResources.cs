@@ -72,7 +72,13 @@ public sealed partial class PackageEditor
             if(map.TryGetValue(key,out var existing))return existing;
             var original=source.Mode(key);var name=key;for(int i=2;Modes.ContainsKey(name)||pending.ContainsKey(name);i++)name=key+"-"+i;
             map[key]=name;var node=original.DeepClone().AsObject();pending[name]=node;node.Remove("groups");
-            foreach(var frame in (node["frames"] as JsonArray??throw new InvalidDataException("动画缺少帧")).OfType<JsonObject>()){var res=frame["res"]?.ToString()??throw new InvalidDataException("帧缺少图片");if(!copied.TryGetValue(res,out var path))copied[res]=path=CopyImageFrom(source.Root,res,folder);frame["res"]=path;}
+            if (node["type"]?.ToString() == "skeletal")
+            {
+                var rig = node["rig"]?.ToString() ?? throw new InvalidDataException("动画缺少骨骼模型");
+                if (!copied.TryGetValue(rig, out var dest)) copied[rig] = dest = CopySkeletalFile(source.ResourcePath(rig));
+                node["rig"] = dest;
+            }
+            else foreach(var frame in (node["frames"] as JsonArray??throw new InvalidDataException("动画缺少帧")).OfType<JsonObject>()){var res=frame["res"]?.ToString()??throw new InvalidDataException("帧缺少图片");if(!copied.TryGetValue(res,out var path))copied[res]=path=CopyImageFrom(source.Root,res,folder);frame["res"]=path;}
             if(node["thinking"]?["pool"] is JsonObject pool){var entries=pool.ToArray();pool.Clear();foreach(var pair in entries){if(!source.Thinkings.ContainsKey(pair.Key))continue;if(!textMap.TryGetValue(pair.Key,out var target))textMap[pair.Key]=target=ImportText(source,pair.Key);pool[target]=pair.Value?.DeepClone();}}
             var next=node["nextMode"]?.ToString();if(!string.IsNullOrWhiteSpace(next)&&next!="null"){if(source.Modes.ContainsKey(next))node["nextMode"]=Visit(next);else node.Remove("nextMode");}return name;
         }
