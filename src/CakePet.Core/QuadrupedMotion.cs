@@ -30,12 +30,24 @@ public sealed partial class CatPose
     internal float Phase { get; private set; }
     internal bool Driven=>Drive is "stride" or "rest" or "carry";
 
+    // Optional contact offsets in leg lengths. Three beats, four feet per beat.
+    internal Vector2[]? Contacts {get; private set;}
+    private Vector2 Contact(float cycle,int foot)
+    {
+        float u=3*(cycle-MathF.Floor(cycle));
+        int k=(int)u;
+        float t=u-k;
+        Vector2 At(int n)=>Contacts![((k+n+3)%3)*4+foot];
+        // Cyclic Hermite path, continuous velocity even across the loop seam.
+        return Vector2.Lerp(At(0),At(1),t*t*(3-2*t))+
+            .5f*t*(1-t)*((1-t)*(At(1)-At(-1))-t*(At(2)-At(0)));
+    }
     internal CatPose Target(float age)
     {
         var p=TargetCopy();
         if(Drive!="stride")return p;
         float cycle=Phase+age/3, w=cycle*2*MathF.PI;
-        float bob=MathF.Sin(2*w);
+        float bob=MathF.Sin(2*w)*(Contacts==null?1:.33f);
         p.local[1].Y+=5*bob;
         p.local[3].Y-=8*bob;
         p.local[5].X+=3*MathF.Sin(2*w+.6f);
@@ -50,14 +62,20 @@ public sealed partial class CatPose
             // Project depth into the near/far contact lines. Cancel torso bob.
             var delta=new Vector3(length*.21f*foot.X,
                 -length*.16f*foot.Z+(fore?3:-5)*bob-3*foot.Y,0);
+            if(Contacts!=null)
+            {
+                Vector2 offset=length*Contact(cycle,(j-13)/3);
+                delta=new Vector3(offset.X,offset.Y+(fore?3:-5)*bob,0);
+            }
             p.local[j-1]+=delta*.43f;
             p.local[j]+=delta*.57f;
         }
-        p.local[23].Z+=3*MathF.Sin(w);
+        float wave=Contacts==null?1:.16f;
+        p.local[23].Z+=3*wave*MathF.Sin(w);
         for(int j=24;j<29;j++)
         {
             float u=(j-23)/5f;
-            p.local[j].Z+=(1+u)*MathF.Sin(w-3.4f*u);
+            p.local[j].Z+=wave*(1+u)*MathF.Sin(w-3.4f*u);
         }
         return p;
     }
@@ -82,7 +100,7 @@ public sealed partial class CatPose
                 Reset();stamp=now;Active=key.Drive=="stride";
                 return state=target;
             }
-            if(now==stamp||(!Active&&state==key)){stamp=now;return state;}
+            if(now==stamp||(!Active&&state==key)){stamp=now;return Display(state);}
             int steps=(int)Math.Ceiling((now-stamp)*.24);
             float dt=(now-stamp)*.001f/steps;
             stamp=now;
@@ -98,7 +116,7 @@ public sealed partial class CatPose
                 float rate=i switch
                 {
                     6 or 7=>23, 5=>22, >=23=>23-(i-23)*1.2f,
-                    >=11=>21+61*stride*stride*stride*stride, _=>21
+                    >=11=>19+79*stride*stride*stride*stride, _=>21
                 };
                 float damping=i is 6 or 7 ? .62f : i>=23 ? .84f : .96f;
                 ref var v=ref velocity[i];
@@ -113,14 +131,29 @@ public sealed partial class CatPose
             for(int i=0;i<rates.Length;i++)
             {
                 float a=prev.shape[i],b=target.shape[i];
-                float rate=i switch {0=>68,5=>19,8=>21,_=>22};
+                float rate=i switch {0=>68,5=>20,8=>key.Drive=="rest"?15:17,10=>22,_=>22};
                 for(int n=0;n<steps;n++)
                     QuadrupedMotion.Spring(ref a,ref rates[i],b,rate,1,dt);
                 result.shape[i]=a;
                 moving|=MathF.Abs(a-b)>.0005f||MathF.Abs(rates[i])>.01f;
             }
+            // Keep the shoulder over the supporting forefeet while the
+            // pelvis settles. Apply the correction only to the display copy.
             Active=moving;
-            return state=moving?result:key;
+            state=moving?result:key;
+            return Display(state);
+        }
+        private static CatPose Display(CatPose state)
+        {
+            float crouch=4*state.Side*Math.Max(0,1-state.Side-state.Hang);
+            if(crouch<.01f)return state;
+            var display=state.TargetCopy();
+            display.local[1].Y+=23*crouch;
+            display.local[3].Y-=16*crouch;
+            display.local[5].Y+=11*crouch;
+            for(int j=13;j<=22;j+=3)
+                display.local[j].Y-=(j<19?7:23)*crouch;
+            return display;
         }
     }
     private CatPose TargetCopy()

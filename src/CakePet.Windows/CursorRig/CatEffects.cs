@@ -7,6 +7,33 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
+    // Two smear exposures replace the facial features entirely.
+    private void ShakeHead(PointF center,float phase)
+    {
+        float sign=phase<.5f?1:-1;
+        PointF Q(float x,float y)=>Offset(center,sign*x,y);
+        using var ink=Stroke(Black,11);
+        using var light=Stroke(look.Fur,25);
+        g.FillEllipse(fur,Box(center,219,113));
+        for(int side=-1;side<=1;side+=2)
+        {
+            var peak=Q(116*side,-134);
+            g.FillPolygon(fur,new PointF[]{Q(16*side,-91),peak,Q(182*side,-42)});
+            g.DrawBezier(ink,Q(38*side,-105),Q(102*side,-130),peak,Q(152*side,-72));
+        }
+        for(int k=0;k<5;k++)
+        {
+            float y=-69+40*k;
+            float dx=(k%2==0?1:-1)*(26+7*k);
+            float w=212+24*MathF.Sin(k*2+phase);
+            g.DrawBezier(light,Q(dx-w,y-28),Q(dx-w-28,y+12),Q(dx+w+32,y+17),Q(dx+w,y-22));
+            g.DrawBezier(ink,Q(dx-w-14,y-21),Q(dx-w-21,y+5),Q(dx-w+8,y+6),Q(dx-w+64+k*9,y+9));
+            g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
+            if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
+        }
+        g.DrawBezier(ink,Q(-108,102),Q(-24,133),Q(69,115),Q(97,106));
+    }
+
     private void Fish(PointF point,float degrees,float scale)
     {
         var state=g.Save();
@@ -131,7 +158,7 @@ internal sealed partial class CatSurface
                 }
                 break;
             case "shake":
-                for(int j=0;j<3;j++)g.DrawArc(fine,Box(Offset(head,0,j*27),265+j*9,42),j%2==0?5:100,74);
+                ShakeHead(head,t);
                 break;
             case "feed":
                 // Follow the moving mouth, occluding the nose of the fish as it enters.
@@ -141,7 +168,7 @@ internal sealed partial class CatSurface
                 g.Restore(saved);
                 break;
             case "catch":
-                Fish(Offset(head,13,55-35*t),-111,.32f);break;
+                Fish(Offset(head,19,99-37*t),-108,.36f);break;
             case "roll":
                 for(int j=0;j<3;j++)
                 {

@@ -20,6 +20,30 @@ internal sealed partial class CatSurface
         }
     }
 
+    // The projected pads are part of the silhouette. A single point at the
+    // toe joins curves with different tangents, without a circular end cap.
+    private Contour StrideBody()
+    {
+        PointF Toe(int j,float x,float y)=>B(j,x*paw,y*paw);
+        var far=Toe(16,0,29);
+        var fore=Toe(13,0,29);
+        var rear=Toe(19,0,29);
+        var frontNotch=Mix(Toe(16,-31,-9),Toe(13,41,-9),.5f);
+        var back= B(2,0,-177);
+        var edge=new Contour(back);
+        edge.To(B(2,141,-188),B(3,174,-115),B(3,174,68));
+        edge.To(B(3,173,102),Toe(16,43,22),far);
+        edge.To(Toe(16,-12,31),OffsetRoot(frontNotch,15,6),frontNotch,9);
+        edge.To(OffsetRoot(frontNotch,-12,-1),Toe(13,23,32),fore,10);
+        edge.To(Toe(13,-20,30),Toe(13,-36,14),Toe(13,-43,-13),9);
+        var hock=Toe(19,38,-22);
+        edge.To(B(3,-65,163),B(1,45,168),hock,22);
+        edge.To(Toe(19,34,6),Toe(19,24,28),rear,10);
+        edge.To(Toe(19,-41,37),B(1,-136,118),B(1,-130,40));
+        edge.To(B(1,-135,-82),B(2,-150,-176),back);
+        return edge;
+    }
+
     private Contour AirBody()
     {
         var top=B(2,-10,-119);
@@ -43,8 +67,8 @@ internal sealed partial class CatSurface
         c.To(R(342,189),R(189,342),R(0,342));
         c.To(R(-155,342),R(-296,238),R(-333,88));
         c.To(R(-298,87),R(-278,69),B(19,-75,12));
-        c.To(B(19,-78,-122),B(19,-5,-204),B(19,90,-156));
-        c.To(B(22,-35,-212),B(13,-58,30),B(13,-33,-25));
+        c.To(B(19,-68,-37),B(19,-22,-116),B(19,28,-110));
+        c.To(B(22,-21,-116),B(13,-64,82),B(13,-33,-25));
         c.To(R(33,-110),R(59,-213),start);
         return c;
     }
@@ -135,18 +159,24 @@ internal sealed partial class CatSurface
         {
             bool rear=j>=19,near=j==19||j==13;
             float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang+(rear?0:pose.Peek),0,1);
+            if(pose.Procedural)
+            {
+                // The far hind paw passes behind the near one during push-off.
+                if(j!=22)visible=pose.Hang;
+                else visible=Math.Clamp(pose.Hang+pose.Side*1.5f,0,1);
+            }
             if(visible<.015f)continue;
             var root=At(j-2);
             if(pose.Procedural)
             {
                 // Rounded soles turn away into a pointed silhouette. Keep
                 // the width independent of knee sampling and stride length.
-                float sideView=pose.Side/Math.Max(.01f,pose.Side+pose.Hang);
+                float sideView=j==22?pose.Side:0;
                 float size=(near?1:.83f)*paw*Math.Min(1,visible*2);
                 var toe=Mix(root,PawPoint(j),Math.Min(1,visible*1.65f));
                 float radius=(43-9*sideView)*size;
                 float depth=(37-6*sideView)*size;
-                float direction=(rear?-1:1)*sideView;
+                float direction=.15f*sideView;
                 float taper=1-.88f*sideView;
                 PointF F(float x,float y)=>OffsetRoot(toe,x*radius+direction*size*17,y*depth);
                 PointF Kink(float x)=>OffsetRoot(At(j-1),x*size,-12);
@@ -228,10 +258,18 @@ internal sealed partial class CatSurface
             // A shallow curved cuff for a seated paw, a turned wrist when
             // carried and a flattened supporting foot during the stride.
             float drop=22+8*gait+22*hang;
-            if(pose.Procedural)drop+=sit*42;
+            if(pose.Procedural)drop+=sit*53;
             float shift=-hang*15;
+            if(pose.Procedural&&sit>.5f)
+            {
+                hand.AddBezier(Q(-32,-17),Q(-25,8),Q(-30,drop-3),Q(3,drop));
+                hand.AddBezier(Q(3,drop),Q(36,drop-1),Q(37,drop-18),Q(32,-11));
+            }
+            else
+            {
             hand.AddBezier(Q(-43,-32),Q(-41,drop-11),Q(-32,drop+3),Q(shift,drop));
             hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(47+shift,drop-16),Q(44+shift,-25));
+            }
             float ink=Math.Clamp(sit+hang*1.8f+.025f*gait,0,1);
             if(sit>.01f&&!pose.Procedural)g.FillPath(fur,hand);
             bool wrapped=look.WrapPaw&&j==13;

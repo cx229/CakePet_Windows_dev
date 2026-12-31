@@ -20,7 +20,7 @@ def motion(key):
     n=int(num or 1)
     probe=group.startswith("探头")
     spin=group in ("滚动","风滚草")
-    raised=group=="提起" or (group=="扒鱼" and n==6)
+    raised=group=="提起"
     moving=group in ("走路","落地","跳起","蠕动","扒鱼") and not raised
     happy="投食" in group and n>=5
     eat="投食" in group and n<5
@@ -42,8 +42,8 @@ def motion(key):
     tail_front=1
     if key=="idle" or group=="安静":
         tail_start=(345,847)
-        tail=[109,36,6,0,-4,-4]
-        front=[(468,885),(586,883)]
+        tail=[105,36,5,-2,-6,-3]
+        front=[(468,886),(588,883)]
     if probe:
         peek=1
         root=(580,800,0)
@@ -74,7 +74,7 @@ def motion(key):
         squash=.84;ear=18
         if not probe:tail=[116,55,7,-15,-28,-27]
     if group=="摇头":
-        tilt=-16 if n==1 else 16;head=(545+tilt*2,613)
+        tilt=0;head=(529 if n==1 else 552,614);progress=n-1
         blink=1;effect="shake";ear=9
     if eat:
         tilt=-9;gaze=1;yaw=.52;mouth=.9 if "吸引" in group or n in (1,2,4) else .1
@@ -102,7 +102,7 @@ def motion(key):
                 tail_start=(401,741);tail=[186,169,177,189,180,171]
                 hip=(470,766);head=(756-20*max(0,n-3),845-36*max(0,n-3))
                 blink=min(1,(n-1)*.6);tilt=-(n-1)*3
-                if n>=4:effect="catch";mouth=1;progress=n-4
+                if n>=3:effect="catch";mouth=.45;progress=(n-3)/2
         if group=="落地":
             reach=.3
             floor=[929,890,929][n-1]
@@ -123,27 +123,33 @@ def motion(key):
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
         rear=[(399,955),(500,959)];front=[(651,955),(770,959)]
-        tail_start=(401,697);tail=[144,150,159,169,178,186]
+        tail_start=(388,690);tail=[146,154,162,173,181,184]
+    if group=="扒鱼" and n==6:
+        # Recoil is a backward spring with the hind leg kicked out.
+        flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
+        hip=(557,457);chest=(532,365);head=(523,237);tilt=8;squash=1
+        front=[(506,395),(610,396)];rear=[(581,463),(746,405)]
+        tail_start=(527,513);tail=[58,53,47,40,32,26]
     if raised:
         hang=1;yaw=-.4
-        k=n-1 if group=="提起" else 5
+        k=n-1
         swing=[-4,5,-21,19,-41,43][k]
         tail_front=0
         head=(446,249+abs(swing)*.23);tilt=swing*.10
         root=(446,249,-swing*.27)
         hip=(472+swing*1.6,407);chest=(460,351)
         front=[(394+swing,400),(488+swing,402)]
-        tail_start=(484+1.42*swing,496)
+        tail_start=(484+1.42*swing,497)
         # Curvature travels from the root to the tip as the pet swings.
         tail=[
-            [86,88,97,109,121,123],[84,89,96,104,111,119],
+            [90,95,102,109,119,130],[84,89,96,104,111,119],
             [94,108,121,132,147,161],[62,61,68,83,96,104],
-            [103,119,138,151,166,179],[78,68,58,47,36,25]][k]
+            [102,116,128,138,151,162],[83,75,68,60,48,31]][k]
         rear=[(317+1.95*swing,478),(518+1.95*swing,481)]
     if spin:
-        root=(500,500,phase-60)
+        root=(500,500,phase-60);yaw=-.74+.09*sin(radians(phase))
         # Phase 0 is the first reference: head tucked left, rump below.
-        hip=(384,696);chest=(690,524);head=(612,351);tilt=-15
+        hip=(384,696);chest=(690,524);head=(612,351);tilt=-26
         hip=(hip[0],hip[1]+5*sin(radians(phase)))
         head=(head[0]+7*sin(radians(phase)),head[1]+5*cos(radians(phase)))
         front=[(594,503),(719,455)];rear=[(315,541),(456,633)]
@@ -182,7 +188,7 @@ def motion(key):
     put((spine[0],spine[1]-13))
     put(chest);put(between(chest,head,.43));put(head,tilt)
     local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
-    local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(30*yaw,104+mouth*19)
+    local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,90+mouth*3)
     # Two links per limb. Solve an elbow/knee offset perpendicular to reach.
     for feet,base_point,sign in [(front,chest,1),(rear,hip,-1)]:
         for sign_x,foot in zip([-1,1],feet):
@@ -201,7 +207,12 @@ def motion(key):
     for j,a in enumerate(tail):
         local(73 if spin else (57 if key=="idle" or group=="安静" else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
     drive={}
-    if group=="走路":drive=dict(drive="stride",phase=round((n-1)/3,7))
+    if group=="走路":
+        # Four toe contacts on a common baseline. Offsets are in leg lengths.
+        contacts=[[[-.11,0],[.32,0],[.17,0],[-.15,-.03]],
+                  [[-.04,.01],[.07,0],[-.13,-.01],[-.04,0]],
+                  [[.29,0],[-.10,-.01],[-.51,0],[.13,.01]]]
+        drive=dict(drive="stride",phase=round((n-1)/3,7),contacts=sum(contacts,[]))
     elif group=="提起":drive=dict(drive="carry")
     elif group=="安静" or key=="idle":drive=dict(drive="rest")
     return dict(joints=joints,**drive,shape=[round(float(v),3) for v in

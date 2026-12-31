@@ -12,7 +12,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30;
+        const int side=220,columns=6,rows=23+2*30+6;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -84,6 +84,16 @@ internal static class CatSheet
             Play("走路",16);Play("静坐",14);
             Play("走路",5);Play("快速向左提起",3);Play("静坐",6);
             if(tick!=180)throw new InvalidDataException("Motion strip length");
+            for(int i=0;i<6;i++)Put(83+n*3,i,Key("扒鱼",i),look);
+            Put(84+n*3,0,Key("扒鱼",8),look);
+            for(int i=0;i<2;i++)Put(84+n*3,i+1,Key("摇头",i),look);
+            for(int i=0;i<3;i++)Put(84+n*3,i+3,Key("投食",i),look);
+            for(int i=0;i<6;i++)
+            {
+                var flipped=CatTransition.ResolveFacing(pack,Key(lifts[i],i==1?1:0),lifts[i],-1);
+                if(i>=2&&flipped!=Key(lifts[i^1]))throw new InvalidDataException("Drag direction");
+                Put(85+n*3,i,flipped!,look,false,-1);
+            }
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);
             Put(6+n,1,flight,look,true);

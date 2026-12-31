@@ -139,6 +139,18 @@ public sealed partial class CatPose
             result.local[i]=new Vector3(v[0].GetSingle(),v[1].GetSingle(),v[2].GetSingle());
         }
         if(p.GetProperty("shape").GetArrayLength() is not (8 or 14))throw new FormatException();
+        if(p.TryGetProperty("contacts",out var contacts))
+        {
+            if(contacts.GetArrayLength()!=12)throw new FormatException("Four contacts per beat required");
+            result.Contacts=new Vector2[12];
+            int index=0;
+            foreach(var pair in contacts.EnumerateArray())
+            {
+                var offset=new Vector2(pair[0].GetSingle(),pair[1].GetSingle());
+                if(!float.IsFinite(offset.LengthSquared())||offset.LengthSquared()>4)throw new FormatException();
+                result.Contacts[index++]=offset;
+            }
+        }
         int k=0;
         foreach(var n in p.GetProperty("shape").EnumerateArray())result.shape[k++]=n.GetSingle();
         if(k==8)
@@ -218,9 +230,20 @@ public sealed class CatTransition
         if(lastTime!=now){lastX=x;lastTime=now;}
         return pose?.Swing(swing*facing,tip*facing,(now%1100)*(2*MathF.PI/1100));
     }
-    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
+    public static CatPose? ResolveFacing(RolePackage package,CatPose? key,string modeId,int facing)
     {
-        var sample=Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+        // f003 chooses in screen space. Convert to the pre-mirror key exactly once.
+        if(facing<0&&key?.Drive=="carry")
+        {
+            string opposite=modeId switch
+            {
+                "中速向左提起"=>"中速向右提起", "中速向右提起"=>"中速向左提起",
+                "快速向左提起"=>"快速向右提起", "快速向右提起"=>"快速向左提起", _=>""
+            };
+            if(opposite!=""&&package.Modes.TryGetValue(opposite,out var alternate)
+               &&package.CatAt(alternate.Frames[0]) is {Drive:"carry"} other)key=other;
+        }
+        var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
         sample=Follow(sample,body,now,facing);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
@@ -259,4 +282,10 @@ public sealed class CatTransition
     }
     private CatPose At(long now)=>from==goal || span==0 ? goal! :
         CatPose.Blend(from!,goal!,Math.Clamp((now-started)/(float)span,0,1));
-}
+}        return key;
+    }
+    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
+    {
+        var key=package.CatAt(cursor.Current);
+        key=ResolveFacing(package,key,cursor.Mode.Id,facing);
+

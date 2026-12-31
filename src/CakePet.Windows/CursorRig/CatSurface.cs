@@ -146,7 +146,7 @@ internal sealed partial class CatSurface
             {
                 cat.Body();
                 cat.Layers(form,pack,0);
-                cat.Head();
+                if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
             }
             cat.Layers(form,pack,1);
@@ -197,10 +197,10 @@ internal sealed partial class CatSurface
         // pelvis, shoulder girdle and knees, including when the limbs fold.
         var top=B(2,4-25*peek,-147-27*side+14*flat+24*peek+30*hang);
         top=Mix(top,B(3,-170,-156),curl);
-        var right=Mix(B(1,222,32),B(3,180,66),side+peek);
+        var right=Mix(B(1,222,55),B(3,180,66),side+peek);
         right=Mix(right,B(1,181,-8),hang);
         right=Mix(right,B(3,169,-179),curl);
-        var lowerR=Mix(pose.Procedural?B(1,144,125):B(22,0,59),B(3,122,129),side);
+        var lowerR=Mix(pose.Procedural?B(1,140,133):B(22,0,59),B(3,122,129),side);
         lowerR=Mix(lowerR,B(16,56,42),flat);
         lowerR=Mix(lowerR,B(3,233,82),peek);
         lowerR=Mix(lowerR,B(1,68,122),hang);
@@ -215,19 +215,20 @@ internal sealed partial class CatSurface
         left=Mix(left,B(1,-253,-136),curl);
         var c=new Contour(top);
         c.To(Mix(B(2,108+31*side,-144-32*side+15*flat),B(3,-51,-161),curl),
-             Mix(Mix(B(1,225,-85),B(3,185,-122),side+peek),B(3,110,-330),curl),right);
+             Mix(Mix(B(1,201,-78),B(3,185,-122),side+peek),B(3,110,-330),curl),right);
         c.To(OffsetRoot(right,0,56-34*side+151*curl),OffsetRoot(lowerR,61-51*side+144*curl,0),lowerR);
 
         // One uninterrupted abdomen; the four feet have their own outlines.
         float step=Math.Max(0,side-flat);
-        float sag=9+12*step+13*hang;
+        float sag=6+15*step+16*hang;
         c.To(OffsetRoot(Mix(lowerR,lowerL,.27f),0,sag),
              OffsetRoot(Mix(lowerR,lowerL,.73f),0,sag),lowerL,60);
         int end=c.Points.Count-1;
         c.To(Mix(OffsetRoot(lowerL,-48+47*peek+42*step-12*curl,-5+6*peek-63*curl-31*step),B(19,-10,51),hang),
              Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
-        c.To(Mix(OffsetRoot(left,10-11*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
+        c.To(Mix(OffsetRoot(left,29-30*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
+        if(pose.Procedural&&side>0)Fit(c.Points,StrideBody(),side);
         float flying=Air;
         if(flying>0)Fit(c.Points,AirBody(),flying);
         if(curl>0)Fit(c.Points,Coil(),curl);
@@ -406,7 +407,7 @@ internal sealed partial class CatSurface
         }
         }
         for(int j=8;j<=9;j++)Eye(j);
-        if(pose.Mouth>.01f)
+        if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
             using var mouth=new GraphicsPath();
@@ -421,14 +422,20 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         using Brush iris=look.Gradient
-            ?new LinearGradientBrush(new PointF(0,-64),new PointF(0,64),look.IrisTop,look.Iris)
+            ?new LinearGradientBrush(new PointF(0,-80),new PointF(0,80),look.IrisTop,look.Iris)
             :new SolidBrush(look.Iris);
+        if(iris is LinearGradientBrush gradient)
+            gradient.InterpolationColors=new ColorBlend
+            {
+                Positions=[0,.55f,.85f,1],
+                Colors=[look.IrisTop,look.IrisTop,look.Iris,look.Iris]
+            };
         using var pupilInk=new SolidBrush(look.Pupil);
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
         float far=j==9?pose.Yaw:-pose.Yaw;
-        g.ScaleTransform(1-.1f*far,1+.105f*pose.Flat);
+        g.ScaleTransform(1-(.1f+.2f*pose.Dizzy)*far,1+.105f*pose.Flat);
         g.RotateTransform(-14*pose.Gaze);
         if(pose.Dizzy>.5f)
         {
