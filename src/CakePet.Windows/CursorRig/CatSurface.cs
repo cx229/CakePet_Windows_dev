@@ -303,8 +303,8 @@ internal sealed partial class CatSurface
     // Catmull-Rom weights blend the tangent and radius across each joint.
     // Radii in design units, before outline. The terminal dome extends past
     // the seventh control point, so the widest section sits on link five.
-    private static readonly float[] FreeRadii=[32,35,40,47,55,61,56];
-    private static readonly float[] LapRadii=[43,43,42,43,46,52,49];
+    private static readonly float[] FreeRadii=[30,31,37,44,51,60,60];
+    private static readonly float[] LapRadii=[43,43,42,43,46,51,50];
     private static float TailRadius(float[] radii,int link,float t)
     {
         float Slope(int k)
@@ -396,6 +396,8 @@ internal sealed partial class CatSurface
             float settle=Math.Clamp((f-.24f)*4,0,1);
             if(seat>0)
             {
+                // The underside carries slightly more fur than the inside of the curl.
+                p.Y+=seat*settle*(5+3*tuft);
                 float rest=989-39*(f-.66f)*(f-.66f);
                 // Contact can compress the coat but must never pull a rising segment down.
                 p.Y-=Math.Max(0,p.Y-rest)*seat*settle;
@@ -416,8 +418,8 @@ internal sealed partial class CatSurface
             // Join two quarter arcs at the nose with a shared tangent.
             var a=V(edgeA[^1]);var b=V(edgeB[^1]);
             var half=(a-b)*.5f;
-            float reach=radius*(1.01f-.06f*seat);
-            var nose=(a+b)*.5f+dir*reach+half*.055f;
+            float reach=radius*(.96f-.02f*seat);
+            var nose=(a+b)*.5f+dir*reach+half*.035f;
             var lead=Unit(a-V(edgeA[^3]))*(reach*.58f);
             var trail=Unit(b-V(edgeB[^3]))*(reach*.53f);
             cap.To(P(a+lead),P(nose+half*.55f),P(nose),10);
