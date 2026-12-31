@@ -1,7 +1,7 @@
 {
   "format": "cakepet.skeletal/1",
   "focalLength": 3.4,
-  "scale": 0.43,
+  "scale": 0.68,
   "yaw": 0.08,
   "joints": {
     "tailRoot": [
@@ -88,19 +88,64 @@
       0.35,
       -0.52,
       -0.15
+    ],
+    "belly": [
+      -0.08,
+      -0.13,
+      0
+    ],
+    "earLeftMid": [
+      0.54,
+      0.39,
+      0.03
+    ],
+    "earRightMid": [
+      0.66,
+      0.38,
+      -0.03
+    ],
+    "backToeNear": [
+      -0.34,
+      -0.54,
+      0.15
+    ],
+    "backToeFar": [
+      -0.12,
+      -0.54,
+      -0.15
+    ],
+    "frontToeNear": [
+      0.27,
+      -0.54,
+      0.15
+    ],
+    "frontToeFar": [
+      0.42,
+      -0.52,
+      -0.15
+    ],
+    "muzzle": [
+      0.75,
+      0.16,
+      0
     ]
   },
   "bones": [
     {
       "from": "hip",
-      "to": "shoulder",
-      "radius": 0.27,
-      "color": [
-        246,
-        246,
-        250
-      ],
+      "to": "belly",
+      "radius": 0.24,
+      "radiusTo": 0.29,
+      "part": "body",
       "depth": 0
+    },
+    {
+      "from": "belly",
+      "to": "shoulder",
+      "radius": 0.29,
+      "radiusTo": 0.25,
+      "part": "body",
+      "depth": 0.01
     },
     {
       "from": "shoulder",
@@ -111,7 +156,8 @@
         248,
         251
       ],
-      "depth": 0.02
+      "depth": 0.02,
+      "part": "neck"
     },
     {
       "from": "neck",
@@ -122,51 +168,54 @@
         250,
         253
       ],
-      "depth": 0.03
+      "depth": 0.03,
+      "part": "neck"
     },
     {
       "from": "head",
-      "to": "earLeft",
-      "radius": 0.09,
-      "color": [
-        235,
-        220,
-        237
-      ],
+      "to": "earLeftMid",
+      "radius": 0.105,
+      "radiusTo": 0.085,
+      "part": "ear",
       "depth": 0.04
     },
     {
+      "from": "earLeftMid",
+      "to": "earLeft",
+      "radius": 0.085,
+      "radiusTo": 0.018,
+      "part": "ear",
+      "depth": 0.05
+    },
+    {
       "from": "head",
+      "to": "earRightMid",
+      "radius": 0.105,
+      "radiusTo": 0.085,
+      "part": "ear",
+      "depth": 0.04
+    },
+    {
+      "from": "earRightMid",
       "to": "earRight",
-      "radius": 0.09,
-      "color": [
-        235,
-        220,
-        237
-      ],
+      "radius": 0.085,
+      "radiusTo": 0.018,
+      "part": "ear",
       "depth": 0.05
     },
     {
       "from": "tailRoot",
       "to": "tailMid",
       "radius": 0.07,
-      "color": [
-        240,
-        240,
-        245
-      ],
-      "depth": -0.1
+      "depth": -0.1,
+      "part": "tail"
     },
     {
       "from": "tailMid",
       "to": "tailTip",
       "radius": 0.055,
-      "color": [
-        240,
-        240,
-        245
-      ],
-      "depth": -0.1
+      "depth": -0.1,
+      "part": "tail"
     },
     {
       "from": "hip",
@@ -177,7 +226,8 @@
         242,
         247
       ],
-      "depth": 0.14
+      "depth": 0.14,
+      "part": "body"
     },
     {
       "from": "backLegNear",
@@ -188,7 +238,16 @@
         242,
         247
       ],
-      "depth": 0.14
+      "depth": 0.14,
+      "part": "limb"
+    },
+    {
+      "from": "backFootNear",
+      "to": "backToeNear",
+      "radius": 0.068,
+      "radiusTo": 0.035,
+      "part": "paw",
+      "depth": 0.16
     },
     {
       "from": "hip",
@@ -199,7 +258,8 @@
         232,
         238
       ],
-      "depth": -0.12
+      "depth": -0.12,
+      "part": "body"
     },
     {
       "from": "backLegFar",
@@ -210,6 +270,15 @@
         232,
         238
       ],
+      "depth": -0.12,
+      "part": "limb"
+    },
+    {
+      "from": "backFootFar",
+      "to": "backToeFar",
+      "radius": 0.063,
+      "radiusTo": 0.032,
+      "part": "paw",
       "depth": -0.12
     },
     {
@@ -221,7 +290,8 @@
         244,
         249
       ],
-      "depth": 0.15
+      "depth": 0.15,
+      "part": "neck"
     },
     {
       "from": "frontLegNear",
@@ -232,7 +302,16 @@
         244,
         249
       ],
-      "depth": 0.15
+      "depth": 0.15,
+      "part": "limb"
+    },
+    {
+      "from": "frontFootNear",
+      "to": "frontToeNear",
+      "radius": 0.066,
+      "radiusTo": 0.034,
+      "part": "paw",
+      "depth": 0.16
     },
     {
       "from": "shoulder",
@@ -243,7 +322,8 @@
         233,
         239
       ],
-      "depth": -0.13
+      "depth": -0.13,
+      "part": "neck"
     },
     {
       "from": "frontLegFar",
@@ -254,7 +334,24 @@
         233,
         239
       ],
-      "depth": -0.13
+      "depth": -0.13,
+      "part": "limb"
+    },
+    {
+      "from": "frontFootFar",
+      "to": "frontToeFar",
+      "radius": 0.062,
+      "radiusTo": 0.03,
+      "part": "paw",
+      "depth": -0.12
+    },
+    {
+      "from": "head",
+      "to": "muzzle",
+      "radius": 0.12,
+      "radiusTo": 0.055,
+      "part": "muzzle",
+      "depth": 0.06
     }
   ],
   "poses": {
@@ -287,6 +384,26 @@
           -0.84,
           0.34,
           0.05
+        ],
+        "backToeNear": [
+          -0.41999999999999993,
+          -0.505,
+          0.15
+        ],
+        "backToeFar": [
+          -0.01999999999999999,
+          -0.545,
+          -0.15
+        ],
+        "frontToeNear": [
+          0.36,
+          -0.545,
+          0.15
+        ],
+        "frontToeFar": [
+          0.38,
+          -0.485,
+          -0.15
         ]
       }
     },
@@ -316,6 +433,26 @@
           -0.93,
           0.24,
           0.02
+        ],
+        "backToeNear": [
+          -0.09,
+          -0.545,
+          0.15
+        ],
+        "backToeFar": [
+          -0.23,
+          -0.485,
+          -0.15
+        ],
+        "frontToeNear": [
+          0.18,
+          -0.485,
+          0.15
+        ],
+        "frontToeFar": [
+          0.62,
+          -0.545,
+          -0.15
         ]
       }
     },
@@ -380,6 +517,26 @@
           0.3,
           -0.39,
           -0.15
+        ],
+        "backToeNear": [
+          0.01999999999999999,
+          -0.255,
+          0.15
+        ],
+        "backToeFar": [
+          0.06,
+          -0.255,
+          -0.15
+        ],
+        "frontToeNear": [
+          0.41000000000000003,
+          -0.405,
+          0.15
+        ],
+        "frontToeFar": [
+          0.45999999999999996,
+          -0.405,
+          -0.15
         ]
       }
     },
@@ -429,8 +586,78 @@
           -0.86,
           0.48,
           0.05
+        ],
+        "backToeNear": [
+          -0.4,
+          -0.385,
+          0.15
+        ],
+        "backToeFar": [
+          -0.01999999999999999,
+          -0.395,
+          -0.15
+        ],
+        "frontToeNear": [
+          0.26,
+          -0.365,
+          0.15
+        ],
+        "frontToeFar": [
+          0.58,
+          -0.385,
+          -0.15
         ]
       }
     }
+  },
+  "blend": 0.035,
+  "outlineWidth": 0.028,
+  "palette": {
+    "fur": [
+      249,
+      248,
+      244
+    ],
+    "light": [
+      255,
+      254,
+      250
+    ],
+    "shade": [
+      216,
+      214,
+      211
+    ],
+    "outline": [
+      78,
+      74,
+      75
+    ],
+    "eye": [
+      24,
+      23,
+      25
+    ],
+    "pupil": [
+      13,
+      12,
+      14
+    ],
+    "glint": [
+      255,
+      255,
+      255
+    ],
+    "ear": [
+      230,
+      170,
+      180
+    ],
+    "nose": [
+      177,
+      118,
+      127
+    ],
+    "eyeSize": 1.1
   }
 }
