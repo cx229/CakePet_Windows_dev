@@ -241,6 +241,7 @@ internal sealed partial class CatSurface
         c.To(Mix(OffsetRoot(left,29-30*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
         if(pose.Procedural&&side>0)Fit(c.Points,StrideBody(),side);
+        if(pose.Procedural&&hang>0)Fit(c.Points,CarryBody(),hang);
         float flying=Air;
         if(flying>0)Fit(c.Points,AirBody(),flying);
         if(curl>0)Fit(c.Points,Coil(),curl);

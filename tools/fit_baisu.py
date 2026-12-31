@@ -147,17 +147,24 @@ def motion(key):
         k=n-1
         swing=[-4,5,-21,19,-41,43][k]
         tail_front=0
-        head=(446,249+abs(swing)*.23);tilt=swing*.10
-        root=(446,249,-swing*.27)
-        hip=(472+swing*1.6,407);chest=(460,351)
-        front=[(394+swing,400),(488+swing,402)]
-        tail_start=(484+1.42*swing,497)
+        # Keep the grab point steady. The tucked foot and the kicking foot
+        # follow different arcs; a reflected whole-body tilt cannot do this.
+        root=(446,249,0)
+        head=(446,249+abs(swing)*.23);tilt=-swing*.17
+        hip=[(474,423),(480,423),(435,419),(521,436),(394,401),(562,414)][k]
+        chest=[(452,356),(454,356),(427,350),(478,361),(403,337),(504,356)][k]
+        front=[[(375,394),(465,397)],[(377,394),(468,396)],
+               [(340,380),(430,400)],[(412,406),(510,394)],
+               [(310,360),(405,388)],[(436,409),(536,390)]][k]
+        tail_start=[(479,510),(488,510),(441,505),(515,515),(417,488),(543,502)][k]
         # Curvature travels from the root to the tip as the pet swings.
         tail=[
             [90,95,102,109,119,130],[84,89,96,104,111,119],
             [94,108,121,132,147,161],[62,61,68,83,96,104],
             [102,116,128,138,151,162],[83,75,68,60,48,31]][k]
-        rear=[(317+1.95*swing,478),(518+1.95*swing,481)]
+        rear=[[(315,467),(519,478)],[(317,466),(524,478)],
+              [(246,407),(460,479)],[(352,499),(558,490)],
+              [(205,386),(414,460)],[(391,520),(584,487)]][k]
     if spin:
         root=(500,500,phase-60);yaw=-.74+.09*sin(radians(phase))
         # Phase 0 is the first reference: head tucked left, rump below.

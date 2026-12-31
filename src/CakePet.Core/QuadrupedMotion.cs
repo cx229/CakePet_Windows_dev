@@ -117,6 +117,7 @@ public sealed partial class CatPose
             var prev=state;
             var result=key.TargetCopy();
             bool moving=key.Drive=="stride";
+            bool carry=key.Drive=="carry";
             for(int i=0;i<Count;i++)
             {
                 var a=prev.local[i];
@@ -129,6 +130,14 @@ public sealed partial class CatPose
                     >=11=>19+79*stride*stride*stride*stride, _=>21
                 };
                 float damping=i is 6 or 7 ? .62f : i>=23 ? .84f : .96f;
+                if(carry)
+                {
+                    // Respond first at the grab point. Keep the independently
+                    // filtered pelvis, feet and tail progressively softer.
+                    rate=i switch { 0=>52, 1=>36, <=5=>43, 6 or 7=>30,
+                        <=16=>39, <=22=>34, _=>29-(i-23)*1.45f };
+                    damping=i==0?.99f:i>=17?.81f:.9f;
+                }
                 ref var v=ref velocity[i];
                 for(int n=0;n<steps;n++)
                 {
@@ -142,6 +151,7 @@ public sealed partial class CatPose
             {
                 float a=prev.shape[i],b=target.shape[i];
                 float rate=i switch {0=>68,5=>20,8=>key.Drive=="rest"?15:17,10=>22,_=>22};
+                if(carry&&i is 5 or 8 or 10)rate=40;
                 for(int n=0;n<steps;n++)
                     QuadrupedMotion.Spring(ref a,ref rates[i],b,rate,1,dt);
                 result.shape[i]=a;

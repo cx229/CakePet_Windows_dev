@@ -45,6 +45,24 @@ internal sealed partial class CatSurface
         return edge;
     }
 
+    // The haunch rounds out behind the head, while the extended hind foot
+    // forms part of the outside silhouette. Match the body cage sample count.
+    private Contour CarryBody()
+    {
+        PointF Foot(float x,float y)=>B(19,x*paw,y*paw);
+        float kick=Math.Clamp((At(22).Y-At(19).Y)/75,0,1);
+        var top=B(3,0,-118);
+        var c=new Contour(top);
+        c.To(B(3,148,-126),B(1,177,-121),B(1,174,-4),20);
+        c.To(B(1,173,66),B(1,143,113),B(1,79,117),20);
+        c.To(B(1,32,124),B(22,12,67),B(22,-42,64),24);
+        c.To(B(22,-100,61),Foot(76,68+53*kick),Foot(-12,41),36);
+        c.To(Foot(-68,14),Foot(-55,-62),Foot(4,-43),14);
+        c.To(Foot(15,-42),Foot(23,-40),Foot(33,-35),6);
+        c.To(B(3,-116,-14),B(3,-134,-106),top,20);
+        return c;
+    }
+
     private Contour PullBody(bool kick)
     {
         if(kick)
@@ -187,8 +205,7 @@ internal sealed partial class CatSurface
             if(pose.Procedural)
             {
                 // The far hind paw passes behind the near one during push-off.
-                if(j!=22)visible=Math.Clamp((pose.Hang-.45f)*2,0,1);
-                else visible=Math.Clamp(pose.Hang+pose.Side*1.5f,0,1);
+                visible=j==22?Math.Clamp(pose.Side*1.5f,0,1)*(1-pose.Hang):0;
             }
             if(visible<.015f)continue;
             var root=At(j-2);
@@ -289,7 +306,33 @@ internal sealed partial class CatSurface
             g.DrawBezier(crease,B(19,-75,12),B(19,-20,4),B(19,17,24),B(19,31,62));
         }
         float gait=Math.Clamp((pose.Side-pose.Flat)*(1-Air)+pose.Peek,0,1);
-        if(gait+hang>.01f)
+        if(pose.Procedural&&hang>.01f)
+        {
+            float show=Math.Clamp((hang-.3f)/.55f,0,1);
+            using var ink=Stroke(Fade(Detail,show),9);
+            foreach(int j in new[]{19,22})
+            {
+                PointF Q(float x,float y)=>PawPoint(j,x,y);
+                using var sole=new GraphicsPath();
+                if(j==19)
+                {
+                    sole.AddBezier(Q(4,-43),Q(24,-41),Q(37,-26),Q(44,-9));
+                    sole.AddBezier(Q(44,-9),Q(52,37),Q(-31,49),Q(-43,10));
+                    sole.AddBezier(Q(-43,10),Q(-59,-22),Q(-30,-51),Q(4,-43));
+                    g.DrawBezier(ink,Q(4,-43),Q(24,-41),Q(37,-26),Q(44,-9));
+                }
+                else
+                {
+                    float sweep=Math.Clamp((At(19).Y-At(22).Y)/42,-1,1);
+                    PointF R(float x,float y)=>Q(x-sweep*y*.5f,y+sweep*x*.44f);
+                    sole.AddBezier(R(-43,20),R(-65,-54),R(44,-70),R(47,15));
+                    g.DrawPath(ink,sole);
+                    sole.AddBezier(R(47,15),R(44,52),R(-36,57),R(-43,20));
+                }
+                Pads(j,sole,paw,show);
+            }
+        }
+        else if(gait+hang>.01f)
         {
             foreach(int j in new[]{19,22})
             {
