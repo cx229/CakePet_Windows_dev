@@ -55,7 +55,7 @@ internal sealed partial class CatalogStorage
                     var old=merged.Roles.FirstOrDefault(x=>x.Id==id);var name=item["Name"]?.GetValue<string>()??old?.Name??"角色";
                     if(string.IsNullOrWhiteSpace(name))throw new InvalidDataException();
                     var settings=item["Settings"] is JsonObject fields?ArchiveIO.Overlay(old?.Settings??merged.Defaults,fields):old?.Settings??merged.Defaults;
-                    merged.Roles.RemoveAll(x=>x.Id==id);merged.Roles.Add(new RoleEntry(id,packId,name,settings));roles++;
+                    merged.Roles.RemoveAll(x=>x.Id==id);merged.Roles.Add(new RoleEntry(id,packId,name,settings){ShortName=item["ShortName"]?.GetValue<string>()??old?.ShortName??""});roles++;
                 }catch(Exception){skipped++;}
             }
             if(data["Defaults"] is JsonObject defaults)merged.Defaults=ArchiveIO.Overlay(merged.Defaults,defaults);

@@ -48,7 +48,7 @@ internal sealed partial class PackageEditorPage
         dialog.Content=dock;
     }
     // Preserve existing synchronous editor call sites while hosting all layers inside the same window.
-    private sealed class InlineEditorDialog
+    internal sealed class InlineEditorDialog
     {
         private readonly Grid root;
         private readonly Grid overlay=new();
@@ -63,7 +63,9 @@ internal sealed partial class PackageEditorPage
         public string Title {get=>heading.Text;set=>heading.Text=value;}
         public object? Content {get=>content.Content;set=>content.Content=value;}
         public event RoutedEventHandler? Loaded;
-        public bool? DialogResult {get=>result;set{result=value;if(frame!=null)frame.Continue=false;else if(embedded!=null)Completed?.Invoke(value);}}
+        public Func<bool>? CanClose {get;set;}
+        public bool Busy {get=>!overlay.IsEnabled;set=>overlay.IsEnabled=!value;}
+        public bool? DialogResult {get=>result;set{if(Busy||value==false&&CanClose?.Invoke()==false)return;result=value;if(frame!=null)frame.Continue=false;else if(embedded!=null)Completed?.Invoke(value);}}
         public InlineEditorDialog(Grid root,string title,ContentControl? embedded=null)
         {
             this.root=root;this.embedded=embedded;Title=title;heading.FontWeight=FontWeights.SemiBold;

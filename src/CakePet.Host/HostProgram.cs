@@ -201,13 +201,21 @@ internal sealed class ResidentHost:IDisposable
         }
         ReleaseUnused();
     }
-    private void RegisterPack(PackEntry entry)
+    private void RegisterPack(PackEntry entry,Guid? roleId)
     {
         if(entry.Id==Guid.Empty||entry.Directory!=entry.Id.ToString("N")||string.IsNullOrWhiteSpace(entry.Name))throw new InvalidDataException("无效素材包记录。");
         var existing=catalog.Packs.FirstOrDefault(p=>p.Id==entry.Id);
         if(existing!=null){if(existing!=entry)throw new InvalidDataException("素材包标识冲突。");return;}
         var path=storage.Resolve(entry);
         if(!File.Exists(Path.Combine(path,"modes.jsonc")))throw new InvalidDataException("素材包目录不存在。");
+        if(roleId is Guid target)
+        {
+            SaveTyping();
+            var next=RoleCatalog.Parse(CatalogJson());
+            next.RegisterForRole(entry,target);
+            ReloadCatalog(false,next);
+            return;
+        }
         catalog.Packs.Add(entry);
         try{storage.Save();}catch{catalog.Packs.Remove(entry);throw;}
         InvalidateCatalog();
@@ -225,7 +233,7 @@ internal sealed class ResidentHost:IDisposable
             case "set-global-limit":
                 var feature=RoleMenus.Switches.SingleOrDefault(f=>f.Name==req.Feature)??throw new InvalidDataException("未知全局功能。");
                 SetGlobalLimit(feature,req.Allowed??throw new InvalidDataException("缺少开关状态。"));break;
-            case "register-pack":RegisterPack(req.Pack??throw new InvalidDataException("缺少素材包记录。"));break;
+            case "register-pack":RegisterPack(req.Pack??throw new InvalidDataException("缺少素材包记录。"),req.RoleId);break;
             case "reload-pack":
                 var pack=catalog.Packs.Single(p=>p.Id==req.Pack!.Id);
                 var updated=RolePackage.Load(storage.Resolve(pack));

@@ -118,7 +118,7 @@ internal sealed partial class PackageEditorPage
         void Begin(string id)
         {
             active=id;scopeDrafts.Clear();collapsedConditions.Clear();collapsedActionNodes.Clear();conditionsOpen=true;actionsOpen=true;
-            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}var choice=MessageBox.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
+            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=MessageBox.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
             RefreshList();Render();
         }
         void Render()
@@ -138,7 +138,7 @@ internal sealed partial class PackageEditorPage
             var titleTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleTools.Children.Add(scopeBox);
             var groupButton=Ui.Light("",()=>{if(EditFunctionMembership(node)){Changed();Render();}});var groupLabel=memberships.Length==0?"未分组":string.Join(" · ",memberships);var groupText=Ui.Text(groupLabel,12);groupText.MaxWidth=100;groupText.TextWrapping=TextWrapping.NoWrap;groupText.TextTrimming=TextTrimming.CharacterEllipsis;groupButton.Content=groupText;groupButton.ToolTip="所属分组："+groupLabel;groupButton.Margin=new Thickness(4,0,0,0);titleTools.Children.Add(groupButton);titleTools.Children.Add(settings);top.Children.Add(Ui.Pair(name,titleTools));
             var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
-            footer.Children.Add(Ui.Button("取消",Cancel));footer.Children.Add(Ui.Button("确定",()=>Accept(),true));var bottom=new DockPanel();DockPanel.SetDock(enabled,Dock.Left);bottom.Children.Add(enabled);if(memberships.Any(g=>(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(v=>v?.ToString()==g))){var inherited=Ui.Text("所属分组已禁用",12,true);inherited.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(inherited,Dock.Left);bottom.Children.Add(inherited);}bottom.Children.Add(footer);DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
+            footer.Children.Add(Ui.Button("取消",()=>{Cancel();if(linkedScope!=null)back();}));footer.Children.Add(Ui.Button("确定",()=>{if(Accept()&&linkedScope!=null)back();},true));var bottom=new DockPanel();DockPanel.SetDock(enabled,Dock.Left);bottom.Children.Add(enabled);if(memberships.Any(g=>(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(v=>v?.ToString()==g))){var inherited=Ui.Text("所属分组已禁用",12,true);inherited.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(inherited,Dock.Left);bottom.Children.Add(inherited);}bottom.Children.Add(footer);DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
             var columns=new Grid{Margin=new Thickness(0,8,0,8)};
             columns.ColumnDefinitions.Add(new ColumnDefinition{Width=scope=="food"?new GridLength(0):new GridLength(1,GridUnitType.Star)});
             columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});columns.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});columns.RowDefinitions.Add(new RowDefinition{Height=new GridLength(0)});

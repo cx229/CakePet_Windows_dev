@@ -98,7 +98,10 @@ public sealed record GlobalFeatureLimits
     public bool Climb {get;init;}=true;
     public bool Leap {get;init;}=true;
 }
-public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Settings);
+public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Settings)
+{
+    public string ShortName {get;init;}="";
+}
 public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft }
 public sealed class RoleCatalog
 {
@@ -143,11 +146,19 @@ public sealed class RoleCatalog
         try{File.WriteAllText(temp,JsonSerializer.Serialize(this,CoreJson.Indented.RoleCatalog));File.Move(temp,file,true);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    public RoleEntry AddRole(Guid packId,string name)
+    public RoleEntry AddRole(Guid packId,string name,string shortName="")
     {
         if(!Packs.Any(p=>p.Id==packId))throw new ArgumentException("Unknown pack.");
         if(string.IsNullOrWhiteSpace(name))throw new ArgumentException("Empty name.");
-        var role=new RoleEntry(Guid.NewGuid(),packId,name.Trim(),SettingLimits.Clamp(Defaults.Normalize()));Roles.Add(role);return role;
+        var role=new RoleEntry(Guid.NewGuid(),packId,name.Trim(),SettingLimits.Clamp(Defaults.Normalize())){ShortName=shortName.Trim()};Roles.Add(role);return role;
+    }
+    public void RegisterForRole(PackEntry pack,Guid roleId)
+    {
+        var index=Roles.FindIndex(r=>r.Id==roleId);
+        if(index<0)throw new InvalidDataException("找不到当前角色。");
+        if(Packs.Any(p=>p.Id==pack.Id))throw new InvalidDataException("素材包标识冲突。");
+        Packs.Add(pack);
+        Roles[index]=Roles[index] with{PackId=pack.Id};
     }
     public void Update(RoleEntry role)
     {

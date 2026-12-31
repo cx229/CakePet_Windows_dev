@@ -12,16 +12,31 @@ internal sealed partial class PackageEditorPage
     private void CatPalette(StackPanel panel,JsonObject form,Action update)
     {
         panel.Children.Clear();
+        void Group(string title)
+        {
+            var heading=Ui.Text(title,13,true);
+            heading.Margin=new Thickness(0,panel.Children.Count==0?0:16,0,6);
+            panel.Children.Add(heading);
+        }
+        Group("套用配色");
         var presets=new WrapPanel();
+        var pack=editor.Preview();
         foreach(var name in CatTemplates.Names)
-            presets.Children.Add(Ui.Light(name,()=>{
+        {
+            var button=Ui.Light("",()=>{
                 CatTemplates.Apply(form,name);
                 CatTemplates.SelectStill(editor.Document,name,editor.Root);
-                CatPalette(panel,form,update);
-                update();
-            }));
-        panel.Children.Add(Ui.Caption("套用配色","保留比例与挂件。"));
+                CatPalette(panel,form,update);update();
+            });
+            button.Width=78;button.Padding=new Thickness(3);button.Margin=new Thickness(2);
+            button.BorderThickness=new Thickness(1);
+            if(name==form["preset"]?.ToString()){button.Background=Ui.Brush("AccentSoft");button.BorderBrush=Ui.Brush("Accent");}
+            var label=Ui.Text(name,12);label.TextAlignment=TextAlignment.Center;
+            button.Content=new StackPanel{Children={new Image{Source=TemplateArt.Cat(pack,name),Height=48},label}};
+            presets.Children.Add(button);
+        }
         panel.Children.Add(presets);
+        Group("毛色与花纹");
         string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         var food=new ComboBox
         {
@@ -64,6 +79,7 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(Ui.Pair(Ui.Caption(label),button));
         }
         Paint("furColor","毛色");Paint("markColor","花纹颜色");Paint("outlineColor","描边");
+        Group("眼睛与嘴");
         Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");Paint("mouthColor","嘴内颜色");
         void Toggle(string key,string label)
         {
@@ -72,8 +88,9 @@ internal sealed partial class PackageEditorPage
             toggle.Unchecked+=(_,_)=>{form[key]=false;update();};
             panel.Children.Add(Ui.Pair(Ui.Caption(label),toggle));
         }
-        Toggle("bow","灰色小蝴蝶结");
         Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
+        Group("配饰");
+        Toggle("bow","灰色小蝴蝶结");
         if(form["faceStyle"]?.ToString()=="wolf")Toggle("visor","反光护目镜");
         if(form["faceStyle"]?.ToString()=="coffee")
         {
@@ -81,6 +98,7 @@ internal sealed partial class PackageEditorPage
             Toggle("scarf","黑色三角围巾");
         }
         Toggle("earTag","红色耳饰");
+        Group("爪子与尾巴");
         Paint("wrapColor","绷带颜色");
         Toggle("wrapPaw","前爪绷带");Toggle("wrapTail","尾巴绷带");
         Toggle("pads","露出肉垫");Paint("padColor","肉垫颜色");
@@ -105,15 +123,8 @@ internal sealed partial class PackageEditorPage
             add.Children.Add(Ui.Light("＋ 铃铛",()=>Add(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["y"]=0,["z"]=0})));
             void From(bool clip)
             {
-                var names=clip?editor.Modes.Select(x=>x.Key).ToArray():editor.Images()
-                    .Where(s=>!s.EndsWith(".webp",StringComparison.OrdinalIgnoreCase)).ToArray();
-                if(names.Length==0){MessageBox.Show("请先在图片页导入图片或 GIF。","添加挂件");return;}
-                var dialog=EditorDialog(clip?"选择动画":"选择图片或 GIF",400,390);
-                var body=new DockPanel{Margin=new Thickness(14)};
-                var choose=new ListBox{ItemsSource=names,SelectedIndex=0};
-                var ok=Ui.Button("添加",()=>{if(choose.SelectedItem!=null)dialog.DialogResult=true;},true);
-                DockPanel.SetDock(ok,Dock.Bottom);body.Children.Add(ok);body.Children.Add(choose);dialog.Content=body;
-                if(dialog.ShowDialog()!=true||choose.SelectedItem is not string selected)return;
+                var selected=PickResources(clip?"动画":"图片",Array.Empty<string>(),false)?.FirstOrDefault();
+                if(selected==null)return;
                 Add(new JsonObject{[clip?"clip":"res"]=selected,["mount"]="头顶",["y"]=-28,["width"]=clip?220:128,["z"]=1});
             }
             add.Children.Add(Ui.Light("＋ 图片",()=>From(false)));
@@ -140,7 +151,20 @@ internal sealed partial class PackageEditorPage
                     };
                     options.Children.Add(Ui.Pair(Ui.Caption(label),box));
                 }
-                Select("适用动作","mode",["",..modes],["全部角色动作",..modes],"");
+                var filter=Ui.Light(item["mode"]?.ToString()??"全部角色动作",()=>{});
+                filter.Click+=(_,_)=>{
+                    var dialog=EditorDialog("适用动作",660,480);
+                    var panel=new DockPanel{Margin=new Thickness(16)};
+                    void Choose(string? mode)
+                    {
+                        if(mode==null)item.Remove("mode");else item["mode"]=mode;
+                        filter.Content=mode??"全部角色动作";update();dialog.DialogResult=true;
+                    }
+                    var all=Ui.Light("全部角色动作",()=>Choose(null));
+                    DockPanel.SetDock(all,Dock.Top);panel.Children.Add(all);
+                    panel.Children.Add(MotionPicker(editor.Preview(),modes,Choose));dialog.Content=panel;dialog.ShowDialog();
+                };
+                options.Children.Add(Ui.Pair(Ui.Caption("适用动作"),filter));
                 Select("挂点","mount",CatLayer.Mounts,CatLayer.Mounts,"头顶");
                 Select("层级","z",["-1","0","1"],["身体后方","身体与头之间","前景"],"1");
                 var follow=Ui.Switch(item["follow"]?.GetValue<bool>()!=false);

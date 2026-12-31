@@ -390,6 +390,7 @@ try
  Assert(new RoleSettings().Scale==.5&&new RoleSettings().FoodScale==.5,"Windows initial pet and food size");
  var invalidSize=new RoleSettings{Scale=double.NaN,FoodScale=double.NaN}.Normalize();Assert(invalidSize.Scale==.5&&invalidSize.FoodScale==.5,"Windows invalid size fallback");
  if(args.Length>0){var real=RolePackage.Load(args[0]);Assert(real.Version==RolePackage.ContractVersion&&real.Candidates("standby/pool").Count>0,"shared material template");var menuModes=real.Candidates("menu/pool");Assert(menuModes.Count>1,"Android menu pool");var menuRole=new RoleRuntime(real,new Random(7));foreach(var mode in menuModes){Assert(menuRole.TriggerMode("menu/pool",mode)&&menuRole.Animation.Mode.Id==mode,"exact Android menu mode "+mode);}Console.WriteLine($"Real template: {real.Modes.Count} modes, {real.Functions.Count} functions, {real.Warnings.Count} warnings");}
+ if(args.Length>0)WorkspaceTests.Run(root,args[0]);
  Console.WriteLine("Core smoke tests passed.");
 }
 finally{Directory.Delete(root,true);}

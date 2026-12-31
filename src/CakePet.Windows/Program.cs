@@ -98,6 +98,8 @@ internal sealed partial class Launcher : IDisposable
     private bool IsVisible=>window is {IsVisible:true} visible&&visible.WindowState!=WindowState.Minimized;
     private WrapPanel roleCards=null!;
     private ContentControl navigationHost=null!;
+    private Grid launcherLayers=null!;
+    private RoleSettingsPage? CurrentSettings=>navigationHost?.Content as RoleSettingsPage??(navigationHost?.Content as PackageEditorPage)?.SettingsPage;
     private FrameworkElement? homeShell;private Action? openGlobalPage;
     private FrameworkElement? materialShell,globalShell;
     private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(180)};
@@ -184,7 +186,7 @@ internal sealed partial class Launcher : IDisposable
     private void SyncGlobalControls()
     {
         foreach(var sync in globalGateRefresh)sync();
-        if(navigationHost?.Content is RoleSettingsPage rolePage)rolePage.RefreshGlobalLimits();
+        if(CurrentSettings is {} rolePage)rolePage.RefreshGlobalLimits();
     }
     private WrapPanel packCards=null!;
     private readonly List<LivePet> pets=new();
@@ -273,7 +275,7 @@ internal sealed partial class Launcher : IDisposable
         next.StateChanged+=(_,_)=>{lastTick=clock.ElapsedMilliseconds;UpdateTickRate();};
         next.Closing+=(_,e)=>{
             if(shuttingDown||closeApproved)return;
-            if(closingRequested){e.Cancel=true;return;}
+            if(closingRequested||launcherLayers?.Children.Count>1){e.Cancel=true;return;}
             if(navigationHost?.Content is PackageEditorPage editor&&!editor.ConfirmDiscard()){e.Cancel=true;return;}
             if(dirty||commandBusy||saving)
             {
@@ -321,7 +323,7 @@ internal sealed partial class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        navigationHost=new ContentControl();AppWindowFrame.Attach(window!,navigationHost);
+        navigationHost=new ContentControl();launcherLayers=new Grid();launcherLayers.Children.Add(navigationHost);AppWindowFrame.Attach(window!,launcherLayers);
         BuildHomePage();navigationHost.Content=homeShell;
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,14,true);t.Margin=new Thickness(4,global.Children.Count==0?0:18,0,6);global.Children.Add(t);}
@@ -378,7 +380,7 @@ internal sealed partial class Launcher : IDisposable
     {
         if(navigationHost!=null)navigationHost.Content=null;
         homeShell=null;materialShell=null;globalShell=null;openGlobalPage=null;homeViews.Clear();materialViews.Clear();materialMetadata.Clear();homeScroll=null;materialScroll=null;globalGateRefresh.Clear();
-        roleCards=null!;packCards=null!;navigationHost=null!;status=null;
+        roleCards=null!;packCards=null!;navigationHost=null!;launcherLayers=null!;status=null;
         ReleaseIdleImages();UpdateTickRate();
     }
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
@@ -388,6 +390,7 @@ internal sealed partial class Launcher : IDisposable
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
     {
+        if(navigationHost?.Content is PackageEditorPage workspace)workspace.RefreshUsage();
         var notice=operationNotice??syncNotice;
         if(window!=null)window.Title="CakePet · "+Version+(closingRequested?" · 正在完成设置操作…":notice!=null?" · "+notice:"");
         if(status!=null){status.Text=notice??"";status.Visibility=string.IsNullOrWhiteSpace(notice)?Visibility.Collapsed:Visibility.Visible;}
@@ -461,7 +464,7 @@ internal sealed partial class Launcher : IDisposable
             catch(Exception e){LogSyncError("instance update",e);return;}
             if(!dirty&&reply.Catalog!=null)
             {
-                try{var priorLimits=catalog.FeatureLimits;storage.AdoptIfChanged(reply.Catalog);if(priorLimits!=catalog.FeatureLimits){foreach(var sync in globalGateRefresh)sync();if(navigationHost?.Content is RoleSettingsPage rolePage)rolePage.RefreshGlobalLimits();}}
+                try{var priorLimits=catalog.FeatureLimits;storage.AdoptIfChanged(reply.Catalog);if(priorLimits!=catalog.FeatureLimits){foreach(var sync in globalGateRefresh)sync();if(CurrentSettings is {} rolePage)rolePage.RefreshGlobalLimits();}}
                 catch(Exception e){LogSyncError("catalog parsing",e);}
             }
             try
@@ -532,37 +535,21 @@ internal sealed partial class Launcher : IDisposable
         catch(Exception e){LogSyncError("import-zip",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
     }
-    private void CreateNamedPack(string source,bool edit,string initial="")
+    private void CopyMaterial(PackEntry pack)
     {
-        var d=new Window{Title=edit?"创建素材包":"复制素材包",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=420,Height=edit?278:190,Background=Ui.Brush("Canvas"),ResizeMode=ResizeMode.NoResize};
-        var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Caption("素材包名称"));var input=new TextBox{Text=initial,Margin=new Thickness(0,8,0,12)};panel.Children.Add(input);
-        var templates=new ComboBox{ItemsSource=new[]{"白酥"}.Concat(CatTemplates.Names.Select(n=>n+"-骨骼")).ToArray(),SelectedIndex=0,Margin=new Thickness(0,6,0,16),MinHeight=32};
-        if(edit)
-        {
-            panel.Children.Add(Ui.Caption("创建来源"));
-            panel.Children.Add(templates);
-        }
-        var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(string.IsNullOrWhiteSpace(input.Text)||input.Text.Trim().Length>60){input.Focus();return;}d.DialogResult=true;}
-        row.Children.Add(Ui.Button("确定",Confirm,true));panel.Children.Add(row);AppWindowFrame.Attach(d,panel);d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};if(d.ShowDialog()!=true)return;
-        string? preset=edit&&templates.SelectedIndex>0?CatTemplates.Names[templates.SelectedIndex-1]:null;
-        if(preset!=null)source=Path.GetFullPath(Path.Combine(source,"..","baishu-rig"));
-        _=RunImportAsync(source,edit,input.Text.Trim(),preset);
+        var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,"复制素材包"){PreferredWidth=460};
+        var name=new SuggestedField("素材包名称",260);name.Suggest(MaterialIdentity(pack).Name+" 副本");
+        var body=new StackPanel{Margin=new Thickness(16)};body.Children.Add(name);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
+        buttons.Children.Add(Ui.Light("取消",()=>dialog.DialogResult=false));
+        buttons.Children.Add(Ui.Button("确定",()=>dialog.DialogResult=true,true));
+        body.Children.Add(buttons);dialog.Content=body;
+        if(dialog.ShowDialog()==true)_=RunImportAsync(storage.Resolve(pack),name.Value);
     }
-    private Task RunImportAsync(string source,bool edit=false,string? name=null,string? preset=null)
+    private async Task RunImportAsync(string source,string? name=null)
     {
-        if(shuttingDown||closingRequested)return Task.CompletedTask;
-        var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
-        return commandTail=ExecuteImportAsync(previous,source,edit,name,preset);
-    }
-    private async Task ExecuteImportAsync(Task previous,string source,bool edit,string? name,string? preset)
-    {
-        try
-        {
-            await previous;await WaitForPendingSave();
-            var pack=await storage.ImportAsync(source,name,preset);RefreshCards();if(edit&&!closingRequested)EditPack(pack);
-        }
+        try{await RegisterAsync(source,name);}
         catch(Exception e){LogSyncError("import",e);operationNotice="导入未完成："+e.Message;Refresh();}
-        finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
     }
     private string? ChooseSave(string filename,string filter){var d=new SaveFileDialog{FileName=filename,Filter=filter};return d.ShowDialog(window!)==true?d.FileName:null;}
     private void ExportBackup()=>Safe(()=>{var path=ChooseSave("CakePet-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportBackup(path,Version);return "备份已导出。";});});
@@ -580,19 +567,74 @@ internal sealed partial class Launcher : IDisposable
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
     },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
-    private void ResetRoleSettings(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();EditAt(catalog.Roles.Single(x=>x.Id==id),0);});
+    private void ResetRoleSettings(Guid id,Action done)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();done();});
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
-    private void EditAt(RoleEntry entry,int section)=>Safe(()=>{
+    private void EditAt(RoleEntry entry,int section,string tab="设置")=>Safe(()=>{
+        if(launcherLayers?.Children.Count>1)return;
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
         ShowLauncher();
-        navigationHost!.Content=new RoleSettingsPage(()=>catalog.Roles.Single(x=>x.Id==entry.Id),GetPack(entry.PackId).Pack,patch=>Safe(()=>{
-            var old=catalog.Roles.Single(x=>x.Id==entry.Id);var next=patch(old);if(next==old)return;if(!old.Settings.RandomMode.Enabled&&next.Settings.RandomMode.Enabled)next=next with{Settings=next.Settings.RandomMode.Apply(next.Settings,Random.Shared)};if(old.Settings.RandomMode!=next.Settings.RandomMode)randomSchedule.Forget(entry.Id);catalog.Update(next);QueueSave();var latest=catalog.Roles.Single(x=>x.Id==entry.Id);
-            // Debounced save sends the changed catalog to the resident host, which reconciles live instances.
-            if(!old.Settings.RandomMode.Enabled&&latest.Settings.RandomMode.Enabled&&navigationHost.Content is RoleSettingsPage page){int selected=page.SelectedSection;Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(navigationHost?.Content,page))EditAt(latest,selected);}));}
-        }),BackHome,false,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,initialSection:section,reopen:i=>EditAt(catalog.Roles.Single(r=>r.Id==entry.Id),i),instances:()=>pets.Where(p=>p.RoleId==entry.Id).ToArray(),debugInstance:id=>_ = RunCommandAsync(new("debug-instance",entry.Id,id)),globalLimits:()=>catalog.FeatureLimits,importRole:()=>{if(FindRole(entry.Id) is {} r){var selected=(navigationHost.Content as RoleSettingsPage)?.SelectedSection??0;ImportRole(r,()=>{if(FindRole(entry.Id) is {} latest)EditAt(latest,selected);});}},exportRole:()=>{if(FindRole(entry.Id) is {} r)ExportRole(r);},renameRole:()=>{var selected=(navigationHost.Content as RoleSettingsPage)?.SelectedSection??0;RenameHomeRole(entry.Id,()=>{if(FindRole(entry.Id) is {} r)EditAt(r,selected);});},editMaterial:()=>{if(FindPack(entry.PackId) is {} p&&MessageBox.Show(window!,"编辑素材包会影响所有使用该素材包的角色。","编辑所属素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes)EditPack(p,()=>{if(FindRole(entry.Id) is {} r)EditAt(r,section);else BackHome();});},resetRole:()=>ResetRoleSettings(entry.Id),deleteRole:()=>{DeleteHomeRole(entry.Id);if(FindRole(entry.Id)==null)BackHome();},
-        editFood:(command,id)=>{if(FindPack(entry.PackId) is {} material)OpenLinkedPack(material,"food",id,command,()=>{if(FindRole(entry.Id) is {} r)EditAt(r,4);else BackHome();});},
-        foodPreview:mode=>{var pair=GetPack(entry.PackId);return pair.Pack.Modes.TryGetValue(mode,out var animation)&&animation.Frames.Count>0?pair.Images.Get(animation.Frames[0]):null;});
+        var pack=FindPack(entry.PackId)??throw new InvalidDataException("找不到素材包。");
+        var root=storage.Resolve(pack);
+        PackageEditorPage? page=null;
+        RoleEntry Current()=>catalog.Roles.Single(x=>x.Id==entry.Id);
+        int Section()=>page?.SettingsPage?.SelectedSection??0;
+        void Reopen(string label)=>EditAt(Current(),Section(),label);
+        RoleSettingsPage Settings(RolePackage preview,int index,bool advanced)
+        {
+            var cache=new WpfImageCache(preview);
+            var body=new RoleSettingsPage(Current,preview,patch=>Safe(()=>{
+                var old=Current();var next=patch(old);if(next==old)return;
+                bool random=!old.Settings.RandomMode.Enabled&&next.Settings.RandomMode.Enabled;
+                if(random)next=next with{Settings=next.Settings.RandomMode.Apply(next.Settings,Random.Shared)};
+                if(old.Settings.RandomMode!=next.Settings.RandomMode)randomSchedule.Forget(entry.Id);
+                catalog.Update(next);QueueSave();
+                if(random)Dispatcher.BeginInvoke(new Action(()=>{if(navigationHost?.Content==page)page?.RefreshSettings(Section());}));
+            }),BackHome,false,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,
+                initialSection:index,reopen:i=>page!.RefreshSettings(i),
+                instances:()=>pets.Where(p=>p.RoleId==entry.Id).ToArray(),
+                debugInstance:id=>_ = RunCommandAsync(new("debug-instance",entry.Id,id)),
+                globalLimits:()=>catalog.FeatureLimits,
+                importRole:()=>ImportRole(Current(),()=>page!.RefreshSettings(Section())),
+                exportRole:()=>ExportRole(Current()),
+                renameRole:()=>RenameHomeRole(entry.Id,()=>page!.Rename(Current().Name)),
+                resetRole:()=>ResetRoleSettings(entry.Id,()=>page!.RefreshSettings(0)),
+                deleteRole:()=>{if(!page!.ConfirmDiscard())return;DeleteHomeRole(entry.Id);if(FindRole(entry.Id)==null)BackHome();},
+                editFood:(command,id)=>page!.EditFood(command,id),
+                foodPreview:mode=>preview.Modes.TryGetValue(mode,out var animation)&&animation.Frames.Count>0?cache.Get(animation.Frames[0]):null,
+                embedded:true,advanced:advanced);
+            body.Unloaded+=(_,_)=>cache.Clear();
+            return body;
+        }
+        var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==pack.Id),
+            ()=>_=RunCommandAsync(new("summon",entry.Id),RefreshCards),Settings,
+            (source,name)=>RegisterAsync(source,name,roleId:entry.Id),Reopen);
+        page=new PackageEditorPage(root,()=>{
+            if(packages.Remove(root,out var old))old.Images.Clear();
+            materialMetadata.Remove(root);
+            _=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);
+        },BackHome,catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),
+            role:workspace,initialTab:tab,initialSection:section);
+        navigationHost!.Content=page;
     });
+    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null)
+    {
+        if(shuttingDown||closingRequested)throw new InvalidOperationException("窗口正在关闭。");
+        var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
+        async Task<PackEntry> Execute()
+        {
+            try
+            {
+                await previous;await WaitForPendingSave();await SaveStrictAsync();
+                var result=await storage.ImportAsync(source,name,preset,roleId);
+                RefreshCards();return result;
+            }
+            finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
+        }
+        var task=Execute();
+        // Errors go back to the open dialog, without poisoning later queued commands.
+        commandTail=task.ContinueWith(_=>{},TaskScheduler.Default);
+        return task;
+    }
     private void RefreshCards()
     {
         if(homeShell==null){ReleaseIdleImages();Refresh();return;}
@@ -600,18 +642,16 @@ internal sealed partial class Launcher : IDisposable
         else if(materialShell!=null&&navigationHost?.Content==materialShell)RefreshMaterialCards();
         Refresh();
     }
-    private void OpenLinkedPack(PackEntry pack,string scope,string? id,string command,Action returnTo)=>Safe(()=>{
-        var root=storage.Resolve(pack);var doc=new PackageEditor(root);
-        if(!doc.IsAuthored){ShowMessage("请先在素材包编辑器中升级功能配置。","编辑功能");EditPack(pack,returnTo);return;}
-        if(command is "delete" or "toggle")
-        {
-            if(id==null||doc.Functions[id] is not System.Text.Json.Nodes.JsonObject node||node["scope"]?.ToString()!=scope)return;
-            var name=node["name"]?.ToString()??id;bool enable=node["enabled"]?.ToString()=="false";var verb=command=="delete"?"删除":enable?"启用":"禁用";
-            if(MessageBox.Show(window!,verb+"「"+name+"」？",verb,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            if(command=="delete")doc.Functions.Remove(id);else node["enabled"]=enable;
-            doc.Save(WpfImageCache.IsReadable);if(packages.Remove(root,out var old))old.Images.Clear();_=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);returnTo();return;
-        }
-        navigationHost.Content=new PackageEditorPage(root,()=>{if(packages.Remove(root,out var old))old.Images.Clear();_=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);},returnTo,catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),scope,id,command);
+    private void OpenPreviewEditor(PackEntry pack,bool interaction)=>Safe(()=>{
+        var root=storage.Resolve(pack);
+        var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,"首页预览 · "+pack.Name){PreferredWidth=1120};
+        var child=new PackageEditorPage(root,()=>{
+            if(packages.Remove(root,out var old))old.Images.Clear();
+            _=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);
+        },()=>dialog.DialogResult=true,
+            catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),
+            "preview",null,interaction?"interaction":"display");
+        dialog.CanClose=child.ConfirmDiscard;
+        dialog.Content=child;dialog.ShowDialog();
     });
-
 }

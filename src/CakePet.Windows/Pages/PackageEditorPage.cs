@@ -11,7 +11,7 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage:UserControl
 {
-    private readonly PackageEditor editor;
+    private PackageEditor editor;
     private readonly Action saved,back;
     private readonly ContentControl host=new();
     private readonly Grid editorLayers=new();
@@ -21,25 +21,32 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0)
     {
         editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
-        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
-        var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
-        var heading=new DockPanel();var returnButton=Ui.BackButton(()=>{if(ConfirmDiscard())back();});DockPanel.SetDock(returnButton,Dock.Left);heading.Children.Add(returnButton);heading.Children.Add(title);top.Children.Add(heading);
-        var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
-        var pages=new (string,Action)[]{("基本信息",Info),("形象",AppearancePage),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
-        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[2].Background=Ui.Brush("AccentSoft");
-        var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);status.Text="";footer.Children.Add(status);
-        layout.Children.Add(host);
-        if(linkedScope!=null&&editor.IsAuthored)AuthoredFunctions(linkedId,linkedCommand is "new" or "copy",linkedScope,linkedCommand);else Functions();
+        this.role=role;section=initialSection;
+        if(linkedScope!=null&&editor.IsAuthored)
+        {
+            var done=Ui.Light("返回",()=>{if(ConfirmDiscard())back();});
+            done.HorizontalAlignment=HorizontalAlignment.Left;DockPanel.SetDock(done,Dock.Top);layout.Children.Add(done);
+            layout.Children.Add(host);AuthoredFunctions(linkedId,linkedCommand is "new" or "copy",linkedScope,linkedCommand);
+        }
+        else BuildNavigation(layout,initialTab??(role==null?"基本信息":"设置"));
+        Unloaded+=(_,_)=>draft?.Dispose();
     }
-    internal bool HasUnsavedChanges=>dirty;
-    internal bool ConfirmDiscard(){if(!FinishFunctionEdit())return false;if(!dirty||CommitChanges())return true;return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;}
+    internal bool HasUnsavedChanges=>dirty||pending;
+    internal bool ConfirmDiscard()
+    {
+        if(busy||editorLayers.Children.Count>1)return false;
+        if(role!=null)return !HasUnsavedChanges||MessageBox.Show("放弃尚未应用的素材包修改？","离开编辑器",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+        if(!FinishFunctionEdit())return false;
+        if(!dirty||CommitChanges())return true;
+        return MessageBox.Show("保存失败，是否放弃未保存的配置修改？","关闭设置",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+    }
     private void Changed(){editorRevision++;dirty=true;status.Text="有未保存的修改";}
     private void Safe(Action a){try{a();}catch(Exception e){MessageBox.Show(e.Message,"素材包编辑");}}
-    private bool CommitChanges(){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){MessageBox.Show(e.Message,"保存素材包");return false;}}
+    private bool CommitChanges(){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(role!=null){pending=true;status.Text="素材包有未应用的修改";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){MessageBox.Show(e.Message,"保存素材包");return false;}}
     private void Save()=>CommitChanges();
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);
     private void RemoveNewImages(HashSet<string> original){foreach(var path in editor.Images().Where(x=>!original.Contains(x)))try{if(!editor.ImageReferenced(path))File.Delete(editor.ResourcePath(path));}catch(IOException){}catch(UnauthorizedAccessException){}}
@@ -63,7 +70,7 @@ internal sealed partial class PackageEditorPage:UserControl
         var authors=editor.Document["authors"] as JsonArray;Row("作者",authors!=null?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document["author"]?.ToString()??"",v=>editor.Document["authors"]=StringNodes(v.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0)),true);
         Row("备注",editor.Document["note"]?.ToString()??"",v=>editor.Document["note"]=v,true);Row("使用说明",editor.Document["usage"]?.ToString()??"",v=>editor.Document["usage"]=v,true);
         Row("素材包版本",editor.Document["version"]?.ToString()??"1.12",null);
-        if(!editor.IsAuthored)p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("升级功能配置","保留动画、文本和原有绑定，将固定功能转换为条件与行为。"),Ui.Button("升级至 1.21",()=>Safe(()=>{editor.UpgradeLegacy();Changed();Functions();})))));
+        if(!editor.IsAuthored)p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("升级功能配置","保留动画、文本和原有绑定，将固定功能转换为条件与行为。"),Ui.Button("升级至 1.21",()=>Safe(()=>{editor.UpgradeLegacy();Changed();SelectTab("功能");})))));
     }
     private static string LoopTitle(string? key)=>key switch{"timed"=>"定时循环","infinite"=>"无限循环",_=>"播放一次"};
     private static string FunctionTitle(string path)=>string.Join(" / ",path.Split('/').Select((x,i)=>x switch{"standby"=>"待机","static_pool"=>"静止待机池","pool"=>path=="menu/pool"?"菜单动画池":"待机池","pat_head"=>"摸摸头","snap"=>"吸附","feed"=>"投食","touch"=>"抛掷","lift_up"=>"提起","roll"=>"滚动","jump_down"=>"落地","climb"=>"攀岩","leap"=>"飞跃","landing"=>"落地","forage"=>"觅食","move"=>"移动","menu"=>"菜单动画","preview"=>"预览","summoned"=>"已召唤","food"=>"食物","eat"=>"吃","lure"=>"引诱","lure_fail"=>"引诱失败","snap_head"=>"吸附","slow"=>"缓慢","left_medium"=>"左中速","left_fast"=>"左快速","right_medium"=>"右中速","right_fast"=>"右快速",_=>x}));
@@ -204,7 +211,7 @@ internal sealed partial class PackageEditorPage:UserControl
                         var mode=editor.Mode(id);var frames=editor.Frames(id);var first=frames.FirstOrDefault() as JsonObject;
                         var thumb=first==null?null:AnimationThumbnail(first,54);
                         var content=new DockPanel();if(thumb!=null){DockPanel.SetDock(thumb,Dock.Left);content.Children.Add(thumb);}
-                        var labels=new StackPanel();var title=Ui.Text(id+" · "+(mode["type"]?.ToString()=="skeletal"?"骨骼动画":frames.Count+"帧"),13);labels.Children.Add(title);labels.Children.Add(Ui.Text(PlaybackSummary(mode),10,true));
+                        var labels=new StackPanel();var title=Ui.Text(id+" · "+(mode["type"]?.ToString()=="skeletal"?editor.Document["appearance"]?["skeletonEnabled"]?.ToString()=="false"?"骨骼动画 · 已禁用":"骨骼动画":frames.Count+"帧"),13);labels.Children.Add(title);labels.Children.Add(Ui.Text(PlaybackSummary(mode),10,true));
                         if(first==null||string.IsNullOrWhiteSpace(first["res"]?.ToString())||(mode["motion"]==null&&!ImageExists(first["res"]?.ToString())))labels.Children.Add(Ui.Text("动画异常",10,true));
                         if(PlaybackKind(mode)!="infinite"&&mode["nextMode"]!=null)
                         {
@@ -444,7 +451,7 @@ internal sealed partial class PackageEditorPage:UserControl
         bool Accept(){if(active!=null&&editor.Thinkings[active] is JsonObject n&&string.IsNullOrWhiteSpace(n["text"]?.ToString())){MessageBox.Show("文本不能为空。","碎碎念");return false;}if(!CommitChanges())return false;Clear();return true;}
         void Begin(string id,bool newlyCreated)
         {
-            active=selectedText=id;pendingNew=newlyCreated;finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}var choice=MessageBox.Show("保存当前碎碎念的修改？","碎碎念",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};DrawGroups();DrawTexts();Render();
+            active=selectedText=id;pendingNew=newlyCreated;finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=MessageBox.Show("保存当前碎碎念的修改？","碎碎念",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};DrawGroups();DrawTexts();Render();
         }
         void Show(string id){if(active==id)return;if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();Begin(id,false);}
         void CreateText(){if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var id="t"+Guid.NewGuid().ToString("N").Substring(0,8);editor.Thinkings[id]=new JsonObject{["text"]=""};if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,id,new[]{selectedThinkingGroup});Changed();Begin(id,true);}

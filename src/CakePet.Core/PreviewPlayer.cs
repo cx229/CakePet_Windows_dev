@@ -40,11 +40,13 @@ public sealed class PreviewPlayer
         if(functions!=null)
         {
             Cursor=null;functions.Dispatch("animation.selection");if(Cursor==null)functions.Dispatch(refresh:true);
+            if(Cursor==null&&!package.SkeletonEnabled&&package.PlayableModes.FirstOrDefault() is {} fallback)Cursor=new AnimationCursor(package,fallback,random);
             return;
         }
         var path=style switch{"summoned"=>"menu/summoned","preview"=>"menu/preview","standby"=>"standby/pool",_=>"standby/static_pool"};
         var modes=package.Candidates(path);
         if(modes.Count==0&&style!="summoned")modes=package.Candidates("standby/pool");
+        if(modes.Count==0&&!package.SkeletonEnabled)modes=package.PlayableModes;
         Cursor=modes.Count>0?new AnimationCursor(package,modes[random.Next(modes.Count)],random):null;
     }
     public void Tap()

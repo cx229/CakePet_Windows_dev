@@ -97,6 +97,36 @@ public sealed partial class PackageEditor
         catch{foreach(var key in newModes)Modes.Remove(key);foreach(var key in Thinkings.Select(x=>x.Key).Where(x=>!newTexts.Contains(x)).ToArray())Thinkings.Remove(key);throw;}
     }
 
+    // Add a shared rig once, and remap only the new clips' internal references.
+    public void AddCatAppearance(PackageEditor template,string preset)
+    {
+        var clips=template.Modes.Where(pair=>pair.Value?["rig"]?.ToString()=="skeletal/baisu.cp3d.json").ToArray();
+        if(clips.Length==0)throw new InvalidDataException("缺少猫形骨骼动作。");
+        var names=new Dictionary<string,string>();
+        var taken=Modes.Select(x=>x.Key).ToHashSet();
+        foreach(var (key,_) in clips)
+        {
+            var id=key;
+            for(int i=2;!taken.Add(id);i++)id=key+"-"+i;
+            names.Add(key,id);
+        }
+        var form=Document["appearance"]?.DeepClone() as JsonObject??new JsonObject();
+        CatTemplates.Apply(form,preset);
+        form.Remove("skeletonEnabled");
+        var rig=CopySkeletalFile(template.ResourcePath("skeletal/baisu.cp3d.json"));
+        const string group="猫形骨骼";
+        if(!Groups(false).Contains(group))AddGroup(false,group);
+        foreach(var (key,original) in clips)
+        {
+            var mode=original!.DeepClone().AsObject();
+            mode["rig"]=rig;
+            if(mode["nextMode"]?.ToString() is string next&&names.TryGetValue(next,out var target))mode["nextMode"]=target;
+            Modes[names[key]]=mode;
+            SetMembership(false,names[key],new[]{group});
+        }
+        Document["appearance"]=form;
+    }
+
     public string CopySkeletalFile(string source)
     {
         if(!SkeletalRigAsset.IsAsset(source)||!SkeletalRigAsset.IsReadable(source))throw new InvalidDataException("骨骼模型文件无效。");

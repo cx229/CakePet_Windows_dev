@@ -112,13 +112,18 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null)
     {
         var entry=await Task.Run(()=>PrepareImport(source,name,preset));
         bool uncertain=false;
         try
         {
-            var request=new HostRequest("register-pack",Pack:entry);
+            bool Confirmed(string json)
+            {
+                var snapshot=RoleCatalog.Parse(json);
+                return snapshot.Packs.Contains(entry)&&(roleId==null||snapshot.Roles.Any(r=>r.Id==roleId&&r.PackId==entry.Id));
+            }
+            var request=new HostRequest("register-pack",roleId,Pack:entry);
             for(int attempt=0;attempt<2;attempt++)
             {
                 try
@@ -126,7 +131,7 @@ internal sealed partial class CatalogStorage
                     var result=await HostConnection.CallAsync(request);
                     uncertain=true;
                     var live=result.Catalog??throw new IOException("缺少素材包注册结果。");
-                    if(!RoleCatalog.Parse(live).Packs.Contains(entry))throw new IOException("素材包注册结果未确认。");
+                    if(!Confirmed(live))throw new IOException("素材包注册结果未确认。");
                     Rebase(live);return entry;
                 }
                 catch(HostRejectedException) when(!uncertain){throw;}
@@ -137,7 +142,7 @@ internal sealed partial class CatalogStorage
                     {
                         var snapshot=await HostConnection.CallAsync(new("snapshot"));
                         var live=snapshot.Catalog??throw new IOException();
-                        if(RoleCatalog.Parse(live).Packs.Contains(entry)){Rebase(live);return entry;}
+                        if(Confirmed(live)){Rebase(live);return entry;}
                     }catch(Exception){}
                     throw new IOException("素材包已复制，但导入尚未确认，资源已保留。",e);
                 }
@@ -184,6 +189,7 @@ internal sealed partial class CatalogStorage
                 editor.Document["name"]=name;
                 if(preset!=null)
                 {
+                    editor.Document["shortName"]=preset[^1..];
                     CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),preset);
                     CatTemplates.SelectStill(editor.Document,preset,dest);
                     editor.Document["note"]="猫形骨骼模板。在「形象」中调整所有动作共用的外观与挂件。";

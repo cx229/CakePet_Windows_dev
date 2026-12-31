@@ -151,33 +151,43 @@ internal sealed partial class PackageEditorPage
             m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
             SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
             && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))).ToDictionary(m=>m.Id);
-        var layout=new Grid{MaxWidth=980};
+        var layout=new Grid{MaxWidth=1380};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
-        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320)});
-        var left=new StackPanel{Margin=new Thickness(0,0,16,0)};
-        var right=new StackPanel();
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(340)});
+        var left=new Grid{Margin=new Thickness(0,0,16,0)};
+        left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1.7,GridUnitType.Star)});
+        left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star),MinHeight=130});
+        var right=new DockPanel();
         layout.Children.Add(left);
-        Grid.SetColumn(right,1);
-        layout.Children.Add(right);
-        var choice=new ComboBox{ItemsSource=clips.Keys.ToArray(),MinWidth=145};
+        Grid.SetColumn(right,1);layout.Children.Add(right);
         var overlay=Ui.Switch(false);
         var stage=new WriteableBitmap(400,400,96,96,PixelFormats.Pbgra32,null);
-        var image=new Image{Source=stage,MaxHeight=400,Stretch=Stretch.Uniform};
+        var image=new Image{Source=stage,Stretch=Stretch.Uniform};
         var caption=Ui.Text("",12,true);
-        left.Children.Add(Ui.Pair(Ui.Caption("预览动作"),choice));
-        left.Children.Add(Ui.Card(image));
-        left.Children.Add(Ui.Pair(caption,Ui.Pair(Ui.Text("显示骨骼",12,true),overlay)));
+        string key=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault()??"";
+        var name=Ui.Text(key,16);name.FontWeight=FontWeights.SemiBold;
+        var mirror=Ui.Switch(false);
+        var pause=Ui.Switch(false);
+        var controls=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
+        foreach(var (label,toggle) in new[]{("暂停",pause),("镜像",mirror),("骨骼",overlay)})
+        {
+            var text=Ui.Text(label,12,true);text.Margin=new Thickness(10,0,5,0);text.VerticalAlignment=VerticalAlignment.Center;
+            controls.Children.Add(text);controls.Children.Add(toggle);
+        }
+        left.Children.Add(Ui.Pair(name,controls));
+        var canvas=Ui.Card(image);canvas.Padding=new Thickness(4);Grid.SetRow(canvas,1);left.Children.Add(canvas);
+        Grid.SetRow(caption,2);left.Children.Add(caption);
         var clock=new DispatcherTimer();
         int index=0,delay=0;
         long entered=0;
         var transition=new CatTransition();
-        var pause=Ui.Switch(false);
-        left.Children.Add(Ui.Pair(Ui.Text("暂停预览",12,true),pause));
         var time=System.Diagnostics.Stopwatch.StartNew();
         void Render()
         {
             clock.Stop();
-            if(choice.SelectedItem is not string key || !clips.TryGetValue(key,out var clip))return;
+            if(!clips.TryGetValue(key,out var clip))return;
             try
             {
                 long now=time.ElapsedMilliseconds;
@@ -195,12 +205,12 @@ internal sealed partial class PackageEditorPage
                 var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now,timed);
                 if(!timed&&sample!=null&&sample.Mode!=key)sample=sample.Timed(key,0);
                 byte[] pixels;
-                if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,1,overlay.IsChecked==true,pack);
+                if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,mirror.IsChecked==true?-1:1,overlay.IsChecked==true,pack);
                 else
                 {
                     var model=SkeletalRigAsset.Model(pack.ResolveAsset(frame.Resource));
                     var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
-                    pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,1,overlay.IsChecked==true);
+                    pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,mirror.IsChecked==true?-1:1,overlay.IsChecked==true);
                 }
                 stage.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
                 caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}"+(sample==null?"":sample.HasBody?$"  ·  {CatPose.Count} 个关节":"  ·  独立绘制");
@@ -216,12 +226,14 @@ internal sealed partial class PackageEditorPage
         pause.Unchecked+=(_,_)=>{time.Start();Render();};
         overlay.Checked+=(_,_)=>Render();
         overlay.Unchecked+=(_,_)=>Render();
-        choice.SelectionChanged+=(_,_)=>{index=0;delay=0;if(!time.IsRunning)transition=new();Render();};
-        choice.SelectedItem=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault();
+        mirror.Checked+=(_,_)=>Render();mirror.Unchecked+=(_,_)=>Render();
+        var picker=MotionPicker(pack,clips.Keys,next=>{
+            name.Text=key=next;index=0;delay=0;transition=new();Render();
+        });
+        Grid.SetRow(picker,3);left.Children.Add(picker);
         var sliders=new List<Slider>();
-        right.Children.Add(Ui.Pair(Ui.Caption("猫形象","所有猫形动作共用。"),Ui.Button("保存",Save,true)));
+        var tools=AppearanceTools("猫形象");DockPanel.SetDock(tools,Dock.Top);right.Children.Add(tools);
         var tabs=new TabControl{Margin=new Thickness(0,10,0,0)};
-        layout.SizeChanged+=(_,_)=>tabs.MaxHeight=Math.Max(180,layout.ActualHeight-84);
         right.Children.Add(tabs);
         StackPanel Section(string title)
         {
@@ -264,6 +276,8 @@ internal sealed partial class PackageEditorPage
 
     private void AppearancePage()
     {
+        var pack=editor.Preview();
+        if(!pack.HasSkeletalAppearance||!pack.SkeletonEnabled){AppearanceStart(pack);return;}
         if(IsBaiSu){Safe(BaiSuAppearance);return;}
         var data = editor.Document["appearance"]?.DeepClone() as JsonObject ?? new JsonObject();
         var style = ReadStyle(data);
@@ -336,7 +350,7 @@ internal sealed partial class PackageEditorPage
             style=ReadStyle(data);
             Changed();
         }
-        side.Children.Add(Ui.Pair(Ui.Caption("素材包形象","所有内置骨骼动作共用此形象。"),Ui.Button("保存",Save,true)));
+        side.Children.Add(AppearanceTools("素材包形象"));
         var categories=new WrapPanel { Margin=new Thickness(0,10,0,8) };
         side.Children.Add(categories);
         var controls = new StackPanel();

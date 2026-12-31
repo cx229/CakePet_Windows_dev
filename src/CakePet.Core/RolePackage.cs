@@ -26,6 +26,10 @@ public sealed class RolePackage
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
     private readonly HashSet<string> timedModes=new(StringComparer.Ordinal);
     public bool HasTimedLayers(string mode)=>timedModes.Contains(mode);
+    public static bool IsSkeletal(Mode mode)=>mode.Type=="skeletal"||mode.Frames.Any(f=>SkeletalRigAsset.IsAsset(f.Resource));
+    // Legacy image packs may contain sample rig clips but no editable character.
+    public bool HasSkeletalAppearance=>Appearance.ValueKind==JsonValueKind.Object&&Modes.Values.Any(IsSkeletal);
+    public bool SkeletonEnabled=>Appearance.ValueKind!=JsonValueKind.Object||!Appearance.TryGetProperty("skeletonEnabled",out var enabled)||enabled.ValueKind!=JsonValueKind.False;
     public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
     public JsonElement Appearance { get; }
     public string Root { get; }
@@ -136,9 +140,17 @@ public sealed class RolePackage
             var value=Str(entry.Value,"text","");
             if(!string.IsNullOrWhiteSpace(value)) texts[entry.Name]=value;
         }
-        foreach(var key in modes.Keys) playable[key]=CheckChain(key);
+        var disabled=new HashSet<string>(StringComparer.Ordinal);
+        if(!SkeletonEnabled)
+        {
+            foreach(var mode in modes.Values.Where(IsSkeletal))disabled.Add(mode.Id);
+            // A frame animation remains usable even if its follow-up animation was disabled.
+            foreach(var mode in modes.Values.Where(m=>m.Next!=null&&disabled.Contains(m.Next)).ToArray())
+                modes[mode.Id]=mode with{Next=null};
+        }
+        foreach(var key in modes.Keys) playable[key]=!disabled.Contains(key)&&CheckChain(key);
         if(requireStandby&&PlayableModes.Count==0) throw new InvalidDataException("素材包没有可读取的动画资源。");
-        if(Authored!=null)foreach(var pair in Authored.Functions){foreach(var action in FunctionProgram.Nodes(FunctionProgram.Field(pair.Value,"actions"))){var type=FunctionProgram.Text(FunctionProgram.Field(action,"type"));if(type=="animation.set")foreach(var mode in FunctionProgram.Items(FunctionProgram.Field(action,"modes")).Select(FunctionProgram.Text))if(!IsPlayable(mode))warnings.Add((FunctionProgram.Text(FunctionProgram.Field(pair.Value,"name")) is {Length:>0} label?label:pair.Key)+" · 动画不可用："+mode);}}
+        if(Authored!=null)foreach(var pair in Authored.Functions){foreach(var action in FunctionProgram.Nodes(FunctionProgram.Field(pair.Value,"actions"))){var type=FunctionProgram.Text(FunctionProgram.Field(action,"type"));if(type=="animation.set")foreach(var mode in FunctionProgram.Items(FunctionProgram.Field(action,"modes")).Select(FunctionProgram.Text))if(!IsPlayable(mode)&&!disabled.Contains(mode))warnings.Add((FunctionProgram.Text(FunctionProgram.Field(pair.Value,"name")) is {Length:>0} label?label:pair.Key)+" · 动画不可用："+mode);}}
     }
     public static RolePackage Load(string root, Func<string,bool>? imageReady=null)
     {
