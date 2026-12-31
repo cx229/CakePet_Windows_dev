@@ -60,7 +60,7 @@ internal sealed partial class PackageEditorPage
             Unloaded+=(_,_)=>{timer.Stop();if(previewWindow!=null)previewWindow.StateChanged-=WindowStateChanged;previewWindow=null;};
             IsVisibleChanged+=(_,_)=>Resume();IsEnabledChanged+=(_,_)=>Resume();
         }
-        public void Reload(){timer.Stop();pack=null;geometryCache.Clear();Replay();}
+        public void Reload(){timer.Stop();cache?.Clear();cache=null;pack=null;geometryCache.Clear();Replay();}
         private void WindowStateChanged(object? sender,EventArgs e)=>Resume();
         private void Resume(){if(!IsLoaded||!IsVisible||!IsEnabled||previewWindow?.WindowState==WindowState.Minimized||cursor==null||cursor.Ended)timer.Stop();else{last=Environment.TickCount64;timer.Start();}}
         private void Replay()
@@ -159,8 +159,89 @@ internal sealed partial class PackageEditorPage
         public object Convert(object value,Type targetType,object parameter,CultureInfo culture)=>value is AnimationFrameRow row?create(row):DependencyProperty.UnsetValue;
         public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;
     }
+    private void EditSkeletalAnimation(string id)
+    {
+        var original=editor.Mode(id).DeepClone().AsObject();
+        var rig=original["rig"]?.ToString();
+        if(string.IsNullOrWhiteSpace(rig)||!File.Exists(editor.ResourcePath(rig)))
+        {
+            var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
+            if(picker.ShowDialog()!=true)return;
+            rig=editor.CopySkeletalFile(picker.FileName);
+        }
+        var sourcePath=editor.ResourcePath(rig);
+        var tempRel="skeletal/.editor-"+Guid.NewGuid().ToString("N")+SkeletalRigAsset.Extension;
+        var tempPath=editor.ResourcePath(tempRel);Directory.CreateDirectory(Path.GetDirectoryName(tempPath)!);
+        var rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
+        var poses=rigDoc["poses"]!.AsObject();var poseNames=poses.Select(x=>x.Key).ToArray();
+        var keys=original["keyframes"] as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
+        var draft=(JsonObject)original.DeepClone();draft["type"]="skeletal";draft["rig"]=tempRel;draft["keyframes"]=keys.DeepClone();draft.Remove("frames");
+        var dialog=EditorDialog("骨骼动画编辑器 · "+id,980,720);
+        var root=new Grid{Margin=new Thickness(14)};root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.2,GridUnitType.Star)});root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});dialog.Content=root;
+        var preview=AnimationLivePreview(id,()=>draft,_=>{});preview.Margin=new Thickness(0,0,12,0);Grid.SetColumn(preview,0);root.Children.Add(preview);
+        var side=new StackPanel();Grid.SetColumn(side,1);root.Children.Add(new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        side.Children.Add(Ui.Caption("骨骼动画", "在这里编辑骨骼姿态、动画关键姿态与播放顺序。"));
+        var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
+            var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
+            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
+        })));
+        side.Children.Add(rigLabel);
+        var poseBox=new ComboBox{ItemsSource=poseNames,MinWidth=160,SelectedIndex=Array.IndexOf(poseNames,"idle") is var pi&&pi>=0?pi:0};
+        var keyIndex=new ComboBox{MinWidth=100};
+        var jointBox=new ComboBox{MinWidth=160};
+        var xBox=new TextBox{Width=70};var yBox=new TextBox{Width=70};var zBox=new TextBox{Width=70};
+        var keysPanel=new StackPanel();
+        var status=Ui.Text("",11,true);
+        void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
+        void RefreshKeyframes()
+        {
+            keyIndex.ItemsSource=null;keyIndex.ItemsSource=Enumerable.Range(1,keys.Count).Select(n=>"关键姿态 "+n).ToArray();
+            if(keys.Count>0)keyIndex.SelectedIndex=Math.Clamp(keyIndex.SelectedIndex,0,keys.Count-1);
+            keysPanel.Children.Clear();for(int i=0;i<keys.Count;i++){var ix=i;var k=(JsonObject)keys[i]!;keysPanel.Children.Add(Ui.Pair(Ui.Text((i+1)+". "+(k["pose"]?.ToString()??"idle")+" · "+(k["delay"]?.ToString()??"120")+" ms",12),Ui.Light("移除",()=>{keys.RemoveAt(ix);RefreshKeyframes();WriteTemp();})));}
+            draft["keyframes"]=keys.DeepClone();
+        }
+        void LoadJoint()
+        {
+            if(poseBox.SelectedItem is not string pose||jointBox.SelectedItem is not string joint)return;
+            var baseJoints=rigDoc["joints"]!.AsObject();var point=(poses[pose]?["joints"] as JsonObject)?[joint] as JsonArray??baseJoints[joint] as JsonArray;
+            if(point==null)return;xBox.Text=point[0]?.ToString()??"0";yBox.Text=point[1]?.ToString()??"0";zBox.Text=point[2]?.ToString()??"0";
+        }
+        poseBox.SelectionChanged+=(_,_)=>{jointBox.ItemsSource=rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();if(jointBox.Items.Count>0)jointBox.SelectedIndex=0;LoadJoint();};
+        jointBox.SelectionChanged+=(_,_)=>LoadJoint();
+        keyIndex.SelectionChanged+=(_,_)=>{if(keyIndex.SelectedIndex>=0&&keyIndex.SelectedIndex<keys.Count){var pose=keys[keyIndex.SelectedIndex]?["pose"]?.ToString();if(pose!=null)poseBox.SelectedItem=pose;}};
+        side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
+        side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
+        var keyActions=new WrapPanel();keyActions.Children.Add(Ui.Light("添加当前姿态",()=>{keys.Add(new JsonObject{["pose"]=poseBox.SelectedItem?.ToString()??"idle",["delay"]=120});RefreshKeyframes();WriteTemp();}));
+        keyActions.Children.Add(Ui.Light("上移",()=>{var i=keyIndex.SelectedIndex;if(i>0){(keys[i],keys[i-1])=(keys[i-1],keys[i]);RefreshKeyframes();keyIndex.SelectedIndex=i-1;WriteTemp();}}));
+        keyActions.Children.Add(Ui.Light("下移",()=>{var i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count-1){(keys[i],keys[i+1])=(keys[i+1],keys[i]);RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();}}));
+        side.Children.Add(keyActions);side.Children.Add(keysPanel);
+        side.Children.Add(Ui.Caption("调整骨骼关节", "选择关节并编辑三维坐标；修改只作用于当前姿态。"));
+        side.Children.Add(Ui.Pair(Ui.Caption("关节"),jointBox));
+        side.Children.Add(Ui.Pair(Ui.Caption("X / Y / Z"),new WrapPanel{Children={xBox,yBox,zBox}}));
+        side.Children.Add(Ui.Light("应用关节坐标",()=>{
+            if(poseBox.SelectedItem is not string pose||jointBox.SelectedItem is not string joint||!float.TryParse(xBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var x)||!float.TryParse(yBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var y)||!float.TryParse(zBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var z)){status.Text="请输入有效的 X、Y、Z 数值。";return;}
+            var poseJoints=poses[pose]!["joints"] as JsonObject??new JsonObject();poses[pose]!["joints"]=poseJoints;poseJoints[joint]=new JsonArray(x,y,z);status.Text="姿态已更新。";WriteTemp();
+        }));
+        side.Children.Add(status);RefreshKeyframes();
+        poseBox.SelectedIndex=poseBox.SelectedIndex<0?0:poseBox.SelectedIndex;
+        var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};Grid.SetRow(footer,1);Grid.SetColumnSpan(footer,2);root.Children.Add(footer);
+        footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));
+        footer.Children.Add(Ui.Button("保存骨骼动画",()=>{
+            try
+            {
+                if(keys.Count==0){MessageBox.Show("至少添加一个关键姿态。");return;}
+                var targetRel="skeletal/"+Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(id))+".cp3d.json";var target=editor.ResourcePath(targetRel);Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.Copy(tempPath,target,true);
+                draft["rig"]=targetRel;draft["type"]="skeletal";draft["keyframes"]=keys.DeepClone();editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;
+            }
+            catch(Exception ex){MessageBox.Show(ex.Message,"保存骨骼动画");}
+        },true));
+        var result=dialog.ShowDialog();
+        try{File.Delete(tempPath);}catch(IOException){}catch(UnauthorizedAccessException){}
+        if(result==true){refreshAnimationList?.Invoke();if(animationDetail!=null){animationDetail.Content=null;OpenAnimation(id);}}
+    }
     private void EditAnimationFrames(string id)
     {
+        if(editor.Mode(id)["type"]?.ToString()=="skeletal"){EditSkeletalAnimation(id);return;}
         if(!editor.Modes.ContainsKey(id))return;var draft=editor.Mode(id).DeepClone().AsObject();var frames=draft["frames"] as JsonArray??new JsonArray();if(draft["frames"]==null)draft["frames"]=frames;
         var files=SnapshotImages();var dialog=EditorDialog("编辑动画 · "+id,860,720);var root=new DockPanel{Margin=new Thickness(12)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确定",()=>{if(frames.Count==0){MessageBox.Show("至少保留一帧。");return;}editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;},true));
