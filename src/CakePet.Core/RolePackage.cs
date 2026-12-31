@@ -11,7 +11,7 @@ public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interva
 {
     public static Thinking Empty { get; } = new("cycle", new Dictionary<string, Interval>());
 }
-public sealed record Mode(string Id, IReadOnlyList<Frame> Frames, LoopKind Loop, Interval? Duration, bool FinishCycle, string? Next, Thinking? Thinking);
+public sealed record Mode(string Id, IReadOnlyList<Frame> Frames, LoopKind Loop, Interval? Duration, bool FinishCycle, string? Next, Thinking? Thinking, string Type = "frames");
 public sealed record Function(IReadOnlyList<string> Modes, Thinking Thinking);
 
 public sealed class RolePackage
@@ -58,18 +58,22 @@ public sealed class RolePackage
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
                 Interval? duration = loop == LoopKind.Timed ? Range(Prop(m,"duration")) : null;
-                var frames = Prop(m,"frames").EnumerateArray().Select(f => {
-                    var res = Str(f,"res","");
+                var type = Str(m,"type","frames");
+                var sourceFrames = type == "skeletal" ? Prop(m,"keyframes") : Prop(m,"frames");
+                if (type is not ("frames" or "skeletal") || sourceFrames.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Unknown animation type or missing keyframes.");
+                var rig = type == "skeletal" ? Str(m,"rig","") : "";
+                var frames = sourceFrames.EnumerateArray().Select(f => {
+                    var res = type == "skeletal" ? rig : Str(f,"res","");
                     var path = ResolveAsset(res);
                     var pose=Str(f,"pose","idle");
-                    if (!(SkeletalRigAsset.IsAsset(path) ? SkeletalRigAsset.IsReadable(path)&&SkeletalRigAsset.HasPose(path,pose) : imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
+                    if (type == "skeletal" ? !SkeletalRigAsset.IsAsset(path)||!SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : (SkeletalRigAsset.IsAsset(path) ? !SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : !imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
                     return new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
                         Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
                 }).ToArray();
                 if (frames.Length == 0) throw new InvalidDataException("No frames.");
                 var next = Str(m,"nextMode","");
                 modes.Add(entry.Name,new Mode(entry.Name,frames,loop,duration,Prop(m,"finishCycle").ValueKind != JsonValueKind.False,
-                    string.IsNullOrWhiteSpace(next) || next == "null" ? null : next, ReadThinking(Prop(m,"thinking"),warnings)));
+                    string.IsNullOrWhiteSpace(next) || next == "null" ? null : next, ReadThinking(Prop(m,"thinking"),warnings), type));
             }
             catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
             { warnings.Add(entry.Name+": "+e.Message); }
