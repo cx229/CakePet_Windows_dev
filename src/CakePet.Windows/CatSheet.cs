@@ -12,11 +12,11 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=9;
+        const int side=220,columns=6,rows=19;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
-        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false)
+        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
-            var data=CursorRig.CatSurface.Draw(p,form,side,1,overlay,pack);
+            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack);
             // Neutral backing keeps white fur and fine ink visible in both themes.
             for(int i=0;i<data.Length;i+=4)
             {
@@ -65,11 +65,30 @@ internal static class CatSheet
                 var dataBytes=CursorRig.CatSurface.Draw(key,look,128,-1,false,pack);
                 if(!dataBytes.Any(x=>x!=0))throw new InvalidDataException(frame.Pose);
             }
+            string[] pickups=["快速向左提起","轻晃提起","快速向右提起"];
+            int row=8+5*n;
+            for(int gait=0;gait<3;gait++)
+            {
+                var track=new CatTransition();
+                track.Sample(Key("走路",gait),"走路",80,0,0);
+                string id=pickups[gait];
+                for(int i=0;i<columns;i++)
+                    Put(row+gait,i,track.Sample(Key(id),id,300,0,i*27)!,look,false,gait==2?-1:1);
+            }
+            var interrupted=new CatTransition();
+            interrupted.Sample(Key("走路",2),"走路",80,0,0);
+            interrupted.Sample(Key("快速向右提起"),"快速向右提起",300,0,0);
+            interrupted.Sample(Key("快速向右提起"),"快速向右提起",300,60,60);
+            for(int i=0;i<columns;i++)
+            {
+                Put(row+3,i,interrupted.Sample(Key("静坐"),"静坐",200,0,60+27*i)!,look);
+                Put(row+4,i,flight.Flight(Math.Max(0,1-i*.5f),Math.Max(0,(i-3)*.5f)),look,true,i<3?1:-1);
+            }
         }
-        var track=new CatTransition();
-        track.Sample(Key("走路"),"走路",200,0,0);
+        var roll=new CatTransition();
+        roll.Sample(Key("翻滚",5),"翻滚",32,0,0);
         for(int i=0;i<columns;i++)
-            Put(8,i,track.Sample(Key("快速向左提起"),"提起",200,0,27*i)!,pack.Appearance);
+            Put(18,i,roll.Sample(Key("翻滚"),"翻滚",32,i*7,i*7)!,pack.Appearance);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(sheet));
         using var file=File.Create(output);

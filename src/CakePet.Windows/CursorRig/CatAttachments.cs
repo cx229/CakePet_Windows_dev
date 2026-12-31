@@ -30,6 +30,8 @@ internal sealed partial class CatSurface
         var sternum=At(4,0,105);
         var position=Mix(underJaw,sternum,.26f*side*(1-pose.Flat));
         var mount=bones[4];
+        float tilt=MathF.Atan2(mount.M12,mount.M11);
+        mount*=Matrix3x2.CreateRotation(pose.CollarSwing*MathF.PI/180-tilt*pose.Hang);
         mount.Translation=V(position);
         return mount;
     }
@@ -50,7 +52,10 @@ internal sealed partial class CatSurface
                 field.ValueKind==JsonValueKind.String?field.GetString()!:fallback;
             float Value(string key,float fallback=0)=>item.TryGetProperty(key,out var field)&&
                 field.ValueKind==JsonValueKind.Number&&field.TryGetSingle(out float n)&&float.IsFinite(n)?n:fallback;
-            if(Math.Sign(Value("z",1))!=plane)continue;
+            int depth=Math.Sign(Value("z",1));
+            // Default collars pass under the cheek. An explicit layer wins.
+            if(!item.TryGetProperty("z",out _)&&Text("mount")=="脖子")depth=0;
+            if(depth!=plane)continue;
             var scope=Text("mode");
             if(scope!=""&&scope!=pose.Mode)continue;
             string mount=Text("mount","头顶");

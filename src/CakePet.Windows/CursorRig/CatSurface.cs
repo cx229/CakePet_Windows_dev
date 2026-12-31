@@ -242,7 +242,15 @@ internal sealed partial class CatSurface
         float flying=Air;
         if(flying>0)Fit(c.Points,AirBody(),flying);
         if(curl>0)Fit(c.Points,Coil(),curl);
+        using var limbs=LimbSkin(flying,hang);
+        if(limbs.PointCount>0)
+        {
+            g.DrawPath(line,limbs);
+            g.FillPath(fur,limbs);
+        }
         Coat(c.Points,2);
+        var contourState=g.Save();
+        if(limbs.PointCount>0)g.SetClip(limbs,CombineMode.Exclude);
         if(pose.Fur>.25f)
         {
             Bristle(c.Points,0,40,pose.Fur);
@@ -254,6 +262,7 @@ internal sealed partial class CatSurface
         Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
         Trace(c.Points,line,end+17,end+36);Dot(c.Points[end+37],4);Trace(c.Points,line,end+39,end+40);
         }
+        g.Restore(contourState);
         if(flat>.01f)
         {
             using var fold=Stroke(Fade(Detail,flat),8);
@@ -345,10 +354,10 @@ internal sealed partial class CatSurface
         var c=new Contour(l);
         c.To(H(-10,-132),H(10,-131),r);
         c.To(E(7,-28,-94,1),E(7,11,-111,1),edgeR);
-        c.To(H(213,3),H(218+9*yaw,84),chinR);
-        c.To(H(102,143+down*3),H(50,159),H(0,159));
-        c.To(H(-58,159),H(-112,141-16*side),chinL);
-        c.To(H(-217,76-20*side),H(-213,-3),edgeL);
+        c.To(H(213,3),H(223+9*yaw,82),chinR);
+        c.To(H(99,141+down*3),H(48,164),H(0,165));
+        c.To(H(-49,164),H(-111,139-16*side),chinL);
+        c.To(H(-222,76-20*side),H(-213,-3),edgeL);
         c.To(E(6,-11,-111,1),E(6,25,-107,1),l);
 
         Coat(c.Points,5);
@@ -459,8 +468,12 @@ internal sealed partial class CatSurface
     {
         using var link=Stroke(Color.FromArgb(220,0,145,192),6);
         using var dot=new SolidBrush(Color.FromArgb(255,101,48));
-        for(int i=1;i<bones.Length;i++)g.DrawLine(link,At(CatPose.Parent(i)),At(i));
-        for(int i=0;i<bones.Length;i++)
+        for(int i=2;i<bones.Length;i++)g.DrawLine(link,At(CatPose.Parent(i)),At(i));
+        // The world anchor can lie outside the skin. Mark it separately.
+        using var anchor=Stroke(Color.DimGray,4);
+        g.DrawLine(anchor,B(0,-12,0),B(0,12,0));
+        g.DrawLine(anchor,B(0,0,-12),B(0,0,12));
+        for(int i=1;i<bones.Length;i++)
         {
             g.FillEllipse(dot,Box(At(i),9,9));
             g.DrawEllipse(Pens.White,Box(At(i),9,9));

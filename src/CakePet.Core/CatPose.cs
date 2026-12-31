@@ -49,6 +49,21 @@ public sealed class CatPose
         Move(26,0,0,-9*launch+9*land);
         return result;
     }
+    public float CollarSwing {get;private set;}
+    internal CatPose Swing(float baseAngle,float tipAngle)
+    {
+        if(Hang<=0||!HasBody)return this;
+        var p=(CatPose)MemberwiseClone();
+        p.local=(Vector3[])local.Clone();
+        p.CollarSwing=Hang*baseAngle;
+        // The tail hangs along +Y. Rotate its base into the drag wake,
+        // then let the distal links catch up with a softer reverse bend.
+        p.local[23].Z+=Hang*baseAngle;
+        p.local[25].Z+=Hang*(tipAngle-baseAngle)*.65f;
+        p.local[27].Z-=Hang*tipAngle*.45f;
+        p.local[28].Z-=Hang*(tipAngle*.25f+3);
+        return p;
+    }
     public float Blink=>shape[0];
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
@@ -160,9 +175,37 @@ public sealed class CatTransition
     private long started,modeStart;
     private int span;
     public bool Moving=>goal!=current;
-    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null)
+    private long lastTime=-1;
+    private double lastX;
+    private float swing,speed,tip,tipSpeed;
+    private CatPose? Follow(CatPose? pose,PhysicsBody? body,long now,int facing)
+    {
+        if(body==null)return pose;
+        double x=body.WorldPosition.X;
+        long elapsed=now-lastTime;
+        double dx=x-lastX;
+        if(lastTime<0||elapsed>160||elapsed<0||pose==null||pose.Hang<=0)
+            swing=speed=tip=tipSpeed=0;
+        else if(elapsed>0)
+        {
+            float goalAngle=(float)Math.Clamp(dx*12/elapsed,-16,16);
+            int count=(int)((elapsed+7)/8);
+            float dt=elapsed*.001f/count;
+            for(int k=0;k<count;k++)
+            {
+                speed+=((goalAngle-swing)*320-24*speed)*dt;
+                swing+=speed*dt;
+                tipSpeed+=((swing-tip)*155-15*tipSpeed)*dt;
+                tip+=tipSpeed*dt;
+            }
+        }
+        if(lastTime!=now){lastX=x;lastTime=now;}
+        return pose?.Swing(swing*facing,tip*facing);
+    }
+    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
     {
         var sample=Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+        sample=Follow(sample,body,now,facing);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
         float land=Math.Clamp(1-(float)seconds/.14f,0,1);
