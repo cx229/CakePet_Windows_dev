@@ -1,34 +1,23 @@
-# 3D skeletal animation assets
+# Skeletal animation
 
-Windows DEV accepts a `*.cp3d.json` rig as a frame resource. A rig contains named 3D joints, capsule bones, and named poses. Each animation frame selects one pose with its `pose` field. The ordinary animation cursor controls frame duration, looping, chaining, function selection, and interruption, so GIF and image frames continue to use their existing path.
+Skeletal animation is a separate animation type in the Windows material editor. It does not use GIF or image frame resources. Choose **骨骼动画** when creating an animation to open the dedicated skeleton editor. The editor previews the animation, lets you choose or import a rig, arrange pose keyframes, and edit a joint's 3D coordinates.
 
-The editor's frame dialog can import a rig and choose its pose. A rig can also be copied into a package's `skeletal/` folder and referenced by a frame:
-
-```json
-{
-  "res": "skeletal/white-cat.cp3d.json",
-  "pose": "walk-a",
-  "delay": 100
-}
-```
-
-Required asset shape:
+A mode stores its skeleton resource and pose keyframes:
 
 ```json
 {
-  "format": "cakepet.skeletal/1",
-  "focalLength": 3.4,
-  "scale": 0.43,
-  "yaw": 0.08,
-  "joints": { "body": [0, 0, 0], "head": [0.5, 0.2, 0] },
-  "bones": [
-    { "from": "body", "to": "head", "radius": 0.2, "color": [248, 248, 252] }
-  ],
-  "poses": {
-    "idle": { "joints": {} },
-    "step": { "joints": { "head": [0.5, 0.24, 0] } }
-  }
+  "type": "skeletal",
+  "rig": "skeletal/white-cat.cp3d.json",
+  "loopMode": "infinite",
+  "keyframes": [
+    { "pose": "walk-a", "delay": 180 },
+    { "pose": "walk-b", "delay": 180 }
+  ]
 }
 ```
 
-Joint coordinates and radii are relative 3D units. Each pose overrides any subset of the base joints with absolute coordinates. Bone depth controls draw order; optional pose `yaw` rotates the full pose. `assets/default/skeletal/white-cat.cp3d.json` is a starter rig with `idle`, `walk-a`, and `walk-b` poses.
+The starter package includes four usable examples: **骨骼待机**, **骨骼行走**, **骨骼坐下**, and **骨骼小跳**. The first three loop; the hop is a one-shot animation. They are grouped under **骨骼动画**.
+
+Rig assets use the `*.cp3d.json` extension. A rig contains base 3D joints, capsule bones, and named poses. Each pose can override any subset of joints with absolute coordinates. Joint coordinates and bone radii use relative 3D units. Optional bone depth controls draw order, and optional pose yaw rotates the full pose.
+
+GIF and image-frame animations keep their existing editor and playback path.
