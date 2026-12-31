@@ -81,7 +81,7 @@ internal sealed partial class CatSurface
             float arc=(167+96*u)*MathF.PI/180;
             float r=291-12*MathF.Sin(MathF.PI*u);
             var target=V(B(0,r*MathF.Cos(arc),r*MathF.Sin(arc)));
-            var shift=Vector2.TransformNormal(new Vector2(-22,32),bones[0])*stride*u*u;
+            var shift=pose.Procedural?Vector2.Zero:Vector2.TransformNormal(new Vector2(-22,32),bones[0])*stride*u*u;
             bones[j].Translation=Vector2.Lerp(bones[j].Translation+shift,target,pose.Dizzy);
         }
         // Reserve space for the tuft and its ink. Spread corrections
@@ -197,15 +197,15 @@ internal sealed partial class CatSurface
         // pelvis, shoulder girdle and knees, including when the limbs fold.
         var top=B(2,4-25*peek,-147-27*side+14*flat+24*peek+30*hang);
         top=Mix(top,B(3,-170,-156),curl);
-        var right=Mix(B(1,226,45),B(3,180,66),side+peek);
+        var right=Mix(B(1,222,32),B(3,180,66),side+peek);
         right=Mix(right,B(1,181,-8),hang);
         right=Mix(right,B(3,169,-179),curl);
-        var lowerR=Mix(B(22,0,59),B(3,122,129),side);
+        var lowerR=Mix(pose.Procedural?B(1,144,125):B(22,0,59),B(3,122,129),side);
         lowerR=Mix(lowerR,B(16,56,42),flat);
         lowerR=Mix(lowerR,B(3,233,82),peek);
         lowerR=Mix(lowerR,B(1,68,122),hang);
         lowerR=Mix(lowerR,B(1,80,160),curl);
-        var lowerL=Mix(B(19,9,60),B(1,-73,135),side);
+        var lowerL=Mix(pose.Procedural?B(1,-138,125):B(19,9,60),B(1,-73,135),side);
         lowerL=Mix(lowerL,B(19,-23,35),flat);
         lowerL=Mix(lowerL,B(1,-123,99),peek);
         lowerL=Mix(lowerL,B(19,32,49),hang);
@@ -258,8 +258,8 @@ internal sealed partial class CatSurface
             using var fold=Stroke(Fade(Detail,flat),8);
             g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
         }
-        if(pose.TailFront>.01f)Tail(true);
         Paws(upright,hang,curl);
+        if(pose.TailFront>.01f)Tail(true);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -270,6 +270,7 @@ internal sealed partial class CatSurface
     {
         if(!front && pose.TailFront>=.92f)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
+        if(front&&pose.Procedural&&pose.TailFront<.18f)return;
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
         // Six flexible mid-links retain compatibility with the seven
         // authored joints. Deflection follows neighboring tangents and drag.

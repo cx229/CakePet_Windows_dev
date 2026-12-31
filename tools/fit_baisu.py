@@ -40,6 +40,10 @@ def motion(key):
     tail_start=(354,858)
     tail=[108,42,9,1,-5,-6]
     tail_front=1
+    if key=="idle" or group=="安静":
+        tail_start=(345,847)
+        tail=[109,36,6,0,-4,-4]
+        front=[(459,904),(587,902)]
     if probe:
         peek=1
         root=(580,800,0)
@@ -53,7 +57,7 @@ def motion(key):
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
         tail=[v+(n-1)*w for v,w in zip(tail,[0,-2,-4,-10,-16,-14])]
-        front[0]=(461-5*n,868-5*n)
+        front[0]=(459-3*n,904-2*n)
     if group.startswith("炸毛"):
         fluff=1
         ear=2+n;head=(545,591-5*n)
@@ -82,15 +86,12 @@ def motion(key):
     if moving:
         side=1;yaw=.86
         tail_front=0
-        stride=[22,0,-24][n-1] if group=="走路" else 0
-        bob=[0,-4,3][n-1] if group=="走路" else 0
+        stride=0
+        bob=0
         floor=929
         hip=(456,789+bob);chest=(639,793+bob);head=(745,736+bob)
         tail_start=(404,699+bob)
         tail=[149,146,157,174,186,195]
-        if group=="走路":
-            tail=[v+stride*j*.09 for j,v in enumerate(tail)]
-            tilt=-1.8+stride*.02
         if group in ("蠕动","扒鱼"):
             flat=1;yaw=.65
             crouch=n==2 or (group=="扒鱼" and n in (3,4,5))
@@ -116,11 +117,13 @@ def motion(key):
             tail_start=(399,581);tail=[168,176,186,201,216,223];stride=41
         front=[(650-stride,floor),(776+stride,floor-6)]
         rear=[(405+stride,floor),(488-stride,floor-5)]
-        if group=="走路":
-            rear=[[(402,942),(491,944)],[(366,930),(485,943)],[(365,940),(516,943)]][n-1]
-            front=[[(643,947),(801,944)],[(656,946),(782,945)],[(699,944),(780,937)]][n-1]
         if flat:rear=[(358,955),(458,950)];front=[(570,953),(737,947)]
         if reach==1:rear=[(365,758),(441,717)];front=[(728,663),(798,642)]
+    if group=="走路":
+        # Neutral contacts. Phase, lift and bob are evaluated at runtime.
+        hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
+        rear=[(414,956),(491,958)];front=[(669,956),(764,956)]
+        tail_start=(401,697);tail=[144,150,159,169,178,186]
     if raised:
         hang=1;yaw=-.4
         k=n-1 if group=="提起" else 5
@@ -134,9 +137,10 @@ def motion(key):
         tail_start=(484+1.42*swing,484)
         # Curvature travels from the root to the tip as the pet swings.
         tail=[
-            [86,88,97,109,121,123],[83,86,97,115,129,138],
+            [86,88,97,109,121,123],[84,89,96,104,111,119],
             [94,108,121,132,147,161],[62,61,68,83,96,104],
-            [106,125,144,161,172,186],[52,46,34,17,10,2]][k]
+            [103,119,138,151,166,179],[74,62,51,40,27,17]][k]
+        rear=[(317+1.95*swing,478),(518+1.95*swing,481)]
     if spin:
         root=(500,500,phase-60)
         # Phase 0 is the first reference: head tucked left, rump below.
@@ -196,8 +200,12 @@ def motion(key):
             put(foot,angle)
     put(tail_start,tail[0])
     for j,a in enumerate(tail):
-        local(73 if spin else (51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
-    return dict(joints=joints,shape=[round(float(v),3) for v in
+        local(73 if spin else (57 if key=="idle" or group=="安静" else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
+    drive={}
+    if group=="走路":drive=dict(drive="stride",phase=round((n-1)/3,7))
+    elif group=="提起":drive=dict(drive="carry")
+    elif group=="安静" or key=="idle":drive=dict(drive="rest")
+    return dict(joints=joints,**drive,shape=[round(float(v),3) for v in
         (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],layers=layers)
 
 keys=dict.fromkeys(f['pose'] for m in modes.values() for f in m.get('keyframes', []))

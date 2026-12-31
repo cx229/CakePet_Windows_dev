@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace CakePet.Core;
 
 // cat/1 defines the skeleton once. Clips own only local channels and prop cues.
-public sealed class CatPose
+public sealed partial class CatPose
 {
     public const string Renderer="baisu/2";
     private static readonly string[] Names="重心 骨盆 脊柱 胸口 颈部 头 左耳 右耳 左眼 右眼 下颌 左肩 左肘 左前爪 右肩 右肘 右前爪 左髋 左膝 左后爪 右髋 右膝 右后爪 尾根 尾一 尾二 尾三 尾四 尾五 尾尖".Split(' ');
@@ -12,7 +12,7 @@ public sealed class CatPose
     public static int Parent(int index)=>Parents[index];
     public static int Count=>Names.Length;
     private Vector3[] local=new Vector3[Count];
-    private readonly float[] shape=new float[14];
+    private float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
     public CatLayer[] Layers {get;private init;}=[];
     public bool HasBody {get;private init;}=true;
@@ -49,11 +49,12 @@ public sealed class CatPose
         Move(26,0,0,-9*launch+9*land);
         return result;
     }
+    public bool Procedural=>Driven;
     public float TipFlex {get;private set;}
     public float CollarSwing {get;private set;}
     internal CatPose Swing(float baseAngle,float tipAngle,float phase)
     {
-        float step=Side*(1-Flat)*(1-Reach)*(1-Dizzy);
+        float step=Driven?0:Side*(1-Flat)*(1-Reach)*(1-Dizzy);
         if(!HasBody||(Hang<=0&&step<=0))return this;
         var p=(CatPose)MemberwiseClone();
         p.local=(Vector3[])local.Clone();
@@ -128,6 +129,8 @@ public sealed class CatPose
             layers.Any(l=>l.Kind is "wind" or "food" or "still");
         var result=new CatPose{Layers=layers,HasBody=!scene};
         if(scene)return result;
+        if(p.TryGetProperty("drive",out var drive))result.Drive=drive.GetString()??"";
+        if(p.TryGetProperty("phase",out var phase))result.Phase=Math.Clamp(phase.GetSingle(),0,1);
         var offsets=p.GetProperty("joints");
         for(int i=0;i<Count;i++)
         {
@@ -185,7 +188,8 @@ public sealed class CatTransition
     private string? mode;
     private long started,modeStart;
     private int span;
-    public bool Moving=>goal!=current;
+    private readonly CatPose.Dynamics motor=new();
+    public bool Moving=>goal?.Driven==true?motor.Active:goal!=current;
     private long lastTime=-1;
     private double lastX;
     private float swing,speed,tip,tipSpeed;
@@ -227,6 +231,13 @@ public sealed class CatTransition
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
         CatPose? Display(CatPose? pose)=>timed&&pose!=null?pose.Timed(id,now-modeStart):pose;
+        if(next is {Driven:true})
+        {
+            if(goal?.Driven!=true)motor.Reset();
+            mode=id;goal=next;span=0;
+            current=motor.Advance(next,Math.Clamp(frameAge/(float)Math.Max(1,duration),0,1),now);
+            return Display(current);
+        }
         if(next==null||current==null||next.HasBody!=current.HasBody||
             !next.HasBody)
         {

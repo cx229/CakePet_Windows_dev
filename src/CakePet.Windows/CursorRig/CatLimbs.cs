@@ -119,6 +119,7 @@ internal sealed partial class CatSurface
         *Math.Clamp(pose.Side-pose.Flat,0,1)*(1-Air);
     private PointF PawPoint(int j,float x=0,float y=0)
     {
+        if(pose.Procedural)return B(j,x*paw,y*paw);
         float swing=Math.Clamp(-pose.Joint(0).Z/11f,-1,1)*pose.Hang;
         float reach=(j==19?Math.Min(0,swing):j==22?-Math.Max(0,swing):0);
         float gait=Math.Clamp(pose.Side-pose.Flat,0,1)*(1-Air);
@@ -136,6 +137,27 @@ internal sealed partial class CatSurface
             float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang+(rear?0:pose.Peek),0,1);
             if(visible<.015f)continue;
             var root=At(j-2);
+            if(pose.Procedural&&pose.Side>.001f&&pose.Hang<.999f)
+            {
+                // Rounded soles turn away into a pointed silhouette. Keep
+                // the width independent of knee sampling and stride length.
+                float sideView=pose.Side/(pose.Side+pose.Hang);
+                float size=(near?1:.83f)*paw*Math.Min(1,visible*2);
+                var toe=Mix(root,PawPoint(j),Math.Min(1,visible*1.65f));
+                float radius=(43-7*sideView)*size;
+                float depth=(37-6*sideView)*size;
+                float direction=(rear?-1:1)*sideView;
+                float taper=1-.83f*sideView;
+                PointF F(float x,float y)=>OffsetRoot(toe,x*radius+direction*size*17,y*depth);
+                PointF Kink(float x)=>OffsetRoot(At(j-1),x*size,-12);
+                var edge=new Contour(OffsetRoot(root,-46*size,0));
+                edge.To(Kink(-49),F(-1,-.94f),F(-1,0),12);
+                edge.To(F(-1,.52f),F(-taper,.97f),F(direction*.36f,1),10);
+                edge.To(F(taper,.97f),F(1,.52f),F(1,0),10);
+                edge.To(F(1,-.96f),Kink(49),OffsetRoot(root,46*size,0),12);
+                skin.AddPolygon(edge.Points.ToArray());
+                continue;
+            }
             var knee=At(j-1);
             var end=Mix(root,PawPoint(j),Math.Min(1,visible*1.55f));
             // Taper from the shoulder/hip to the wrist. Each side bends
@@ -210,7 +232,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-43,-32),Q(-41,drop-11),Q(-32,drop+3),Q(shift,drop));
             hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(47+shift,drop-16),Q(44+shift,-25));
             float ink=Math.Clamp(sit+hang*1.8f+.025f*gait,0,1);
-            if(sit>.01f)g.FillPath(fur,hand);
+            if(sit>.01f&&!pose.Procedural)g.FillPath(fur,hand);
             bool wrapped=look.WrapPaw&&j==13;
             if(wrapped)Wrap(hand,Q);
             using var pen=Stroke(Fade(Detail,wrapped?w:ink),8);

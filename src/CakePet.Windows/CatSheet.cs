@@ -12,7 +12,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23;
+        const int side=220,columns=6,rows=23+2*30;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -48,6 +48,32 @@ internal static class CatSheet
                 Put(19+n,i,Key(lifts[i],i==1?1:0),look);
                 Put(21+n,i,Key("走路",i%3),look,i>=3);
             }
+            // 180 samples at 25 Hz per style, rendered by the live controller.
+            // Rest > walk > carry > rest > carry > walk > rest, then interrupt.
+            var live=new CatTransition();
+            int tick=0;
+            void Play(string id,int count,int key=0)
+            {
+                for(int t=0;t<count;t++,tick++)
+                {
+                    int index=id=="走路"?t/2%3:key;
+                    int delay=id=="走路"?80:count*40;
+                    int age=t*40%delay;
+                    var pose=live.Sample(Key(id,index),id,delay,age,tick*40)!;
+                    for(int j=0;j<CatPose.Count;j++)
+                        if(!float.IsFinite(pose.Joint(j).LengthSquared()))
+                            throw new InvalidDataException($"Invalid {id} joint {j} at {tick}");
+                    Put(23+n*30+tick/columns,tick%columns,pose,look);
+                }
+            }
+            Play("静坐",8);
+            Play("静坐",4,1);Play("静坐",4,2);Play("静坐",4,3);Play("静坐",4);
+            Play("走路",30);
+            for(int k=0;k<6;k++)Play(lifts[k],9,k==1?1:0);
+            Play("静坐",14);Play("轻晃提起",14);
+            Play("走路",16);Play("静坐",14);
+            Play("走路",5);Play("快速向左提起",3);Play("静坐",6);
+            if(tick!=180)throw new InvalidDataException("Motion strip length");
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);
             Put(6+n,1,flight,look,true);
