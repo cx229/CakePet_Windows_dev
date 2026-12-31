@@ -171,7 +171,7 @@ internal sealed partial class PackageEditorPage
         }
         var sourcePath=editor.ResourcePath(rig);
         var tempRel="skeletal/.editor-"+Guid.NewGuid().ToString("N")+SkeletalRigAsset.Extension;
-        var tempPath=editor.ResourcePath(tempRel);Directory.CreateDirectory(Path.GetDirectoryName(tempPath)!);
+        var tempPath=editor.ResourcePath(tempRel);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(tempPath)!);
         var rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
         var poses=rigDoc["poses"]!.AsObject();var poseNames=poses.Select(x=>x.Key).ToArray();
         var keys=original["keyframes"] as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
@@ -181,17 +181,17 @@ internal sealed partial class PackageEditorPage
         var preview=AnimationLivePreview(id,()=>draft,_=>{});preview.Margin=new Thickness(0,0,12,0);Grid.SetColumn(preview,0);root.Children.Add(preview);
         var side=new StackPanel();Grid.SetColumn(side,1);root.Children.Add(new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         side.Children.Add(Ui.Caption("骨骼动画", "在这里编辑骨骼姿态、动画关键姿态与播放顺序。"));
-        var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
-            var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
-            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
-        })));
-        side.Children.Add(rigLabel);
         var poseBox=new ComboBox{ItemsSource=poseNames,MinWidth=160,SelectedIndex=Array.IndexOf(poseNames,"idle") is var pi&&pi>=0?pi:0};
         var keyIndex=new ComboBox{MinWidth=100};
         var jointBox=new ComboBox{MinWidth=160};
         var xBox=new TextBox{Width=70};var yBox=new TextBox{Width=70};var zBox=new TextBox{Width=70};
         var keysPanel=new StackPanel();
         var status=Ui.Text("",11,true);
+        var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
+            var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
+            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
+        })));
+        side.Children.Add(rigLabel);
         void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
         void RefreshKeyframes()
         {
@@ -230,7 +230,7 @@ internal sealed partial class PackageEditorPage
             try
             {
                 if(keys.Count==0){MessageBox.Show("至少添加一个关键姿态。");return;}
-                var targetRel="skeletal/"+Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(id))+".cp3d.json";var target=editor.ResourcePath(targetRel);Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.Copy(tempPath,target,true);
+                var targetRel="skeletal/"+System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(id))+".cp3d.json";var target=editor.ResourcePath(targetRel);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);File.Copy(tempPath,target,true);
                 draft["rig"]=targetRel;draft["type"]="skeletal";draft["keyframes"]=keys.DeepClone();editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;
             }
             catch(Exception ex){MessageBox.Show(ex.Message,"保存骨骼动画");}
