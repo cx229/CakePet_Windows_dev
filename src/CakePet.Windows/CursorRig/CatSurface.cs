@@ -16,6 +16,7 @@ internal sealed partial class CatSurface
     private readonly Graphics g;
     private readonly Pen line;
     private readonly float paw;
+    private readonly float[] widths=[1,1,1,1,1,1,1];
     private readonly CatLook look;
     private readonly SolidBrush fur;
     private static readonly Color Paper=Color.White;
@@ -33,6 +34,11 @@ internal sealed partial class CatSurface
             && value.ValueKind==JsonValueKind.Number && value.TryGetSingle(out float n) && float.IsFinite(n)
             ? Math.Clamp(n,.65f,1.35f) : 1;
         paw=Size("pawSize");
+        if(form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("tailWidths",out var sizes)
+            &&sizes.ValueKind==JsonValueKind.Array&&sizes.GetArrayLength()==7)
+            for(int i=0;i<7;i++)
+                if(sizes[i].ValueKind==JsonValueKind.Number&&sizes[i].TryGetSingle(out float r)&&float.IsFinite(r))
+                    widths[i]=Math.Clamp(r,.65f,1.35f);
         if(!pose.HasBody)return;
         for(int i=0;i<bones.Length;i++)
         {
@@ -243,7 +249,10 @@ internal sealed partial class CatSurface
         }
         Coat(c.Points,2);
         var contourState=g.Save();
-        if(limbs.PointCount>0)g.SetClip(limbs,CombineMode.Exclude);
+        // In stride the only separate contour is the far hind paw.
+        // Its upper edge must stay behind the ink of the abdomen.
+        if(limbs.PointCount>0&&(!pose.Procedural||side<.5f||hang>.4f))
+            g.SetClip(limbs,CombineMode.Exclude);
         if(pose.Fur>.25f)
         {
             Bristle(c.Points,0,40,pose.Fur);
@@ -270,14 +279,14 @@ internal sealed partial class CatSurface
         }
         Paws(upright,hang,curl);
         g.Restore(pawState);
-        if(pose.TailFront>.01f)Tail(true);
+        if(pose.TailFront>.01f)Tail(true,c.Points);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
 
     // A tapered ribbon, with its two edges bound to the same seven joints.
     // Catmull-Rom weights blend the tangent and radius across each joint.
-    private void Tail(bool front)
+    private void Tail(bool front,List<PointF>? body=null)
     {
         if(!front && pose.TailFront>=.92f)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
@@ -289,25 +298,28 @@ internal sealed partial class CatSurface
             begin=Math.Clamp((int)(58-53*cover),5,56);
         }
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
-        // Six flexible mid-links retain compatibility with the seven
-        // authored joints. Deflection follows neighboring tangents and drag.
-        Span<Vector2> nodes=stackalloc Vector2[13];
-        for(int j=0;j<7;j++)nodes[2*j]=bones[23+j].Translation;
-        for(int j=1;j<12;j+=2)
+        const int last=CatPose.TailSteps;
+        Span<Vector2> nodes=stackalloc Vector2[last+1];
+        Vector2 Joint(int n)=>bones[23+Math.Clamp(n,0,6)].Translation;
+        for(int n=0;n<=last;n++)
         {
-            float u=j/12f;
-            var a=nodes[j-1];var b=nodes[j+1];
-            var bend=(a-nodes[Math.Max(0,j-3)]+b-nodes[Math.Min(12,j+3)])*.0625f;
-            var axis=Unit(b-a);
-            var normal=new Vector2(-axis.Y,axis.X);
-            nodes[j]=(a+b)*.5f+bend+normal*(pose.TipFlex*u*u*.18f);
+            int k=Math.Min(5,n/4);
+            float t=(n-4*k)*.25f;
+            var a=Joint(k-1);var b=Joint(k);var c=Joint(k+1);var d=Joint(k+2);
+            var axis=Unit(c-b);
+            float f=n/(float)last;
+            // Interpolate the cage, then apply filtered local deflection.
+            var center=b+.5f*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a)));
+            float flex=(pose.TailOffset(n)+pose.TipFlex*f*.25f)*MathF.Sin(MathF.PI*f);
+            nodes[n]=center+new Vector2(-axis.Y,axis.X)*flex;
         }
         Vector2 dir=default;
         float radius=0;
         for(int i=begin;i<=60;i++)
         {
-            int k=Math.Min(11,i/5);float t=(i-k*5)/5f;
-            var a=nodes[Math.Max(0,k-1)];var b=nodes[k];var c=nodes[k+1];var d=nodes[Math.Min(12,k+2)];
+            float pos=i*last/60f;
+            int k=Math.Min(last-1,(int)pos);float t=pos-k;
+            var a=nodes[Math.Max(0,k-1)];var b=nodes[k];var c=nodes[k+1];var d=nodes[Math.Min(last,k+2)];
             var u=c-a;var v=2*a-5*b+4*c-d;var w=3*(b-c)+d-a;
             var center=b+.5f*t*(u+t*(v+t*w));
             dir=Unit(u+2*t*v+3*t*t*w);
@@ -315,7 +327,16 @@ internal sealed partial class CatSurface
             float f=i/60f;
             // A narrow flexible base, soft midsection and an asymmetric tuft.
             float tip=MathF.Exp(-MathF.Pow((f-.89f)/.21f,2));
-            radius=26+12*MathF.Sin(f*2.7f)+17*tip+pose.TailFront*(14-5*f)+pose.Dizzy*(21-11*f);
+            float sit=pose.TailFront;
+            float loose=(1-sit)*(1-pose.Dizzy);
+            float bloom=MathF.Sin(MathF.PI*f);
+            int link=Math.Min(5,i/10);
+            float blend=(i-link*10)*.1f;
+            float width=widths[link]+(widths[link+1]-widths[link])*blend;
+            radius=width*(26+12*MathF.Sin(f*2.7f)+17*tip+sit*(14-5*f)
+                +pose.Dizzy*(21-11*f)+loose*(7+9*bloom));
+            radius=Math.Min(radius,Math.Max(12,Math.Min(Math.Min(center.X,1000-center.X),
+                Math.Min(center.Y,1000-center.Y))-6));
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
             var p=center+normal*radius;var q=center-normal*radius;
             edgeA.Add(P(p));edgeB.Add(P(q));
@@ -342,9 +363,21 @@ internal sealed partial class CatSurface
         if(front && pose.TailFront>.85f && edgeA.Count>16)
         {
             var root=B(23,-26,8);
-            g.DrawBezier(stroke,root,OffsetRoot(root,-21,2),OffsetRoot(edgeA[3],-1,-14),edgeA[3]);
+            // Join the actual haunch, carrying its tangent into the ribbon.
+            var tangent=new Vector2(-.35f,1);
+            if(body!=null)
+            {
+                int closest=body.Count-20;
+                for(int n=closest+1;n<body.Count-1;n++)
+                    if(Vector2.DistanceSquared(V(body[n]),V(root))<Vector2.DistanceSquared(V(body[closest]),V(root)))closest=n;
+                root=body[closest];
+                tangent=Unit(V(body[closest-1])-V(body[closest+1]));
+            }
+            var outer=V(edgeA[3]);var into=Unit(V(edgeA[5])-outer);
+            float arm=Vector2.Distance(V(root),outer)*.47f;
+            g.DrawBezier(stroke,root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
-            var inner=B(23,-13,39);
+            var inner=Mix(root,edgeB[11],.46f);
             g.DrawBezier(ink,inner,OffsetRoot(inner,17,25),OffsetRoot(edgeB[16],-36,1),edgeB[16]);
             Trace(edgeB,ink,16,edgeB.Count-1);
         }
@@ -438,8 +471,8 @@ internal sealed partial class CatSurface
         if(iris is LinearGradientBrush gradient)
             gradient.InterpolationColors=new ColorBlend
             {
-                Positions=[0,.55f,.85f,1],
-                Colors=[look.IrisTop,look.IrisTop,look.Iris,look.Iris]
+                Positions=[0,.40f,.60f,.785f,.84f,1],
+                Colors=[look.IrisTop,look.IrisTop,Color.FromArgb(107,9,7),Color.FromArgb(66,18,5),look.Iris,look.Iris]
             };
         using var pupilInk=new SolidBrush(look.Pupil);
         var m=bones[j];
@@ -480,7 +513,7 @@ internal sealed partial class CatSurface
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
                 g.FillPath(iris,ring);g.DrawPath(line,ring);
-                float pupil=(look.Gradient?39:34)+pose.Hang*5+pose.Gaze*4;
+                float pupil=(look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);

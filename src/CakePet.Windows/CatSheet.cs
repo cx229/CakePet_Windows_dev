@@ -10,9 +10,41 @@ namespace CakePet.Windows;
 // Render the two palette presets against identical motion data.
 internal static class CatSheet
 {
+    // --cat-preview <package> <mode> <output.png>. Top to bottom:
+    // white, white bones, sesame, sesame bones. Two samples per stride key.
+    public static void Preview(RolePackage pack,string mode,string output)
+    {
+        var frames=pack.Modes[mode].Frames;
+        int samples=mode=="走路"?2:1;
+        int columns=frames.Count*samples;
+        if(columns is <1 or >48)throw new InvalidDataException(mode);
+        const int side=320;
+        var canvas=new WriteableBitmap(columns*side,4*side,96,96,PixelFormats.Pbgra32,null);
+        for(int n=0;n<2;n++)
+        {
+            var data=pack.Appearance.ValueKind==JsonValueKind.Object?JsonNode.Parse(pack.Appearance.GetRawText())!.AsObject():new JsonObject();
+            CatTemplates.Apply(data,n==0?"白酥":"芝麻酥");
+            using var form=JsonDocument.Parse(data.ToJsonString());
+            for(int i=0;i<columns;i++)
+            {
+                var key=pack.CatAt(frames[i/samples])??throw new InvalidDataException(mode);
+                var pose=new CatTransition().Sample(key,mode,80,40*(i%samples),0)!;
+                for(int layer=0;layer<2;layer++)
+                {
+                    var pixels=CursorRig.CatSurface.Draw(pose,form.RootElement,side,1,layer==1,pack);
+                    canvas.WritePixels(new System.Windows.Int32Rect(i*side,(2*n+layer)*side,side,side),pixels,4*side,0);
+                }
+            }
+        }
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(canvas));
+        using var file=new FileStream(output,FileMode.CreateNew);
+        encoder.Save(file);
+    }
+
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6;
+        const int side=220,columns=6,rows=23+2*30+6+12;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -94,6 +126,28 @@ internal static class CatSheet
                 if(i>=2&&flipped!=Key(lifts[i^1]))throw new InvalidDataException("Drag direction");
                 Put(85+n*3,i,flipped!,look,false,-1);
             }
+            // Lock the lower body across the complete seated feeding sequence.
+            string[] seats=["静坐","吸引","投食","高兴","吸引落空"];
+            foreach(string name in seats)
+            foreach(var frame in pack.Modes[name].Frames)
+            {
+                var seated=pack.CatAt(frame)!;
+                if(name=="静坐")continue;
+                foreach(int j in new[]{1,3,11,12,13,14,15,16,19,22,23,24,25,26,27,28,29})
+                    if(!seated.Procedural||seated.Joint(j)!=Key("静坐").Joint(j))
+                        throw new InvalidDataException($"Seated drift: {name} joint {j}");
+            }
+            var feeding=new CatTransition();
+            int slot=0;
+            void Feed(string name,int frame,int count)
+            {
+                for(int t=0;t<count;t++,slot++)
+                    Put(89+6*n+slot/6,slot%6,feeding.Sample(Key(name,frame),name,count*40,40*t,slot*40)!,look);
+            }
+            Feed("静坐",0,3);Feed("吸引",0,8);
+            for(int k=0;k<6;k++)Feed("投食",k,2);
+            for(int k=0;k<3;k++)Feed("高兴",k,3);
+            Feed("静坐",0,4);
             var flight=Key("跳起");
             Put(6+n,0,flight.Flight(1,0),look);
             Put(6+n,1,flight,look,true);

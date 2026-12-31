@@ -40,9 +40,21 @@ public static class CatTemplates
     }
     public static JsonElement Upgrade(JsonElement form)
     {
-        if(!OldSesame(form))return form;
+        // Only migrate the complete, unedited R2 palette. Preserve accessories
+        // and any user-selected colours or switches on custom pets.
+        bool Match(string key,string value)=>form.ValueKind==JsonValueKind.Object&&
+            form.TryGetProperty(key,out var x)&&x.ValueKind==JsonValueKind.String&&x.ValueEquals(value);
+        bool previous=Match("preset","芝麻酥")&&Match("pattern","mask")&&Match("furColor","475972")&&
+            Match("markColor","293343")&&Match("irisTop","992331")&&Match("irisColor","FFCE61")&&
+            Match("pupilColor","08070A");
+        if(!OldSesame(form)&&!previous)return form;
         var obj=JsonNode.Parse(form.GetRawText())!.AsObject();
-        Apply(obj,"芝麻酥");
+        if(previous)
+        {
+            foreach(string key in new[]{"furColor","markColor","irisTop","irisColor","pupilColor"})
+                obj[key]=Palettes["芝麻酥"]![key]!.DeepClone();
+        }
+        else Apply(obj,"芝麻酥");
         using var doc=JsonDocument.Parse(obj.ToJsonString());
         return doc.RootElement.Clone();
     }

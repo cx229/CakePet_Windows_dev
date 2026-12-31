@@ -40,10 +40,12 @@ def motion(key):
     tail_start=(354,858)
     tail=[108,42,9,1,-5,-6]
     tail_front=1
-    if key=="idle" or group=="安静":
-        tail_start=(345,847)
-        tail=[105,36,5,-2,-6,-3]
-        front=[(468,886),(588,883)]
+    # The seated lower body survives changes to gaze, expression and props.
+    seated=not (probe or moving or raised or spin or group=="支鱼")
+    if seated:
+        tail_start=(343,852)
+        tail=[109,32,4,-2,-5,-4]
+        front=[(461,876),(583,875)]
     if probe:
         peek=1
         root=(580,800,0)
@@ -57,7 +59,7 @@ def motion(key):
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
         tail=[v+(n-1)*w for v,w in zip(tail,[0,-2,-4,-10,-16,-14])]
-        front[0]=(468-2*n,885-2*n)
+        front[0]=(461-2*n,876-2*n)
     if group.startswith("炸毛"):
         fluff=1
         ear=2+n;head=(545,591-5*n)
@@ -99,8 +101,12 @@ def motion(key):
             tail_start=(400,771);tail=[135,139,146,162,178,197] if not crouch else [155,160,178,192,193,182]
             squash=.91
             if group=="扒鱼" and n<6:
-                tail_start=(401,741);tail=[186,169,177,189,180,171]
-                effect="pull";hip=(470,766);head=(756-20*max(0,n-3),845-36*max(0,n-3))
+                tension=[0,.06,.2,.56,1][n-1]
+                tail_start=(399-19*tension,740+12*tension)
+                tail=[184,166,173,181-12*tension,186-15*tension,180-19*tension]
+                effect="pull";hip=(470-22*tension,766+18*tension)
+                chest=(612-30*tension,855-64*tension)
+                head=(756-55*tension,851-94*tension)
                 blink=min(1,(n-1)*.6);tilt=-(n-1)*3
                 if n>=3:effect="catch";mouth=.45;progress=(n-3)/2
         if group=="落地":
@@ -118,18 +124,21 @@ def motion(key):
         front=[(650-stride,floor),(776+stride,floor-6)]
         rear=[(405+stride,floor),(488-stride,floor-5)]
         if flat:rear=[(358,955),(458,950)];front=[(570,953),(737,947)]
+        if group=="扒鱼" and n<6:
+            front=[(597-11*tension,949),(719-23*tension,945)]
+            rear=[(363-15*tension,949),(461-8*tension,948)]
         if reach==1:rear=[(365,758),(441,717)];front=[(728,663),(798,642)]
     if group=="走路":
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
         rear=[(399,955),(500,959)];front=[(651,955),(770,959)]
-        tail_start=(388,690);tail=[146,154,162,173,181,184]
+        tail_start=(390,682);tail=[145,151,158,172,181,181]
     if group=="扒鱼" and n==6:
         # Recoil is a backward spring with the hind leg kicked out.
         effect="recoil";flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
-        hip=(557,457);chest=(532,365);head=(523,237);tilt=8;squash=1
+        hip=(557,457);chest=(532,365);head=(491,223);tilt=5;squash=1
         front=[(499,385),(606,373)];rear=[(551,470),(724,424)]
-        tail_start=(522,532);tail=[58,53,47,40,32,26]
+        tail_start=(524,518);tail=[73,60,52,39,26,14]
     if raised:
         hang=1;yaw=-.4
         k=n-1
@@ -205,7 +214,7 @@ def motion(key):
             put(foot,angle)
     put(tail_start,tail[0])
     for j,a in enumerate(tail):
-        local(73 if spin else (57 if key=="idle" or group=="安静" else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
+        local(73 if spin else (57 if seated else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
     drive={}
     if group=="走路":
         # Four toe contacts on a common baseline. Offsets are in leg lengths.
@@ -214,7 +223,7 @@ def motion(key):
                   [[.24,0],[-.10,-.01],[-.45,0],[.13,.01]]]
         drive=dict(drive="stride",phase=round((n-1)/3,7),contacts=sum(contacts,[]))
     elif group=="提起":drive=dict(drive="carry")
-    elif group=="安静" or key=="idle":drive=dict(drive="rest")
+    elif seated:drive=dict(drive="rest")
     return dict(joints=joints,**drive,shape=[round(float(v),3) for v in
         (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],layers=layers)
 

@@ -168,7 +168,13 @@ internal sealed partial class CatSurface
                 g.Restore(saved);
                 break;
             case "catch":
-                Fish(Offset(head,28,101-38*t),-108,.45f);break;
+                // Keep the nose of the fish at the jaw. The tail stays low as
+                // the head leans back, then swings free on the last pull.
+                float angle=-99-14*t;
+                float size=.51f;
+                float axis=angle*MathF.PI/180;
+                Fish(Offset(head,-204*size*MathF.Cos(axis),-204*size*MathF.Sin(axis)),angle,size);
+                break;
             case "roll":
                 for(int j=0;j<3;j++)
                 {

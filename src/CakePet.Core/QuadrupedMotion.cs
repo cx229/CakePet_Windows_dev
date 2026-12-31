@@ -80,9 +80,16 @@ public sealed partial class CatPose
         return p;
     }
 
+    // Four simulation intervals per authored link. A pose snapshot owns its
+    // offsets; only a live pet owns the spring velocities.
+    public const int TailSteps=24;
+    private float[]? tailBend;
+    public float TailOffset(int index)=>tailBend?[index]??0;
+
     internal sealed class Dynamics
     {
         private readonly Vector3[] velocity=new Vector3[Count];
+        private readonly float[] tailSpeed=new float[TailSteps+1];
         private readonly float[] rates=new float[14];
         private CatPose? state;
         private long stamp;
@@ -90,7 +97,7 @@ public sealed partial class CatPose
         internal void Reset()
         {
             state=null;Active=false;
-            Array.Clear(velocity);Array.Clear(rates);
+            Array.Clear(velocity);Array.Clear(rates);Array.Clear(tailSpeed);
         }
         internal CatPose Advance(CatPose key,float age,long now)
         {
@@ -136,6 +143,19 @@ public sealed partial class CatPose
                     QuadrupedMotion.Spring(ref a,ref rates[i],b,rate,1,dt);
                 result.shape[i]=a;
                 moving|=MathF.Abs(a-b)>.0005f||MathF.Abs(rates[i])>.01f;
+            }
+            result.tailBend=new float[TailSteps+1];
+            float turn=0;
+            for(int j=1;j<TailSteps;j++)
+            {
+                if((j-1)%4==0)turn+=velocity[23+(j-1)/4].Z;
+                float u=j/(float)TailSteps;
+                float goal=-Math.Clamp(turn*.029f,-12,12)*u*u;
+                float x=prev.TailOffset(j);
+                for(int n=0;n<steps;n++)
+                    QuadrupedMotion.Spring(ref x,ref tailSpeed[j],goal,35-16*u,.83f,dt);
+                result.tailBend[j]=x;
+                moving|=MathF.Abs(x)>.05f||MathF.Abs(tailSpeed[j])>.4f;
             }
             // Keep the shoulder over the supporting forefeet while the
             // pelvis settles. Apply the correction only to the display copy.

@@ -51,7 +51,7 @@ internal sealed partial class CatSurface
             using var shade=new SolidBrush(look.Mark);
             float x=pose.Yaw*30;
             using var mask=new GraphicsPath();
-            mask.AddEllipse(x-155,-54,310,171);
+            mask.AddEllipse(x-133,-32,266,117);
             g.FillPath(shade,mask);
             g.Restore(original);
             return;

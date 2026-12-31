@@ -6,9 +6,9 @@
     "pads": false, "padColor": "F59791", "still": "白酥"
   },
   "芝麻酥": {
-    "furColor": "475972", "outlineColor": "090C14", "irisColor": "FFCE61",
-    "pupilColor": "08070A", "markColor": "293343", "pattern": "mask",
-    "gradientEyes": true, "irisTop": "992331", "wrapPaw": true, "wrapTail": true,
+    "furColor": "455770", "outlineColor": "090C14", "irisColor": "DC9C27",
+    "pupilColor": "000000", "markColor": "344052", "pattern": "mask",
+    "gradientEyes": true, "irisTop": "B41313", "wrapPaw": true, "wrapTail": true,
     "pads": true, "padColor": "EA6665", "still": "芝麻酥"
   }
 }

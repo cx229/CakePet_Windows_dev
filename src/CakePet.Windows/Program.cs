@@ -14,6 +14,13 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Render directly without launching the tray, settings or full asset validation.
+        if(args.Length==4&&args[0]=="--cat-preview")
+        {
+            var previewPack=RolePackage.Load(Path.GetFullPath(args[1]),WpfImageCache.IsReadable);
+            CatSheet.Preview(previewPack,args[2],args[3]);
+            return 0;
+        }
         if(args.Length>0&&args[0]=="--memory-probe")return WpfMemoryProbe.Run(args);
         var root=Path.Combine(AppContext.BaseDirectory,"assets","default");
         if(args.Length>=2&&args[0] is "--package" or "--validate-assets")root=Path.GetFullPath(args[1]);
