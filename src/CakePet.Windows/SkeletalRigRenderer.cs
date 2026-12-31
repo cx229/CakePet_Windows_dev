@@ -82,4 +82,9 @@ internal static class SkeletalRigRenderer
             int i=(y*side+x)*4;pixels[i]=(byte)(s.B*shade);pixels[i+1]=(byte)(s.G*shade);pixels[i+2]=(byte)(s.R*shade);pixels[i+3]=a;
         }
     }
+    public static void Invalidate(string path)
+    {
+        var full=Path.GetFullPath(path);Models.Remove(full);
+        foreach(var key in Cache.Keys.Where(k=>string.Equals(k.Item1,full,StringComparison.OrdinalIgnoreCase)).ToArray())Cache.Remove(key);
+    }
 }
