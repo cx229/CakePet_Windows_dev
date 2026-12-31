@@ -26,14 +26,16 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var cream=new SolidBrush(WolfCream);
-        // This is a coat marking. Follow the face turn and upward gaze,
-        // leaving the jaw free to chew inside the same oval.
+        // Only the crest follows the gaze. Close the upper half-ellipse
+        // below the lowest chin so the face outline defines its bottom.
         var eyes=(pose.Joint(8)+pose.Joint(9))*.5f;
-        float centerY=eyes.Y+74-36*Math.Clamp(pose.Gaze,0,1);
+        const float baseY=160;
+        float top=Math.Min(baseY-1,eyes.Y-6-36*Math.Clamp(pose.Gaze,0,1));
         var head=bones[5];
         using var skull=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
         using var muzzle=new GraphicsPath();
-        muzzle.AddEllipse(eyes.X-102,centerY-80,204,160);
+        muzzle.AddArc(eyes.X-108,top,216,2*(baseY-top),180,180);
+        muzzle.CloseFigure();
         muzzle.Transform(skull);
         g.FillPath(cream,muzzle);
         for(int ear=6;ear<=7;ear++)
