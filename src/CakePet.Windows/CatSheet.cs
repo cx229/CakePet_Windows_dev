@@ -81,8 +81,8 @@ internal static class CatSheet
         Put(179,3,Key("跳起"),yuanDoc.RootElement);
         Put(179,4,Key("趴着"),yuanDoc.RootElement);
         Put(179,5,Key("蠕动"),yuanDoc.RootElement);
-        var still=CursorRig.CatSurface.Draw(Key("静坐"),yuanDoc.RootElement,1000,1,false,pack);
-        sheet.WritePixels(new System.Windows.Int32Rect(0,198*side,1000,1000),still,4000,0);
+        var yuanPixels=CursorRig.CatSurface.Draw(Key("静坐"),yuanDoc.RootElement,1000,1,false,pack);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,198*side,1000,1000),yuanPixels,4000,0);
         for(int n=0;n<2;n++)
         {
             var data=new JsonObject();
