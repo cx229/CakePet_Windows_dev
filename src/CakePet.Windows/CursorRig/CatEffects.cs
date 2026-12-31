@@ -38,17 +38,18 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
+        using var fishInk=Stroke(Black,line.Width/Math.Clamp(scale,.5f,1f));
         using var fish=new GraphicsPath();
         fish.AddBezier(-157,-9,-83,-74,167,-78,237,-17);
         fish.AddBezier(237,-17,276,32,124,57,22,49);
         fish.AddBezier(22,49,-62,46,-111,32,-157,11);
-        fish.CloseFigure();g.FillPath(Brushes.White,fish);g.DrawPath(line,fish);
+        fish.CloseFigure();g.FillPath(Brushes.White,fish);g.DrawPath(fishInk,fish);
         using var tail=new GraphicsPath();
         tail.AddBezier(-114,-14,-147,-37,-201,-48,-240,-67);
         tail.AddBezier(-240,-67,-244,-41,-216,-21,-218,1);
         tail.AddBezier(-218,1,-219,23,-249,49,-232,68);
         tail.AddLine(-232,68,-114,10);tail.CloseFigure();
-        g.FillPath(Brushes.White,tail);g.DrawPath(line,tail);
+        g.FillPath(Brushes.White,tail);g.DrawPath(fishInk,tail);
         using var fine=Stroke(Black,7);
         for(int j=-1;j<=1;j++)g.DrawLine(fine,-200,j*25,-169,j*12);
         g.FillEllipse(Brushes.Black,135,-22,43,23);

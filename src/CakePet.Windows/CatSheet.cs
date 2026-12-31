@@ -14,6 +14,15 @@ internal static class CatSheet
     // white, white bones, sesame, sesame bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        var canvas=PreviewImage(pack,mode);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(canvas));
+        using var file=new FileStream(output,FileMode.CreateNew);
+        encoder.Save(file);
+    }
+
+    private static WriteableBitmap PreviewImage(RolePackage pack,string mode)
+    {
         var frames=pack.Modes[mode].Frames;
         int samples=mode=="走路"?2:1;
         int columns=frames.Count*samples;
@@ -36,15 +45,12 @@ internal static class CatSheet
                 }
             }
         }
-        var encoder=new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(canvas));
-        using var file=new FileStream(output,FileMode.CreateNew);
-        encoder.Save(file);
+        return canvas;
     }
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12;
+        const int side=220,columns=6,rows=23+2*30+6+12+6;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -191,6 +197,10 @@ internal static class CatSheet
                 Put(row+4,i,flight.Flight(Math.Max(0,1-i*.5f),Math.Max(0,(i-3)*.5f)),look,true,i<3?1:-1);
             }
         }
+        var preview=PreviewImage(pack,"吸引");
+        var pixels=new byte[320*1280*4];
+        preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-6)*side,320,1280),pixels,320*4,0);
         var roll=new CatTransition();
         roll.Sample(Key("翻滚",5),"翻滚",32,0,0);
         for(int i=0;i<columns;i++)

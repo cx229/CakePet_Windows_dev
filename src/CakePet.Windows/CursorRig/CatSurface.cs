@@ -60,7 +60,7 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
-            if(i is 8 or 9)v.X*=Size("eyeSpacing");
+            if(i is 8 or 9)v.X*=Size("eyeSpacing")*(look.Gradient?1.045f:1);
             if(i>=24)v.X*=Size("tailLength");
             float scale=i switch
             {
@@ -471,8 +471,8 @@ internal sealed partial class CatSurface
         if(iris is LinearGradientBrush gradient)
             gradient.InterpolationColors=new ColorBlend
             {
-                Positions=[0,.40f,.60f,.785f,.84f,1],
-                Colors=[look.IrisTop,look.IrisTop,Color.FromArgb(107,9,7),Color.FromArgb(66,18,5),look.Iris,look.Iris]
+                Positions=[0,.38f,.56f,.69f,.765f,1],
+                Colors=[look.IrisTop,look.IrisTop,Color.FromArgb(look.IrisTop.R*3/5,look.IrisTop.G/2,look.IrisTop.B/2),Color.FromArgb(look.IrisTop.R*3/8,look.IrisTop.G,look.IrisTop.B/4),look.Iris,look.Iris]
             };
         using var pupilInk=new SolidBrush(look.Pupil);
         var m=bones[j];
