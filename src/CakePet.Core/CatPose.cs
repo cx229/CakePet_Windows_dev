@@ -14,6 +14,7 @@ public sealed class CatPose
     private readonly Vector3[] local=new Vector3[Count];
     private readonly float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
+    public float Wind{get;private set;}
     public float Blink=>shape[0];
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
@@ -60,6 +61,7 @@ public sealed class CatPose
     public static CatPose Read(JsonElement p)
     {
         var result=new CatPose{Effect=p.GetProperty("effect").GetString()??"",Phase=p.GetProperty("phase").GetSingle()};
+        result.Wind=result.Effect=="wind"?1:0;
         var offsets=p.GetProperty("joints");
         for(int i=0;i<Count;i++)
         {
@@ -94,7 +96,7 @@ public sealed class CatPose
             phase=a.Phase+delta*ease;
             if(phase>1)phase--;
         }
-        var pose=new CatPose{Effect=b.Effect,Phase=phase};
+        var pose=new CatPose{Effect=b.Effect,Phase=phase,Wind=a.Wind+(b.Wind-a.Wind)*ease};
         for(int i=0;i<Count;i++)
         {
             // Delay tail and ear response without extending the playback clock.

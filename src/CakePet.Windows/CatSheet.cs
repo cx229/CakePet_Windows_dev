@@ -15,6 +15,15 @@ internal static class CatSheet
         void Put(int row,int column,CatPose p,bool overlay=false)
         {
             var data=CursorRig.CatSurface.Draw(p,pack.Appearance,side,1,overlay);
+            // Neutral backing keeps white fur and fine ink visible in both themes.
+            for(int i=0;i<data.Length;i+=4)
+            {
+                int rest=255-data[i+3];
+                data[i]+=(byte)(rest*217/255);
+                data[i+1]+=(byte)(rest*210/255);
+                data[i+2]+=(byte)(rest*205/255);
+                data[i+3]=255;
+            }
             sheet.WritePixels(new System.Windows.Int32Rect(column*side,row*side,side,side),data,side*4,0);
         }
         string[] modes=["静坐","趴着","探头","提起","摸摸头","走路","炸毛","跳起","投食","翻滚","风滚草","外出"];
