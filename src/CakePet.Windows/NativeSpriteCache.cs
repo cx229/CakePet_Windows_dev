@@ -91,7 +91,7 @@ internal sealed class NativeSpriteCache:IDisposable
         if (SkeletalRigAsset.IsAsset(path))
         {
             var raw=sample==null?CursorRig.MotionPlayer.For(pack).Render(frame,side,facing):
-                CursorRig.CatSurface.Draw(sample,pack.Appearance,side,facing);
+                CursorRig.CatSurface.Draw(sample,pack.Appearance,side,facing,pack:pack);
             if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return live?raw:Remember(key,raw);
             var oriented = new byte[raw.Length];
             var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(raw.AsSpan());

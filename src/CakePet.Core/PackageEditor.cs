@@ -42,6 +42,11 @@ public sealed partial class PackageEditor
     public void RenameMode(string old,string name)
     {
         if(string.IsNullOrWhiteSpace(name)||Modes.ContainsKey(name))throw new InvalidDataException("动画名称为空或重复。");
+        foreach(var item in Wearables(Document))
+        {
+            if(item["clip"]?.ToString()==old)item["clip"]=name;
+            if(item["mode"]?.ToString()==old)item["mode"]=name;
+        }
         var node=Mode(old).DeepClone();Modes.Remove(old);Modes[name]=node;
         foreach(var mode in Modes.Select(x=>x.Value).OfType<JsonObject>())if(mode["nextMode"]?.ToString()==old)mode["nextMode"]=name;
         if(IsAuthored){foreach(var (_,action) in AuthoredActions())if(action["type"]?.ToString()=="animation.set"&&action["modes"] is JsonArray p)for(int i=0;i<p.Count;i++)if(p[i]?.ToString()==old)p[i]=JsonValue.Create(name);}
@@ -49,6 +54,8 @@ public sealed partial class PackageEditor
     }
     public void DeleteMode(string id)
     {
+        foreach(var item in Wearables(Document).Where(a=>a["mode"]?.ToString()==id||a["clip"]?.ToString()==id).ToArray())
+            (item.Parent as JsonArray)?.Remove(item);
         Modes.Remove(id);foreach(var mode in Modes.Select(x=>x.Value).OfType<JsonObject>())if(mode["nextMode"]?.ToString()==id)mode.Remove("nextMode");
         if(IsAuthored){foreach(var (_,action) in AuthoredActions())if(action["type"]?.ToString()=="animation.set"&&action["modes"] is JsonArray p)for(int i=p.Count-1;i>=0;i--)if(p[i]?.ToString()==id)p.RemoveAt(i);}
         else foreach(var path in FunctionPaths().ToArray()){var pool=(JsonArray)Function(path)["modes"]!;for(int i=pool.Count-1;i>=0;i--)if(pool[i]?.ToString()==id)pool.RemoveAt(i);}
@@ -66,7 +73,15 @@ public sealed partial class PackageEditor
         if(IsAuthored){foreach(var (_,action) in AuthoredActions())if(action["type"]?.ToString()=="thinking.set"&&action["pool"] is JsonObject p)p.Remove(id);}
         else foreach(var path in FunctionPaths().ToArray())Clean(Function(path));
     }
-    public bool ImageReferenced(string path)=>References(Modes,path)||References(ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"))["modes"] as JsonObject??new JsonObject(),path);
+    private static IEnumerable<JsonObject> Wearables(JsonObject doc)=>
+        ((doc["appearance"] as JsonObject)?["attachments"] as JsonArray??new JsonArray()).OfType<JsonObject>();
+    private static bool MatchesAttachment(JsonObject item,string path)=>
+        string.Equals(item["res"]?.ToString().Replace((char)92,'/'),path.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase);
+    public bool ImageReferenced(string path)
+    {
+        bool Has(JsonObject doc)=>References(doc["modes"] as JsonObject??new JsonObject(),path)||Wearables(doc).Any(i=>MatchesAttachment(i,path));
+        return Has(Document)||Has(ArchiveIO.Read(Path.Combine(Root,"modes.jsonc")));
+    }
     private static bool References(JsonObject modes,string path)=>modes.Select(x=>x.Value).OfType<JsonObject>().SelectMany(x=>x["frames"] as JsonArray??new JsonArray()).OfType<JsonObject>().Any(x=>string.Equals(x["res"]?.ToString().Replace('\\','/'),path.Replace('\\','/'),StringComparison.OrdinalIgnoreCase));
     public IReadOnlyList<string> Images()=>Directory.EnumerateFiles(Root,"*",SearchOption.AllDirectories).Where(x=>new[]{".png",".jpg",".jpeg",".webp",".bmp",".gif"}.Contains(Path.GetExtension(x),StringComparer.OrdinalIgnoreCase)).Select(x=>Path.GetRelativePath(Root,x).Replace('\\','/')).OrderBy(x=>x).ToArray();
     public IEnumerable<(string Label,JsonObject Node)> ThinkingReferences(string id)

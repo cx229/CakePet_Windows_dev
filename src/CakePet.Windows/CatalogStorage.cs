@@ -112,9 +112,9 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null)
     {
-        var entry=await Task.Run(()=>PrepareImport(source,name));
+        var entry=await Task.Run(()=>PrepareImport(source,name,preset));
         bool uncertain=false;
         try
         {
@@ -170,12 +170,28 @@ internal sealed partial class CatalogStorage
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
-    private PackEntry PrepareImport(string source,string? name)
+    private PackEntry PrepareImport(string source,string? name,string? preset)
     {
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
         var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N"));var dest=Resolve(entry);
         Directory.CreateDirectory(dest);
-        try{Copy(source,dest);if(name!=null){var editor=new PackageEditor(dest);editor.Document["name"]=name;editor.Save(GdiImageCache.IsReadable);}RolePackage.Load(dest);return entry;}
+        try
+        {
+            Copy(source,dest);
+            if(name!=null)
+            {
+                var editor=new PackageEditor(dest);
+                editor.Document["name"]=name;
+                if(preset!=null)
+                {
+                    CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),preset);
+                    editor.Document["note"]="猫形骨骼模板。在「形象」中调整所有动作共用的外观与挂件。";
+                }
+                editor.Save(GdiImageCache.IsReadable);
+            }
+            RolePackage.Load(dest);
+            return entry;
+        }
         catch{if(Directory.Exists(dest))Directory.Delete(dest,true);throw;}
     }
 #endif

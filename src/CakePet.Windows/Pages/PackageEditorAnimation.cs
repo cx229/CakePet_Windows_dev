@@ -28,6 +28,10 @@ internal sealed partial class PackageEditorPage
         }
         var doc=new JsonObject{["id"]="preview",["anchorRes"]=editor.Document["anchorRes"]?.DeepClone()??JsonValue.Create(128),["decodeTarget"]=Math.Max(512,ReadInt(editor.Document["decodeTarget"],256)),["modes"]=modes,["functions"]=new JsonObject()};
         doc["appearance"]=editor.Document["appearance"]?.DeepClone();
+        if((doc["appearance"] as JsonObject)?["attachments"] is JsonArray extras)
+            foreach(var item in extras.OfType<JsonObject>())
+                if(item["clip"]?.ToString() is string clip && !modes.ContainsKey(clip) && editor.Modes[clip] is JsonObject child)
+                    modes[clip]=child.DeepClone();
         return RolePackage.FromDraft(editor.Root,doc.ToJsonString(),File.Exists);
     }
     private AnimationPreviewPanel AnimationLivePreview(string id,Func<JsonObject> mode,Action<string> open)=>new(this,id,mode,open);
@@ -214,10 +218,20 @@ internal sealed partial class PackageEditorPage
             var baseJoints=rigDoc["joints"]!.AsObject();var point=(poses[pose]?["joints"] as JsonObject)?[joint] as JsonArray??baseJoints[joint] as JsonArray;
             if(point==null)return;xBox.Text=point[0]?.ToString()??"0";yBox.Text=point[1]?.ToString()??"0";zBox.Text=point[2]?.ToString()??"0";
         }
-        poseBox.SelectionChanged+=(_,_)=>{jointBox.ItemsSource=rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();if(jointBox.Items.Count>0)jointBox.SelectedIndex=0;LoadJoint();};
+        void SelectPose()
+        {
+            bool scene=poseBox.SelectedItem is string id&&poses[id]?["scene"]?.ToString()=="true";
+            jointBox.ItemsSource=scene?Array.Empty<string>():rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();
+            jointBox.IsEnabled=xBox.IsEnabled=yBox.IsEnabled=zBox.IsEnabled=!scene;
+            if(scene){xBox.Text=yBox.Text=zBox.Text="";status.Text="独立特效，无角色关节。";return;}
+            status.Text="";
+            if(jointBox.Items.Count>0)jointBox.SelectedIndex=0;
+            LoadJoint();
+        }
+        poseBox.SelectionChanged+=(_,_)=>SelectPose();
         jointBox.SelectionChanged+=(_,_)=>LoadJoint();
         keyIndex.SelectionChanged+=(_,_)=>{if(keyIndex.SelectedIndex>=0&&keyIndex.SelectedIndex<keys.Count){var pose=keys[keyIndex.SelectedIndex]?["pose"]?.ToString();if(pose!=null)poseBox.SelectedItem=pose;}};
-        jointBox.ItemsSource=rigDoc["joints"]!.AsObject().Select(j=>j.Key).ToArray();jointBox.SelectedIndex=0;
+        SelectPose();
         side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
         side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
         var keyActions=new WrapPanel();keyActions.Children.Add(Ui.Light("添加当前姿态",()=>{keys.Add(new JsonObject{["pose"]=poseBox.SelectedItem?.ToString()??"idle",["delay"]=120});RefreshKeyframes();WriteTemp();}));

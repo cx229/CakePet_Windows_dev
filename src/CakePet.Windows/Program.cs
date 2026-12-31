@@ -529,7 +529,7 @@ internal sealed partial class Launcher : IDisposable
     {
         var d=new Window{Title=edit?"创建素材包":"复制素材包",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=420,Height=edit?278:190,Background=Ui.Brush("Canvas"),ResizeMode=ResizeMode.NoResize};
         var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Caption("素材包名称"));var input=new TextBox{Text=initial,Margin=new Thickness(0,8,0,12)};panel.Children.Add(input);
-        var templates=new ComboBox{ItemsSource=new[]{"白酥","白酥-骨骼"},SelectedIndex=0,Margin=new Thickness(0,6,0,16),MinHeight=32};
+        var templates=new ComboBox{ItemsSource=new[]{"白酥"}.Concat(CatTemplates.Names.Select(n=>n+"-骨骼")).ToArray(),SelectedIndex=0,Margin=new Thickness(0,6,0,16),MinHeight=32};
         if(edit)
         {
             panel.Children.Add(Ui.Caption("创建来源"));
@@ -537,21 +537,22 @@ internal sealed partial class Launcher : IDisposable
         }
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(string.IsNullOrWhiteSpace(input.Text)||input.Text.Trim().Length>60){input.Focus();return;}d.DialogResult=true;}
         row.Children.Add(Ui.Button("确定",Confirm,true));panel.Children.Add(row);AppWindowFrame.Attach(d,panel);d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};if(d.ShowDialog()!=true)return;
-        if(edit&&templates.SelectedIndex==1)source=Path.GetFullPath(Path.Combine(source,"..","baishu-rig"));
-        _=RunImportAsync(source,edit,input.Text.Trim());
+        string? preset=edit&&templates.SelectedIndex>0?CatTemplates.Names[templates.SelectedIndex-1]:null;
+        if(preset!=null)source=Path.GetFullPath(Path.Combine(source,"..","baishu-rig"));
+        _=RunImportAsync(source,edit,input.Text.Trim(),preset);
     }
-    private Task RunImportAsync(string source,bool edit=false,string? name=null)
+    private Task RunImportAsync(string source,bool edit=false,string? name=null,string? preset=null)
     {
         if(shuttingDown||closingRequested)return Task.CompletedTask;
         var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
-        return commandTail=ExecuteImportAsync(previous,source,edit,name);
+        return commandTail=ExecuteImportAsync(previous,source,edit,name,preset);
     }
-    private async Task ExecuteImportAsync(Task previous,string source,bool edit,string? name)
+    private async Task ExecuteImportAsync(Task previous,string source,bool edit,string? name,string? preset)
     {
         try
         {
             await previous;await WaitForPendingSave();
-            var pack=await storage.ImportAsync(source,name);RefreshCards();if(edit&&!closingRequested)EditPack(pack);
+            var pack=await storage.ImportAsync(source,name,preset);RefreshCards();if(edit&&!closingRequested)EditPack(pack);
         }
         catch(Exception e){LogSyncError("import",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}

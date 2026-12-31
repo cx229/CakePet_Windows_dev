@@ -6,7 +6,10 @@ public readonly record struct Interval(int Min, int Max)
     public int Sample(Random random) => (int)random.NextInt64(Min, (long)Max + 1);
 }
 public enum LoopKind { Off, Timed, Infinite }
-public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null);
+public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null)
+{
+    public string? LayerMode { get; init; }
+}
 public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interval> Pool)
 {
     public static Thinking Empty { get; } = new("cycle", new Dictionary<string, Interval>());
@@ -21,6 +24,7 @@ public sealed class RolePackage
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
+    public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
     public JsonElement Appearance { get; }
     public string Root { get; }
     public string Id { get; }
@@ -91,6 +95,11 @@ public sealed class RolePackage
                         {
                             if(!catKeys.TryGetValue((path,pose),out var key))
                                 catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
+                            if(HasCatAttachments)
+                            {
+                                frame=frame with {LayerMode=entry.Name};
+                                key=key.Timed(entry.Name,0);
+                            }
                             catFrames[frame]=key;
                         }
                     }

@@ -146,6 +146,15 @@ def motion(key):
         spin_eye=1;effect="wind" if group=="风滚草" else "roll"
         progress=(n-1)/6
     if group=="支鱼": effect="food"
+    if effect in ("wind","food"):
+        return dict(scene=True,layers=[dict(kind=effect,mount="场景",phase=round(progress,3))])
+    layers=[]
+    if effect=="out":
+        layers=[dict(kind="box",mount="场景",z=-1),dict(kind="shards",mount="场景",z=1),
+                dict(kind="caption",mount="场景",z=2)]
+    elif effect:
+        mount={"wait":"左耳","pat":"头顶","feed":"嘴巴","catch":"嘴巴","joy":"头","shake":"头","roll":"重心"}
+        layers=[dict(kind=effect,mount=mount[effect],phase=round(progress,3))]
     joints={}
     absolute=[]
     def put(point,angle=0):
@@ -186,10 +195,11 @@ def motion(key):
     for j,a in enumerate(tail):
         local(84 if spin else (51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
     return dict(joints=joints,shape=[round(float(v),3) for v in
-        (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],effect=effect,phase=round(progress,3))
+        (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],layers=layers)
 
 keys=dict.fromkeys(f['pose'] for m in modes.values() for f in m['keyframes'])
 poses={key:motion(key) for key in keys}
 doc={"format":"cakepet.skeletal/1","renderer":"baisu/2","skeleton":"cat/1",
      "joints":poses["idle"]["joints"],"bones":bones,"poses":poses}
 (base/"skeletal/baisu.cp3d.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(',',':'))+'\n',encoding="utf8")
+

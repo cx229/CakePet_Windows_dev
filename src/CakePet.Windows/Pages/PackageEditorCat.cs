@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using CakePet.Core;
+
+namespace CakePet.Windows;
+
+internal sealed partial class PackageEditorPage
+{
+    private void CatPalette(StackPanel panel,JsonObject form,Action update)
+    {
+        panel.Children.Clear();
+        var presets=new WrapPanel();
+        foreach(var name in CatTemplates.Names)
+            presets.Children.Add(Ui.Light(name,()=>{
+                CatTemplates.Apply(form,name);
+                CatPalette(panel,form,update);
+                update();
+            }));
+        panel.Children.Add(Ui.Caption("套用配色","保留比例与挂件。"));
+        panel.Children.Add(presets);
+        var patterns=new[]{"plain","tabby","spots"};
+        var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
+        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];update();}};
+        panel.Children.Add(Ui.Pair(Ui.Caption("花纹"),choice));
+        void Paint(string key,string label)
+        {
+            var value=form[key]?.ToString()?.TrimStart('#')??"";
+            if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
+                value=CatTemplates.Default(key);
+            var sample=new Border{Width=28,Height=18,CornerRadius=new CornerRadius(4),BorderBrush=Ui.Brush("Ink"),BorderThickness=new Thickness(.5)};
+            var code=Ui.Text("",12);
+            code.Margin=new Thickness(8,0,0,0);
+            void Display()
+            {
+                sample.Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+value));
+                code.Text="#"+value;
+            }
+            Display();
+            var button=Ui.Light("",()=>{
+                if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),0xff000000u|Convert.ToUInt32(value,16),out var argb))return;
+                form[key]=value=(argb&0xffffff).ToString("X6");
+                form.Remove("preset");
+                Display();update();
+            });
+            button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
+            panel.Children.Add(Ui.Pair(Ui.Caption(label),button));
+        }
+        Paint("furColor","毛色");Paint("markColor","花纹颜色");Paint("outlineColor","描边");
+        Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");
+        panel.Children.Add(Ui.Caption("首页已召唤文案"));
+        var caption=new TextBox{Text=form["outCaption"]?.ToString()??"酥已离家出走！",MaxLength=14};
+        caption.TextChanged+=(_,_)=>{form["outCaption"]=caption.Text;update();};
+        panel.Children.Add(caption);
+    }
+
+    private void CatExtras(StackPanel panel,JsonObject form,string[] modes,Action update)
+    {
+        var items=form["attachments"] as JsonArray??new JsonArray();
+        void Redraw(int expanded=-1)
+        {
+            panel.Children.Clear();
+            panel.Children.Add(Ui.Caption("叠加挂件","从图片页导入 PNG、GIF，或直接使用素材包里的动画。"));
+            var list=new StackPanel();
+            void Add(JsonObject item)
+            {
+                if(items.Count>=24){status.Text="最多可同时添加 24 个挂件。";return;}
+                if(form["attachments"]!=items)form["attachments"]=items;
+                items.Add(item);
+                Redraw(items.Count-1);update();
+            }
+            var add=new WrapPanel();
+            add.Children.Add(Ui.Light("＋ 铃铛",()=>Add(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=76,["y"]=30,["z"]=0})));
+            void From(bool clip)
+            {
+                var names=clip?editor.Modes.Select(x=>x.Key).ToArray():editor.Images()
+                    .Where(s=>!s.EndsWith(".webp",StringComparison.OrdinalIgnoreCase)).ToArray();
+                if(names.Length==0){MessageBox.Show("请先在图片页导入图片或 GIF。","添加挂件");return;}
+                var dialog=EditorDialog(clip?"选择动画":"选择图片或 GIF",400,390);
+                var body=new DockPanel{Margin=new Thickness(14)};
+                var choose=new ListBox{ItemsSource=names,SelectedIndex=0};
+                var ok=Ui.Button("添加",()=>{if(choose.SelectedItem!=null)dialog.DialogResult=true;},true);
+                DockPanel.SetDock(ok,Dock.Bottom);body.Children.Add(ok);body.Children.Add(choose);dialog.Content=body;
+                if(dialog.ShowDialog()!=true||choose.SelectedItem is not string selected)return;
+                Add(new JsonObject{[clip?"clip":"res"]=selected,["mount"]="头顶",["y"]=-28,["width"]=clip?220:128,["z"]=1});
+            }
+            add.Children.Add(Ui.Light("＋ 图片",()=>From(false)));
+            add.Children.Add(Ui.Light("＋ 动画",()=>From(true)));
+            panel.Children.Add(add);
+            panel.Children.Add(list);
+            for(int i=0;i<items.Count;i++)
+            {
+                if(items[i] is not JsonObject item)continue;
+                int index=i;
+                var options=new StackPanel();
+                var title=item["clip"]?.ToString()??System.IO.Path.GetFileName(item["res"]?.ToString())??"铃铛";
+                var fold=new Expander{Header=title,Content=options,IsExpanded=index==expanded,Margin=new Thickness(0,8,0,0)};
+                list.Children.Add(fold);
+                void Select(string label,string key,string[] values,string[] labels,string fallback)
+                {
+                    var box=new ComboBox{ItemsSource=labels,SelectedIndex=Math.Max(0,Array.IndexOf(values,item[key]?.ToString()??fallback)),Width=140};
+                    box.SelectionChanged+=(_,_)=>{
+                        if(box.SelectedIndex<0)return;
+                        var value=values[box.SelectedIndex];
+                        if(key=="z")item[key]=int.Parse(value);
+                        else item[key]=value;
+                        update();
+                    };
+                    options.Children.Add(Ui.Pair(Ui.Caption(label),box));
+                }
+                Select("适用动作","mode",["",..modes],["全部角色动作",..modes],"");
+                Select("挂点","mount",CatLayer.Mounts,CatLayer.Mounts,"头顶");
+                Select("层级","z",["-1","0","1"],["身体后方","身体与头之间","前景"],"1");
+                var follow=Ui.Switch(item["follow"]?.GetValue<bool>()!=false);
+                follow.Checked+=(_,_)=>{item["follow"]=true;update();};
+                follow.Unchecked+=(_,_)=>{item["follow"]=false;update();};
+                options.Children.Add(Ui.Pair(Ui.Caption("跟随挂点旋转"),follow));
+                void Slide(string key,string label,int min,int max,int fallback)
+                {
+                    int value=int.TryParse(item[key]?.ToString(),out var parsed)?Math.Clamp(parsed,min,max):fallback;
+                    var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=1,IsSnapToTickEnabled=true};
+                    var number=Ui.Text(value.ToString(),12,true);
+                    options.Children.Add(Ui.Pair(Ui.Caption(label),number));options.Children.Add(slider);
+                    slider.ValueChanged+=(_,_)=>{int n=(int)slider.Value;item[key]=n;number.Text=n.ToString();update();};
+                }
+                Slide("width","宽度",10,1000,120);
+                Slide("x","水平偏移",-500,500,0);Slide("y","垂直偏移",-500,500,0);
+                Slide("angle","旋转角度",-180,180,0);
+                Slide("start","延迟显示（毫秒）",0,5000,0);
+                Slide("duration","显示时长（毫秒，0 为持续）",0,10000,0);
+                options.Children.Add(Ui.Light("移除挂件",()=>{items.RemoveAt(index);Redraw();update();}));
+            }
+        }
+        Redraw();
+    }
+}

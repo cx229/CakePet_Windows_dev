@@ -9,14 +9,15 @@ namespace CakePet.Windows.CursorRig;
 
 // One procedural surface in bone space for every cat/1 motion. All control
 // points (including the ear tips and the tail spline) follow the same FK pass.
-internal sealed class CatSurface
+internal sealed partial class CatSurface
 {
     private readonly Matrix3x2[] bones=new Matrix3x2[CatPose.Count];
     private readonly CatPose pose;
     private readonly Graphics g;
     private readonly Pen line;
     private readonly float paw;
-    private static readonly Color Ink=Color.FromArgb(4,5,7);
+    private readonly CatLook look;
+    private readonly SolidBrush fur;
     private static readonly Color Paper=Color.White;
     private static Pen Stroke(Color color,float width)=>new(color,width)
         {LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
@@ -25,13 +26,14 @@ internal sealed class CatSurface
     private static RectangleF Box(PointF point,float rx,float ry)=>new(point.X-rx,point.Y-ry,rx*2,ry*2);
     private static PointF Offset(PointF p,float x,float y)=>new(p.X+x,p.Y+y);
 
-    private CatSurface(Graphics g,Pen line,CatPose pose,JsonElement form)
+    private CatSurface(Graphics g,Pen line,CatPose pose,JsonElement form,CatLook look,SolidBrush fur)
     {
-        this.g=g;this.line=line;this.pose=pose;
+        this.g=g;this.line=line;this.pose=pose;this.look=look;this.fur=fur;
         float Size(string name)=>form.ValueKind==JsonValueKind.Object && form.TryGetProperty(name,out var value)
             && value.ValueKind==JsonValueKind.Number && value.TryGetSingle(out float n) && float.IsFinite(n)
             ? Math.Clamp(n,.65f,1.35f) : 1;
         paw=Size("pawSize");
+        if(!pose.HasBody)return;
         for(int i=0;i<bones.Length;i++)
         {
             var v=pose.Joint(i);
@@ -43,7 +45,8 @@ internal sealed class CatSurface
             };
             var m=Matrix3x2.CreateScale(scale,scale*(i==5?pose.Squash:1))*
                 Matrix3x2.CreateRotation(v.Z*MathF.PI/180)*Matrix3x2.CreateTranslation(v.X,v.Y);
-            if(i==0)m=Matrix3x2.CreateScale(1-.52f*pose.Wind)*m;
+            if(i==5)m=Matrix3x2.CreateScale(Size("headWidth"),1)*m;
+            if(i==0)m=Matrix3x2.CreateScale(Size("bodyWidth"),1)*m;
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
             if(i>=24)ConstrainTail(i);
         }
@@ -78,27 +81,31 @@ internal sealed class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null)
     {
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
         {
             using var bitmap=new Bitmap(side,side,side*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);
             using var graphics=Graphics.FromImage(bitmap);
-            using var pen=Stroke(Ink,11);
+            var look=CatLook.Read(form);
+            using var pen=Stroke(look.Line,look.Stroke);
+            using var fur=new SolidBrush(look.Fur);
             graphics.SmoothingMode=SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode=PixelOffsetMode.Half;
             float scale=side/1000f;
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
-            var cat=new CatSurface(graphics,pen,pose,form);
-            if(pose.Effect=="food")cat.Fish(new PointF(500,500),42,1);
-            else
+            var cat=new CatSurface(graphics,pen,pose,form,look,fur);
+            cat.Layers(form,pack,-1);
+            if(pose.HasBody)
             {
-                if(pose.Effect=="out")cat.Carton();
-                cat.Body();cat.Head();cat.Props();
-                if(overlay)cat.Overlay();
+                cat.Body();
+                cat.Layers(form,pack,0);
+                cat.Head();
             }
+            cat.Layers(form,pack,1);
+            if(overlay&&pose.HasBody)cat.Overlay();
         }
         return buffer;
     }
@@ -121,8 +128,8 @@ internal sealed class CatSurface
     private static PointF Mix(PointF a,PointF b,float t)=>new(a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t);
     private static Vector2 V(PointF p)=>new(p.X,p.Y);
     private static Color Fade(Color ink,float t)=>Color.FromArgb((int)(255*Math.Clamp(t,0,1)),ink);
-    private static readonly Color Detail=Color.FromArgb(42,52,68);
-    private static readonly Color Black=Color.FromArgb(5,5,6);
+    private Color Detail=>look.Detail;
+    private Color Black=>look.Line;
     private PointF B(int j,float x,float y)=>P(bones[j].Translation+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
     private void Trace(List<PointF> p,Pen pen,int first,int last)
     {
@@ -130,7 +137,8 @@ internal sealed class CatSurface
     }
     private void Dot(PointF c,float r=5)
     {
-        g.FillEllipse(Brushes.Black,Box(c,r,r*.93f));
+        using var dot=new SolidBrush(look.Line);
+        g.FillEllipse(dot,Box(c,r,r*.93f));
     }
     private static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
 
@@ -248,7 +256,7 @@ internal sealed class CatSurface
         c.To(Mix(OffsetRoot(left,10-11*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
         Ruff(c.Points,pose.Fur*.75f,false);
-        g.FillPolygon(Brushes.White,c.Points.ToArray());
+        Coat(c.Points,2);
         Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
         Trace(c.Points,line,end+17,end+36);Dot(c.Points[end+37],4);Trace(c.Points,line,end+39,end+40);
         if(flat>.01f)
@@ -291,7 +299,7 @@ internal sealed class CatSurface
         if(factor<.45f)return;
         factor=(factor-.45f)/.55f;
         var points=contour.Points.Select(p=>Mix(center,p,factor)).ToArray();
-        g.FillPolygon(Brushes.White,points);
+        g.FillPolygon(fur,points);
         g.DrawLines(line,points);
     }
 
@@ -320,14 +328,24 @@ internal sealed class CatSurface
             var p=center+normal*radius;var q=center-normal*radius;
             edgeA.Add(P(p));edgeB.Add(P(q));
         }
-        using var stroke=Stroke(Black,11);
+        using var stroke=Stroke(Black,look.Stroke);
         using var ink=Stroke(Detail,7);
-        using var fill=new SolidBrush(Paper);
         var cap=new Contour(edgeA[^1]);
         var handle=dir*(1.31f*radius);
         cap.To(P(V(edgeA[^1])+handle),P(V(edgeB[^1])+handle),edgeB[^1]);
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
-        g.FillPolygon(fill,shell);
+        g.FillPolygon(fur,shell);
+        if(look.Pattern!="plain")
+        {
+            using var bands=new SolidBrush(look.Mark);
+            foreach(int n in new[]{14,32,49})
+            {
+                int start=Math.Max(0,n-begin),stop=Math.Min(60,n+6)-begin;
+                if(stop<=start)continue;
+                var strip=edgeA.GetRange(start,stop-start+1).Concat(edgeB.GetRange(start,stop-start+1).AsEnumerable().Reverse());
+                g.FillPolygon(bands,strip.ToArray());
+            }
+        }
         if(front && pose.TailFront>.85f)
         {
             var root=B(23,-27,6);
@@ -368,7 +386,7 @@ internal sealed class CatSurface
         c.To(H(-222,98-25*side),H(-213,-3),edgeL);
         c.To(E(6,-11,-111,1),E(6,25,-107,1),l);
         Ruff(c.Points,pose.Fur,true);
-        g.FillPolygon(Brushes.White,c.Points.ToArray());
+        Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
         Trace(c.Points,line,0,39);
@@ -412,7 +430,7 @@ internal sealed class CatSurface
             g.FillPath(Brushes.White,mouth);g.DrawPath(line,mouth);
             if(m>.45f)g.DrawBezier(thin,At(10,-24,-22),At(10,-23,-8),At(10,-28,1),At(10,-39,1));
         }
-        if(pose.Effect=="out")
+        if(pose.Has("box"))
         {
             g.DrawBezier(thin,H(-23,105),H(-15,135),H(0,127),H(0,112));
             g.DrawBezier(thin,H(0,112),H(4,129),H(21,127),H(24,106));
@@ -422,6 +440,8 @@ internal sealed class CatSurface
     private void Eye(int j)
     {
         var state=g.Save();
+        using var iris=new SolidBrush(look.Iris);
+        using var pupilInk=new SolidBrush(look.Pupil);
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
@@ -443,8 +463,8 @@ internal sealed class CatSurface
             float open=Math.Max(0,1-pose.Blink);
             if(open<.16f)
             {
-                float w=pose.Effect=="pat"?37:49;
-                if(pose.Effect=="joy")g.FillEllipse(Brushes.Black,-54,-16,108,32);
+                float w=pose.Has("pat")?37:49;
+                if(pose.Has("joy"))g.FillEllipse(pupilInk,-54,-16,108,32);
                 else
                 {
                     using var shut=Stroke(Black,16);
@@ -459,183 +479,16 @@ internal sealed class CatSurface
                 ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
-                g.FillPath(Brushes.White,ring);g.DrawPath(line,ring);
+                g.FillPath(iris,ring);g.DrawPath(line,ring);
                 float pupil=34+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);
-                g.FillEllipse(Brushes.Black,x-pupil,(y-42-pose.Hang*10-pose.Gaze*10)*open,
+                g.FillEllipse(pupilInk,x-pupil,(y-42-pose.Hang*10-pose.Gaze*10)*open,
                     pupil*2,(85+pose.Hang*20+pose.Gaze*20)*open);
             }
         }
         g.Restore(state);
-    }
-
-    private void Fish(PointF point,float degrees,float scale)
-    {
-        var state=g.Save();
-        g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
-        using var fish=new GraphicsPath();
-        fish.AddBezier(-157,-9,-83,-74,167,-78,237,-17);
-        fish.AddBezier(237,-17,276,32,124,57,22,49);
-        fish.AddBezier(22,49,-62,46,-111,32,-157,11);
-        fish.CloseFigure();g.FillPath(Brushes.White,fish);g.DrawPath(line,fish);
-        using var tail=new GraphicsPath();
-        tail.AddBezier(-114,-14,-147,-37,-201,-48,-240,-67);
-        tail.AddBezier(-240,-67,-244,-41,-216,-21,-218,1);
-        tail.AddBezier(-218,1,-219,23,-249,49,-232,68);
-        tail.AddLine(-232,68,-114,10);tail.CloseFigure();
-        g.FillPath(Brushes.White,tail);g.DrawPath(line,tail);
-        using var fine=Stroke(Black,7);
-        for(int j=-1;j<=1;j++)g.DrawLine(fine,-200,j*25,-169,j*12);
-        g.FillEllipse(Brushes.Black,135,-22,43,23);
-        g.Restore(state);
-    }
-    private void Pat(float t)
-    {
-        var state=g.Save();
-        var m=bones[5];
-        using var matrix=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
-        g.MultiplyTransform(matrix,MatrixOrder.Prepend);
-        g.TranslateTransform(220*t-108,-153);
-        g.RotateTransform((t-.5f)*36);
-        using var glove=new GraphicsPath();
-        glove.AddBezier(-69,14,-81,-38,-50,-69,17,-61);
-        glove.AddBezier(17,-61,51,-60,76,-30,67,-7);
-        glove.AddBezier(67,-7,76,9,62,42,49,56);
-        glove.AddBezier(49,56,13,69,-41,57,-46,34);
-        glove.AddBezier(-46,34,-63,34,-69,22,-69,14);
-        g.FillPath(Brushes.White,glove);g.DrawPath(line,glove);
-        using var pen=Stroke(Black,9);
-        g.DrawBezier(pen,-42,32,-17,1,31,0,64,25);
-        g.DrawBezier(pen,-43,6,-13,-19,36,-16,65,4);
-        g.DrawLine(pen,17,-2,38,31);
-        g.Restore(state);
-    }
-
-    private void Carton()
-    {
-        using var brown=new SolidBrush(Color.FromArgb(171,150,130));
-        using var depth=new SolidBrush(Color.FromArgb(99,69,42));
-        using var flap=new SolidBrush(Color.FromArgb(218,197,178));
-        g.FillRectangle(brown,115,186,768,420);g.DrawRectangle(line,115,186,768,420);
-        g.FillRectangle(Brushes.Tan,392,187,188,73);g.DrawRectangle(line,392,187,188,73);
-        PointF[] hole=[new(239,395),new(311,391),new(272,323),new(411,365),new(484,254),new(499,303),
-            new(595,222),new(573,312),new(756,276),new(673,376),new(771,401),new(719,416),new(772,560),
-            new(642,534),new(530,621),new(310,578)];
-        g.FillPolygon(depth,hole);g.DrawPolygon(line,hole);
-        PointF[] centers=[new(105,211),new(357,164),new(235,317),new(774,100),new(906,404),new(80,608),new(642,98)];
-        for(int j=0;j<centers.Length;j++)
-        {
-            var c=centers[j];float a=.7f+j*1.74f;
-            var d=new Vector2(MathF.Cos(a),MathF.Sin(a));var n=new Vector2(-d.Y,d.X);
-            PointF[] shard=[P(V(c)+d*79),P(V(c)-d*47-n*21),P(V(c)-d*36+n*18)];
-            g.FillPolygon(flap,shard);g.DrawPolygon(line,shard);
-        }
-    }
-
-    private void Gust(float phase)
-    {
-        var state=g.Save();
-        g.TranslateTransform(At(0).X,At(0).Y);g.RotateTransform(360*phase);
-        g.ScaleTransform(pose.Wind,pose.Wind);
-        g.FillEllipse(Brushes.White,-206,-206,412,412);
-        for(int i=0;i<9;i++)
-        {
-            g.RotateTransform(360/9f);
-            using var plume=new GraphicsPath();
-            plume.AddBezier(0,-249,112,-258,261,-100,239,-12);
-            plume.AddBezier(246,-12,208,-85,83,-138,23,-101);
-            plume.AddBezier(23,-101,15,-142,32,-194,0,-249);
-            g.FillPath(Brushes.White,plume);
-            using var sweep=Stroke(Paper,20);
-            g.DrawBezier(sweep,4,-252,84,-259,164,-186,201,-122);
-            g.DrawBezier(sweep,5,-231,56,-191,81,-168,117,-124);
-            using var edge=Stroke(Color.FromArgb(77,77,77),13);
-            g.DrawBezier(edge,27,-228,100,-217,153,-161,159,-136);
-            g.DrawBezier(edge,44,-247,66,-241,88,-230,99,-220);
-            g.DrawBezier(edge,4,-72,56,-100,97,-98,129,-72);
-        }
-        g.Restore(state);
-    }
-
-    private void Props()
-    {
-        float t=pose.Phase;
-        if(pose.Wind>.04f)Gust(t);
-        var head=At(5);
-        using var fine=Stroke(Black,8);
-        switch(pose.Effect)
-        {
-            case "wait":
-                for(int j=0;j<8;j++)
-                {
-                    float a=j*MathF.PI/4;
-                    var c=At(6,-8,-4);
-                    using var spoke=Stroke(Color.FromArgb(45+(j+8-(int)(8*t))%8*30,29,33,39),21);
-                    g.DrawLine(spoke,Offset(c,40*MathF.Cos(a),40*MathF.Sin(a)),Offset(c,77*MathF.Cos(a),77*MathF.Sin(a)));
-                }
-                break;
-            case "pat":Pat(t);break;
-            case "joy":
-                for(int j=0;j<4;j++)
-                {
-                    float a=.5f+j*MathF.PI/2+t*.58f;
-                    var c=Offset(head,316*MathF.Cos(a),240*MathF.Sin(a));
-                    float r=32+9*MathF.Sin(7*t+j);
-                    if(j%2==0)
-                    {
-                        using var dark=Stroke(Detail,15);
-                        using var white=Stroke(Paper,7);
-                        foreach(var pen in new[]{dark,white})
-                        {
-                            g.DrawLine(pen,Offset(c,-r,3),Offset(c,r,-3));
-                            g.DrawLine(pen,Offset(c,-5,-r*1.4f),Offset(c,5,r*1.4f));
-                        }
-                    }
-                    else
-                    {
-                        var flower=new PointF[36];
-                        for(int k=0;k<36;k++)
-                        {
-                            float w=MathF.PI*k/18,length=r*(1-.25f*MathF.Cos(w*4));
-                            flower[k]=Offset(c,length*MathF.Cos(w),length*MathF.Sin(w));
-                        }
-                        g.FillClosedCurve(Brushes.FloralWhite,flower);g.DrawClosedCurve(line,flower);
-                    }
-                }
-                break;
-            case "shake":
-                for(int j=0;j<3;j++)g.DrawArc(fine,Box(Offset(head,0,j*27),265+j*9,42),j%2==0?5:100,74);
-                break;
-            case "feed":
-                Fish(Offset(At(10),282-216*t,-320-193*pose.Peek+(237+193*pose.Peek)*t),126,.74f);break;
-            case "catch":
-                Fish(Offset(At(10),13,55-35*t),-111,.32f);break;
-            case "roll":
-                for(int j=0;j<4;j++)
-                {
-                    var center=At(0);
-                    float start=360*t+j*90;
-                    g.DrawArc(line,Box(center,362,362),start,47);
-                    g.DrawArc(fine,Box(center,389,389),start+12,33);
-                }
-                break;
-
-            case "out":
-                using(var font=new Font("Microsoft YaHei",92,FontStyle.Bold,GraphicsUnit.Pixel))
-                {
-                    var state=g.Save();
-                    using var world=g.Transform;
-                    if(world.Elements[0]<0){g.TranslateTransform(1000,0);g.ScaleTransform(-1,1);}
-                    using var bar=Stroke(Paper,151);
-                    g.DrawLine(bar,106,876,883,876);
-                    using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-                    g.DrawString("酥已离家出走！",font,Brushes.Black,new PointF(500,873),format);
-                    g.Restore(state);
-                }
-                break;
-        }
     }
 
     private void Overlay()

@@ -1,0 +1,69 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json;
+using CakePet.Core;
+
+namespace CakePet.Windows.CursorRig;
+
+internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
+    string Pattern,float Stroke,string Caption)
+{
+    public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
+    public static CatLook Read(JsonElement form)
+    {
+        string Text(string key,string fallback)=>form.ValueKind==JsonValueKind.Object&&
+            form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:fallback;
+        Color Paint(string key)
+        {
+            string hex=Text(key,"").TrimStart('#');
+            if(hex.Length!=6||!int.TryParse(hex,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var value))
+                value=Convert.ToInt32(CatTemplates.Default(key),16);
+            return Color.FromArgb(value>>16,(value>>8)&255,value&255);
+        }
+        float width=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("lineWidth",out var w)&&
+            w.ValueKind==JsonValueKind.Number&&w.TryGetSingle(out float n)&&float.IsFinite(n)?Math.Clamp(n,.6f,1.6f):1;
+        return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
+            Paint("markColor"),Text("pattern","plain"),11*width,Text("outCaption","酥已离家出走！"));
+    }
+}
+
+internal sealed partial class CatSurface
+{
+    // Paint inside the deformed contour. Head markings travel with the skull,
+    // the saddle with the spine and the tail bands with the two ribbon edges.
+    private void Coat(List<PointF> points,int joint)
+    {
+        using var skin=new GraphicsPath();
+        skin.AddPolygon(points.ToArray());
+        g.FillPath(fur,skin);
+        if(look.Pattern is not ("tabby" or "spots"))return;
+        var state=g.Save();
+        g.SetClip(skin,CombineMode.Intersect);
+        var m=bones[joint];
+        using var local=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
+        g.MultiplyTransform(local,MatrixOrder.Prepend);
+        using var brush=new SolidBrush(look.Mark);
+        if(look.Pattern=="spots")
+        {
+            if(joint==5)g.FillEllipse(brush,-206,-215,146,177);
+            else {g.FillEllipse(brush,-166,-125,125,136);g.FillEllipse(brush,-55,-76,57,52);}
+        }
+        else
+        {
+            for(int i=-1;i<=1;i++)
+            {
+                float x=i*(joint==5?51:90);
+                float y=(joint==5?-59:-8)-Math.Abs(i)*20;
+                using var stripe=new GraphicsPath();
+                int w=joint==5?20:33;
+                stripe.AddBezier(x-w,-215,x-w,-130,x-w,y,x,y);
+                stripe.AddBezier(x,y,x+w,y,x+w,-130,x+w,-215);
+                stripe.CloseFigure();
+                g.FillPath(brush,stripe);
+            }
+        }
+        g.Restore(state);
+    }
+}

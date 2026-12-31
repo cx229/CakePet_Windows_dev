@@ -44,11 +44,16 @@ public sealed partial class PackageEditor
     public IReadOnlyList<string> ImageReferences(string relative)
     {
         var result=new HashSet<string>();void Scan(JsonObject modes){foreach(var pair in modes)if(pair.Value?["frames"] is JsonArray frames)for(int i=0;i<frames.Count;i++)if(string.Equals(frames[i]?["res"]?.ToString().Replace('\\','/'),relative.Replace('\\','/'),StringComparison.OrdinalIgnoreCase))result.Add(pair.Key+" / 帧 "+(i+1));}
-        Scan(Modes);Scan(ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"))["modes"] as JsonObject??new JsonObject());return result.ToArray();
+        var saved=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));
+        Scan(Modes);Scan(saved["modes"] as JsonObject??new JsonObject());
+        foreach(var item in Wearables(Document).Concat(Wearables(saved)))
+            if(MatchesAttachment(item,relative))result.Add("形象 / 挂件 · "+item["mount"]);
+        return result.ToArray();
     }
     public void ReplaceImageReferences(string old,string replacement)
     {
         if(!File.Exists(ResourcePath(replacement)))throw new IOException("替换图片不存在");
+        foreach(var item in Wearables(Document))if(MatchesAttachment(item,old))item["res"]=replacement;
         foreach(var pair in Modes)if(pair.Value?["frames"] is JsonArray frames)foreach(var frame in frames.OfType<JsonObject>())if(string.Equals(frame["res"]?.ToString().Replace('\\','/'),old.Replace('\\','/'),StringComparison.OrdinalIgnoreCase))frame["res"]=replacement;
     }
     public IReadOnlyList<string> DeleteImpact(string id)

@@ -65,7 +65,7 @@ internal sealed partial class PackageEditorPage
             b.MinHeight=48;
             panel.Children.Add(b);
         }
-        if(IsBaiSu)Option("rig","白酥骨骼 · 选择关键姿态");
+        if(IsBaiSu)Option("rig","猫形骨骼 · 选择关键姿态");
         else Option("motion","骨骼动作 · 使用素材包形象");
         Option("frames","图片帧 / GIF");
         if(!IsBaiSu)Option("rig","自定义骨骼 · 导入模型与关键姿态");
@@ -148,7 +148,7 @@ internal sealed partial class PackageEditorPage
         var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
             m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
             SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
-            && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))&&pack.CatAt(m.Frames[0])?.Effect!="food").ToDictionary(m=>m.Id);
+            && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))).ToDictionary(m=>m.Id);
         var layout=new Grid{MaxWidth=980};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320)});
@@ -188,10 +188,11 @@ internal sealed partial class PackageEditorPage
                     if(now-entered>=delay)entered=now;
                 }
                 var frame=clip.Frames[index];
-                var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now);
                 using var form=JsonDocument.Parse(data.ToJsonString());
+                bool timed=CatTemplates.HasAttachments(form.RootElement);
+                var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now,timed);
                 byte[] pixels;
-                if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,1,overlay.IsChecked==true);
+                if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,1,overlay.IsChecked==true,pack);
                 else
                 {
                     var model=SkeletalRigAsset.Model(pack.ResolveAsset(frame.Resource));
@@ -199,9 +200,9 @@ internal sealed partial class PackageEditorPage
                     pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,1,overlay.IsChecked==true);
                 }
                 stage.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
-                caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}"+(sample!=null?$"  ·  {CatPose.Count} 个关节":"");
-                clock.Interval=TimeSpan.FromMilliseconds(transition.Moving?16:Math.Max(1,delay-(now-entered)));
-                if(image.IsLoaded && time.IsRunning && (transition.Moving||clip.Frames.Count>1))clock.Start();
+                caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}"+(sample==null?"":sample.HasBody?$"  ·  {CatPose.Count} 个关节":"  ·  独立绘制");
+                clock.Interval=TimeSpan.FromMilliseconds(transition.Moving?16:timed?33:Math.Max(1,delay-(now-entered)));
+                if(image.IsLoaded && time.IsRunning && (transition.Moving||timed||clip.Frames.Count>1))clock.Start();
             }
             catch(Exception e){caption.Text=e.Message;}
         }
@@ -215,29 +216,47 @@ internal sealed partial class PackageEditorPage
         choice.SelectionChanged+=(_,_)=>{index=0;delay=0;if(!time.IsRunning)transition=new();Render();};
         choice.SelectedItem=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault();
         var sliders=new List<Slider>();
-        right.Children.Add(Ui.Pair(Ui.Caption("白酥","修改后同步到所有白酥骨骼动作。"),Ui.Button("保存",Save,true)));
+        right.Children.Add(Ui.Pair(Ui.Caption("猫形象","所有猫形动作共用。"),Ui.Button("保存",Save,true)));
+        var tabs=new TabControl{Margin=new Thickness(0,10,0,0)};
+        layout.SizeChanged+=(_,_)=>tabs.MaxHeight=Math.Max(180,layout.ActualHeight-84);
+        right.Children.Add(tabs);
+        StackPanel Section(string title)
+        {
+            var panel=new StackPanel{Margin=new Thickness(4,10,4,0)};
+            tabs.Items.Add(new TabItem{Header=title,Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}});
+            return panel;
+        }
+        var palette=Section("外观");
+        var sizes=Section("比例");
+        var extras=Section("挂件");
+        void RefreshForm(){thumbnailCache.Clear();Changed();Render();}
+        CatPalette(palette,data,RefreshForm);
+        CatExtras(extras,data,clips.Keys.ToArray(),RefreshForm);
         void Control(string key,string label,double min,double max)
         {
             var value=double.TryParse(data[key]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
             var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,Margin=new Thickness(0,4,0,12)};
             sliders.Add(slider);
             var amount=Ui.Text(slider.Value.ToString("P0"),12,true);
-            right.Children.Add(Ui.Pair(Ui.Caption(label),amount));
-            right.Children.Add(slider);
+            sizes.Children.Add(Ui.Pair(Ui.Caption(label),amount));
+            sizes.Children.Add(slider);
             slider.ValueChanged+=(_,_)=>{
                 amount.Text=slider.Value.ToString("P0");
                 data[key]=Math.Round(slider.Value,2);
                 thumbnailCache.Clear();Changed();Render();
             };
         }
+        Control("bodyWidth","身体宽度",.9,1.08);
+        Control("headWidth","脸宽",.9,1.1);
+        Control("lineWidth","描边粗细",.7,1.4);
         Control("headSize","头部大小",.9,1.1);
         Control("earSize","耳朵大小",.75,1.25);
         Control("eyeSize","眼睛大小",.75,1.2);
         Control("eyeSpacing","眼距",.9,1.1);
         Control("pawSize","爪子大小",.8,1.2);
         Control("tailLength","尾巴长度",.85,1.1);
-        right.Children.Add(Ui.Light("恢复原版比例",()=>{foreach(var slider in sliders)slider.Value=1;}));
-        host.Content=new ScrollViewer{Content=layout,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        sizes.Children.Add(Ui.Light("恢复原版比例",()=>{foreach(var slider in sliders)slider.Value=1;}));
+        host.Content=layout;
     }
 
     private void AppearancePage()

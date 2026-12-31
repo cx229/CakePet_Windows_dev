@@ -56,6 +56,8 @@ internal sealed class MotionPlayer(RolePackage package)
 
     public byte[] Render(Frame frame, int side, int facing)
     {
+        if(package.CatAt(frame) is {} cat)
+            return CatSurface.Draw(cat,package.Appearance,side,facing,pack:package);
         var clip = SkeletalMotion.FromResource(frame.Resource);
         if (clip == null)
             return SkeletalRigRenderer.Render(package.ResolveAsset(frame.Resource),frame.Pose,side,facing,style,package.Appearance);

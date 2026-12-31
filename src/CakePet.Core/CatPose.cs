@@ -14,7 +14,18 @@ public sealed class CatPose
     private readonly Vector3[] local=new Vector3[Count];
     private readonly float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
-    public float Wind{get;private set;}
+    public CatLayer[] Layers {get;private init;}=[];
+    public bool HasBody {get;private init;}=true;
+    public bool Has(string kind)=>Array.Exists(Layers,l=>l.Kind==kind);
+    public string Mode {get;private set;}="";
+    public long Elapsed {get;private set;}
+    public CatPose Timed(string mode,long elapsed)
+    {
+        var sample=(CatPose)MemberwiseClone();
+        sample.Mode=mode;
+        sample.Elapsed=Math.Max(0,elapsed);
+        return sample;
+    }
     public float Blink=>shape[0];
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
@@ -29,8 +40,6 @@ public sealed class CatPose
     public float Flat=>shape[11];
     public float Reach=>shape[12];
     public float Yaw=>shape[13];
-    public string Effect{get;private init;}="";
-    public float Phase{get;private init;}
     private CatPose(){}
     public static bool IsCat(JsonElement model)=>model.TryGetProperty("renderer",out var id) && id.ValueEquals(Renderer);
     internal static bool Validate(JsonElement model)
@@ -47,27 +56,35 @@ public sealed class CatPose
         foreach(var item in model.GetProperty("poses").EnumerateObject())
         {
             var p=item.Value;
+            var sample=Read(p);
+            if(!sample.HasBody)
+            {
+                if(sample.Layers.Length==0||sample.Layers.Any(l=>l.Mount!="场景"))return false;
+                continue;
+            }
             var offsets=p.GetProperty("joints");
             if(p.TryGetProperty("skin",out _) || p.TryGetProperty("visible",out _) ||
                offsets.EnumerateObject().Count()!=Count || Names.Any(n=>!offsets.TryGetProperty(n,out _)))return false;
             if(p.GetProperty("shape").GetArrayLength() is not (8 or 14))return false;
-            var sample=Read(p);
-            if(!float.IsFinite(sample.Phase)||sample.Phase<0||sample.Phase>1 ||
-                sample.shape.Take(13).Any(n=>!float.IsFinite(n)||n<0||n>1.5f)||!float.IsFinite(sample.Yaw)||Math.Abs(sample.Yaw)>1||sample.Squash<.4f ||
+            if(sample.shape.Take(13).Any(n=>!float.IsFinite(n)||n<0||n>1.5f)||!float.IsFinite(sample.Yaw)||Math.Abs(sample.Yaw)>1||sample.Squash<.4f ||
                 sample.local.Any(v=>Math.Abs(v.X)>4000||Math.Abs(v.Y)>4000||Math.Abs(v.Z)>3600))return false;
         }
         return true;
     }
     public static CatPose Read(JsonElement p)
     {
-        var result=new CatPose{Effect=p.GetProperty("effect").GetString()??"",Phase=p.GetProperty("phase").GetSingle()};
-        result.Wind=result.Effect=="wind"?1:0;
+        var layers=CatLayer.Parse(p);
+        bool scene=p.TryGetProperty("scene",out var sceneFlag)?sceneFlag.ValueKind==JsonValueKind.True:
+            layers.Any(l=>l.Kind is "wind" or "food");
+        var result=new CatPose{Layers=layers,HasBody=!scene};
+        if(scene)return result;
         var offsets=p.GetProperty("joints");
         for(int i=0;i<Count;i++)
         {
             var v=offsets.GetProperty(Names[i]);
             result.local[i]=new Vector3(v[0].GetSingle(),v[1].GetSingle(),v[2].GetSingle());
         }
+        if(p.GetProperty("shape").GetArrayLength() is not (8 or 14))throw new FormatException();
         int k=0;
         foreach(var n in p.GetProperty("shape").EnumerateArray())result.shape[k++]=n.GetSingle();
         if(k==8)
@@ -88,15 +105,9 @@ public sealed class CatPose
         if(t<=0)return a;
         if(t>=1)return b;
         float ease=t*t*(3-2*t);
-        float phase=b.Phase;
-        if(a.Effect==b.Effect)
-        {
-            float delta=b.Phase-a.Phase;
-            if(delta<-.5f && (b.Effect is "wait" or "wind" or "roll"))delta++;
-            phase=a.Phase+delta*ease;
-            if(phase>1)phase--;
-        }
-        var pose=new CatPose{Effect=b.Effect,Phase=phase,Wind=a.Wind+(b.Wind-a.Wind)*ease};
+        if(a.HasBody!=b.HasBody)return b;
+        var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
+        if(!b.HasBody)return pose;
         for(int i=0;i<Count;i++)
         {
             // Delay tail and ear response without extending the playback clock.
@@ -121,18 +132,21 @@ public sealed class CatTransition
 {
     private CatPose? from,goal,current;
     private string? mode;
-    private long started;
+    private long started,modeStart;
     private int span;
     public bool Moving=>goal!=current;
     public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now) =>
-        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now);
-    public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now)
+        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasCatAttachments);
+    public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
-        if(next==null||next.Effect=="food"||current==null||current.Effect=="food")
+        if(mode!=id||current==null)modeStart=now-frameAge;
+        CatPose? Display(CatPose? pose)=>timed&&pose!=null?pose.Timed(id,now-modeStart):pose;
+        if(next==null||current==null||next.HasBody!=current.HasBody||
+            !next.HasBody&&(mode!=id||next.Has("food")))
         {
-            mode=id;from=goal=current=next;return current;
+            mode=id;from=goal=current=next;return Display(current);
         }
-        if(goal!=next)
+        if(goal!=next||mode!=id)
         {
             bool change=mode!=id;
             // At a key boundary finish the time already consumed by the previous
@@ -143,7 +157,7 @@ public sealed class CatTransition
             span=change?135:Math.Clamp(duration-6,20,155);
         }
         mode=id;
-        return current=At(now);
+        return Display(current=At(now));
     }
     private CatPose At(long now)=>from==goal || span==0 ? goal! :
         CatPose.Blend(from!,goal!,Math.Clamp((now-started)/(float)span,0,1));

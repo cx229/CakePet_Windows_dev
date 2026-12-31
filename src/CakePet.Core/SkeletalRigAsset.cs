@@ -69,6 +69,7 @@ public static class SkeletalRigAsset
         }
         foreach (var pose in poses.EnumerateObject())
         {
+            if(CatPose.IsCat(root)&&pose.Value.TryGetProperty("scene",out var scene)&&scene.ValueKind==JsonValueKind.True)continue;
             var values = pose.Value.GetProperty("joints");
             if (values.ValueKind != JsonValueKind.Object) return false;
             foreach (var joint in values.EnumerateObject()) if (!joints.TryGetProperty(joint.Name, out _) || !Vector3(joint.Value)) return false;

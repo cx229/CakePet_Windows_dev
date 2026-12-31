@@ -113,7 +113,7 @@ internal sealed class WpfImageCache(RolePackage pack)
         if(sample!=null&&sample!=pack.CatAt(frame))
         {
             int pixelsWide=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
-            var liveBytes=CursorRig.CatSurface.Draw(sample,pack.Appearance,pixelsWide,1);
+            var liveBytes=CursorRig.CatSurface.Draw(sample,pack.Appearance,pixelsWide,1,pack:pack);
             var live=BitmapSource.Create(pixelsWide,pixelsWide,96,96,PixelFormats.Pbgra32,null,liveBytes,pixelsWide*4);
             live.Freeze();
             return live;
