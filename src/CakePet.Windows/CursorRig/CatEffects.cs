@@ -142,6 +142,7 @@ internal sealed partial class CatSurface
         {
             case "still": Original("Still."+look.Still,false);break;
             case "food":
+                if(look.Milk){MilkJar(new PointF(500,285),1.08f,0);break;}
                 if(look.SesameFood)Original("Food.Sesame",false,true);
                 else Fish(head,42,1);
                 break;
@@ -191,6 +192,7 @@ internal sealed partial class CatSurface
                 ShakeHead(head,t);
                 break;
             case "feed":
+                if(look.Milk){SipMilk(head,t,false);break;}
                 // Follow the moving mouth, occluding the nose of the fish as it enters.
                 var saved=g.Save();
                 if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
@@ -204,6 +206,7 @@ internal sealed partial class CatSurface
                 g.Restore(saved);
                 break;
             case "catch":
+                if(look.Milk){SipMilk(head,t,true);break;}
                 // Keep the nose of the fish at the jaw. The tail stays low as
                 // the head leans back, then swings free on the last pull.
                 float angle=-99-14*t;

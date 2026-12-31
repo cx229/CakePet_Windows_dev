@@ -72,6 +72,21 @@ internal static class CatSheet
         var yuan=new JsonObject();
         CatTemplates.Apply(yuan,"元咪");
         using var yuanDoc=JsonDocument.Parse(yuan.ToJsonString());
+        // All current Yuan keys, with a mirrored smoke test at desktop size.
+        int yuanSlot=0;
+        foreach(var mode in pack.Modes.Values)
+        foreach(var frame in mode.Frames)
+        {
+            if(pack.CatAt(frame) is not {} key)continue;
+            var mirrored=CursorRig.CatSurface.Draw(key,yuanDoc.RootElement,128,-1,false,pack);
+            if(!mirrored.Any(x=>x!=0))throw new InvalidDataException(frame.Pose);
+            if(yuanSlot<180)Put(108+yuanSlot/3,6+yuanSlot%3,key,yuanDoc.RootElement);
+            yuanSlot++;
+        }
+        for(int i=0;i<9;i++)Put(168+i/3,6+i%3,Key("扒鱼",i),yuanDoc.RootElement);
+        Put(171,6,Key("食物"),yuanDoc.RootElement);
+        Put(171,7,Key("投食",1),yuanDoc.RootElement,false,-1);
+        Put(171,8,Key("投食-探头",1),yuanDoc.RootElement,false,-1);
         var shades=new[]{"FFF6E9","FFF8EF","FFFAF5"};
         for(int i=0;i<3;i++)
         {
@@ -292,12 +307,26 @@ internal static class CatSheet
             void Feed(string name,int frame,int count)
             {
                 for(int t=0;t<count;t++,slot++)
-                    Put(89+6*n+slot/6,slot%6,feeding.Sample(Key(name,frame),name,count*40,40*t,slot*40)!,look);
+                {
+                    var sample=feeding.Sample(Key(name,frame),name,count*40,40*t,slot*40)!;
+                    Put(89+6*n+slot/6,slot%6,sample,look);
+                    if(n==0)Put(172+slot/3,6+slot%3,sample,yuanDoc.RootElement);
+                }
             }
             Feed("静坐",0,3);Feed("吸引",0,8);
             for(int k=0;k<6;k++)Feed("投食",k,2);
             for(int k=0;k<3;k++)Feed("高兴",k,3);
             Feed("静坐",0,4);
+            if(n==0)
+            {
+                var edgeMilk=new CatTransition();
+                for(int i=0;i<36;i++)
+                {
+                    string id=i<9?"吸引-探头":i<27?"投食-探头":"高兴-探头";
+                    int index=i<9?0:i<27?(i-9)/3:(i-27)/3;
+                    Put(184+i/3,6+i%3,edgeMilk.Sample(Key(id,index),id,105,35*(i%3),35*i)!,yuanDoc.RootElement);
+                }
+            }
             // Capture a complete seated flick, including spring settling after the last key.
             var lap=new CatTransition();
             lap.Sample(Key("静坐"),"静坐",2400,0,0);

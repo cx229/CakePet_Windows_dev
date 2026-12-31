@@ -17,12 +17,13 @@ try
   catForm["markColor"]="FFBBBB";
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
-         yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve yuanEdited 元咪 colours");
+         yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
   foreach(string name in new[]{"元咪","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
+   Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
    Assert((catForm["faceStyle"]?.ToString()=="yuan")==(name=="元咪"),"元咪 face isolation");
    Assert(catForm["still"]?.ToString()==name,"preset still identity");
    var asset="外出/"+name+".png";
