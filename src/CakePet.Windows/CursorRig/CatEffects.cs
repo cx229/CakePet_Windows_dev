@@ -14,7 +14,7 @@ internal sealed partial class CatSurface
         PointF Q(float x,float y)=>Offset(center,sign*x,y);
         using var ink=Stroke(Black,11);
         using var light=Stroke(look.Fur,25);
-        g.FillEllipse(fur,Box(center,219,113));
+        g.FillEllipse(fur,Box(center,210,112));
         for(int side=-1;side<=1;side+=2)
         {
             var peak=Q(116*side,-134);
@@ -25,7 +25,7 @@ internal sealed partial class CatSurface
         {
             float y=-69+40*k;
             float dx=(k%2==0?1:-1)*(26+7*k);
-            float w=212+24*MathF.Sin(k*2+phase);
+            float w=202+39*MathF.Sin(k*2+phase);
             g.DrawBezier(light,Q(dx-w,y-28),Q(dx-w-28,y+12),Q(dx+w+32,y+17),Q(dx+w,y-22));
             g.DrawBezier(ink,Q(dx-w-14,y-21),Q(dx-w-21,y+5),Q(dx-w+8,y+6),Q(dx-w+64+k*9,y+9));
             g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
@@ -168,7 +168,7 @@ internal sealed partial class CatSurface
                 g.Restore(saved);
                 break;
             case "catch":
-                Fish(Offset(head,19,99-37*t),-108,.36f);break;
+                Fish(Offset(head,28,101-38*t),-108,.45f);break;
             case "roll":
                 for(int j=0;j<3;j++)
                 {

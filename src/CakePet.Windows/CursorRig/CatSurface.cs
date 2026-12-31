@@ -232,7 +232,9 @@ internal sealed partial class CatSurface
         float flying=Air;
         if(flying>0)Fit(c.Points,AirBody(),flying);
         if(curl>0)Fit(c.Points,Coil(),curl);
-        using var limbs=LimbSkin();
+        bool pulling=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil");
+        if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
+        using var limbs=pulling?new GraphicsPath():LimbSkin();
         if(limbs.PointCount>0)
         {
             using var border=Stroke(look.Line,look.Stroke*1.85f);
@@ -254,12 +256,20 @@ internal sealed partial class CatSurface
         Trace(c.Points,line,end+17,end+36);Dot(c.Points[end+37],4);Trace(c.Points,line,end+39,end+40);
         }
         g.Restore(contourState);
-        if(flat>.01f)
+        if(flat>.01f&&!pulling)
         {
             using var fold=Stroke(Fade(Detail,flat),8);
             g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
         }
+        var pawState=g.Save();
+        if(pose.Procedural&&upright>.02f)
+        {
+            using var bodyClip=new GraphicsPath();
+            bodyClip.AddPolygon(c.Points.ToArray());
+            g.SetClip(bodyClip,CombineMode.Intersect);
+        }
         Paws(upright,hang,curl);
+        g.Restore(pawState);
         if(pose.TailFront>.01f)Tail(true);
     }
 
@@ -410,11 +420,12 @@ internal sealed partial class CatSurface
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
+            if(m<.2f){g.DrawBezier(thin,At(10,-32,1),At(10,-4,-7),At(10,20,-6),At(10,32,5));return;}
             using var mouth=new GraphicsPath();
-            mouth.AddBezier(At(10,-49,-21),At(10,-31,59*m),At(10,21,82*m),At(10,55,-23));
-            mouth.AddBezier(At(10,55,-23),At(10,22,-30),At(10,-20,-34),At(10,-49,-21));
+            mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m),At(10,18,59*m),At(10,46,-12));
+            mouth.AddBezier(At(10,46,-12),At(10,20,-13),At(10,-16,-13),At(10,-43,-10));
             g.FillPath(Brushes.White,mouth);g.DrawPath(line,mouth);
-            if(m>.45f)g.DrawBezier(thin,At(10,-24,-22),At(10,-23,-8),At(10,-28,1),At(10,-39,1));
+            if(m>.45f)g.DrawBezier(thin,At(10,-20,-10),At(10,-19,0),At(10,-25,4),At(10,-34,4));
         }
     }
 

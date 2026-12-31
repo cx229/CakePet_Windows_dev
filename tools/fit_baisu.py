@@ -100,7 +100,7 @@ def motion(key):
             squash=.91
             if group=="扒鱼" and n<6:
                 tail_start=(401,741);tail=[186,169,177,189,180,171]
-                hip=(470,766);head=(756-20*max(0,n-3),845-36*max(0,n-3))
+                effect="pull";hip=(470,766);head=(756-20*max(0,n-3),845-36*max(0,n-3))
                 blink=min(1,(n-1)*.6);tilt=-(n-1)*3
                 if n>=3:effect="catch";mouth=.45;progress=(n-3)/2
         if group=="落地":
@@ -126,10 +126,10 @@ def motion(key):
         tail_start=(388,690);tail=[146,154,162,173,181,184]
     if group=="扒鱼" and n==6:
         # Recoil is a backward spring with the hind leg kicked out.
-        flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
+        effect="recoil";flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
         hip=(557,457);chest=(532,365);head=(523,237);tilt=8;squash=1
-        front=[(506,395),(610,396)];rear=[(581,463),(746,405)]
-        tail_start=(527,513);tail=[58,53,47,40,32,26]
+        front=[(499,385),(606,373)];rear=[(551,470),(724,424)]
+        tail_start=(522,532);tail=[58,53,47,40,32,26]
     if raised:
         hang=1;yaw=-.4
         k=n-1
@@ -161,7 +161,7 @@ def motion(key):
         return dict(scene=True,layers=[dict(kind=effect,mount="场景",phase=round(progress,3))])
     layers=[]
     if effect:
-        mount={"wait":"左耳","pat":"头顶","feed":"嘴巴","catch":"嘴巴","joy":"头","shake":"头","roll":"重心"}
+        mount={"pull":"重心","recoil":"重心","wait":"左耳","pat":"头顶","feed":"嘴巴","catch":"嘴巴","joy":"头","shake":"头","roll":"重心"}
         layers=[dict(kind=effect,mount=mount[effect],phase=round(progress,3))]
     joints={}
     absolute=[]
@@ -188,7 +188,7 @@ def motion(key):
     put((spine[0],spine[1]-13))
     put(chest);put(between(chest,head,.43));put(head,tilt)
     local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
-    local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,90+mouth*3)
+    local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,109+mouth*2)
     # Two links per limb. Solve an elbow/knee offset perpendicular to reach.
     for feet,base_point,sign in [(front,chest,1),(rear,hip,-1)]:
         for sign_x,foot in zip([-1,1],feet):
@@ -211,7 +211,7 @@ def motion(key):
         # Four toe contacts on a common baseline. Offsets are in leg lengths.
         contacts=[[[-.11,0],[.32,0],[.17,0],[-.15,-.03]],
                   [[-.04,.01],[.07,0],[-.13,-.01],[-.04,0]],
-                  [[.29,0],[-.10,-.01],[-.51,0],[.13,.01]]]
+                  [[.24,0],[-.10,-.01],[-.45,0],[.13,.01]]]
         drive=dict(drive="stride",phase=round((n-1)/3,7),contacts=sum(contacts,[]))
     elif group=="提起":drive=dict(drive="carry")
     elif group=="安静" or key=="idle":drive=dict(drive="rest")

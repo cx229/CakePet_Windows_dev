@@ -32,16 +32,41 @@ internal sealed partial class CatSurface
         var back= B(2,0,-177);
         var edge=new Contour(back);
         edge.To(B(2,141,-188),B(3,174,-115),B(3,174,68));
-        edge.To(B(3,173,102),Toe(16,43,22),far);
-        edge.To(Toe(16,-12,31),OffsetRoot(frontNotch,15,6),frontNotch,9);
-        edge.To(OffsetRoot(frontNotch,-12,-1),Toe(13,23,32),fore,10);
-        edge.To(Toe(13,-20,30),Toe(13,-36,14),Toe(13,-43,-13),9);
-        var hock=Toe(19,38,-22);
+        edge.To(B(3,173,102),Toe(16,22,14),far);
+        edge.To(Toe(16,-12,27),OffsetRoot(frontNotch,15,6),frontNotch,9);
+        edge.To(OffsetRoot(frontNotch,-12,-1),Toe(13,23,27),fore,10);
+        edge.To(Toe(13,-20,26),Toe(13,-36,14),Toe(13,-43,-13),9);
+        float push=Math.Clamp((pose.Joint(18).X+pose.Joint(19).X-12)*(-1f/85),0,1);
+        var hock=Toe(19,39+39*push,-22+11*push);
         edge.To(B(3,-65,163),B(1,45,168),hock,22);
-        edge.To(Toe(19,34,6),Toe(19,24,28),rear,10);
-        edge.To(Toe(19,-41,37),B(1,-136,118),B(1,-130,40));
+        edge.To(Toe(19,34+35*push,6),Toe(19,24,28-9*push),rear,10);
+        edge.To(Toe(19,-41+29*push,37-19*push),B(1,-136,118),B(1,-130,40));
         edge.To(B(1,-135,-82),B(2,-150,-176),back);
         return edge;
+    }
+
+    private Contour PullBody(bool kick)
+    {
+        if(kick)
+        {
+            var top=B(3,-30,-86);
+            var c=new Contour(top);
+            c.To(B(3,104,-68),B(22,-78,-52),B(22,-4,-17));
+            c.To(B(22,43,-40),B(22,61,-20),B(22,33,13));
+            c.To(B(22,2,44),B(1,183,101),B(1,65,99));
+            c.To(B(1,-49,140),B(1,-143,104),B(1,-156,13));
+            c.To(B(1,-178,-23),B(3,-135,-103),top);
+            return c;
+        }
+        var back=B(1,30,-159);
+        var outline=new Contour(back);
+        outline.To(B(1,170,-183),B(3,184,-88),B(3,178,32));
+        outline.To(B(3,147,73),B(13,94,15),B(13,44,29));
+        outline.To(B(13,26,48),B(13,-28,24),B(13,-45,-9));
+        outline.To(B(22,43,27),B(22,8,52),B(22,-14,13));
+        outline.To(B(19,60,82),B(19,2,34),B(19,-18,-116));
+        outline.To(B(1,-140,-46),B(1,-86,-137),back);
+        return outline;
     }
 
     private Contour AirBody()
@@ -162,7 +187,7 @@ internal sealed partial class CatSurface
             if(pose.Procedural)
             {
                 // The far hind paw passes behind the near one during push-off.
-                if(j!=22)visible=pose.Hang;
+                if(j!=22)visible=Math.Clamp((pose.Hang-.45f)*2,0,1);
                 else visible=Math.Clamp(pose.Hang+pose.Side*1.5f,0,1);
             }
             if(visible<.015f)continue;
@@ -236,6 +261,7 @@ internal sealed partial class CatSurface
         {
             foreach(int j in new[]{19,22})
             {
+                if(pose.Has("recoil")&&j==22)continue;
                 float sign=j==19?-1:1;
                 PointF Q(float x,float y)=>PawPoint(j,x*sign,y);
                 using var arch=new GraphicsPath();
@@ -273,6 +299,13 @@ internal sealed partial class CatSurface
             float ink=Math.Clamp(sit+hang*1.8f+.025f*gait,0,1);
             if(sit>.01f&&!pose.Procedural)g.FillPath(fur,hand);
             bool wrapped=look.WrapPaw&&j==13;
+            if(wrapped&&pose.Procedural&&gait>.84f)
+            {
+                // Follow the projected supporting paw rather than an upright cuff.
+                hand.Reset();
+                hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
+                hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
+            }
             if(wrapped)Wrap(hand,Q);
             using var pen=Stroke(Fade(Detail,wrapped?w:ink),8);
             g.DrawPath(pen,hand);
