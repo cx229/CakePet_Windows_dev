@@ -14,7 +14,7 @@ public static class CatTemplates
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
     public static string Default(string field)=>Default(field,null);
     public static string Default(string field,string? preset)=>
-        Palettes[preset=="芝麻酥"?"芝麻酥":"白酥"]![field]!.ToString();
+        Palettes[preset is "芝麻酥" or "元咪"?preset:"白酥"]![field]!.ToString();
 
     // Export a complete palette with the package, independent of installed presets.
     public static void Apply(JsonObject form,string name)
@@ -22,12 +22,13 @@ public static class CatTemplates
         var palette=Palettes[name]?.AsObject()??throw new InvalidDataException("找不到形象模板");
         form["model"]="baisu/2";
         form["preset"]=name;
+        form.Remove("faceStyle");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     public static void SelectStill(JsonObject doc,string name,string root)
     {
         if(doc["modes"]?["外出"]?["frames"] is not JsonArray { Count:1 } frames ||
-            frames[0] is not JsonObject frame || frame["res"]?.ToString() is not ("外出/白酥.png" or "外出/芝麻酥.png"))return;
+            frames[0] is not JsonObject frame || frame["res"]?.ToString() is not ("外出/白酥.png" or "外出/芝麻酥.png" or "外出/元咪.png"))return;
         var path="外出/"+name+".png";
         if(File.Exists(Path.Combine(root,path)))frame["res"]=path;
     }

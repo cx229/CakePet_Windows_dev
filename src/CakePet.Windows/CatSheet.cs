@@ -7,11 +7,11 @@ using CakePet.Core;
 
 namespace CakePet.Windows;
 
-// Render the two palette presets against identical motion data.
+// Render the palette presets against identical motion data.
 internal static class CatSheet
 {
     // --cat-preview <package> <mode> <output.png>. Top to bottom:
-    // white, white bones, sesame, sesame bones. Two samples per stride key.
+    // white, white bones, sesame, sesame bones, Yuan, Yuan bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
         var canvas=PreviewImage(pack,mode);
@@ -28,11 +28,11 @@ internal static class CatSheet
         int columns=frames.Count*samples;
         if(columns is <1 or >48)throw new InvalidDataException(mode);
         const int side=320;
-        var canvas=new WriteableBitmap(columns*side,4*side,96,96,PixelFormats.Pbgra32,null);
-        for(int n=0;n<2;n++)
+        var canvas=new WriteableBitmap(columns*side,6*side,96,96,PixelFormats.Pbgra32,null);
+        for(int n=0;n<3;n++)
         {
             var data=pack.Appearance.ValueKind==JsonValueKind.Object?JsonNode.Parse(pack.Appearance.GetRawText())!.AsObject():new JsonObject();
-            CatTemplates.Apply(data,n==0?"白酥":"芝麻酥");
+            CatTemplates.Apply(data,CatTemplates.Names[n]);
             using var form=JsonDocument.Parse(data.ToJsonString());
             for(int i=0;i<columns;i++)
             {
@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24+24;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -68,6 +68,21 @@ internal static class CatSheet
         }
         string[] modes=["静坐","走路","跳起","轻晃提起","快速向右提起","炸毛-立毛"];
         CatPose Key(string name,int index=0)=>pack.CatAt(pack.Modes[name].Frames[index])!;
+        var yuan=new JsonObject();
+        CatTemplates.Apply(yuan,"元咪");
+        using var yuanDoc=JsonDocument.Parse(yuan.ToJsonString());
+        var shades=new[]{"FFF6E9","FFF8EF","FFFAF5"};
+        for(int i=0;i<3;i++)
+        {
+            yuan["furColor"]=shades[i];
+            using var tint=JsonDocument.Parse(yuan.ToJsonString());
+            Put(179,i,Key("静坐"),tint.RootElement);
+        }
+        Put(179,3,Key("跳起"),yuanDoc.RootElement);
+        Put(179,4,Key("趴着"),yuanDoc.RootElement);
+        Put(179,5,Key("蠕动"),yuanDoc.RootElement);
+        var still=CursorRig.CatSurface.Draw(Key("静坐"),yuanDoc.RootElement,1000,1,false,pack);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,198*side,1000,1000),still,4000,0);
         for(int n=0;n<2;n++)
         {
             var data=new JsonObject();
@@ -124,6 +139,7 @@ internal static class CatSheet
                         if(!float.IsFinite(pose.Joint(j).LengthSquared()))
                             throw new InvalidDataException($"Invalid {id} joint {j} at {tick}");
                     Put(23+n*30+tick/columns,tick%columns,pose,look);
+                    if(n==0&&tick<108)Put(180+tick/columns,tick%columns,pose,yuanDoc.RootElement);
                     if(tick>=36&&tick<42)Proof(24+tick-36,pose);
                     if(tick>=66&&tick<78)Proof(42+tick-66,pose);
                 }

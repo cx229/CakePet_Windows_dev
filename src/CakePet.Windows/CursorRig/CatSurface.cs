@@ -640,7 +640,8 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
-        for(int j=8;j<=9;j++)Eye(j);
+        if(look.Yuan)YuanFace(c.Points);
+        else for(int j=8;j<=9;j++)Eye(j);
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;

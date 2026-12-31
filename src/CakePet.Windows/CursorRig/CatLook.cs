@@ -8,7 +8,7 @@ using CakePet.Core;
 namespace CakePet.Windows.CursorRig;
 
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
-    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,bool SesameFood)
+    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,bool SesameFood,bool Yuan)
 {
     public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
     public static CatLook Read(JsonElement form)
@@ -29,8 +29,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥")=="芝麻酥"?"芝麻酥":"白酥",Paint("mouthColor"),
-            Text("foodArt",preset)=="芝麻酥");
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪",_=>"白酥"},Paint("mouthColor"),
+            Text("foodArt",preset)=="芝麻酥",Text("faceStyle","")=="yuan");
     }
 }
 
