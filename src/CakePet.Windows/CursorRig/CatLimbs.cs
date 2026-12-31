@@ -440,6 +440,12 @@ internal sealed partial class CatSurface
             if(wrapped&&paired<.5f)Wrap(hand,Q,w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
+            // Keep the exact projected cuff for the later collar pass.
+            if(yuanPawMask!=null&&ink>.01f)
+            {
+                yuanPawMask.AddPath(hand,false);
+                yuanPawMask.CloseFigure();
+            }
             Pads(j,hand,paw,w);
         }
     }

@@ -47,6 +47,14 @@ public static class CatTemplates
         // and any user-selected colours or switches on custom pets.
         bool Match(string key,string value)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var x)&&x.ValueKind==JsonValueKind.String&&x.ValueEquals(value);
+        if(Match("preset","元咪")&&Match("faceStyle","yuan")&&
+            Match("furColor","FFF8EF")&&Match("markColor","FAD9CE"))
+        {
+            var yuan=JsonNode.Parse(form.GetRawText())!.AsObject();
+            foreach(string field in new[]{"furColor","markColor"})
+                yuan[field]=Palettes["元咪"]![field]!.DeepClone();
+            return JsonSerializer.SerializeToElement(yuan);
+        }
         bool previous=Match("preset","芝麻酥")&&Match("pattern","mask")&&Match("furColor","475972")&&
             Match("markColor","293343")&&Match("irisTop","992331")&&Match("irisColor","FFCE61")&&
             Match("pupilColor","08070A");

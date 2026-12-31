@@ -153,6 +153,8 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
+            using var pawMask=look.Yuan&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            cat.yuanPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {

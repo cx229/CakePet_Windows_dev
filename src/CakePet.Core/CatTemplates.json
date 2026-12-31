@@ -14,8 +14,8 @@
     "mouthColor": "A82F2A", "foodArt": "芝麻酥"
   },
   "元咪": {
-    "furColor": "FFF8EF", "outlineColor": "040507", "irisColor": "FFFFFF",
-    "pupilColor": "050506", "markColor": "FAD9CE", "pattern": "plain",
+    "furColor": "FFFAF5", "outlineColor": "040507", "irisColor": "FFFFFF",
+    "pupilColor": "050506", "markColor": "FFC9D3", "pattern": "plain",
     "gradientEyes": false, "irisTop": "A62F27", "wrapPaw": false, "wrapTail": false,
     "pads": false, "padColor": "F59791", "still": "元咪",
     "mouthColor": "E99786", "foodArt": "白酥", "faceStyle": "yuan"

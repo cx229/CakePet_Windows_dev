@@ -6,25 +6,36 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
+    private GraphicsPath? yuanPawMask;
+
     private void YuanFace(List<PointF> rim)
     {
         var state=g.Save();
         using var clip=new GraphicsPath();
         clip.AddPolygon(rim.ToArray());
         g.SetClip(clip,CombineMode.Intersect);
-        using var peach=new SolidBrush(look.Mark);
+        using var blush=new SolidBrush(look.Mark);
         using var lid=Stroke(look.Pupil,22);
         using var spot=new SolidBrush(look.Pupil);
         for(int eye=8;eye<=9;eye++)
         {
             int sign=eye==8?-1:1;
             PointF L(float x,float y)=>At(eye,sign*x,y);
-            g.FillEllipse(peach,Box(L(35,39),42,28));
+            g.FillEllipse(blush,Box(L(35,42),37,35));
             g.DrawBezier(lid,L(-41,7),L(-16,2),L(19,-4),L(41,-7));
             if(eye==9)g.FillEllipse(spot,Box(L(60,21),5.4f,5.4f));
         }
         g.Restore(state);
+        var collarState=g.Save();
+        if(yuanPawMask is { PointCount: > 0 })
+        {
+            g.SetClip(yuanPawMask,CombineMode.Exclude);
+            using var edge=Stroke(look.Line,8);
+            yuanPawMask.Widen(edge);
+            g.SetClip(yuanPawMask,CombineMode.Exclude);
+        }
         YuanBell(rim);
+        g.Restore(collarState);
     }
 
     private void YuanBell(List<PointF> rim)
@@ -52,7 +63,8 @@ internal sealed partial class CatSurface
         g.DrawBezier(cord,knot,Cord(Mix(right,pivot,.74f),6),Mix(b,knot,.45f),b);
 
         float swing=Math.Clamp(pose.CollarSwing,-26f,26f)*MathF.PI/180;
-        var center=OffsetRoot(knot,-13*MathF.Sin(swing),12+5*pose.Hang);
+        // The pendant rests on the chest. Limit lateral slip while carried.
+        var center=OffsetRoot(knot,-6*MathF.Sin(swing),12+2*pose.Hang);
         var axis=Vector2.Normalize(V(center)-V(knot));
         using var gold=new SolidBrush(Fade(Color.FromArgb(255,193,48),exposed));
         using var yellow=new SolidBrush(Fade(Color.FromArgb(255,234,49),exposed));
