@@ -48,7 +48,7 @@ public sealed partial class CatPose
             var leg=local[j-1]+local[j];
             float length=Math.Clamp(MathF.Abs(leg.Y),60,250);
             // Project depth into the near/far contact lines. Cancel torso bob.
-            var delta=new Vector3(length*.25f*foot.X,
+            var delta=new Vector3(length*.21f*foot.X,
                 -length*.16f*foot.Z+(fore?3:-5)*bob-3*foot.Y,0);
             p.local[j-1]+=delta*.43f;
             p.local[j]+=delta*.57f;
@@ -82,22 +82,23 @@ public sealed partial class CatPose
                 Reset();stamp=now;Active=key.Drive=="stride";
                 return state=target;
             }
-            if(now==stamp)return state;
+            if(now==stamp||(!Active&&state==key)){stamp=now;return state;}
             int steps=(int)Math.Ceiling((now-stamp)*.24);
             float dt=(now-stamp)*.001f/steps;
             stamp=now;
             var prev=state;
-            var result=target.TargetCopy();
+            var result=key.TargetCopy();
             bool moving=key.Drive=="stride";
             for(int i=0;i<Count;i++)
             {
                 var a=prev.local[i];
                 var b=target.local[i];
                 b.Z=a.Z+MathF.IEEERemainder(b.Z-a.Z,360);
+                float stride=prev.Side*target.Side;
                 float rate=i switch
                 {
-                    6 or 7=>27, 5=>31, >=23=>30-(i-23)*1.7f,
-                    >=11=>key.Drive=="stride"?82:39, _=>34
+                    6 or 7=>23, 5=>22, >=23=>23-(i-23)*1.2f,
+                    >=11=>21+61*stride*stride*stride*stride, _=>21
                 };
                 float damping=i is 6 or 7 ? .62f : i>=23 ? .84f : .96f;
                 ref var v=ref velocity[i];
@@ -112,7 +113,7 @@ public sealed partial class CatPose
             for(int i=0;i<rates.Length;i++)
             {
                 float a=prev.shape[i],b=target.shape[i];
-                float rate=i switch {0=>68,5=>23,8=>33,_=>36};
+                float rate=i switch {0=>68,5=>19,8=>21,_=>22};
                 for(int n=0;n<steps;n++)
                     QuadrupedMotion.Spring(ref a,ref rates[i],b,rate,1,dt);
                 result.shape[i]=a;

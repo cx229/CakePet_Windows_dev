@@ -137,23 +137,23 @@ internal sealed partial class CatSurface
             float visible=Math.Clamp(pose.Side-pose.Flat+pose.Hang+(rear?0:pose.Peek),0,1);
             if(visible<.015f)continue;
             var root=At(j-2);
-            if(pose.Procedural&&pose.Side>.001f&&pose.Hang<.999f)
+            if(pose.Procedural)
             {
                 // Rounded soles turn away into a pointed silhouette. Keep
                 // the width independent of knee sampling and stride length.
-                float sideView=pose.Side/(pose.Side+pose.Hang);
+                float sideView=pose.Side/Math.Max(.01f,pose.Side+pose.Hang);
                 float size=(near?1:.83f)*paw*Math.Min(1,visible*2);
                 var toe=Mix(root,PawPoint(j),Math.Min(1,visible*1.65f));
-                float radius=(43-7*sideView)*size;
+                float radius=(43-9*sideView)*size;
                 float depth=(37-6*sideView)*size;
                 float direction=(rear?-1:1)*sideView;
-                float taper=1-.83f*sideView;
+                float taper=1-.88f*sideView;
                 PointF F(float x,float y)=>OffsetRoot(toe,x*radius+direction*size*17,y*depth);
                 PointF Kink(float x)=>OffsetRoot(At(j-1),x*size,-12);
                 var edge=new Contour(OffsetRoot(root,-46*size,0));
                 edge.To(Kink(-49),F(-1,-.94f),F(-1,0),12);
-                edge.To(F(-1,.52f),F(-taper,.97f),F(direction*.36f,1),10);
-                edge.To(F(taper,.97f),F(1,.52f),F(1,0),10);
+                edge.To(F(-1,.52f),F(-taper+direction*.18f,1.02f),F(direction*.54f,1),10);
+                edge.To(F(taper+direction*.18f,1.02f),F(1,.65f),F(1,0),10);
                 edge.To(F(1,-.96f),Kink(49),OffsetRoot(root,46*size,0),12);
                 skin.AddPolygon(edge.Points.ToArray());
                 continue;
@@ -228,6 +228,7 @@ internal sealed partial class CatSurface
             // A shallow curved cuff for a seated paw, a turned wrist when
             // carried and a flattened supporting foot during the stride.
             float drop=22+8*gait+22*hang;
+            if(pose.Procedural)drop+=sit*42;
             float shift=-hang*15;
             hand.AddBezier(Q(-43,-32),Q(-41,drop-11),Q(-32,drop+3),Q(shift,drop));
             hand.AddBezier(Q(shift,drop),Q(26+shift,drop-2),Q(47+shift,drop-16),Q(44+shift,-25));

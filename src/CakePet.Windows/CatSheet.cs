@@ -48,6 +48,16 @@ internal static class CatSheet
                 Put(19+n,i,Key(lifts[i],i==1?1:0),look);
                 Put(21+n,i,Key("走路",i%3),look,i>=3);
             }
+            // Guard isolation, sub-key motion and continuity on an interrupt.
+            var probe=new CatTransition();
+            var strideKey=Key("走路");
+            var original=strideKey.Joint(13);
+            var start=probe.Sample(strideKey,"走路",80,0,0)!;
+            var mid=probe.Sample(strideKey,"走路",80,40,40)!;
+            var cut=probe.Sample(Key("轻晃提起"),"轻晃提起",350,0,40)!;
+            if(start.Joint(13)==mid.Joint(13)||mid.Joint(13)!=cut.Joint(13)||
+                original!=strideKey.Joint(13)||!Key("静坐").Procedural||!Key("轻晃提起").Procedural)
+                throw new InvalidDataException("Inconsistent live gait or shared key mutation");
             // 180 samples at 25 Hz per style, rendered by the live controller.
             // Rest > walk > carry > rest > carry > walk > rest, then interrupt.
             var live=new CatTransition();

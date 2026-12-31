@@ -270,7 +270,13 @@ internal sealed partial class CatSurface
     {
         if(!front && pose.TailFront>=.92f)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
-        if(front&&pose.Procedural&&pose.TailFront<.18f)return;
+        if(front&&pose.Procedural)
+        {
+            // Only bring the tip forward once it reaches the chest.
+            float cover=Math.Clamp((pose.TailFront-.61f)/.32f,0,1);
+            if(cover<=0)return;
+            begin=Math.Clamp((int)(58-53*cover),5,56);
+        }
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
         // Six flexible mid-links retain compatibility with the seven
         // authored joints. Deflection follows neighboring tangents and drag.
@@ -322,7 +328,7 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
-        if(front && pose.TailFront>.85f)
+        if(front && pose.TailFront>.85f && edgeA.Count>16)
         {
             var root=B(23,-26,8);
             g.DrawBezier(stroke,root,OffsetRoot(root,-21,2),OffsetRoot(edgeA[3],-1,-14),edgeA[3]);

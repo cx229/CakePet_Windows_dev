@@ -43,7 +43,7 @@ def motion(key):
     if key=="idle" or group=="安静":
         tail_start=(345,847)
         tail=[109,36,6,0,-4,-4]
-        front=[(459,904),(587,902)]
+        front=[(468,885),(586,883)]
     if probe:
         peek=1
         root=(580,800,0)
@@ -57,7 +57,7 @@ def motion(key):
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
         tail=[v+(n-1)*w for v,w in zip(tail,[0,-2,-4,-10,-16,-14])]
-        front[0]=(459-3*n,904-2*n)
+        front[0]=(468-2*n,885-2*n)
     if group.startswith("炸毛"):
         fluff=1
         ear=2+n;head=(545,591-5*n)
@@ -122,7 +122,7 @@ def motion(key):
     if group=="走路":
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
-        rear=[(414,956),(491,958)];front=[(669,956),(764,956)]
+        rear=[(399,955),(500,959)];front=[(651,955),(770,959)]
         tail_start=(401,697);tail=[144,150,159,169,178,186]
     if raised:
         hang=1;yaw=-.4
@@ -133,13 +133,12 @@ def motion(key):
         root=(446,249,-swing*.27)
         hip=(472+swing*1.6,407);chest=(460,351)
         front=[(394+swing,400),(488+swing,402)]
-        rear=[(331+2*swing,469),(519+2*swing,478)]
-        tail_start=(484+1.42*swing,484)
+        tail_start=(484+1.42*swing,496)
         # Curvature travels from the root to the tip as the pet swings.
         tail=[
             [86,88,97,109,121,123],[84,89,96,104,111,119],
             [94,108,121,132,147,161],[62,61,68,83,96,104],
-            [103,119,138,151,166,179],[74,62,51,40,27,17]][k]
+            [103,119,138,151,166,179],[78,68,58,47,36,25]][k]
         rear=[(317+1.95*swing,478),(518+1.95*swing,481)]
     if spin:
         root=(500,500,phase-60)

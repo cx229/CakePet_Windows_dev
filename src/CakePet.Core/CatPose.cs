@@ -107,6 +107,7 @@ public sealed partial class CatPose
         {
             var p=item.Value;
             var sample=Read(p);
+            if(sample.Drive.Length>0&&!sample.Driven||!float.IsFinite(sample.Phase))return false;
             if(!sample.HasBody)
             {
                 if(sample.Layers.Length==0||sample.Layers.Any(l=>l.Mount!="场景"))return false;
