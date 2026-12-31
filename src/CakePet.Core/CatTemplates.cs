@@ -25,7 +25,7 @@ public static class CatTemplates
         if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团")return choice;
         string art=Field("foodArt");
         if(art=="糯米团"||art==""&&Field("preset")=="糯米团")return "糯米团";
-        if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
+        if(art=="芝麻酥"||art==""&&Field("preset") is ("芝麻酥" or "雪花酥"))return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
         return art=="milk"||Field("faceStyle")=="yuan"?"milk":"白酥";
     }
@@ -38,6 +38,7 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         form.Remove("bow");
+        form.Remove("earTag");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     public static void SelectStill(JsonObject doc,string name,string root)

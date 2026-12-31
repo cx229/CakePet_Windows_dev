@@ -74,6 +74,8 @@ internal sealed partial class PackageEditorPage
         }
         Toggle("bow","灰色小蝴蝶结");
         Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
+        Toggle("earTag","红色耳饰");
+        Paint("wrapColor","绷带颜色");
         Toggle("wrapPaw","前爪绷带");Toggle("wrapTail","尾巴绷带");
         Toggle("pads","露出肉垫");Paint("padColor","肉垫颜色");
     }

@@ -31,6 +31,8 @@ internal sealed partial class CatSurface
             g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
             if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
         }
+        if(look.EarTag)
+            EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
         if(look.Yuan)
         {
             using var blush=new SolidBrush(look.Mark);
@@ -82,6 +84,24 @@ internal sealed partial class CatSurface
         g.FillEllipse(Brushes.Black,135,-22,43,23);
         g.Restore(state);
     }
+    // Attach to the same ear before the whole rig is mirrored. Use the
+    // deformed outer edge for position and the ear basis for rotation.
+    private void EarTag(PointF edge,Matrix3x2 ear)
+    {
+        var axis=Vector2.TransformNormal(new Vector2(.93f,.37f),ear);
+        var down=Vector2.TransformNormal(new Vector2(-.37f,.93f),ear);
+        // Let the tag tuck over the ear in low poses near the sprite edge.
+        var half=Vector2.Abs(axis)*31+Vector2.Abs(down)*13+new Vector2(6);
+        var center=Vector2.Clamp(V(edge)+axis*44-down*12,half,new Vector2(1000)-half);
+        PointF Q(float x,float y)=>P(center+axis*(x-44)+down*y);
+        var tag=new[]{Q(13,-13),Q(75,-13),Q(75,13),Q(13,13)};
+        using var red=new SolidBrush(Color.FromArgb(230,58,43));
+        using var ink=Stroke(Black,8);
+        g.DrawLine(ink,edge,Q(15,0));
+        g.FillPolygon(red,tag);
+        g.DrawPolygon(ink,tag);
+    }
+
     private void Pat(float t,Matrix3x2 m)
     {
         var state=g.Save();

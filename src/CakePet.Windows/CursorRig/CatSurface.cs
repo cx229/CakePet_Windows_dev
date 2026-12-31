@@ -674,6 +674,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
+        if(look.EarTag)EarTag(edgeR,bones[7]);
         if(look.Bow)Bow(c.Points);
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
@@ -702,7 +703,7 @@ internal sealed partial class CatSurface
                 g.DrawBezier(thin,Lip(-43,-10),Lip(-36,-6),Lip(-33,5),Lip(-36,15+5*beat));
                 return;
             }
-            float open=look.Still=="芝麻酥"?1.75f:1;
+            float open=look.Still is "芝麻酥" or "雪花酥"?1.75f:1;
             using var mouth=new GraphicsPath();
             mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m*open),At(10,18,59*m*open),At(10,46,-12));
             mouth.AddBezier(At(10,46,-12),At(10,20,-13),At(10,-16,-13),At(10,-43,-10));
@@ -816,8 +817,13 @@ internal sealed partial class CatSurface
                     g.FillEllipse(pupilInk,x-pupil,(y-ry)*open,pupil*2,2*ry*open);
                     g.FillEllipse(Brushes.White,x+5,(y-31)*open,21,21*open);
                 }
-                else g.FillEllipse(pupilInk,x-pupil,(y-42-pose.Hang*10-pose.Gaze*10)*open,
-                    pupil*2,(85+pose.Hang*20+pose.Gaze*20)*open);
+                else
+                {
+                    float top=y-42-pose.Hang*10-pose.Gaze*10;
+                    g.FillEllipse(pupilInk,x-pupil,top*open,pupil*2,(85+pose.Hang*20+pose.Gaze*20)*open);
+                    if(look.Snow)
+                        g.FillEllipse(Brushes.White,x-13,(top+2)*open,26,27*open);
+                }
             }
         }
         g.Restore(state);

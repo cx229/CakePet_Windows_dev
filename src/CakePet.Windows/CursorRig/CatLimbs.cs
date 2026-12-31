@@ -210,7 +210,8 @@ internal sealed partial class CatSurface
         using var skin=new GraphicsPath();
         skin.AddPolygon(shell);
         g.SetClip(skin,CombineMode.Intersect);
-        using var seam=Stroke(Color.FromArgb(155,163,172),6);
+        using var cloth=new SolidBrush(look.Wrap);
+        using var seam=Stroke(look.WrapSeam(true),6);
         PointF Edge(List<PointF> side,int i)=>side[Math.Clamp(i-begin,0,side.Count-1)];
         for(int i=39;i<=49;i+=5)
         {
@@ -222,7 +223,7 @@ internal sealed partial class CatSurface
             tape.AddLine(end,Edge(b,i+5));
             tape.AddBezier(Edge(b,i+5),P(V(Edge(b,i+5))+bend*.56f),P(V(Edge(a,i+9))+bend*.33f),Edge(a,i+9));
             tape.CloseFigure();
-            g.FillPath(Brushes.White,tape);
+            g.FillPath(cloth,tape);
             g.DrawBezier(seam,start,P(V(start)+bend*.33f),P(V(end)+bend*.56f),end);
         }
         g.Restore(state);
@@ -559,10 +560,9 @@ internal sealed partial class CatSurface
         PointF Tape(float x,float y)=>at(x,y+slope*x);
         using var strip=new GraphicsPath();
         strip.AddPolygon(new PointF[]{Tape(-53,-width),Tape(53,-width),Tape(53,width),Tape(-53,width)});
-        g.SetClip(strip,CombineMode.Intersect);
-        using var cloth=new SolidBrush(Fade(Color.White,opacity));
-        g.FillPath(cloth,shape);
-        using var thread=Stroke(Fade(Color.FromArgb(160,162,164),opacity),5);
+        using var cloth=new SolidBrush(Fade(look.Wrap,opacity));
+        g.FillPath(cloth,strip);
+        using var thread=Stroke(Fade(look.WrapSeam(false),opacity),5);
         g.DrawBezier(thread,Tape(-54,-9),Tape(-17,3),Tape(24,6),Tape(54,6));
         g.Restore(state);
     }

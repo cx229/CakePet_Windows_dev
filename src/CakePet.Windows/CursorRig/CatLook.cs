@@ -8,11 +8,14 @@ using CakePet.Core;
 namespace CakePet.Windows.CursorRig;
 
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
-    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow)
+    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow,bool Snow,bool EarTag,Color Wrap)
 {
     public bool SesameFood=>Food=="芝麻酥";
     public bool Milk=>Food=="milk";
-    public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
+    public Color WrapSeam(bool tail)=>Wrap.ToArgb()==Color.White.ToArgb()
+        ? (tail?Color.FromArgb(155,163,172):Color.FromArgb(160,162,164))
+        : Color.FromArgb(Wrap.R*2/3,Wrap.G/2,Wrap.B/2);
+    public Color Detail=>Snow?Color.FromArgb(160,160,162):Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
     public static CatLook Read(JsonElement form)
     {
         string Text(string key,string fallback)=>form.ValueKind==JsonValueKind.Object&&
@@ -32,8 +35,9 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团",_=>"白酥"},Paint("mouthColor"),
-            food,Text("faceStyle","")=="yuan",Text("faceStyle","")=="nuomi",Flag("bow"));
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥",_=>"白酥"},Paint("mouthColor"),
+            food,Text("faceStyle","")=="yuan",Text("faceStyle","")=="nuomi",Flag("bow"),
+            Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"));
     }
 }
 
@@ -52,7 +56,6 @@ internal sealed partial class CatSurface
             g.SetClip(skin,CombineMode.Intersect);
             var head=bones[5];
             using var transform=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
-            g.MultiplyTransform(transform,MatrixOrder.Prepend);
             using var shade=new SolidBrush(look.Mark);
             // Project the ellipse into head space using the two actual eye centres.
             Matrix3x2.Invert(head,out var inv);
@@ -62,6 +65,8 @@ internal sealed partial class CatSurface
             var center=(a+b)*.5f;
             using var mask=new GraphicsPath();
             mask.AddEllipse(center.X-radius,center.Y-48,2*radius,96);
+            // Keep the clip and the ellipse in the same coordinate system.
+            mask.Transform(transform);
             g.FillPath(shade,mask);
             g.Restore(original);
             return;
