@@ -576,10 +576,14 @@ internal sealed partial class CatSurface
         if(pose.Peek>.99f)
         {
             Trace(c.Points,line,0,58);Dot(c.Points[59],4);
-            Trace(c.Points,line,60,84);
-            // Leave the seam open where the cheek rests on the shoulder.
-            using var seam=Stroke(Fade(look.Line,1-press),look.Stroke);
-            Trace(c.Points,seam,84,91);
+            if(press<=0)Trace(c.Points,line,60,91);
+            else
+            {
+                // Leave the seam open where the cheek rests on the shoulder.
+                Trace(c.Points,line,60,84);
+                using var seam=Stroke(Fade(look.Line,1-press),look.Stroke);
+                Trace(c.Points,seam,84,91);
+            }
             Trace(c.Points,fine,96,113);Dot(c.Points[115],4);
         }
         else if(prone>.99f)

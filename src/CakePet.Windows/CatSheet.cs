@@ -173,13 +173,33 @@ internal static class CatSheet
             int pawRow=131+n*5;
             // Stress test only: interrupt the third pose directly. Do not
             // use these four samples as the normal head-pat playback.
+            static System.Numerics.Vector2 Chin(CatPose p)
+            {
+                // Default head scale. The frame root and neck are unrotated
+                // for the snapped poses supplied with this pack.
+                var head=p.Joint(5);
+                var angle=head.Z*MathF.PI/180;
+                var chin=new System.Numerics.Vector2(-MathF.Sin(angle),MathF.Cos(angle))*148*p.Squash;
+                for(int j=5;j>=0;j=CatPose.Parent(j))
+                    chin+=new System.Numerics.Vector2(p.Joint(j).X,p.Joint(j).Y);
+                return chin;
+            }
+            var restChin=Chin(Key("探头"));
+            void VerifySupport(CatPose sample)
+            {
+                if((Chin(sample)-restChin).Length()>2f)
+                    throw new InvalidDataException("Head pat lost chin contact");
+            }
             var edgePlayer=new CatTransition();
             int edgeTick=0;
             void Edge(string name,int index,int count)
             {
                 for(int i=0;i<count;i++,edgeTick++)
-                    Put(pawRow+edgeTick/6,edgeTick%6,
-                        edgePlayer.Sample(Key(name,index),name,count*40,i*40,edgeTick*40)!,look);
+                {
+                    var framePose=edgePlayer.Sample(Key(name,index),name,count*40,i*40,edgeTick*40)!;
+                    if(name=="摸摸头-探头")VerifySupport(framePose);
+                    Put(pawRow+edgeTick/6,edgeTick%6,framePose,look);
+                }
             }
             Edge("探头中",0,2);Edge("探头中",1,2);Edge("探头",0,4);
             Edge("摸摸头-探头",2,4);Edge("吸引-探头",0,4);
@@ -208,6 +228,7 @@ internal static class CatSheet
                 int k=i/5;
                 string id=k==5?"探头":"摸摸头-探头";
                 var current=rub.Sample(Key(id,k%5),id,105,i%5*21,105+i*21)!;
+                VerifySupport(current);
                 Put(rail+i/6,i%6,current,look);
             }
             for(int i=0;i<6;i++)
@@ -227,6 +248,7 @@ internal static class CatSheet
                 {
                     int age=s*ms/samples;
                     var snapshot=cycle.Sample(target,id,ms,age,time+age)!;
+                    if(id=="摸摸头-探头")VerifySupport(snapshot);
                     Put(155+12*n+slotIndex/6,slotIndex%6,snapshot,look);
                 }
                 time+=ms;
