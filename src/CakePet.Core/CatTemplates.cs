@@ -22,10 +22,13 @@ public static class CatTemplates
         string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
         string choice=Field("foodChoice");
-        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团")return choice;
+        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥")return choice;
         string art=Field("foodArt");
+        // The initial snow preset inherited sesame art. Explicit choices above still win.
+        if(art=="雪花酥"||art is ("" or "芝麻酥")&&(Field("preset")=="雪花酥"||Field("faceStyle")=="snow"))
+            return "雪花酥";
         if(art=="糯米团"||art==""&&Field("preset")=="糯米团")return "糯米团";
-        if(art=="芝麻酥"||art==""&&Field("preset") is ("芝麻酥" or "雪花酥"))return "芝麻酥";
+        if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
         return art=="milk"||Field("faceStyle")=="yuan"?"milk":"白酥";
     }

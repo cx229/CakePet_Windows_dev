@@ -10,7 +10,7 @@ namespace CakePet.Windows.CursorRig;
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
     string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow,bool Snow,bool EarTag,Color Wrap)
 {
-    public bool SesameFood=>Food=="芝麻酥";
+    public string? FishArt=>Food switch {"芝麻酥"=>"Food.Sesame","雪花酥"=>"Food.Snow",_=>null};
     public bool Milk=>Food=="milk";
     public Color WrapSeam(bool tail)=>Wrap.ToArgb()==Color.White.ToArgb()
         ? (tail?Color.FromArgb(155,163,172):Color.FromArgb(160,162,164))

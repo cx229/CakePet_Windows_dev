@@ -56,14 +56,14 @@ internal sealed partial class CatSurface
             g.Restore(state);
             return;
         }
-        if(look.SesameFood)
+        if(look.FishArt is {} fishArt)
         {
             // The v1.12 prop already points down-right. Align the painted
             // axis and centre to the jaw-relative coordinates used by Fish.
             g.RotateTransform(-43);
             g.ScaleTransform(.76f,.76f);
             g.TranslateTransform(-478,-488);
-            Original("Food.Sesame",false,true);
+            Original(fishArt,false,true);
             g.Restore(state);
             return;
         }
@@ -202,7 +202,7 @@ internal sealed partial class CatSurface
             case "still": Original("Still."+look.Still,false);break;
             case "food":
                 if(look.Milk){MilkJar(new PointF(500,285),1.08f,0);break;}
-                if(look.SesameFood)Original("Food.Sesame",false,true);
+                if(look.FishArt is {} fishArt)Original(fishArt,false,true);
                 else Fish(head,42,1);
                 break;
             case "wind": Original("Wind.roll-"+(1+(int)MathF.Round(t*6)%6),true);break;
@@ -256,13 +256,14 @@ internal sealed partial class CatSurface
                 // Follow the moving mouth, occluding the nose of the fish as it enters.
                 var saved=g.Save();
                 if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
-                float startX=look.SesameFood?Math.Min(282,839-head.X):282;
+                bool paintedFish=look.FishArt!=null;
+                float startX=paintedFish?Math.Min(282,839-head.X):282;
                 // The original fish retains its size until its nose enters
                 // the open mouth. Place its centre one half-length upstream.
-                float biteX=look.SesameFood?108:38;
-                float biteY=look.SesameFood?134:48;
+                float biteX=paintedFish?108:38;
+                float biteY=paintedFish?134:48;
                 Fish(Offset(head,startX*(1-t)+biteX*t,(-320-193*pose.Peek)*(1-t)-biteY*t),
-                    126,look.SesameFood?.80f:.74f-.22f*t*t);
+                    126,paintedFish?.80f:.74f-.22f*t*t);
                 g.Restore(saved);
                 break;
             case "catch":

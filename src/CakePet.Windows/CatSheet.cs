@@ -51,7 +51,9 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=215+15; // Four meal samples per action, then 15 head pats.
+        const int side=220,columns=6,mealRow=203;
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥"];
+        int patRow=mealRow+3*meals.Length,rows=patRow+15;
         var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -440,14 +442,13 @@ internal static class CatSheet
                     Put(tickRow++,9+profile,motion,doc.RootElement);
                 }
             }
-            var meals=new[]{"白酥","芝麻酥","milk","糯米团"};
             for(int meal=0;meal<meals.Length;meal++)
             {
                 preset["foodChoice"]=meals[meal];
                 using var chosen=JsonDocument.Parse(preset.ToJsonString());
-                Put(203+meal,9+profile,Key("投食",1),chosen.RootElement);
-                Put(207+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
-                Put(211+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
+                Put(mealRow+meal,9+profile,Key("投食",1),chosen.RootElement);
+                Put(mealRow+meals.Length+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
+                Put(mealRow+2*meals.Length+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
             }
             var touchdownTrack=new CatTransition();
             for(int i=0;i<15;i++)
@@ -459,7 +460,7 @@ internal static class CatSheet
             var patTrack=new CatTransition();
             patTrack.Sample(Key("静坐"),"静坐",200,0,0);
             for(int i=0;i<15;i++)
-                Put(215+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
+                Put(patRow+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
             if(profiles[profile]=="元咪")
@@ -471,9 +472,8 @@ internal static class CatSheet
                     using var selected=JsonDocument.Parse(preset.ToJsonString());
                     return CursorRig.CatSurface.Draw(tug,selected.RootElement,side,1,false,pack);
                 }
-                if(!PullWith("白酥").SequenceEqual(PullWith("milk"))||
-                   !PullWith("白酥").SequenceEqual(PullWith("芝麻酥"))||
-                   !PullWith("白酥").SequenceEqual(PullWith("糯米团")))
+                var whiteFish=PullWith("白酥");
+                if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
                     throw new InvalidDataException("Yuan tug prop must be independent of meals");
             }
             var home=new BitmapImage();
