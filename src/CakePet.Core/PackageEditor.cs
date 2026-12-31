@@ -16,7 +16,14 @@ public sealed partial class PackageEditor
     public PackageEditor(string root){Root=Path.GetFullPath(root);Document=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));}
     private JsonObject Object(string key){if(Document[key] is not JsonObject o){o=new JsonObject();Document[key]=o;}return o;}
     public JsonObject Mode(string id)=>Modes[id] as JsonObject??throw new InvalidDataException("Unknown animation.");
-    public JsonArray Frames(string id)=>Mode(id)["frames"] as JsonArray??throw new InvalidDataException("Missing frames.");
+    public JsonArray Frames(string id)
+    {
+        var mode=Mode(id);
+        if(mode["frames"] is JsonArray frames)return frames;
+        if(mode["type"]?.ToString()!="skeletal"||mode["keyframes"] is not JsonArray keys)throw new InvalidDataException("Missing animation keyframes.");
+        var rig=mode["rig"]?.ToString()??"";
+        return new JsonArray(keys.OfType<JsonObject>().Select(k=>(JsonNode?)new JsonObject{["res"]=rig,["pose"]=k["pose"]?.DeepClone()??JsonValue.Create("idle"),["delay"]=k["delay"]?.DeepClone()??JsonValue.Create(120)}).ToArray());
+    }
     public JsonObject Function(string path)
     {
         if(IsAuthored)return Functions[path] as JsonObject??throw new InvalidDataException("功能不存在。");
