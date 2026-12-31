@@ -80,12 +80,12 @@ def motion(key):
         tilt=[-10,5,9][n-5];blink=1;head=(head[0]+tilt*2,head[1]-31)
         effect="joy";progress=(n-5)*.5;ear=3*tilt/4
     if moving:
-        side=1;yaw=.8
+        side=1;yaw=.86
         tail_front=0
         stride=[22,0,-24][n-1] if group=="走路" else 0
         bob=[0,-4,3][n-1] if group=="走路" else 0
         floor=929
-        hip=(456,789+bob);chest=(639,793+bob);head=(740,736+bob)
+        hip=(456,789+bob);chest=(639,793+bob);head=(745,736+bob)
         tail_start=(404,699+bob)
         tail=[150,157,165,175,184,179]
         if group=="走路":
@@ -94,7 +94,7 @@ def motion(key):
         if group in ("蠕动","扒鱼"):
             flat=1;yaw=.65
             crouch=n==2 or (group=="扒鱼" and n in (3,4,5))
-            hip=(465,858-31*crouch);chest=(612,856);head=(752,862)
+            hip=(465,858-31*crouch);chest=(612,856);head=(752,851)
             tail_start=(400,771);tail=[141,145,149,154,165,180] if not crouch else [164,165,172,177,180,187]
             squash=.91
             if group=="扒鱼" and n<6:
@@ -115,14 +115,14 @@ def motion(key):
             floor=731;hip=(465,631);chest=(618,562);head=(735,518);tilt=-11
             tail_start=(375,579);tail=[185,191,191,196,204,218];stride=41
             if group=="外出":
-                root=(500,490,154);effect="out";anger=1;blink=.32
-                hip=(380,530);chest=(550,478);head=(719,461);floor=600
-                tail_start=(300,550);tail=[149,150,144,126,101,89]
-                tilt=-183;yaw=.14
+                root=(500,490,150);effect="out";anger=1;blink=.32
+                hip=(380,530);chest=(550,478);head=(725,461);floor=600
+                tail_start=(312,489);tail=[156,142,114,104,103,97]
+                tilt=-178;yaw=.14
         front=[(650-stride,floor),(776+stride,floor-6)]
         rear=[(405+stride,floor),(488-stride,floor-5)]
         if group=="走路":
-            rear=[[(404,942),(479,945)],[(366,930),(485,943)],[(337,940),(516,943)]][n-1]
+            rear=[[(402,942),(491,944)],[(366,930),(485,943)],[(365,940),(516,943)]][n-1]
             front=[[(643,947),(801,944)],[(656,946),(782,945)],[(699,944),(780,937)]][n-1]
         if flat:rear=[(358,955),(458,950)];front=[(570,953),(737,947)]
         if reach==1:rear=[(357,floor),(458,floor-4)];front=[(621,floor-57),(714,floor-74)]
@@ -140,9 +140,9 @@ def motion(key):
         tail=[v-swing*f+3*sin(radians(j*37+k*25)) for j,(v,f) in enumerate(zip([88,90,98,108,116,121],[.67,.87,1,1.22,1.32,1.55]))]
     if spin:
         root=(500,500,phase-60)
-        hip=(400,663);chest=(653,644);head=(688,421);tilt=68
+        hip=(400,663);chest=(653,644);head=(634,374);tilt=61
         front=[(628,551),(768,568)];rear=[(269,518),(423,575)]
-        tail_start=(315,686);tail=[-130,-107,-88,-68,-48,-27];tail_front=0
+        tail_start=(226,602);tail=[-107,-92,-73,-55,-38,-19];tail_front=0
         spin_eye=1;effect="wind" if group=="风滚草" else "roll"
         progress=(n-1)/6
     if group=="支鱼": effect="food"
@@ -184,7 +184,7 @@ def motion(key):
             put(foot)
     put(tail_start,tail[0])
     for j,a in enumerate(tail):
-        local(86 if spin else (51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
+        local(84 if spin else (51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
     return dict(joints=joints,shape=[round(float(v),3) for v in
         (blink,fluff,gaze,mouth,spin_eye,tail_front,squash,anger,side,peek,hang,flat,reach,yaw)],effect=effect,phase=round(progress,3))
 
