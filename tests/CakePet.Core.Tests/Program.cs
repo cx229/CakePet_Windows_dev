@@ -6,6 +6,18 @@ try
 {
  {
   var catForm=new System.Text.Json.Nodes.JsonObject();
+  CatTemplates.Apply(catForm,"元咪");
+  catForm["furColor"]="FFF8EF";
+  catForm["markColor"]="FAD9CE";
+  catForm["headSize"]=1.1;
+  var yuanUpdated=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
+  Assert(yuanUpdated.GetProperty("furColor").GetString()=="FFFAF5"&&
+         yuanUpdated.GetProperty("markColor").GetString()=="FFC9D3"&&
+         yuanUpdated.GetProperty("headSize").GetDouble()==1.1,"元咪 palette C migration");
+  catForm["markColor"]="FFBBBB";
+  var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
+  Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
+         yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve yuanEdited 元咪 colours");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
   foreach(string name in new[]{"元咪","芝麻酥","元咪","白酥"})
