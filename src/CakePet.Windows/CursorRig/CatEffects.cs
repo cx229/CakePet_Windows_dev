@@ -88,21 +88,54 @@ internal sealed partial class CatSurface
         using var matrix=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(matrix,MatrixOrder.Prepend);
         g.TranslateTransform(220*t-108,0);
-        g.RotateTransform((t-.5f)*36);
+        // The wrist turns down on the rightward stroke. Keep the same
+        // thumb, cuff and seam outline for the seated and ledge poses.
+        float turn=Math.Clamp((t-.54f)/.36f,0,1);
+        g.RotateTransform(5+36*turn+12*Math.Clamp((.54f-t)/.25f,0,1));
+        bool white=look.Still=="白酥";
+        bool ledge=pose.Peek>.5f;
+        using var back=new SolidBrush(white?Color.White:Color.FromArgb(62,62,62));
+        using var band=new SolidBrush(white?Color.White:
+            ledge?Color.FromArgb(206,166,69):Color.FromArgb(231,186,78));
+        using var cuff=new SolidBrush(white?Color.White:
+            ledge?Color.FromArgb(224,159,39):Color.FromArgb(225,159,40));
         using var glove=new GraphicsPath();
-        glove.AddBezier(-69,14,-81,-38,-50,-69,17,-61);
-        glove.AddBezier(17,-61,51,-60,76,-30,67,-7);
-        glove.AddBezier(67,-7,76,9,62,42,49,56);
-        glove.AddBezier(49,56,13,69,-41,57,-46,34);
-        glove.AddBezier(-46,34,-63,34,-69,22,-69,14);
-        // The same glove is used on the ground and at the ledge.
-        using var fabric=new SolidBrush(look.Still=="白酥"?Color.White:Color.FromArgb(255,207,76));
-        g.FillPath(fabric,glove);
+        glove.AddBezier(-102,10,-106,-51,-12,-79,67,-32);
+        glove.AddBezier(67,-32,85,-22,99,-11,105,0);
+        glove.AddBezier(105,0,90,33,48,69,-5,60);
+        glove.AddLine(-5,60,-23,34);
+        glove.AddBezier(-23,34,-55,57,-124,46,-102,10);
+        glove.CloseFigure();
+        g.FillPath(back,glove);
+        using var seam=Stroke(Black,10);
+        var clip=g.Save();
+        g.SetClip(glove,CombineMode.Intersect);
+        if(!white)
+        {
+            using var stripe=Stroke(ledge?band.Color:Color.FromArgb(246,197,80),10);
+            g.DrawBezier(stripe,-32,-11,-16,-33,10,-51,37,-55);
+        }
+        // Two distinct golds meet along the notched edge of the cuff.
+        using var trim=new GraphicsPath();
+        trim.AddBezier(-23,34,-15,3,26,-32,70,-33);
+        trim.AddLine(70,-33,126,-28);
+        trim.AddLine(126,-28,124,84);
+        trim.AddLine(124,84,-1,84);
+        trim.CloseFigure();
+        g.FillPath(band,trim);
+        g.DrawBezier(seam,-23,34,-15,3,26,-32,70,-33);
+        using var opening=new GraphicsPath();
+        opening.AddBezier(-5,61,0,34,23,13,47,4);
+        opening.AddLine(47,4,42,-19);
+        opening.AddLine(42,-19,61,-4);
+        opening.AddBezier(61,-4,77,-7,91,-6,107,0);
+        opening.AddLine(107,0,107,77);
+        opening.AddLine(107,77,-5,77);
+        g.FillPath(cuff,opening);
+        g.DrawPath(seam,opening);
+        g.Restore(clip);
         g.DrawPath(line,glove);
-        using var pen=Stroke(Black,9);
-        g.DrawBezier(pen,-42,32,-17,1,31,0,64,25);
-        g.DrawBezier(pen,-43,6,-13,-19,36,-16,65,4);
-        g.DrawLine(pen,17,-2,38,31);
+        g.DrawBezier(seam,-102,10,-96,4,-84,0,-71,-2);
         g.Restore(state);
     }
 
