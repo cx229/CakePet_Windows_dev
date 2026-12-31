@@ -32,6 +32,7 @@ internal sealed partial class CatSurface
             if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
         }
         if(look.Wolf)WolfAccessories();
+        if(look.Coffee)CoffeeAccessories();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
         if(look.Yuan)
@@ -47,13 +48,51 @@ internal sealed partial class CatSurface
         g.DrawBezier(ink,Q(-108,102),Q(-24,133),Q(69,115),Q(97,106));
     }
 
+    private static readonly Color CoffeeFur=Color.FromArgb(255,
+        Color.FromArgb(Convert.ToInt32(CatTemplates.Default("furColor","咖啡喵"),16)));
+
+    private void BandedFish(float scale,float degrees)
+    {
+        using var body=new GraphicsPath();
+        body.AddBezier(-144,-19,-66,-71,148,-93,239,-9);
+        body.AddBezier(239,-9,261,19,116,94,-36,53);
+        body.AddBezier(-36,53,-84,41,-107,22,-144,19);
+        body.AddBezier(-144,19,-176,64,-241,88,-237,51);
+        body.AddBezier(-237,51,-232,21,-214,9,-208,0);
+        body.AddBezier(-208,0,-225,-10,-262,-64,-218,-63);
+        body.AddBezier(-218,-63,-188,-63,-157,-37,-144,-19);
+        body.CloseFigure();
+        bool coffee=look.Food=="咖啡喵";
+        var color=coffee?(look.Coffee?look.Fur:CoffeeFur):Color.FromArgb(96,151,139);
+        using var fill=new SolidBrush(color);
+        using var band=new SolidBrush(coffee?Color.White:Color.FromArgb(200,50,50));
+        using var outline=Stroke(coffee?Color.FromArgb(36,17,31):Black,line.Width/Math.Clamp(scale,.5f,1f));
+        using var cross=Stroke(coffee?Color.Black:Color.FromArgb(23,78,70),coffee?13:9);
+        g.FillPath(fill,body);
+        if(coffee)
+        {
+            var state=g.Save();
+            g.SetClip(body,CombineMode.Intersect);
+            g.FillRectangle(Brushes.Black,-270,-120,128,240);
+            g.Restore(state);
+        }
+        g.FillPolygon(band,new PointF[]{new(-144,-19),new(-110,-36),new(-110,26),new(-144,19)});
+        g.DrawPath(outline,body);
+        // Keep the X legible even when the fish is tilted by 45 degrees.
+        g.TranslateTransform(174,-9);
+        g.RotateTransform(-degrees);
+        float radius=coffee?20:15;
+        g.DrawLine(cross,-radius,-radius,radius,radius);
+        g.DrawLine(cross,-radius,radius,radius,-radius);
+    }
+
     private void Fish(PointF point,float degrees,float scale)
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
-        if(look.Food=="糯米团")
+        if(look.Food is "糯米团" or "咖啡喵")
         {
-            GreenFish(scale,degrees);
+            BandedFish(scale,degrees);
             g.Restore(state);
             return;
         }

@@ -54,7 +54,7 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
-  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪"})
+  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"})
   {
    catForm["foodChoice"]=meal;
    foreach(string profile in CatTemplates.Names)
@@ -74,7 +74,7 @@ try
   catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
-  foreach(string name in new[]{"元咪","糯米团","雪花酥","狼咪","芝麻酥","元咪","白酥"})
+  foreach(string name in new[]{"元咪","糯米团","雪花酥","狼咪","咖啡喵","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
    Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
@@ -84,6 +84,9 @@ try
    Assert((catForm["faceStyle"]?.ToString()=="snow")==(name=="雪花酥"),"雪花酥 face isolation");
    Assert((catForm["faceStyle"]?.ToString()=="wolf")==(name=="狼咪"),"狼咪 face isolation");
    Assert((catForm["visor"]?.GetValue<bool>()==true)==(name=="狼咪"),"visor isolation");
+   Assert((catForm["faceStyle"]?.ToString()=="coffee")==(name=="咖啡喵"),"咖啡喵 face isolation");
+   foreach(string item in new[]{"shades","scarf"})
+    Assert((catForm[item]?.GetValue<bool>()==true)==(name=="咖啡喵"),item+" isolation");
    Assert((catForm["earTag"]?.GetValue<bool>()==true)==(name=="雪花酥"),"ear tag isolation");
    Assert(catForm["wrapColor"]?.ToString()==(name=="雪花酥"?"DF4030":"FFFFFF"),"wrap colour "+name);
    if(name=="雪花酥")
@@ -95,9 +98,9 @@ try
    var asset="外出/"+name+".png";
    using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))
     Assert(stream is { Length:>0 },"embedded still "+name);
-   if(name!="狼咪")File.WriteAllText(Path.Combine(root,asset),"test");
+   if(name is not ("狼咪" or "咖啡喵"))File.WriteAllText(Path.Combine(root,asset),"test");
    CatTemplates.SelectStill(catDoc,name,root);
-   if(name=="狼咪")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing wolf still");
+   if(name is "狼咪" or "咖啡喵")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
    else Assert(File.ReadAllText(Path.Combine(root,asset))=="test","preserve existing still");
    Assert(catDoc["modes"]!["外出"]!["frames"]![0]!["res"]!.ToString()==asset,"switch home still");
   }

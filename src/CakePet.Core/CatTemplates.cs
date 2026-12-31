@@ -22,8 +22,9 @@ public static class CatTemplates
         string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
         string choice=Field("foodChoice");
-        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪")return choice;
+        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵")return choice;
         string art=Field("foodArt");
+        if(art=="咖啡喵"||art==""&&(Field("preset")=="咖啡喵"||Field("faceStyle")=="coffee"))return "咖啡喵";
         if(art=="狼咪"||art==""&&(Field("preset")=="狼咪"||Field("faceStyle")=="wolf"))return "狼咪";
         // The initial snow preset inherited sesame art. Explicit choices above still win.
         if(art=="雪花酥"||art is ("" or "芝麻酥")&&(Field("preset")=="雪花酥"||Field("faceStyle")=="snow"))
@@ -44,6 +45,8 @@ public static class CatTemplates
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");
+        form.Remove("shades");
+        form.Remove("scarf");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     public static void SelectStill(JsonObject doc,string name,string root)

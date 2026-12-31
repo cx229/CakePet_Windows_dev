@@ -90,29 +90,4 @@ internal sealed partial class CatSurface
             if(stars[n]>=begin)g.FillEllipse(gold,Box(On(stars[n],across[n]),11,11));
         g.Restore(state);
     }
-
-    private void GreenFish(float scale,float degrees)
-    {
-        using var body=new GraphicsPath();
-        body.AddBezier(-144,-19,-66,-71,148,-93,239,-9);
-        body.AddBezier(239,-9,261,19,116,94,-36,53);
-        body.AddBezier(-36,53,-84,41,-107,22,-144,19);
-        body.AddBezier(-144,19,-176,64,-241,88,-237,51);
-        body.AddBezier(-237,51,-232,21,-214,9,-208,0);
-        body.AddBezier(-208,0,-225,-10,-262,-64,-218,-63);
-        body.AddBezier(-218,-63,-188,-63,-157,-37,-144,-19);
-        body.CloseFigure();
-        using var green=new SolidBrush(Color.FromArgb(96,151,139));
-        using var red=new SolidBrush(Color.FromArgb(200,50,50));
-        using var outline=Stroke(Black,line.Width/Math.Clamp(scale,.5f,1f));
-        using var cross=Stroke(Color.FromArgb(23,78,70),9);
-        g.FillPath(green,body);
-        g.FillPolygon(red,new PointF[]{new(-144,-19),new(-110,-36),new(-110,26),new(-144,19)});
-        g.DrawPath(outline,body);
-        // Keep the X legible even when the fish is tilted by 45 degrees.
-        g.TranslateTransform(174,-9);
-        g.RotateTransform(-degrees);
-        g.DrawLine(cross,-15,-15,15,15);
-        g.DrawLine(cross,-15,15,15,-15);
-    }
 }

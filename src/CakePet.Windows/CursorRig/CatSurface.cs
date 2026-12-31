@@ -188,12 +188,13 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.Yuan||look.Bow)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.Yuan||look.Bow||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {
                 cat.Body();
+                if(look.Scarf)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
@@ -626,6 +627,7 @@ internal sealed partial class CatSurface
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],prone);
         }
         if(look.Wolf&&pose.Fur<=.25f)WolfCheeks(c.Points);
+        if(look.Coffee&&pose.Fur<=.25f)CoffeeCheeks(c.Points);
         Coat(c.Points,5);
         if(look.Nuomi)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
@@ -696,7 +698,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(!look.Wolf&&(pose.Fur<.9f||pose.Mode=="炸毛"))
+        if(!look.Wolf&&!look.Coffee&&(pose.Fur<.9f||pose.Mode=="炸毛"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
@@ -709,6 +711,7 @@ internal sealed partial class CatSurface
         }
         }
         if(look.Wolf)WolfAccessories();
+        if(look.Coffee)CoffeeAccessories();
         if(look.EarTag)EarTag(edgeR,bones[7]);
         if(look.Bow)
         {
@@ -731,6 +734,12 @@ internal sealed partial class CatSurface
         }
         // Nuomi only opens its mouth for the bite and chewing keys.
         if(look.Nuomi&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
+        if(look.Coffee&&pose.Mouth<=.01f&&!pose.Has("catch")&&pose.Dizzy<.5f)
+        {
+            using var smile=Stroke(look.Line,5);
+            g.DrawBezier(smile,At(10,-16,-7),At(10,-10,0),At(10,-6,-2),At(10,0,-6));
+            g.DrawBezier(smile,At(10,0,-6),At(10,6,-2),At(10,10,0),At(10,16,-7));
+        }
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
@@ -786,7 +795,7 @@ internal sealed partial class CatSurface
                 using var red=new SolidBrush(look.Mark);
                 g.FillPath(red,mark);
             }
-            using var sad=Stroke(look.Pupil,15);
+            using var sad=Stroke(look.Coffee?look.Line:look.Pupil,15);
             g.DrawBezier(sad,At(j,-40,0),At(j,-23,19),At(j,23,19),At(j,40,0));
             return;
         }
@@ -827,7 +836,7 @@ internal sealed partial class CatSurface
                 if(pose.Has("joy"))
                 {
                     if(accent)EyeAccent(new(45,10),new(34,-4),new(17,-11),new(0,-11),15,29);
-                    using var smile=Stroke(look.Pupil,16);
+                    using var smile=Stroke(look.Coffee?look.Line:look.Pupil,16);
                     g.DrawBezier(smile,-45,10,-23,-18,23,-18,45,10);
                 }
                 else
@@ -837,6 +846,7 @@ internal sealed partial class CatSurface
                     g.DrawBezier(shut,-w,0,-w*.3f,1,w*.3f,1,w,0);
                 }
             }
+            else if(look.Coffee)CoffeeEye(j,open);
             else if(look.Wolf)WolfEye(j,open);
             else
             {

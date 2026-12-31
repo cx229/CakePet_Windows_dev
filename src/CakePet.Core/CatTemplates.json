@@ -46,5 +46,13 @@
     "wrapColor": "FFFFFF", "visor": true,
     "pads": true, "padColor": "F8B8AE", "still": "狼咪",
     "mouthColor": "FFD0BD", "foodArt": "狼咪", "faceStyle": "wolf"
+  },
+  "咖啡喵": {
+    "furColor": "924574", "outlineColor": "3C122E", "irisColor": "FFC4CF",
+    "pupilColor": "A95780", "markColor": "632A50", "pattern": "plain",
+    "gradientEyes": false, "irisTop": "F49BA9", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "shades": true, "scarf": true,
+    "pads": true, "padColor": "ED9DA9", "still": "咖啡喵",
+    "mouthColor": "FFBCA7", "foodArt": "咖啡喵", "faceStyle": "coffee"
   }
 }
