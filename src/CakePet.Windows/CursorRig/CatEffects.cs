@@ -257,7 +257,8 @@ internal sealed partial class CatSurface
                 var saved=g.Save();
                 if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
                 bool paintedFish=look.FishArt!=null;
-                float startX=paintedFish?Math.Min(282,839-head.X):282;
+                // Leave room for the rotated tail even when the ledge moves the jaw right.
+                float startX=Math.Min(282,839-head.X);
                 // The original fish retains its size until its nose enters
                 // the open mouth. Place its centre one half-length upstream.
                 float biteX=paintedFish?108:38;

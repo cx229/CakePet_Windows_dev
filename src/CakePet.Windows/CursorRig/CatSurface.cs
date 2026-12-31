@@ -40,6 +40,9 @@ internal sealed partial class CatSurface
                 if(sizes[i].ValueKind==JsonValueKind.Number&&sizes[i].TryGetSingle(out float r)&&float.IsFinite(r))
                     widths[i]=Math.Clamp(r,.65f,1.35f);
         if(!pose.HasBody)return;
+        // Tilt the whole face up in skull space. The jaw also drives the
+        // bite, straw and attachment anchors, so they stay on the lip.
+        float gaze=Math.Clamp(pose.Gaze,0,1);
         for(int i=0;i<bones.Length;i++)
         {
             var v=pose.Joint(i);
@@ -70,7 +73,12 @@ internal sealed partial class CatSurface
                 if(i==5){v.Z+=Missed?7*beat:3;v.Y+=(Low?11:4)*beat*(1-pose.Peek);}
                 if(i is 6 or 7)v.Z+=(i==6?-1:1)*(Low?21:9)*beat;
             }
-            if(i is 8 or 9)v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
+            if(i is 8 or 9)
+            {
+                v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
+                v.Y-=42*gaze;
+            }
+            if(i==10)v.Y-=36*gaze;
             if(i>=24)v.X*=Size("tailLength");
             float scale=i switch
             {
@@ -694,30 +702,32 @@ internal sealed partial class CatSurface
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
+            float gaze=Math.Clamp(pose.Gaze,0,1);
+            // Scale both lips and the tooth about the same bite point.
+            PointF Mouth(float x,float y)=>At(10,x*(1-.27f*gaze),y*(1-.42f*gaze));
             if(m<.2f||Math.Abs(pose.Chew)>.5f)
             {
                 // Alternate the full cheek and the short crease at the lip.
                 float beat=pose.Chew;
-                PointF Lip(float x,float y)=>At(10,x,y-10);
+                PointF Lip(float x,float y)=>Mouth(x,y-10);
                 g.DrawBezier(thin,Lip(-35,0),Lip(-19,11+12*beat),Lip(13,11-12*beat),Lip(35,3*beat));
                 g.DrawBezier(thin,Lip(-43,-10),Lip(-36,-6),Lip(-33,5),Lip(-36,15+5*beat));
                 return;
             }
-            float open=look.Still is "芝麻酥" or "雪花酥"?1.75f:1;
             using var mouth=new GraphicsPath();
-            mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m*open),At(10,18,59*m*open),At(10,46,-12));
-            mouth.AddBezier(At(10,46,-12),At(10,20,-13),At(10,-16,-13),At(10,-43,-10));
+            mouth.AddBezier(Mouth(-43,-10),Mouth(-29,49*m),Mouth(18,59*m),Mouth(46,-12));
+            mouth.AddBezier(Mouth(46,-12),Mouth(20,-13),Mouth(-16,-13),Mouth(-43,-10));
             using var inside=new SolidBrush(look.Mouth);
             g.FillPath(inside,mouth);
             if(m>.45f&&look.Mouth.ToArgb()!=Color.White.ToArgb())
             {
                 using var fang=new GraphicsPath();
-                fang.AddBezier(At(10,-20,-10),At(10,-19,0),At(10,-25,4),At(10,-34,4));
-                fang.AddLine(At(10,-34,4),At(10,-42,-10));
+                fang.AddBezier(Mouth(-20,-10),Mouth(-19,0),Mouth(-25,4),Mouth(-34,4));
+                fang.AddLine(Mouth(-34,4),Mouth(-42,-10));
                 g.FillPath(Brushes.White,fang);
             }
             g.DrawPath(line,mouth);
-            if(m>.45f)g.DrawBezier(thin,At(10,-20,-10),At(10,-19,0),At(10,-25,4),At(10,-34,4));
+            if(m>.45f)g.DrawBezier(thin,Mouth(-20,-10),Mouth(-19,0),Mouth(-25,4),Mouth(-34,4));
         }
     }
 
