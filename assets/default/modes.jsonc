@@ -2462,9 +2462,14 @@
     "摸摸头",
     "投喂",
     "探头",
-    "角色展示"
+    "角色展示",
+    "骨骼动画"
   ],
   "modes": {
+    "骨骼待机": { "type": "skeletal", "rig": "skeletal/white-cat.cp3d.json", "loopMode": "infinite", "groups": ["骨骼动画"], "keyframes": [{"pose":"idle","delay":700}] },
+    "骨骼行走": { "type": "skeletal", "rig": "skeletal/white-cat.cp3d.json", "loopMode": "infinite", "groups": ["骨骼动画"], "keyframes": [{"pose":"walk-a","delay":180},{"pose":"walk-b","delay":180}] },
+    "骨骼坐下": { "type": "skeletal", "rig": "skeletal/white-cat.cp3d.json", "loopMode": "infinite", "groups": ["骨骼动画"], "keyframes": [{"pose":"sit","delay":700}] },
+    "骨骼小跳": { "type": "skeletal", "rig": "skeletal/white-cat.cp3d.json", "loopMode": "off", "groups": ["骨骼动画"], "keyframes": [{"pose":"idle","delay":180},{"pose":"hop","delay":220},{"pose":"idle","delay":180}] },
     "食物": {
       "loopMode": "infinite",
       "groups": [
