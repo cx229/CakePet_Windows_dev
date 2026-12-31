@@ -252,27 +252,32 @@ internal sealed partial class CatSurface
     // Use the midpoint of the moving paw bones so the crease cannot double up.
     private void RestingPaws(float opacity)
     {
-        var mid=Mix(B(13,0,0),B(16,0,0),.5f);
-        PointF M(float x,float y)=>OffsetRoot(mid,x*paw,y*paw);
-        PointF L(float x,float y)=>B(13,x*paw,y*paw);
-        PointF R(float x,float y)=>B(16,x*paw,y*paw);
-        var join=M(0,62);
+        // The wrist is 29 design units above the sole, as in StrideBody.
+        // Adjust width about each wrist without moving either contact vertically.
+        PointF L(float x,float y)=>B(13,x*paw,y);
+        PointF R(float x,float y)=>B(16,x*paw,y);
+        var mid=Mix(L(0,0),R(0,0),.5f);
+        PointF M(float x,float y)=>OffsetRoot(mid,x*paw,y);
+        const float sole=29;
+        var join=M(0,15);
         using var left=new GraphicsPath();
-        left.AddBezier(L(-54,-30),L(-46,-7),L(-44,31),L(-31,46));
-        left.AddBezier(L(-31,46),L(-15,73),M(-17,77),join);
+        left.AddBezier(L(-54,-125),L(-40,-84),L(-45,-24),L(-38,7));
+        left.AddBezier(L(-38,7),L(-34,24),L(-20,sole),L(0,sole));
+        left.AddBezier(L(0,sole),L(19,sole),M(-9,26),join);
         using var right=new GraphicsPath();
-        right.AddBezier(join,M(14,78),R(34,89),R(44,57));
-        right.AddBezier(R(34,42),R(50,27),R(46,-9),R(53,-25));
+        right.AddBezier(join,M(9,26),R(-19,sole),R(0,sole));
+        right.AddBezier(R(0,sole),R(20,sole),R(34,24),R(38,7));
+        right.AddBezier(R(38,7),R(45,-24),R(40,-84),R(53,-120));
         using var crease=Stroke(Fade(Detail,opacity),10);
         if(look.WrapPaw)
         {
             using var sleeve=(GraphicsPath)left.Clone();
-            sleeve.AddLine(join,M(0,-34));
-            Wrap(sleeve,L);
+            sleeve.AddLine(join,M(0,-132));
+            Wrap(sleeve,(x,y)=>L(x,1.25f*y-52));
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
-        g.DrawBezier(crease,M(-2,-37),M(0,-14),M(-2,27),join);
+        g.DrawBezier(crease,M(-2,-132),M(0,-100),M(-2,-23),join);
     }
 
     private void Paws(float sit,float hang,float curl)
@@ -314,7 +319,6 @@ internal sealed partial class CatSurface
             // A shallow curved cuff for a seated paw, a turned wrist when
             // carried and a flattened supporting foot during the stride.
             float drop=22+8*gait+22*hang;
-            if(pose.Procedural)drop+=sit*53;
             float shift=-hang*15;
             if(pose.Procedural&&sit>.5f)
             {
