@@ -28,19 +28,19 @@ internal sealed partial class CatSurface
         var far=Toe(16,0,29);
         var fore=Toe(13,0,29);
         var rear=Toe(19,0,29);
-        var frontNotch=Mix(Toe(16,-34,-16),Toe(13,40,-16),.5f);
+        var frontNotch=Mix(Toe(16,-34,-11),Toe(13,40,-11),.5f);
         var back= B(2,0,-177);
         var edge=new Contour(back);
         edge.To(B(2,141,-188),B(3,174,-115),B(3,174,68));
-        edge.To(B(3,173,102),Toe(16,18,29),far);
-        edge.To(Toe(16,-19,29),OffsetRoot(frontNotch,13,0),frontNotch,9);
-        edge.To(OffsetRoot(frontNotch,-14,0),Toe(13,22,29),fore,10);
+        edge.To(B(3,173,102),Toe(16,29,26),far);
+        edge.To(Toe(16,-25,30),OffsetRoot(frontNotch,24,1),frontNotch,9);
+        edge.To(OffsetRoot(frontNotch,-23,0),Toe(13,25,30),fore,10);
         edge.To(Toe(13,-19,29),Toe(13,-37,11),Toe(13,-43,-13),9);
         float push=Math.Clamp((pose.Joint(18).X+pose.Joint(19).X-12)*(-1f/85),0,1);
         var hock=Toe(19,39+39*push,-22+11*push);
         edge.To(B(3,-65,163),B(1,45,168),hock,22);
         edge.To(Toe(19,34+35*push,6),Toe(19,22,28-3*push),rear,10);
-        edge.To(Toe(19,-34+13*push,33-8*push),B(1,-137,130),B(1,-130,40));
+        edge.To(Toe(19,-34+4*push,32-4*push),B(1,-143,137),B(1,-130,40));
         edge.To(B(1,-135,-82),B(2,-150,-176),back);
         return edge;
     }
@@ -256,13 +256,13 @@ internal sealed partial class CatSurface
         PointF M(float x,float y)=>OffsetRoot(mid,x*paw,y*paw);
         PointF L(float x,float y)=>B(13,x*paw,y*paw);
         PointF R(float x,float y)=>B(16,x*paw,y*paw);
-        var join=M(0,49);
+        var join=M(0,62);
         using var left=new GraphicsPath();
         left.AddBezier(L(-54,-30),L(-46,-7),L(-44,31),L(-31,46));
-        left.AddBezier(L(-31,46),L(-15,63),M(-17,65),join);
+        left.AddBezier(L(-31,46),L(-15,73),M(-17,77),join);
         using var right=new GraphicsPath();
-        right.AddBezier(join,M(13,64),R(22,64),R(34,42));
-        right.AddBezier(R(34,42),R(45,22),R(46,-9),R(53,-25));
+        right.AddBezier(join,M(14,78),R(25,85),R(35,58));
+        right.AddBezier(R(34,42),R(44,27),R(46,-9),R(53,-25));
         using var crease=Stroke(Fade(Detail,opacity),10);
         if(look.WrapPaw)
         {

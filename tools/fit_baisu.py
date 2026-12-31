@@ -58,7 +58,7 @@ def motion(key):
             if n==4: head=(560,803);squash=.77;tilt=-6
     if group=="安静":
         blink=[0,.36,1][n-1];anger=blink
-        tail=[v+(n-1)*w for v,w in zip(tail,[0,0,-1,-5,-11,-19])]
+        tail=[v+(n-1)*w for v,w in zip(tail,[0,0,-3,-9,-17,-24])]
         front[0]=(476,860)
         head=(545,596+3*(n-1)); tilt=-.8*(n-1); ear=1.4*(n-1)
     if group.startswith("炸毛"):
@@ -133,7 +133,7 @@ def motion(key):
         # Neutral contacts. Phase, lift and bob are evaluated at runtime.
         hip=(454,789);chest=(639,793);head=(745,736);tilt=-1
         rear=[(399,955),(500,959)];front=[(651,955),(770,959)]
-        tail_start=(390,682);tail=[146,151,159,173,184,189]
+        tail_start=(424,705);tail=[150,155,162,175,182,187]
     if group=="扒鱼" and n==6:
         # Recoil is a backward spring with the hind leg kicked out.
         effect="recoil";flat=side=0;hang=1;yaw=.48;tail_front=0;root=(500,365,-10)
@@ -215,13 +215,13 @@ def motion(key):
             put(foot,angle)
     put(tail_start,tail[0])
     for j,a in enumerate(tail):
-        local(73 if spin else (57 if seated else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
+        local(73 if spin else (57 if seated else 61 if group=="走路" else 51 if not moving and not raised else 55),0,tail[min(j+1,5)]-a)
     drive={}
     if group=="走路":
         # Four toe contacts on a common baseline. Offsets are in leg lengths.
-        contacts=[[[-.11,0],[.32,0],[.17,0],[-.15,-.03]],
-                  [[-.04,.01],[.07,0],[-.13,-.01],[-.04,0]],
-                  [[.24,0],[-.10,-.01],[-.45,0],[.13,.01]]]
+        contacts=[[[-.11,0],[.17,0],[.17,0],[-.15,-.03]],
+                  [[-.04,-.054],[.06,0],[-.13,-.049],[-.04,0]],
+                  [[.24,0],[-.064,-.045],[-.37,0],[.13,-.035]]]
         drive=dict(drive="stride",phase=round((n-1)/3,7),contacts=sum(contacts,[]))
     elif group=="提起":drive=dict(drive="carry")
     elif seated:drive=dict(drive="rest")

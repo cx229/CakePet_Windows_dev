@@ -261,7 +261,11 @@ internal sealed partial class CatSurface
         }
         else
         {
-        Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
+        if(pose.Procedural&&step>.5f)Trace(c.Points,line,0,end+16);
+        else
+        {
+            Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
+        }
         Trace(c.Points,line,end+17,end+36);Dot(c.Points[end+37],4);Trace(c.Points,line,end+39,end+40);
         }
         g.Restore(contourState);
@@ -346,7 +350,7 @@ internal sealed partial class CatSurface
                 Math.Min(center.Y,1000-center.Y))-6));
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
             // Project the contact side onto the floor without flattening the lifted edge.
-            float bias=plush*(5*bloom-4*tuft)*normal.Y;
+            float bias=plush*(4*bloom-3*tuft)*normal.Y;
             var p=center+normal*(radius+bias);
             var q=center-normal*(radius-bias);
             float floor=Math.Clamp(seat+prone,0,1);
@@ -392,7 +396,7 @@ internal sealed partial class CatSurface
         }
         if(front && pose.TailFront>.85f && edgeA.Count>16)
         {
-            var root=B(23,-26,8);
+            var root=B(23,-26,8-16*seat);
             // Join the actual haunch, carrying its tangent into the ribbon.
             var tangent=new Vector2(-.35f,1);
             if(body!=null)
@@ -405,6 +409,7 @@ internal sealed partial class CatSurface
             }
             var outer=V(edgeA[3]);var into=Unit(V(edgeA[5])-outer);
             float arm=Vector2.Distance(V(root),outer)*.47f;
+            tangent=Unit(Vector2.Lerp(tangent,new Vector2(-1,.23f),seat*.85f));
             g.DrawBezier(stroke,root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=Mix(root,edgeB[11],.46f);
