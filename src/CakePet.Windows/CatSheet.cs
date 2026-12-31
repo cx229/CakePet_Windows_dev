@@ -424,6 +424,22 @@ internal static class CatSheet
                 if(index<rows-1)Put(index,9+profile,sample,doc.RootElement);
                 index++;
             }
+            // Sixty matched time samples for comparing the three variants.
+            int tickRow=141;
+            foreach(string id in new[]{"扒鱼","炸毛","炸毛-立毛","摇头","高兴","吸引落空","宕机","摸头低落","翻滚","落地"})
+            {
+                var track=new CatTransition();
+                var sequence=pack.Modes[id].Frames;
+                int ticks=id=="扒鱼"?18:id=="翻滚"?10:4;
+                for(int step=0;step<ticks;step++)
+                {
+                    int scaled=step*sequence.Count;
+                    int frameIndex=scaled/ticks;
+                    int age=scaled%ticks*100/ticks;
+                    var motion=track.Sample(Key(id,frameIndex),id,100,age,scaled*100/ticks)!;
+                    Put(tickRow++,9+profile,motion,doc.RootElement);
+                }
+            }
             var home=new BitmapImage();
             home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
             home.DecodePixelWidth=side;

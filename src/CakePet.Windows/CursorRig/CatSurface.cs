@@ -580,8 +580,19 @@ internal sealed partial class CatSurface
         using var thin=Stroke(Black,8);
         if(pose.Fur>.25f)
         {
-            Bristle(c.Points,0,65,pose.Fur);
-            Bristle(c.Points,94,140,pose.Fur);
+            if(pose.Mode=="炸毛")
+            {
+                Tufts(c.Points,0,20,pose.Fur*.65f);
+                Trace(c.Points,line,20,40);
+                Tufts(c.Points,40,65,pose.Fur);
+                Tufts(c.Points,94,120,pose.Fur);
+                Trace(c.Points,line,120,140);
+            }
+            else
+            {
+                Bristle(c.Points,0,65,pose.Fur);
+                Bristle(c.Points,94,140,pose.Fur);
+            }
         }
         else
         {
@@ -640,7 +651,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(pose.Fur<.9f)
+        if(pose.Fur<.9f||pose.Mode=="炸毛")
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));

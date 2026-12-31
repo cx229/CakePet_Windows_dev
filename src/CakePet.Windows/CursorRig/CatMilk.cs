@@ -47,9 +47,9 @@ internal sealed partial class CatSurface
         for(int i=-1;i<=1;i++)g.FillEllipse(red,54*i-20,188+21*Math.Abs(i),40,45);
         g.Restore(state);
         if(mouth is not PointF lip)return;
-        var bend=Offset(socket,-10,-39);
+        var bend=Offset(socket,-10,pose.Sip>0?-19:-39);
         using var straw=new GraphicsPath();
-        straw.AddBezier(socket,Offset(socket,-4,-30),bend,Offset(bend,-14,1));
+        straw.AddBezier(socket,Offset(socket,-4,pose.Sip>0?-14:-30),bend,Offset(bend,-14,1));
         var elbow=Offset(bend,-14,1);
         // On the ledge the muzzle is below the lid. Route down the outside
         // of the cheek, then enter the mouth nearly horizontally.
@@ -64,8 +64,8 @@ internal sealed partial class CatSurface
     private void GroundMilk()
     {
         PointF lip=At(10);
-        var jar=new PointF(901,844);
-        MilkJar(jar,.35f,0,Mix(Offset(jar,-76,-31),lip,pose.Sip));
+        var jar=new PointF(931,859);
+        MilkJar(jar,.32f,0,Mix(Offset(jar,-44,70),lip,pose.Sip));
         if(pose.Sip<.95f)return;
         using var mouth=Stroke(Black,8);
         g.DrawBezier(mouth,Offset(lip,-17,-6),Offset(lip,-10,8),Offset(lip,0,8),Offset(lip,6,3));
