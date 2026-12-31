@@ -4,6 +4,23 @@ var root=Path.Combine(Path.GetTempPath(),"cakepet-"+Guid.NewGuid());
 Directory.CreateDirectory(root);
 try
 {
+ {
+  var catForm=new System.Text.Json.Nodes.JsonObject();
+  var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
+  Directory.CreateDirectory(Path.Combine(root,"外出"));
+  foreach(string name in new[]{"元咪","芝麻酥","元咪","白酥"})
+  {
+   CatTemplates.Apply(catForm,name);
+   Assert((catForm["faceStyle"]?.ToString()=="yuan")==(name=="元咪"),"元咪 face isolation");
+   Assert(catForm["still"]?.ToString()==name,"preset still identity");
+   var asset="外出/"+name+".png";
+   using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))
+    Assert(stream is { Length:>0 },"embedded still "+name);
+   File.WriteAllText(Path.Combine(root,asset),"test");
+   CatTemplates.SelectStill(catDoc,name,root);
+   Assert(catDoc["modes"]!["外出"]!["frames"]![0]!["res"]!.ToString()==asset,"switch home still");
+  }
+ }
  File.WriteAllText(Path.Combine(root,"a.png"),"test");
  File.WriteAllText(Path.Combine(root,"modes.jsonc"),"""
  {

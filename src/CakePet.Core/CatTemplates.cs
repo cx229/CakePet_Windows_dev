@@ -14,7 +14,7 @@ public static class CatTemplates
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
     public static string Default(string field)=>Default(field,null);
     public static string Default(string field,string? preset)=>
-        Palettes[preset is "芝麻酥" or "元咪"?preset:"白酥"]![field]!.ToString();
+        Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
     // Export a complete palette with the package, independent of installed presets.
     public static void Apply(JsonObject form,string name)

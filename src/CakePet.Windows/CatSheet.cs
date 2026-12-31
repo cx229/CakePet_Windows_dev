@@ -28,11 +28,12 @@ internal static class CatSheet
         int columns=frames.Count*samples;
         if(columns is <1 or >48)throw new InvalidDataException(mode);
         const int side=320;
-        var canvas=new WriteableBitmap(columns*side,6*side,96,96,PixelFormats.Pbgra32,null);
-        for(int n=0;n<3;n++)
+        var presets=CatTemplates.Names;
+        var canvas=new WriteableBitmap(columns*side,presets.Length*2*side,96,96,PixelFormats.Pbgra32,null);
+        for(int n=0;n<presets.Length;n++)
         {
             var data=pack.Appearance.ValueKind==JsonValueKind.Object?JsonNode.Parse(pack.Appearance.GetRawText())!.AsObject():new JsonObject();
-            CatTemplates.Apply(data,CatTemplates.Names[n]);
+            CatTemplates.Apply(data,presets[n]);
             using var form=JsonDocument.Parse(data.ToJsonString());
             for(int i=0;i<columns;i++)
             {
