@@ -284,6 +284,18 @@ internal sealed partial class CatSurface
         return skin;
     }
 
+    private Contour PeekBody()
+    {
+        var start=B(2,-12,-120);
+        var c=new Contour(start);
+        c.To(B(2,94,-125),B(3,164,-86),B(3,175,14));
+        c.To(B(3,180,57),B(3,167,88),B(3,130,88));
+        c.To(B(3,18,88),B(1,-13,85),B(1,-122,85),60);
+        c.To(B(1,-129,85),B(1,-130,77),B(1,-130,57));
+        c.To(B(1,-130,-34),B(1,-67,-120),start);
+        return c;
+    }
+
     // Draw a single pair behind the ledge, independent of the head.
     private void PeekPaws(float amount)
     {
@@ -448,18 +460,27 @@ internal sealed partial class CatSurface
         {
             float t=flat/(air+flat);
             PointF F(float x,float y,float u,float v)=>Q(x+(u-x)*t,y+(v-y)*t);
+            // Keep both edges in the same winding as the visible side
+            // changes from the outside of the wrist to the inside.
             var start=F(-12,-17,48,-57);
-            var end=F(10,56,12,28);
-            hand.AddBezier(start,F(36,3,3,-40),F(46,47,-38,-1),end);
+            var end=F(8,49,12,28);
+            using var inside=new GraphicsPath();
+            hand.AddBezier(start,F(34,3,55,-23),F(43,45,53,28),end);
+            inside.AddBezier(end,F(-45,59,-38,-1),F(-62,27,3,-40),start);
             using var sleeve=(GraphicsPath)hand.Clone();
-            sleeve.AddBezier(end,F(-47,69,53,28),F(-80,43,54,-23),start);
+            sleeve.AddPath(inside,true);
             using var fill=new SolidBrush(Fade(look.Fur,w));
             g.FillPath(fill,sleeve);
             if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
+            using var innerInk=Stroke(Fade(look.Line,w*t),8);
+            g.DrawPath(innerInk,inside);
+            using var outerInk=Stroke(Fade(look.Line,w*(1-t)),10);
+            g.DrawPath(outerInk,hand);
+            return;
         }
-        using var stroke=Stroke(Fade(look.Line,w),10-2*flat);
+        using var stroke=Stroke(Fade(look.Line,w),10);
         g.DrawPath(stroke,hand);
-        if(flat==0)Pads(13,hand,paw*w,w);
+        Pads(13,hand,paw*w,w);
     }
 
     private void Wrap(GraphicsPath shape,Func<float,float,PointF> at,float opacity)

@@ -252,6 +252,7 @@ internal sealed partial class CatSurface
         }
         else if(flying>0)Fit(c.Points,AirBody(),flying);
         else if(flat>0&&!pose.Has("pull")&&!pose.Has("catch"))Fit(c.Points,ProneBody(),flat);
+        if(peek>0)Fit(c.Points,PeekBody(),peek);
         if(curl>0)Fit(c.Points,Coil(),curl);
         bool pulling=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil");
         if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
@@ -619,7 +620,7 @@ internal sealed partial class CatSurface
                 // Alternate the full cheek and the short crease at the lip.
                 float beat=pose.Chew;
                 PointF Lip(float x,float y)=>At(10,x,y-10);
-                g.DrawBezier(thin,Lip(-35,0),Lip(-19,8+7*beat),Lip(13,8-7*beat),Lip(35,0));
+                g.DrawBezier(thin,Lip(-35,0),Lip(-19,11+12*beat),Lip(13,11-12*beat),Lip(35,3*beat));
                 g.DrawBezier(thin,Lip(-43,-10),Lip(-36,-6),Lip(-33,5),Lip(-36,15+5*beat));
                 return;
             }
