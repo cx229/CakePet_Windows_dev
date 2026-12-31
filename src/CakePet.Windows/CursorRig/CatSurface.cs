@@ -48,7 +48,7 @@ internal sealed partial class CatSurface
                 {
                     case 2: v.Y-=14*tuck; break;
                     case 3: v.Y+=10*tuck; break;
-                    case 5: v.X-=(15+8*sway)*pose.Dizzy; v.Y+=(36+7*tuck)*pose.Dizzy; break;
+                    case 5: v.X-=(32+8*sway)*pose.Dizzy; v.Y+=(36+7*tuck)*pose.Dizzy; break;
                     case 12: case 15: v.Y-=9*sway; break;
                     case 18: case 21: v.X+=10*tuck; v.Y-=7*sway; break;
                     case 26: v.Z+=3*sway; break;
@@ -173,12 +173,12 @@ internal sealed partial class CatSurface
         var right=Mix(B(1,226,45),B(3,180,66),side+peek);
         right=Mix(right,B(1,181,-8),hang);
         right=Mix(right,B(3,169,-179),curl);
-        var lowerR=Mix(B(22,0,59),B(3,122,137),side);
+        var lowerR=Mix(B(22,0,59),B(3,122,129),side);
         lowerR=Mix(lowerR,B(16,56,42),flat);
         lowerR=Mix(lowerR,B(3,233,82),peek);
         lowerR=Mix(lowerR,B(1,68,122),hang);
         lowerR=Mix(lowerR,B(1,80,160),curl);
-        var lowerL=Mix(B(19,9,60),B(1,-73,143),side);
+        var lowerL=Mix(B(19,9,60),B(1,-73,135),side);
         lowerL=Mix(lowerL,B(19,-23,35),flat);
         lowerL=Mix(lowerL,B(1,-123,99),peek);
         lowerL=Mix(lowerL,B(19,32,49),hang);
@@ -260,8 +260,11 @@ internal sealed partial class CatSurface
         for(int j=0;j<=12;j++)
         {
             float u=j/12f;
-            float arc=(167+92*u)*MathF.PI/180;
-            var ring=V(B(0,290*MathF.Cos(arc),290*MathF.Sin(arc)));
+            float arc=(167+96*u)*MathF.PI/180;
+            float radiusAt=291-12*MathF.Sin(MathF.PI*u);
+            var ring=V(B(0,radiusAt*MathF.Cos(arc),radiusAt*MathF.Sin(arc)));
+            float stride=pose.Side*(1-pose.Flat)*(1-Air);
+            nodes[j]+=Vector2.TransformNormal(new Vector2(-22,32),bones[0])*stride*u*u;
             nodes[j]=Vector2.Lerp(nodes[j],ring,pose.Dizzy);
         }
         Vector2 dir=default;
