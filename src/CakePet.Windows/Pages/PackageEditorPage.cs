@@ -192,7 +192,7 @@ internal sealed partial class PackageEditorPage:UserControl
                         var mode=editor.Mode(id);var frames=editor.Frames(id);var first=frames.FirstOrDefault() as JsonObject;
                         var thumb=first==null?null:AnimationThumbnail(first,54);
                         var content=new DockPanel();if(thumb!=null){DockPanel.SetDock(thumb,Dock.Left);content.Children.Add(thumb);}
-                        var labels=new StackPanel();var title=Ui.Text(id+" · "+frames.Count+"帧",13);labels.Children.Add(title);labels.Children.Add(Ui.Text(PlaybackSummary(mode),10,true));
+                        var labels=new StackPanel();var title=Ui.Text(id+" · "+(mode["type"]?.ToString()=="skeletal"?"骨骼动画":frames.Count+"帧"),13);labels.Children.Add(title);labels.Children.Add(Ui.Text(PlaybackSummary(mode),10,true));
                         if(first==null||string.IsNullOrWhiteSpace(first["res"]?.ToString())||!ImageExists(first["res"]?.ToString()))labels.Children.Add(Ui.Text("动画异常",10,true));
                         if(PlaybackKind(mode)!="infinite"&&mode["nextMode"]!=null)
                         {
@@ -221,9 +221,33 @@ internal sealed partial class PackageEditorPage:UserControl
     private void Animation(string id){if(animationDetail!=null)animationDetail.Content=null;OpenAnimation(id);}
     private void NewAnimation(string? group)
     {
-        Safe(()=>{var name=AskName("新建动画","动画名称");if(name==null)return;if(!ValidAnimationName(name)||editor.Modes.ContainsKey(name))throw new InvalidDataException("动画名称不合法或已存在。");
-            var source=editor.Modes.Select(x=>x.Value?["frames"] is JsonArray f?f.FirstOrDefault()?["res"]?.ToString():null).FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"";
-            editor.Modes[name]=new JsonObject{["loopMode"]="off",["groups"]=group==null?new JsonArray():StringNodes(new[]{group}),["frames"]=new JsonArray(new JsonObject{["res"]=source,["delay"]=120})};Changed();refreshAnimationList?.Invoke();OpenAnimation(name);EditAnimationFrames(name);if(animationDetail!=null){animationDetail.Content=null;OpenAnimation(name);}});
+        Safe(()=>
+        {
+            var name=AskName("新建动画","动画名称");if(name==null)return;
+            if(!ValidAnimationName(name)||editor.Modes.ContainsKey(name))throw new InvalidDataException("动画名称不合法或已存在。");
+            var pick=MessageBox.Show("选择动画类型：\n\n是：骨骼动画（独立编辑骨骼姿态与预览）\n否：图片帧动画（图片或 GIF）","新建动画",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
+            if(pick==MessageBoxResult.Cancel)return;
+            if(pick==MessageBoxResult.Yes)
+            {
+                var rigs=editor.SkeletalAssets();string rig;
+                if(rigs.Count>0)rig=rigs[0];
+                else
+                {
+                    var file=new OpenFileDialog{Title="导入骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
+                    if(file.ShowDialog()!=true)return;rig=editor.CopySkeletalFile(file.FileName);
+                }
+                using var doc=System.Text.Json.JsonDocument.Parse(File.ReadAllText(editor.ResourcePath(rig)));
+                var poses=doc.RootElement.GetProperty("poses");var pose=poses.TryGetProperty("idle",out _)? "idle":poses.EnumerateObject().First().Name;
+                editor.Modes[name]=new JsonObject{["type"]="skeletal",["rig"]=rig,["loopMode"]="infinite",["groups"]=group==null?new JsonArray():StringNodes(new[]{group}),["keyframes"]=new JsonArray(new JsonObject{["pose"]=pose,["delay"]=600})};
+            }
+            else
+            {
+                var source=editor.Modes.Where(x=>x.Value?["type"]?.ToString()!="skeletal").Select(x=>x.Value?["frames"] is JsonArray f?f.FirstOrDefault()?["res"]?.ToString():null).FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"";
+                editor.Modes[name]=new JsonObject{["type"]="frames",["loopMode"]="off",["groups"]=group==null?new JsonArray():StringNodes(new[]{group}),["frames"]=new JsonArray(new JsonObject{["res"]=source,["delay"]=120})};
+            }
+            Changed();refreshAnimationList?.Invoke();OpenAnimation(name);EditAnimationFrames(name);
+            if(animationDetail!=null){animationDetail.Content=null;OpenAnimation(name);}
+        });
     }
     private void CopyAnimation(string id)
     {
@@ -270,7 +294,7 @@ internal sealed partial class PackageEditorPage:UserControl
             var playbackCard=Ui.Card(playback);playbackCard.Padding=new Thickness(10,7,10,7);playbackCard.Margin=new Thickness(0,0,0,6);settings.Children.Add(playbackCard);
             settings.Children.Add(AnimationSetting("绑定功能",BoundFunctions(id),()=>{if(EditFunctionBindings(id))DrawSettings();}));
             settings.Children.Add(AnimationSetting("碎碎念配置",AnimationThinkingSummary(mode),()=>{if(EditAnimationThinking(id,mode)){Changed();DrawSettings();}}));
-            if(edit!=null)edit.Content="编辑动画 · "+editor.Frames(id).Count+"帧";
+            if(edit!=null)edit.Content=editor.Mode(id)["type"]?.ToString()=="skeletal"?"编辑骨骼动画":"编辑动画 · "+editor.Frames(id).Count+"帧";
         }
         DrawSettings();
     }
