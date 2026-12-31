@@ -44,7 +44,37 @@ internal sealed class CatSurface
             var m=Matrix3x2.CreateScale(scale,scale*(i==5?pose.Squash:1))*
                 Matrix3x2.CreateRotation(v.Z*MathF.PI/180)*Matrix3x2.CreateTranslation(v.X,v.Y);
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
+            if(i>=24)ConstrainTail(i);
         }
+    }
+
+    // A sweep between two in-bounds poses may take the tip below the floor.
+    // Slide each link along the boundary before solving its child. Smooth the
+    // choice of direction near a perpendicular impact to avoid a sudden flip.
+    private void ConstrainTail(int index)
+    {
+        Vector2 start=bones[index-1].Translation;
+        Vector2 end=bones[index].Translation;
+        if(end.X is >=60 and <=940 && end.Y is >=60 and <=940)return;
+        Vector2 step=end-start;
+        float length2=step.LengthSquared();
+        float Slide(float normal,float tangent)
+        {
+            float available=MathF.Sqrt(Math.Max(0,length2-normal*normal));
+            float excess=Math.Max(0,available-MathF.Abs(tangent));
+            return tangent+excess*MathF.Tanh(tangent/12);
+        }
+        if(end.Y is <60 or >940)
+        {
+            end.Y=Math.Clamp(end.Y,60,940);
+            end.X=start.X+Slide(end.Y-start.Y,step.X);
+        }
+        else
+        {
+            end.X=Math.Clamp(end.X,60,940);
+            end.Y=start.Y+Slide(end.X-start.X,step.Y);
+        }
+        bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
     public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false)
@@ -76,8 +106,8 @@ internal sealed class CatSurface
         PointF[] tail=Enumerable.Range(23,7).Select(i=>At(i)).ToArray();
         void Tail(PointF[] curve,float depth)
         {
-            using var border=Stroke(Ink,116*depth);
-            using var fill=Stroke(Paper,94*depth);
+            using var border=Stroke(Color.FromArgb((int)(255*Math.Clamp(depth,0,1)),Ink),116);
+            using var fill=Stroke(Paper,94);
             g.DrawCurve(border,curve,.46f);
             g.DrawCurve(fill,curve,.46f);
         }
@@ -106,7 +136,18 @@ internal sealed class CatSurface
             g.DrawBezier(seam,At(j,-46,-20),At(j,-52,10),At(j,-30,34),At(j,6,32));
         // The tail base stays behind the pelvis. Only its distal section
         // wraps forward over the paws as it curls into the sitting pose.
-        if(pose.TailFront>.01f)Tail(tail[2..],pose.TailFront);
+        if(pose.TailFront>.01f)
+        {
+            // Reveal the distal section progressively, always at the same girth.
+            var clip=g.Save();
+            var tip=tail[^1];
+            float reach=320*pose.TailFront;
+            using var region=new GraphicsPath();
+            region.AddEllipse(Box(tip,reach,reach));
+            g.SetClip(region,CombineMode.Intersect);
+            Tail(tail[2..],pose.TailFront);
+            g.Restore(clip);
+        }
     }
 
     private void Head()
