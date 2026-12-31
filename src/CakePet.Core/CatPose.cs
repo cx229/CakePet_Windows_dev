@@ -62,10 +62,13 @@ public sealed partial class CatPose
         float nod=drinking?MathF.Sin(phase*MathF.PI):0;
         float lift=Has("recoil")?1:0;
         p.Sip=drinking?1:Has("pull")?.35f+.4f*Blink:lift*.28f;
-        p.local[3].X-=30*p.Sip;
-        p.local[4].X-=24*p.Sip;
+        // Leave room for the lid throughout approach and release. Only
+        // the muzzle reaches forward as the straw meets the lips.
+        if(p.Sip<=0)return p;
+        p.local[3].X-=37;
+        p.local[4].X-=43;
         p.local[4].Y-=13*p.Sip+14*lift;
-        p.local[5]+=new Vector3(-20*p.Sip,9*nod,3*nod-5*lift);
+        p.local[5]+=new Vector3(-12+18*p.Sip,9*nod,3*nod-5*lift);
         p.local[6].Z-=9*nod;
         p.local[7].Z+=9*nod;
         p.local[23].Z+=6*p.Sip;

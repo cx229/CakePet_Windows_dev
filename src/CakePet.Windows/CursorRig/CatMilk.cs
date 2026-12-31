@@ -65,7 +65,7 @@ internal sealed partial class CatSurface
     {
         PointF lip=At(10);
         var jar=new PointF(931,859);
-        MilkJar(jar,.32f,0,Mix(Offset(jar,-44,70),lip,pose.Sip));
+        MilkJar(jar,.32f,0,Mix(Offset(jar,-56,78),lip,pose.Sip));
         if(pose.Sip<.95f)return;
         using var mouth=Stroke(Black,8);
         g.DrawBezier(mouth,Offset(lip,-17,-6),Offset(lip,-10,8),Offset(lip,0,8),Offset(lip,6,3));
