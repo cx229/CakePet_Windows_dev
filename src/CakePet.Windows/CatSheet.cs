@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
         {
@@ -154,6 +154,17 @@ internal static class CatSheet
             for(int k=0;k<6;k++)Feed("投食",k,2);
             for(int k=0;k<3;k++)Feed("高兴",k,3);
             Feed("静坐",0,4);
+            // Capture a complete seated flick, including spring settling after the last key.
+            var lap=new CatTransition();
+            lap.Sample(Key("静坐"),"静坐",2400,0,0);
+            for(int t=0;t<24;t++)
+            {
+                int index=t<4?1:t<8?2:t<12?3:0;
+                int elapsed=t<12?t%4:t-12;
+                var frame=lap.Sample(Key("静坐",index),"静坐",index==0?2400:160,elapsed*40,40+t*40)!;
+                Put(111+n*4+t/6,t%6,frame,look);
+                if(n==0)Put(119+t/6,t%6,frame,look,true);
+            }
             var crawl=new CatTransition();
             for(int t=0;t<12;t++)
             {
@@ -208,7 +219,7 @@ internal static class CatSheet
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
         preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);
-        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-10)*side,320,1280),pixels,320*4,0);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,101*side,320,1280),pixels,320*4,0);
         var roll=new CatTransition();
         roll.Sample(Key("翻滚",5),"翻滚",32,0,0);
         for(int i=0;i<columns;i++)

@@ -368,8 +368,8 @@ internal sealed partial class CatSurface
             if(seat>0)
             {
                 float rest=987-8*MathF.Pow(1-f,3)-4*MathF.Cos(f*6);
-                float pressure=Math.Clamp((center.Y-883)/43,0,1);
-                p.Y+=(rest-p.Y)*seat*settle*pressure;
+                // Contact can compress the coat but must never pull a rising segment down.
+                p.Y-=Math.Max(0,p.Y-rest)*seat*settle;
                 q.Y+=seat*(7*bloom-8*tuft);
             }
             if(floor>0)
