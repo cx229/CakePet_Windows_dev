@@ -50,11 +50,11 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+32;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
-        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1)
+        void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,CursorRig.CatSurface.Cheeks cheeks=CursorRig.CatSurface.Cheeks.Reference)
         {
-            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack);
+            var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,cheeks);
             // Neutral backing keeps white fur and fine ink visible in both themes.
             for(int i=0;i<data.Length;i+=4)
             {
@@ -112,6 +112,13 @@ internal static class CatSheet
                         if(!float.IsFinite(pose.Joint(j).LengthSquared()))
                             throw new InvalidDataException($"Invalid {id} joint {j} at {tick}");
                     Put(23+n*30+tick/columns,tick%columns,pose,look);
+                    // Compare both alternative cheek profiles on the same evaluated pose.
+                    if(tick<24 || tick>=36 && tick<60)
+                    {
+                        int frame=tick<24?tick:tick-12;
+                        Put(107+n*8+frame/6,frame%6,pose,look,cheeks:CursorRig.CatSurface.Cheeks.Full);
+                        Put(123+n*8+frame/6,frame%6,pose,look,cheeks:CursorRig.CatSurface.Cheeks.LowerOnly);
+                    }
                 }
             }
             Play("静坐",8);
@@ -200,7 +207,7 @@ internal static class CatSheet
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
         preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);
-        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-6)*side,320,1280),pixels,320*4,0);
+        sheet.WritePixels(new System.Windows.Int32Rect(0,(rows-38)*side,320,1280),pixels,320*4,0);
         var roll=new CatTransition();
         roll.Sample(Key("翻滚",5),"翻滚",32,0,0);
         for(int i=0;i<columns;i++)

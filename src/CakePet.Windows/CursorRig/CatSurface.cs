@@ -131,7 +131,7 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,Cheeks cheeks=Cheeks.Reference)
     {
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
@@ -152,7 +152,7 @@ internal sealed partial class CatSurface
             {
                 cat.Body();
                 cat.Layers(form,pack,0);
-                if(!pose.Has("shake"))cat.Head();
+                if(!pose.Has("shake"))cat.Head(cheeks);
                 cat.Forelimbs();
             }
             cat.Layers(form,pack,1);
@@ -391,7 +391,9 @@ internal sealed partial class CatSurface
         Dot(cap.Points[7],4);
     }
 
-    private void Head()
+    internal enum Cheeks { Reference, Full, LowerOnly }
+
+    private void Head(Cheeks cheeks)
     {
         // One weighted face cage. Ear bases also follow the temple so moving
         // an ear preserves the cheek and the short bridge above the eyes.
@@ -413,6 +415,34 @@ internal sealed partial class CatSurface
         c.To(H(-229,76-20*side),H(-213,-3),edgeL);
         c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
 
+        // Keep the existing point topology for ear ink, fur and folded poses.
+        float fit=1-Math.Clamp(raised+down+pose.Reach+pose.Dizzy+pose.Peek,0,1);
+        float turn=Math.Clamp(side,0,1);
+        if(fit>0)
+        {
+            float extra=cheeks==Cheeks.Full?9:0;
+            float front=202-3*turn+extra, back=-202+5*turn-extra;
+            float baseY=152+4*turn+extra*.55f;
+            float center=31*turn;
+            var jaw=new Contour(edgeR);
+            // Vertical cheek tangents, then a broad, nearly horizontal chin.
+            jaw.To(H(184, -55),H(front,-12),H(front,36),11);
+            jaw.To(H(front,81),H(179+extra,109),H(139,128),9);
+            jaw.To(H(99-extra,147),H(center+43,baseY),H(center,baseY));
+            jaw.To(H(center-64,baseY),H(-98,151+5*turn+extra),H(-139,130+3*turn));
+            jaw.To(H(-180,109+turn-extra),H(back,80),H(back,36),9);
+            jaw.To(H(back,-9),H(-182,-61),edgeL,11);
+            for(int k=1;k<80;k++)
+            {
+                float weight=fit;
+                if(cheeks==Cheeks.LowerOnly)
+                {
+                    float blend=Math.Clamp((Math.Min(k,80-k)-10)/10f,0,1);
+                    weight*=blend*blend*(3-2*blend);
+                }
+                c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],weight);
+            }
+        }
         Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
@@ -423,18 +453,41 @@ internal sealed partial class CatSurface
         }
         else
         {
-        Trace(c.Points,line,0,39);
-        Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
-        Trace(c.Points,line,59,61);
-        Trace(c.Points,fine,61,72);
-        if(raised+down+pose.Dizzy>.01f)
+        if(fit<=0)
         {
-            using var bridge=Stroke(Fade(Detail,raised+down+pose.Dizzy),9);
-            Trace(c.Points,bridge,72,87);
+            Trace(c.Points,line,0,39);
+            Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
+            Trace(c.Points,line,59,61);
+            Trace(c.Points,fine,61,72);
+            if(raised+down+pose.Dizzy>.01f)
+            {
+                using var bridge=Stroke(Fade(Detail,raised+down+pose.Dizzy),9);
+                Trace(c.Points,bridge,72,87);
+            }
+            Trace(c.Points,fine,87,99);Dot(c.Points[85],3.8f);
+            Trace(c.Points,line,99,101);Dot(c.Points[102],4.5f);
+            Trace(c.Points,side>.5f?fine:line,103,117);
         }
-        Trace(c.Points,fine,87,99);Dot(c.Points[85],3.8f);
-        Trace(c.Points,line,99,101);Dot(c.Points[102],4.5f);
-        Trace(c.Points,side>.5f?fine:line,103,117);
+        else
+        {
+            Trace(c.Points,line,0,39);
+            // Shift the open stroke towards the chest as the head turns.
+            float profile=fit*turn;
+            using var jawInk=Stroke(Detail,7.3f+2.9f*profile);
+            Trace(c.Points,line,39,60);
+            float end=72+13*profile,start=87+fit*2+7*profile;
+            PointF OnJaw(float t)=>Mix(c.Points[(int)t],c.Points[(int)t+1],t-(int)t);
+            Trace(c.Points,jawInk,60,(int)end);
+            g.DrawLine(jawInk,c.Points[(int)end],OnJaw(end));
+            if(raised+down+pose.Dizzy>.01f)
+            {
+                using var bridge=Stroke(Fade(Detail,raised+down+pose.Dizzy),9);
+                Trace(c.Points,bridge,72,87);
+            }
+            int first=(int)MathF.Ceiling(start);
+            g.DrawLine(jawInk,OnJaw(start),c.Points[first]);
+            Trace(c.Points,jawInk,first,117);
+        }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
         if(pose.Fur<.9f)
