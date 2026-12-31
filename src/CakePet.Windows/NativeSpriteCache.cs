@@ -19,8 +19,16 @@ internal sealed class NativeSpriteCache:IDisposable
     public long RenderedBytes=>bytes+foodBytes;
     public long SurfaceBytes=>surfaces.Keys.Sum(s=>(long)s*s*4);
     public long Bytes=>DecodedBytes+RenderedBytes+SurfaceBytes;
-    public FrameGeometry Geometry(Frame frame)=>images.Geometry(frame);
-    public bool OpaqueAt(Frame frame,double u,double v)=>images.OpaqueAt(frame,u,v);
+    public FrameGeometry Geometry(Frame frame)=>SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource))
+        ?FrameGeometry.Calculate(pack.SourceRes,pack.SourceRes,pack.AnchorRes,frame,pack.SourceRes):images.Geometry(frame);
+    public bool OpaqueAt(Frame frame,double u,double v)
+    {
+        if(!SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return images.OpaqueAt(frame,u,v);
+        if(!double.IsFinite(u)||!double.IsFinite(v)||u<0||v<0||u>=1||v>=1)return false;
+        int side=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
+        var pixels=SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,side,1);
+        return pixels[(Math.Min(side-1,(int)(v*side))*side+Math.Min(side-1,(int)(u*side)))*4+3]>8;
+    }
     private readonly Dictionary<string,FoodVisual> foodVisuals=new(StringComparer.Ordinal);
     private readonly Dictionary<FoodKey,(byte[] Pixels,LinkedListNode<FoodKey> Node)> foodFrames=new();
     private readonly LinkedList<FoodKey> foodRecent=new();
@@ -60,6 +68,7 @@ internal sealed class NativeSpriteCache:IDisposable
     }
     public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit,FrameGeometry? geometry=null)
     {
+        if(SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,side,facing);
         var key=new Key(frame,side,facing,edge,canvasHit);
         if(frames.TryGetValue(key,out var hit)){recent.Remove(hit.Node);recent.AddLast(hit.Node);return hit.Pixels;}
         if(!surfaces.TryGetValue(side,out var surface))

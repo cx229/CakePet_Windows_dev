@@ -91,6 +91,7 @@ internal sealed class WpfImageCache(RolePackage pack)
     public FrameGeometry Geometry(Frame frame)
     {
         if(geometries.TryGetValue(frame,out var g))return g;
+        if(SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return geometries[frame]=FrameGeometry.Calculate(pack.SourceRes,pack.SourceRes,pack.AnchorRes,frame,pack.SourceRes);
         var (w,h)=SourceSize(frame.Resource);
         return geometries[frame]=FrameGeometry.Calculate(w,h,pack.AnchorRes,frame,pack.SourceRes);
     }
@@ -108,9 +109,17 @@ internal sealed class WpfImageCache(RolePackage pack)
     }
     public BitmapSource Get(Frame frame)
     {
-        var key=(frame.Resource,frame.Transform);
+        var key=(frame.Resource,frame.Transform+"|"+(frame.Pose??""));
         if(cache.TryGetValue(key,out var cached)){recent.Remove(cached.Node);recent.AddLast(cached.Node);return cached.Bitmap;}
         var path=pack.ResolveAsset(frame.Resource);
+        if(SkeletalRigAsset.IsAsset(path))
+        {
+            int side=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
+            var pixels=SkeletalRigRenderer.Render(path,frame.Pose,side,1);
+            var generated=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);generated.Freeze();
+            var generatedBytes=(long)side*side*4;var node=recent.AddLast(key);cache[key]=(generated,generatedBytes,node);imageBytes+=generatedBytes;TrimImages();
+            return generated;
+        }
         var (w,h)=SourceSize(frame.Resource);
         using var stream=File.OpenRead(path);
         var image=new BitmapImage();

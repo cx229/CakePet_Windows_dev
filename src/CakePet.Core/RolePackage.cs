@@ -6,7 +6,7 @@ public readonly record struct Interval(int Min, int Max)
     public int Sample(Random random) => (int)random.NextInt64(Min, (long)Max + 1);
 }
 public enum LoopKind { Off, Timed, Infinite }
-public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform);
+public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null);
 public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interval> Pool)
 {
     public static Thinking Empty { get; } = new("cycle", new Dictionary<string, Interval>());
@@ -61,9 +61,10 @@ public sealed class RolePackage
                 var frames = Prop(m,"frames").EnumerateArray().Select(f => {
                     var res = Str(f,"res","");
                     var path = ResolveAsset(res);
-                    if (!imageReady(path)) throw new InvalidDataException("Missing or unreadable image: "+res);
+                    var pose=Str(f,"pose","idle");
+                    if (!(SkeletalRigAsset.IsAsset(path) ? SkeletalRigAsset.IsReadable(path)&&SkeletalRigAsset.HasPose(path,pose) : imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
                     return new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
-                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"));
+                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
                 }).ToArray();
                 if (frames.Length == 0) throw new InvalidDataException("No frames.");
                 var next = Str(m,"nextMode","");

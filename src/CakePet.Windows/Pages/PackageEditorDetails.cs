@@ -41,7 +41,7 @@ internal sealed partial class PackageEditorPage
     }
     private static Frame DraftFrame(JsonObject frame)
     {
-        var (lo,hi)=FrameDelay(frame);return new Frame(frame["res"]?.ToString()??"",new Interval(lo,hi),ReadInt(frame["dx"],0),ReadInt(frame["dy"],0),ReadInt(frame["anchorX"],-1),frame["anchorY"]==null?null:ReadInt(frame["anchorY"],0),frame["verticalAlign"]?.ToString()??"bottom",frame["transform"]?.ToString()??"none");
+        var (lo,hi)=FrameDelay(frame);return new Frame(frame["res"]?.ToString()??"",new Interval(lo,hi),ReadInt(frame["dx"],0),ReadInt(frame["dy"],0),ReadInt(frame["anchorX"],-1),frame["anchorY"]==null?null:ReadInt(frame["anchorY"],0),frame["verticalAlign"]?.ToString()??"bottom",frame["transform"]?.ToString()??"none",frame["pose"]?.ToString()??"idle");
     }
     private static void UpdateCaption(StackPanel panel,string note)
     {
