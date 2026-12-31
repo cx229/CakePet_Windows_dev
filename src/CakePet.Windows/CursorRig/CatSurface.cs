@@ -615,8 +615,8 @@ internal sealed partial class CatSurface
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
-        float far=j==9?pose.Yaw:-pose.Yaw;
-        g.ScaleTransform(1-(.1f+.2f*pose.Dizzy)*far,1+.105f*pose.Flat);
+        // In the 2D face, yaw moves the eyes without changing their relative width.
+        g.ScaleTransform(1f,1+.105f*pose.Flat);
         g.RotateTransform(-14*pose.Gaze);
         if(pose.Dizzy>.5f)
         {
