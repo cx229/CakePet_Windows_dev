@@ -83,6 +83,11 @@ internal sealed class PetWindow
     private Edge inputHitEdge;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
+    private readonly CatTransition catTrack=new();
+    private CatPose? displayedCat;
+    private byte[]? catPixels;
+    private P paintedOrigin,paintedAnchor,anchorShift;
+    private long anchorStart;
     private double Side=>engine.RenderSize;
     internal PetEngine Engine=>engine;
     internal NativeSpriteCache NativeImages=>images;
@@ -149,7 +154,14 @@ internal sealed class PetWindow
     private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
     private bool HitAt(P pointer)
     {
-        var snapshot=engine.RenderGeometry;var offset=pointer-snapshot.Origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
+        var snapshot=engine.RenderGeometry;
+        if(catPixels!=null)
+        {
+            var pos=pointer-paintedOrigin;
+            int side=(int)renderedSize;
+            return pos.X>=0&&pos.Y>=0&&pos.X<side&&pos.Y<side&&catPixels[((int)pos.Y*side+(int)pos.X)*4+3]>8;
+        }
+        var offset=pointer-snapshot.Origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
         var local=AnchorGeometry.Inverse(offset,snapshot.Size,snapshot.Edge,snapshot.Facing);
         var g=snapshot.Geometry;var scale=(double)snapshot.Size/role.Package.AnchorRes;
         return images.OpaqueAt(snapshot.Frame,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height,snapshot.Facing);
@@ -290,8 +302,8 @@ internal sealed class PetWindow
     {
         if(closed)return;
         var snapshot=engine.RenderGeometry;
-        var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry);
-        var freeze=new FreezeWindow(bitmap,snapshot.Origin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
+        var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry,displayedCat);
+        var freeze=new FreezeWindow(bitmap,displayedCat==null?snapshot.Origin:paintedOrigin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
     }
     internal void ToggleDebug()
     {
@@ -318,13 +330,29 @@ internal sealed class PetWindow
         if(closed)return;
         engine.RefreshGeometry();
         var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
-        if(rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
+        long now=clock.ElapsedMilliseconds;
+        var sample=catTrack.Sample(role.Package,role.Animation,now);
+        // Align the painted canvas across changes of anchor (e.g. pickup).
+        // Physics and interaction events still follow the authored keyframes.
+        if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
+        else if(rendered?.AnchorY!=frame.AnchorY||rendered?.AnchorX!=frame.AnchorX)
         {
-            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry);
-            layer.Paint(renderedPixels,size,size,snapshot.Origin.X,snapshot.Origin.Y,opacity);
+            anchorShift=snapshot.AnchorOffset-paintedAnchor;
+            anchorStart=now;
+        }
+        double fraction=Math.Clamp((now-anchorStart)/135d,0,1);
+        var shift=anchorShift*(1-fraction*fraction*(3-2*fraction));
+        var origin=snapshot.Origin+shift;
+        if(sample!=displayedCat||!paintedOrigin.Equals(origin))inputHitCached=false;
+        paintedOrigin=origin;paintedAnchor=snapshot.AnchorOffset-shift;
+        if(sample!=displayedCat||rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
+        {
+            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
+            displayedCat=sample;catPixels=sample==null?null:renderedPixels;
+            layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
-        else layer.Place(snapshot.Origin.X,snapshot.Origin.Y,opacity);
+        else layer.Place(origin.X,origin.Y,opacity);
         ApplyInputStyle();
     }
 }

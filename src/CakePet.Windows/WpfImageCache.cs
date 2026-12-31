@@ -107,8 +107,17 @@ internal sealed class WpfImageCache(RolePackage pack)
         }
         return mask[(int)(v*bitmap.PixelHeight)*bitmap.PixelWidth+(int)(u*bitmap.PixelWidth)]>8;
     }
-    public BitmapSource Get(Frame frame)
+    public BitmapSource Get(Frame frame)=>Get(frame,null);
+    public BitmapSource Get(Frame frame,CatPose? sample)
     {
+        if(sample!=null&&sample!=pack.CatAt(frame))
+        {
+            int pixelsWide=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
+            var liveBytes=CursorRig.CatSurface.Draw(sample,pack.Appearance,pixelsWide,1);
+            var live=BitmapSource.Create(pixelsWide,pixelsWide,96,96,PixelFormats.Pbgra32,null,liveBytes,pixelsWide*4);
+            live.Freeze();
+            return live;
+        }
         var key=(frame.Resource,frame.Transform+"|"+(frame.Pose??""));
         if(cache.TryGetValue(key,out var cached)){recent.Remove(cached.Node);recent.AddLast(cached.Node);return cached.Bitmap;}
         var path=pack.ResolveAsset(frame.Resource);

@@ -35,6 +35,8 @@ public sealed class RolePackage
     public IReadOnlyDictionary<string, Function> Functions { get; }
     public IReadOnlyDictionary<string, string> Texts { get; }
     public IReadOnlyList<string> Warnings { get; }
+    private readonly Dictionary<Frame,CatPose> catFrames=new();
+    public CatPose? CatAt(Frame frame)=>catFrames.GetValueOrDefault(frame);
     private readonly Dictionary<string, bool> playable = new(StringComparer.Ordinal);
 
     private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true)
@@ -46,6 +48,7 @@ public sealed class RolePackage
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
+        var catKeys=new Dictionary<(string,string),CatPose>();
         var modes = new Dictionary<string, Mode>(StringComparer.Ordinal);
         var functions = new Dictionary<string, Function>(StringComparer.Ordinal);
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -79,8 +82,19 @@ public sealed class RolePackage
                     var path = ResolveAsset(res);
                     var pose=Str(f,"pose","idle");
                     if (type == "skeletal" ? !SkeletalRigAsset.IsAsset(path)||!SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : (SkeletalRigAsset.IsAsset(path) ? !SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : !imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
-                    return new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
+                    var frame=new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
                         Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
+                    if(SkeletalRigAsset.IsAsset(path))
+                    {
+                        var model=SkeletalRigAsset.Model(path);
+                        if(CatPose.IsCat(model))
+                        {
+                            if(!catKeys.TryGetValue((path,pose),out var key))
+                                catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
+                            catFrames[frame]=key;
+                        }
+                    }
+                    return frame;
                 }).ToArray();
                 if (frames.Length == 0) throw new InvalidDataException("No frames.");
                 var next = Str(m,"nextMode","");

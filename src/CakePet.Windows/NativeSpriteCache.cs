@@ -82,15 +82,17 @@ internal sealed class NativeSpriteCache:IDisposable
         while(foodBytes>8L*1024*1024&&foodFrames.Count>1&&foodRecent.First is {} oldest){foodBytes-=foodFrames[oldest.Value].Pixels.LongLength;foodFrames.Remove(oldest.Value);foodRecent.RemoveFirst();}
         return pixels;
     }
-    public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit,FrameGeometry? geometry=null)
+    public byte[] Get(Frame frame,int side,int facing,Edge edge,bool canvasHit,FrameGeometry? geometry=null,CatPose? sample=null)
     {
         var key=new Key(frame,side,facing,edge,canvasHit);
-        if(frames.TryGetValue(key,out var hit)){recent.Remove(hit.Node);recent.AddLast(hit.Node);return hit.Pixels;}
+        bool live=sample!=null&&sample!=pack.CatAt(frame);
+        if(!live&&frames.TryGetValue(key,out var hit)){recent.Remove(hit.Node);recent.AddLast(hit.Node);return hit.Pixels;}
         var path = pack.ResolveAsset(frame.Resource);
         if (SkeletalRigAsset.IsAsset(path))
         {
-            var raw = CursorRig.MotionPlayer.For(pack).Render(frame, side, facing);
-            if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return Remember(key,raw);
+            var raw=sample==null?CursorRig.MotionPlayer.For(pack).Render(frame,side,facing):
+                CursorRig.CatSurface.Draw(sample,pack.Appearance,side,facing);
+            if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return live?raw:Remember(key,raw);
             var oriented = new byte[raw.Length];
             var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(raw.AsSpan());
             var dest = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(oriented.AsSpan());
@@ -107,7 +109,7 @@ internal sealed class NativeSpriteCache:IDisposable
                 uint color = source[y*side+x];
                 dest[index] = canvasHit && color == 0 ? 0x01000000u : color;
             }
-            return Remember(key, oriented);
+            return live?oriented:Remember(key, oriented);
         }
         if(!surfaces.TryGetValue(side,out var surface))
         {

@@ -22,6 +22,7 @@ internal static class Program
             var pack=RolePackage.Load(root,WpfImageCache.IsReadable);
             if(pack.Warnings.Count>0)throw new InvalidDataException(string.Join(Environment.NewLine,pack.Warnings));
             var cache=new WpfImageCache(pack);
+            if(args.Length==4 && args[2]=="--pose-sheet")CatSheet.Write(pack,args[3]);
             foreach(var mode in pack.Modes.Values)foreach(var frame in mode.Frames)
                 if(cache.Get(frame).PixelWidth<=0)throw new InvalidDataException(frame.Resource);
             foreach(var id in pack.Candidates("feed/food"))

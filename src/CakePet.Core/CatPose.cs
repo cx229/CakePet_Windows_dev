@@ -1,0 +1,123 @@
+using System.Numerics;
+using System.Text.Json;
+
+namespace CakePet.Core;
+
+// cat/1 defines the skeleton once. Clips own only local channels and prop cues.
+public sealed class CatPose
+{
+    public const string Renderer="baisu/2";
+    private static readonly string[] Names="重心 骨盆 脊柱 胸口 颈部 头 左耳 右耳 左眼 右眼 下颌 左肩 左肘 左前爪 右肩 右肘 右前爪 左髋 左膝 左后爪 右髋 右膝 右后爪 尾根 尾一 尾二 尾三 尾四 尾五 尾尖".Split(' ');
+    private static readonly int[] Parents=[-1,0,1,2,3,4,5,5,5,5,5,3,11,12,3,14,15,1,17,18,1,20,21,1,23,24,25,26,27,28];
+    public static int Parent(int index)=>Parents[index];
+    public static int Count=>Names.Length;
+    private readonly Vector3[] local=new Vector3[Count];
+    private readonly float[] shape=new float[8];
+    public Vector3 Joint(int index)=>local[index];
+    public float Blink=>shape[0];
+    public float Fur=>shape[1];
+    public float Gaze=>shape[2];
+    public float Mouth=>shape[3];
+    public float Dizzy=>shape[4];
+    public float TailFront=>shape[5];
+    public float Squash=>shape[6];
+    public float Anger=>shape[7];
+    public string Effect{get;private init;}="";
+    public float Phase{get;private init;}
+    private CatPose(){}
+    public static bool IsCat(JsonElement model)=>model.TryGetProperty("renderer",out var id) && id.ValueEquals(Renderer);
+    internal static bool Validate(JsonElement model)
+    {
+        if(!model.GetProperty("skeleton").ValueEquals("cat/1"))return false;
+        var bones=model.GetProperty("bones");
+        var rest=model.GetProperty("joints");
+        if(bones.GetArrayLength()!=Count-1 || rest.EnumerateObject().Count()!=Count)return false;
+        for(int i=1;i<Count;i++)
+        {
+            var bone=bones[i-1];
+            if(!bone.GetProperty("from").ValueEquals(Names[Parent(i)]) || !bone.GetProperty("to").ValueEquals(Names[i]))return false;
+        }
+        foreach(var item in model.GetProperty("poses").EnumerateObject())
+        {
+            var p=item.Value;
+            var offsets=p.GetProperty("joints");
+            if(p.TryGetProperty("skin",out _) || p.TryGetProperty("visible",out _) ||
+               offsets.EnumerateObject().Count()!=Count || Names.Any(n=>!offsets.TryGetProperty(n,out _)))return false;
+            if(p.GetProperty("shape").GetArrayLength()!=8)return false;
+            var sample=Read(p);
+            if(!float.IsFinite(sample.Phase)||sample.Phase<0||sample.Phase>1 ||
+                sample.shape.Any(n=>!float.IsFinite(n)||n<0||n>1.5f)||sample.Squash<.4f ||
+                sample.local.Any(v=>Math.Abs(v.X)>4000||Math.Abs(v.Y)>4000||Math.Abs(v.Z)>3600))return false;
+        }
+        return true;
+    }
+    public static CatPose Read(JsonElement p)
+    {
+        var result=new CatPose{Effect=p.GetProperty("effect").GetString()??"",Phase=p.GetProperty("phase").GetSingle()};
+        var offsets=p.GetProperty("joints");
+        for(int i=0;i<Count;i++)
+        {
+            var v=offsets.GetProperty(Names[i]);
+            result.local[i]=new Vector3(v[0].GetSingle(),v[1].GetSingle(),v[2].GetSingle());
+        }
+        int k=0;
+        foreach(var n in p.GetProperty("shape").EnumerateArray())result.shape[k++]=n.GetSingle();
+        return result;
+    }
+    internal static CatPose Blend(CatPose a,CatPose b,float t)
+    {
+        if(t<=0)return a;
+        if(t>=1)return b;
+        var pose=new CatPose{Effect=b.Effect,Phase=b.Phase};
+        float ease=t*t*(3-2*t);
+        for(int i=0;i<Count;i++)
+        {
+            // Delay tail and ear response without extending the playback clock.
+            float lag=i>=23?(i-23)*.045f:(i is 6 or 7) ? .08f:0;
+            float u=Math.Max(0,(t-lag)/(1-lag));
+            u=u*u*(3-2*u);
+            var x=a.local[i];var y=b.local[i];
+            float delta=(y.Z-x.Z)%360;
+            if(delta>180)delta-=360;
+            if(delta< -180)delta+=360;
+            var v=Vector3.Lerp(x,y,u);
+            v.Z=x.Z+u*delta;
+            pose.local[i]=v;
+        }
+        for(int i=0;i<pose.shape.Length;i++)pose.shape[i]=a.shape[i]+ease*(b.shape[i]-a.shape[i]);
+        return pose;
+    }
+}
+
+// Owned by a single live pet or preview. Never put blended samples in shared caches.
+public sealed class CatTransition
+{
+    private CatPose? from,goal,current;
+    private string? mode;
+    private long started;
+    private int span;
+    public bool Moving=>goal!=current;
+    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now) =>
+        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now);
+    public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now)
+    {
+        if(next==null||next.Effect=="food"||current==null||current.Effect=="food")
+        {
+            mode=id;from=goal=current=next;return current;
+        }
+        if(goal!=next)
+        {
+            bool change=mode!=id;
+            // At a key boundary finish the time already consumed by the previous
+            // key. An interrupt always departs from the last displayed sample.
+            from=change?current:At(now-frameAge);
+            started=change?now:now-frameAge;
+            goal=next;
+            span=change?135:Math.Clamp(duration-6,20,155);
+        }
+        mode=id;
+        return current=At(now);
+    }
+    private CatPose At(long now)=>from==goal || span==0 ? goal! :
+        CatPose.Blend(from!,goal!,Math.Clamp((now-started)/(float)span,0,1));
+}

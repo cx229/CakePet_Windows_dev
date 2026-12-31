@@ -47,6 +47,8 @@ internal sealed partial class PackageEditorPage
         private readonly Dictionary<string,(int Width,int Height)> sourceSizes=new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<Frame,FrameGeometry> geometryCache=new();
         private Window? previewWindow;
+        private CatTransition track=new();
+        private CatPose? shown;
         private AnimationCursor? cursor;private RolePackage? pack;private WpfImageCache? cache;private Frame? displayed;
         private long dx,dy,last;private int refX,refY;private bool reference,completedCycle,started;private string? highlighted;
         public AnimationPreviewPanel(PackageEditorPage owner,string id,Func<JsonObject> read,Action<string> open)
@@ -70,7 +72,8 @@ internal sealed partial class PackageEditorPage
             {
                 if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache??=new WpfImageCache(pack);DrawChain();}
                 var isStride = read()["motion"]!=null;
-                timer.Interval=TimeSpan.FromMilliseconds(isStride ? 16 : 50);
+                track=new();shown=null;
+                timer.Interval=TimeSpan.FromMilliseconds(isStride||read()["type"]?.ToString()=="skeletal" ? 16 : 50);
                 cursor=new AnimationCursor(pack,id,new Random());dx=isStride?0:cursor.Current.Dx;dy=isStride?0:cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
                 var oldMode=cursor.Mode.Id;
                 cursor.FrameEntered+=f=>{if(!isStride){dx+=f.Dx;dy+=f.Dy;}if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
@@ -112,7 +115,8 @@ internal sealed partial class PackageEditorPage
             var frame=cursor.Current;var geometry=Geometry(frame);if(!reference){refX=geometry.AnchorX;refY=geometry.AnchorY;reference=true;}
             const double side=155;var scale=side/pack.AnchorRes;var left=(420-side)/2+dx*scale;var top=(210-side)/2+dy*scale;
             var px=(refX-geometry.AnchorX)*scale;var py=(refY-geometry.AnchorY)*scale;
-            if(displayed!=frame){image.Source=cache.Get(frame);image.Width=pictureGuide.Width=geometry.Width*scale;image.Height=pictureGuide.Height=geometry.Height*scale;displayed=frame;}
+            var sample=track.Sample(pack,cursor,Environment.TickCount64);
+            if(displayed!=frame||sample!=shown){shown=sample;image.Source=cache.Get(frame,sample);image.Width=pictureGuide.Width=geometry.Width*scale;image.Height=pictureGuide.Height=geometry.Height*scale;displayed=frame;}
             canvasGuide.Width=canvasGuide.Height=side;Canvas.SetLeft(canvasGuide,left);Canvas.SetTop(canvasGuide,top);
             Canvas.SetLeft(image,left+px);Canvas.SetTop(image,top+py);
             Canvas.SetLeft(pictureGuide,left+px);Canvas.SetTop(pictureGuide,top+py);
@@ -175,8 +179,8 @@ internal sealed partial class PackageEditorPage
         var sourcePath=editor.ResourcePath(rig);
         var tempRel="skeletal/.editor-"+Guid.NewGuid().ToString("N")+SkeletalRigAsset.Extension;
         var tempPath=editor.ResourcePath(tempRel);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(tempPath)!);
-        var rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
-        bool planar=rigDoc["renderer"]?.ToString()=="baisu/1";bool jointChanged=false;
+        var rigDoc=JsonNode.Parse(SkeletalRigAsset.Model(sourcePath).GetRawText())!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
+        bool planar=rigDoc["renderer"]?.ToString() is "baisu/1" or "baisu/2";bool jointChanged=false;
         var poses=rigDoc["poses"]!.AsObject();var poseNames=poses.Select(x=>x.Key).ToArray();
         var keys=original["keyframes"] as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
         var draft=(JsonObject)original.DeepClone();draft["type"]="skeletal";draft["rig"]=tempRel;draft["keyframes"]=keys.DeepClone();draft.Remove("frames");
@@ -193,7 +197,7 @@ internal sealed partial class PackageEditorPage
         var status=Ui.Text("",11,true);
         var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
             var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
-            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(File.ReadAllText(sourcePath))!.AsObject();planar=rigDoc["renderer"]?.ToString()=="baisu/1";jointChanged=false;poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
+            if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(SkeletalRigAsset.Model(sourcePath).GetRawText())!.AsObject();planar=rigDoc["renderer"]?.ToString() is "baisu/1" or "baisu/2";jointChanged=false;poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){MessageBox.Show(ex.Message,"导入骨骼模型");}
         })));
         side.Children.Add(rigLabel);
         void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
@@ -235,6 +239,7 @@ internal sealed partial class PackageEditorPage
             try
             {
                 if(keys.Count==0){MessageBox.Show("至少添加一个关键姿态。");return;}
+                if(!SkeletalRigAsset.IsReadable(tempPath)){MessageBox.Show("关节位置或形变参数超出范围。");return;}
                 if(keys.Any(k=>!poses.ContainsKey(k?["pose"]?.ToString()??"idle"))){MessageBox.Show("模型缺少所选姿态。");return;}
                 var targetRel=planar?rig:"skeletal/"+System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(id))+".cp3d.json";
                 if(!planar||jointChanged)

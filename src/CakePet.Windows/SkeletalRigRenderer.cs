@@ -31,6 +31,7 @@ internal static class SkeletalRigRenderer
         var root=CakePet.Core.SkeletalRigAsset.Model(full);var poseRoot=root.GetProperty("poses").GetProperty(pose);
         if (root.TryGetProperty("renderer", out var renderer) && renderer.ValueEquals("cursor-run/1"))
             return CursorRig.RunCycle.Render(poseRoot, side, facing, appearance);
+        if(CatPose.IsCat(root))return CursorRig.CatSurface.Draw(CatPose.Read(poseRoot),form,side,facing);
         if (renderer.ValueKind==JsonValueKind.String && renderer.ValueEquals("baisu/1"))
             return CursorRig.BaiSuSkin.Draw(root,poseRoot,form,side,facing);
         var model=Load(full);

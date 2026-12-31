@@ -22,7 +22,19 @@ public static class SkeletalRigAsset
             {
                 if(Files.TryGetValue(file.FullName,out var cached)&&cached.Ticks==ticks&&cached.Length==length)return cached;
             }
-            using var doc=JsonDocument.Parse(File.ReadAllBytes(path));
+            var bytes=File.ReadAllBytes(path);
+            // Upgrade the two line-ending variants of the original bundled rig in memory.
+            // User-edited rigs remain intact, including their original joint data.
+            if(bytes.Length>=911248 && bytes.Length<970000 &&
+               Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) is
+                 "D30F26DA7FAE9BF03C20688CAC25E1705C807AA27D893DDC32E9EF237BD565E0" or
+                 "9EFD5AEECCBD35EC4B1B988C0B1515CDFB646752E6A5DDAE7DDBE93C1E12D534")
+            {
+                using var rig=typeof(SkeletalRigAsset).Assembly.GetManifestResourceStream("CakePet.CatRig")!;
+                using var buffer=new MemoryStream();
+                rig.CopyTo(buffer);bytes=buffer.ToArray();
+            }
+            using var doc=JsonDocument.Parse(bytes);
             var root=doc.RootElement.Clone();
             if(!Validate(root))return null;
             var entry=new Entry(ticks,length,root,root.GetProperty("poses").EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value));
@@ -59,7 +71,7 @@ public static class SkeletalRigAsset
             if (values.ValueKind != JsonValueKind.Object) return false;
             foreach (var joint in values.EnumerateObject()) if (!joints.TryGetProperty(joint.Name, out _) || !Vector3(joint.Value)) return false;
         }
-        return true;
+        return !CatPose.IsCat(root)||CatPose.Validate(root);
     }
 
     private static bool Vector3(JsonElement value) => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 3 && value.EnumerateArray().All(x => x.TryGetSingle(out var n) && float.IsFinite(n));

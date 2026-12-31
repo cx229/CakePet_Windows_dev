@@ -139,7 +139,7 @@ internal sealed partial class PackageEditorPage
         return image;
     }
 
-    private bool IsBaiSu => editor.Document["appearance"]?["model"]?.ToString()=="baisu/1";
+    private bool IsBaiSu => editor.Document["appearance"]?["model"]?.ToString() is "baisu/1" or "baisu/2";
 
     private void BaiSuAppearance()
     {
@@ -148,7 +148,7 @@ internal sealed partial class PackageEditorPage
         var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
             m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
             SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
-            && type.ValueEquals("baisu/1")).ToDictionary(m=>m.Id);
+            && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))&&pack.CatAt(m.Frames[0])?.Effect!="food").ToDictionary(m=>m.Id);
         var layout=new Grid{MaxWidth=980};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320)});
@@ -166,33 +166,53 @@ internal sealed partial class PackageEditorPage
         left.Children.Add(Ui.Card(image));
         left.Children.Add(Ui.Pair(caption,Ui.Pair(Ui.Text("显示骨骼",12,true),overlay)));
         var clock=new DispatcherTimer();
-        int index=0;
+        int index=0,delay=0;
+        long entered=0;
+        var transition=new CatTransition();
+        var pause=Ui.Switch(false);
+        left.Children.Add(Ui.Pair(Ui.Text("暂停预览",12,true),pause));
+        var time=System.Diagnostics.Stopwatch.StartNew();
         void Render()
         {
             clock.Stop();
             if(choice.SelectedItem is not string key || !clips.TryGetValue(key,out var clip))return;
             try
             {
-                var frame=clip.Frames[index%clip.Frames.Count];
-                var model=SkeletalRigAsset.Model(pack.ResolveAsset(frame.Resource));
-                var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
+                long now=time.ElapsedMilliseconds;
+                if(delay==0){entered=now;delay=Math.Max(20,clip.Frames[index].Delay.Sample(Random.Shared));}
+                if(now-entered>=delay)
+                {
+                    entered+=delay;
+                    index=(index+1)%clip.Frames.Count;
+                    delay=Math.Max(20,clip.Frames[index].Delay.Sample(Random.Shared));
+                    if(now-entered>=delay)entered=now;
+                }
+                var frame=clip.Frames[index];
+                var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now);
                 using var form=JsonDocument.Parse(data.ToJsonString());
-                var pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,1,overlay.IsChecked==true);
+                byte[] pixels;
+                if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,1,overlay.IsChecked==true);
+                else
+                {
+                    var model=SkeletalRigAsset.Model(pack.ResolveAsset(frame.Resource));
+                    var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
+                    pixels=BaiSuSkin.Draw(model,pose,form.RootElement,400,1,overlay.IsChecked==true);
+                }
                 stage.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
-                caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}";
-                clock.Interval=TimeSpan.FromMilliseconds(Math.Max(25,frame.Delay.Sample(Random.Shared)));
-                if(image.IsLoaded && clip.Frames.Count>1)clock.Start();
+                caption.Text=$"{index+1} / {clip.Frames.Count}  ·  {frame.Pose}"+(sample!=null?$"  ·  {CatPose.Count} 个关节":"");
+                clock.Interval=TimeSpan.FromMilliseconds(transition.Moving?16:Math.Max(1,delay-(now-entered)));
+                if(image.IsLoaded && time.IsRunning && (transition.Moving||clip.Frames.Count>1))clock.Start();
             }
             catch(Exception e){caption.Text=e.Message;}
         }
-        clock.Tick+=(_,_)=>{
-            if(choice.SelectedItem is string key){index=(index+1)%clips[key].Frames.Count;Render();}
-        };
+        clock.Tick+=(_,_)=>Render();
         image.Loaded+=(_,_)=>Render();
         image.Unloaded+=(_,_)=>clock.Stop();
+        pause.Checked+=(_,_)=>{clock.Stop();time.Stop();};
+        pause.Unchecked+=(_,_)=>{time.Start();Render();};
         overlay.Checked+=(_,_)=>Render();
         overlay.Unchecked+=(_,_)=>Render();
-        choice.SelectionChanged+=(_,_)=>{index=0;Render();};
+        choice.SelectionChanged+=(_,_)=>{index=0;delay=0;if(!time.IsRunning)transition=new();Render();};
         choice.SelectedItem=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault();
         var sliders=new List<Slider>();
         right.Children.Add(Ui.Pair(Ui.Caption("白酥","修改后同步到所有白酥骨骼动作。"),Ui.Button("保存",Save,true)));

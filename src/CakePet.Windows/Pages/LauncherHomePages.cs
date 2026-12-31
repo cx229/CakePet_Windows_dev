@@ -25,6 +25,7 @@ internal sealed partial class Launcher
         public RolePackage? Pack;
         public WpfImageCache? Cache;
         public PreviewPlayer? Player;
+        public CatTransition Cat=new();
         public string PreviewStyle="";public bool PreviewTap;
         public bool? Active;
     }
@@ -164,13 +165,13 @@ internal sealed partial class Launcher
             view.Active=active;view.Author=authors;
             if(view.PackId==pack.Id&&view.Root==root&&ReferenceEquals(view.Cache,pair.Images)&&view.PreviewStyle==style&&view.PreviewTap==tap&&(style=="blank"||view.Player!=null))return;
             view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.PreviewStyle=style;view.PreviewTap=tap;
-            view.Player=style=="blank"?null:new PreviewPlayer(pair.Pack,style,tap);RenderPreview(view);
+            view.Cat=new();view.Player=style=="blank"?null:new PreviewPlayer(pair.Pack,style,tap);RenderPreview(view);
         }
         catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;view.PreviewTap=false;}
     }
     private static void RenderPreview(LauncherCard view)
     {
-        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current):null;if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=null;}
+        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current,view.Cat.Sample(view.Pack!,cursor,Environment.TickCount64)):null;if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=null;}
     }
     private static void ReconcileCards<T>(WrapPanel panel,Dictionary<Guid,LauncherCard> views,IEnumerable<T> items,Func<T,Guid> key,Func<Guid,LauncherCard> create,Action<LauncherCard,T> update)
     {
