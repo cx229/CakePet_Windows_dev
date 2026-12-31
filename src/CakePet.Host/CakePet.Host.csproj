@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="../CakePet.Windows/CursorRig/*.cs" Link="Shared/CursorRig/%(Filename)%(Extension)" />
     <Content Include="../../assets/black-cat/**/*" Link="assets/black-cat/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.6" />
     <EmbeddedResource Include="../CakePet.Windows/CursorRig/cat.hlsl" LogicalName="CakePet.CursorRig.cat.hlsl" />
   </ItemGroup>
 </Project>

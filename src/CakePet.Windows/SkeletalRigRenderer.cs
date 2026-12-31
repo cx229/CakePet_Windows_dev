@@ -23,7 +23,7 @@ internal static class SkeletalRigRenderer
     private static readonly Dictionary<string,Model> Models=new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<(string,string,int,int),byte[]> Cache=new();
 
-    public static byte[] Render(string path,string? pose,int side,int facing)
+    public static byte[] Render(string path,string? pose,int side,int facing, CursorRig.Style? appearance = null)
     {
         pose=string.IsNullOrWhiteSpace(pose)?"idle":pose;
         var full=Path.GetFullPath(path);var key=(full,pose,side,facing);
@@ -31,7 +31,7 @@ internal static class SkeletalRigRenderer
         using var doc=JsonDocument.Parse(File.ReadAllText(full));
         var root=doc.RootElement;var poseRoot=root.GetProperty("poses").GetProperty(pose);
         if (root.TryGetProperty("renderer", out var renderer) && renderer.ValueEquals("cursor-run/1"))
-            return SaveFrame(key, CursorRig.RunCycle.Render(poseRoot, side, facing));
+            return CursorRig.RunCycle.Render(poseRoot, side, facing, appearance);
         var model=Load(full);
         var joints=new Dictionary<string,V>(model.Joints,StringComparer.Ordinal);
         if(poseRoot.TryGetProperty("joints",out var changed))foreach(var joint in changed.EnumerateObject())joints[joint.Name]=V.Read(joint.Value);

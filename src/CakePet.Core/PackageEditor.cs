@@ -20,6 +20,8 @@ public sealed partial class PackageEditor
     {
         var mode=Mode(id);
         if(mode["frames"] is JsonArray frames)return frames;
+        if(mode["type"]?.ToString()=="skeletal" && SkeletalMotion.Find(mode["motion"]?.ToString()) is { } motion)
+            return new JsonArray(new JsonObject { ["res"]=motion.Resource, ["pose"]="0", ["delay"]=25 });
         if(mode["type"]?.ToString()!="skeletal"||mode["keyframes"] is not JsonArray keys)throw new InvalidDataException("Missing animation keyframes.");
         var rig=mode["rig"]?.ToString()??"";
         return new JsonArray(keys.OfType<JsonObject>().Select(k=>(JsonNode?)new JsonObject{["res"]=rig,["pose"]=k["pose"]?.DeepClone()??JsonValue.Create("idle"),["delay"]=k["delay"]?.DeepClone()??JsonValue.Create(120)}).ToArray());

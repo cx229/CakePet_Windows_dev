@@ -21,12 +21,13 @@ internal sealed class NativeSpriteCache:IDisposable
     public long Bytes=>DecodedBytes+RenderedBytes+SurfaceBytes;
     public FrameGeometry Geometry(Frame frame)=>SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource))
         ?FrameGeometry.Calculate(pack.SourceRes,pack.SourceRes,pack.AnchorRes,frame,pack.SourceRes):images.Geometry(frame);
-    public bool OpaqueAt(Frame frame,double u,double v)
+    public bool OpaqueAt(Frame frame,double u,double v,int facing=1)
     {
         if(!SkeletalRigAsset.IsAsset(pack.ResolveAsset(frame.Resource)))return images.OpaqueAt(frame,u,v);
         if(!double.IsFinite(u)||!double.IsFinite(v)||u<0||v<0||u>=1||v>=1)return false;
         int side=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
-        var pixels=SkeletalRigRenderer.Render(pack.ResolveAsset(frame.Resource),frame.Pose,side,1);
+        var pixels = Get(frame,side,facing,Edge.None,false);
+        if (facing < 0) u = Math.Min(1 - u, 1 - 1e-9);
         return pixels[(Math.Min(side-1,(int)(v*side))*side+Math.Min(side-1,(int)(u*side)))*4+3]>8;
     }
     private readonly Dictionary<string,FoodVisual> foodVisuals=new(StringComparer.Ordinal);
@@ -73,8 +74,8 @@ internal sealed class NativeSpriteCache:IDisposable
         var path = pack.ResolveAsset(frame.Resource);
         if (SkeletalRigAsset.IsAsset(path))
         {
-            var raw = SkeletalRigRenderer.Render(path, frame.Pose, side, facing);
-            if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return raw;
+            var raw = CursorRig.MotionPlayer.For(pack).Render(frame, side, facing);
+            if (!canvasHit && edge is not (Edge.Top or Edge.Left or Edge.Right)) return Remember(key,raw);
             var oriented = new byte[raw.Length];
             var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(raw.AsSpan());
             var dest = System.Runtime.InteropServices.MemoryMarshal.Cast<byte,uint>(oriented.AsSpan());

@@ -115,7 +115,7 @@ internal sealed class WpfImageCache(RolePackage pack)
         if(SkeletalRigAsset.IsAsset(path))
         {
             int side=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,32,512);
-            var pixels=SkeletalRigRenderer.Render(path,frame.Pose,side,1);
+            var pixels=CursorRig.MotionPlayer.For(pack).Render(frame,side,1);
             var generated=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);generated.Freeze();
             var generatedBytes=(long)side*side*4;var node=recent.AddLast(key);cache[key]=(generated,generatedBytes,node);imageBytes+=generatedBytes;TrimImages();
             return generated;

@@ -1,0 +1,365 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using CakePet.Core;
+using RigStyle = CakePet.Windows.CursorRig.Style;
+using CakePet.Windows.CursorRig;
+
+namespace CakePet.Windows;
+
+internal sealed partial class PackageEditorPage
+{
+    private string AddMotionSet()
+    {
+        const string group = "骨骼动作";
+        var existing = new Dictionary<string, string>();
+        foreach (var item in editor.Modes)
+        {
+            if (item.Value is not JsonObject mode || mode["type"]?.ToString() != "skeletal") continue;
+            if (mode["motion"] is JsonNode key) existing.TryAdd(key.ToString(), item.Key);
+            else if (mode["rig"]?.ToString() is string rig &&
+                System.IO.Path.GetFileName(rig).StartsWith("black-cat",StringComparison.OrdinalIgnoreCase) &&
+                System.IO.File.Exists(editor.ResourcePath(rig)))
+            {
+                using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(editor.ResourcePath(rig)));
+                if (doc.RootElement.TryGetProperty("renderer",out var r) && r.ValueEquals("cursor-run/1"))
+                    existing.TryAdd("run",item.Key);
+            }
+        }
+        int count = 0;
+        foreach (var clip in SkeletalMotion.All)
+        {
+            if (existing.ContainsKey(clip.Id)) continue;
+            if (!editor.Groups(false).Contains(group)) editor.AddGroup(false,group);
+            string name = clip.Label;
+            for (int i=2;editor.Modes.ContainsKey(name);i++) name = clip.Label + "-" + i;
+            editor.Modes[name] = clip.Mode();
+            editor.SetMembership(false,name,new[]{group});
+            existing[clip.Id] = name;
+            count++;
+        }
+        if (count > 0)
+        {
+            editor.Document["appearance"] ??= new JsonObject();
+            Changed();
+        }
+        status.Text = count == 0 ? "已包含全部骨骼动作" : $"已添加 {count} 个骨骼动作";
+        return existing["idle"];
+    }
+
+    private string? ChooseAnimationKind()
+    {
+        var window = EditorDialog("选择动画类型",410,275);
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        string? result = null;
+        void Option(string key,string label)
+        {
+            var b = Ui.Light(label,()=>{result=key;window.DialogResult=true;});
+            b.HorizontalAlignment=HorizontalAlignment.Stretch;
+            b.Margin=new Thickness(0,4,0,4);
+            b.MinHeight=48;
+            panel.Children.Add(b);
+        }
+        Option("motion","骨骼动作 · 使用素材包形象");
+        Option("frames","图片帧 / GIF");
+        Option("rig","自定义骨骼 · 导入模型与关键姿态");
+        window.Content=panel;
+        window.ShowDialog();
+        return result;
+    }
+
+    private bool EditMotion(string name, string? group)
+    {
+        var window = EditorDialog("骨骼动作 · " + name,600,615);
+        var body = new StackPanel();
+        var original = editor.Modes[name] as JsonObject;
+        var draft = original?.DeepClone().AsObject() ?? SkeletalMotion.All[0].Mode();
+        if (original==null && group != null) draft["groups"]=StringNodes(new[]{group});
+        var clip = SkeletalMotion.Find(draft["motion"]?.ToString()) ?? SkeletalMotion.All[0];
+        var preview = AnimationLivePreview(name,()=>draft,_=>{});
+        body.Children.Add(preview);
+        var choices = new ComboBox { ItemsSource=SkeletalMotion.All.Select(x=>x.Label).ToArray(),
+            SelectedIndex=Array.IndexOf(SkeletalMotion.All,clip) };
+        var dx = new TextBox {Text=draft["dx"]?.ToString()??clip.Dx.ToString()};
+        var dy = new TextBox {Text=draft["dy"]?.ToString()??"0"};
+        var note=Ui.Text("",12,true);
+        choices.SelectionChanged+=(_,_)=>{
+            if (choices.SelectedIndex<0) return;
+            clip=SkeletalMotion.All[choices.SelectedIndex];
+            draft["motion"]=clip.Id;
+            dx.Text=clip.Dx.ToString();dy.Text="0";
+            if(original==null) draft["loopMode"]=clip.Loop?"infinite":"off";
+            preview.Reload();
+        };
+        body.Children.Add(Ui.Pair(Ui.Caption("动作"),choices,190));
+        body.Children.Add(Ui.Pair(Ui.Caption("每帧横向位移"),dx,110));
+        body.Children.Add(Ui.Pair(Ui.Caption("每帧纵向位移"),dy,110));
+        body.Children.Add(note);
+        DialogBody(window,body,()=>{
+            if(!int.TryParse(dx.Text,out int x)||!int.TryParse(dy.Text,out int y))
+            {note.Text="请输入整数位移。";return;}
+            draft["dx"]=x;draft["dy"]=y;
+            editor.Document["appearance"] ??= new JsonObject();
+            editor.Modes[name]=draft;
+            Changed();
+            window.DialogResult=true;
+        });
+        return window.ShowDialog()==true;
+    }
+
+    private static RigStyle ReadStyle(JsonObject data)
+    {
+        using var doc = JsonDocument.Parse(data.ToJsonString());
+        return RigStyle.Read(doc.RootElement);
+    }
+
+    private Image MotionThumbnail(PackageEditor source,SkeletalMotion clip,int size)
+    {
+        var image = new Image {Width=size,Height=size,Margin=new Thickness(0,0,8,0)};
+        var form = source.Document["appearance"] as JsonObject ?? new JsonObject();
+        var key = "motion|" + clip.Id + "|" + form.ToJsonString();
+        if (!thumbnailCache.TryGetValue(key,out var bitmap))
+        {
+            var anim = new Animator {heading=-.83f};
+            MotionPlayer.Start(anim,clip);
+            anim.seek(clip.Id=="sleep"?1.8f:Math.Min(.65f,clip.DurationMs/3000f));
+            var bytes=MotionPlayer.Draw(anim,ReadStyle(form),112);
+            bitmap=BitmapSource.Create(112,112,96,96,PixelFormats.Pbgra32,null,bytes,448);
+            bitmap.Freeze();
+            if(thumbnailCache.Count>=512) thumbnailCache.Clear();
+            thumbnailCache[key]=bitmap;
+        }
+        image.Source=bitmap;
+        return image;
+    }
+
+    private void AppearancePage()
+    {
+        var data = editor.Document["appearance"]?.DeepClone() as JsonObject ?? new JsonObject();
+        var style = ReadStyle(data);
+        var root = new Grid {MaxWidth=1120};
+        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(355)});
+        var left = new StackPanel { Margin=new Thickness(0,0,16,0) };
+        root.Children.Add(new ScrollViewer{Content=left,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var side = new StackPanel();
+        var settings = new ScrollViewer { Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+        Grid.SetColumn(settings,1);root.Children.Add(settings);
+        var anim = new Animator { heading=-1.05f };
+        var preview = new WriteableBitmap(384,384,96,96,PixelFormats.Pbgra32,null);
+        var stage = new Image{Source=preview,Stretch=Stretch.Uniform,MaxHeight=330,
+            Cursor=System.Windows.Input.Cursors.SizeWE,ToolTip="左右拖动旋转角色"};
+        var bones = Ui.Switch(false);
+        var playing = Ui.Text("站立",16);
+        var stagePanel = new StackPanel();
+        stagePanel.Children.Add(Ui.Pair(playing,Ui.Pair(Ui.Text("显示骨骼",12,true),bones)));
+        stagePanel.Children.Add(stage);
+        stagePanel.Children.Add(Ui.Text("左右拖动旋转角色",11,true));
+        left.Children.Add(Ui.Card(stagePanel));
+        double lastX=0;
+        stage.MouseLeftButtonDown+=(_,e)=>{lastX=e.GetPosition(stage).X;stage.CaptureMouse();};
+        stage.MouseLeftButtonUp+=(_,_)=>stage.ReleaseMouseCapture();
+        stage.MouseMove+=(_,e)=>{
+            if(!stage.IsMouseCaptured)return;
+            var x=e.GetPosition(stage).X;
+            anim.heading=M.wrapAngle(anim.heading+(float)(x-lastX)*.014f);lastX=x;
+        };
+        var actions = new WrapPanel();
+        var buttons = new Dictionary<string,Button>();
+        void Play(SkeletalMotion clip)
+        {
+            MotionPlayer.Start(anim,clip);
+            playing.Text=clip.Label;
+            foreach(var item in buttons)item.Value.Background=Ui.Brush(item.Key==clip.Id?"AccentSoft":"Surface");
+        }
+        foreach(var clip in SkeletalMotion.All)
+        {
+            var button=Ui.Light(clip.Label,()=>Play(clip));
+            button.Margin=new Thickness(2);button.MinWidth=56;
+            buttons.Add(clip.Id,button);actions.Children.Add(button);
+        }
+        left.Children.Add(actions);
+        var add=Ui.Light("＋ 将整套动作添加到动画页",()=>Safe(()=>AddMotionSet()));
+        add.Margin=new Thickness(2,12,0,6);left.Children.Add(add);
+        var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(25)};
+        long last=0;
+        timer.Tick+=(_,_)=>{
+            if(!stage.IsVisible || Window.GetWindow(stage)?.WindowState==WindowState.Minimized)return;
+            try
+            {
+                var now=Environment.TickCount64;
+                anim.step(Math.Clamp((now-last)/1000f,.001f,.05f));last=now;
+                if(anim.finished)Play(SkeletalMotion.All[0]);
+                var pixels=MotionPlayer.Draw(anim,style,384,bones.IsChecked==true);
+                preview.WritePixels(new Int32Rect(0,0,384,384),pixels,1536,0);
+            }
+            catch(Exception ex){timer.Stop();playing.Text="预览失败 · "+ex.Message;}
+        };
+        stage.Loaded+=(_,_)=>{last=Environment.TickCount64;timer.Start();};
+        stage.Unloaded+=(_,_)=>timer.Stop();
+        Play(SkeletalMotion.All[0]);
+
+        void Change(string key, JsonNode? value)
+        {
+            data[key]=value;
+            if(!ReferenceEquals(editor.Document["appearance"],data))editor.Document["appearance"]=data;
+            style=ReadStyle(data);
+            Changed();
+        }
+        side.Children.Add(Ui.Pair(Ui.Caption("素材包形象","所有内置骨骼动作共用此形象。"),Ui.Button("保存",Save,true)));
+        var categories=new WrapPanel { Margin=new Thickness(0,10,0,8) };
+        side.Children.Add(categories);
+        var controls = new StackPanel();
+        side.Children.Add(Ui.Card(controls));
+        var labels=new[]{"毛色","面部","体型","饰品","外观"};
+        void Choice(string label,string key,string value,string[] keys,string[] names,int tab)
+        {
+            controls.Children.Add(Ui.Text(label,13,true));
+            var tiles=new WrapPanel { Margin=new Thickness(0,4,0,12) };
+            for(int i=0;i<keys.Length;i++)
+            {
+                var option=keys[i];
+                var tile=Ui.Light(names[i],()=>{
+                    Change(key,option);
+                    if(key=="animal" && option is "fox" && style.fluff<1.5f)Change("fluff",2.4f);
+                    ShowTab(tab);
+                });
+                tile.Margin=new Thickness(2);
+                if(option==value)tile.Background=Ui.Brush("AccentSoft");
+                tiles.Children.Add(tile);
+            }
+            controls.Children.Add(tiles);
+        }
+        void RangeControl(string label,string key,float value,double low,double high)
+        {
+            var number=Ui.Text(value.ToString("0.00"),12,true);
+            var slider=new Slider {Minimum=low,Maximum=high,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,
+                Margin=new Thickness(0,0,0,14),IsMoveToPointEnabled=true};
+            slider.ValueChanged+=(_,_)=>{number.Text=slider.Value.ToString("0.00");Change(key,Math.Round(slider.Value,2));};
+            controls.Children.Add(Ui.Pair(Ui.Text(label,13),number));
+            controls.Children.Add(slider);
+        }
+        void Tint(string label,string key,string value)
+        {
+            var sample=new Border {Width=38,Height=22,CornerRadius=new CornerRadius(6),
+                BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1)};
+            var text=Ui.Text("",12);
+            var strip=new StackPanel{Orientation=Orientation.Horizontal};
+            strip.Children.Add(sample);text.Margin=new Thickness(7,2,0,0);strip.Children.Add(text);
+            void Display(string hex)
+            {
+                value=hex;text.Text="#"+hex;
+                sample.Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));
+            }
+            Display(value);
+            var picker=Ui.Light("",()=>{
+                if(NativeColorDialog.TryChoose(Window.GetWindow(root),0xff000000u|Convert.ToUInt32(value,16),out var argb))
+                {
+                    Display((argb&0xffffff).ToString("X6"));Change(key,value);
+                }
+            });
+            picker.Content=strip;
+            controls.Children.Add(Ui.Pair(Ui.Text(label,13),picker));
+            var swatches=new WrapPanel{Margin=new Thickness(0,4,0,12)};
+            foreach(var hex in new[]{"09090E","656982","FAF6E9","D18B5B","FFB92E","EE859D","A78BFA","6CB4DC","62C8AC"})
+            {
+                var dot=new Button {MinWidth=0,MinHeight=0,Width=23,Height=23,Padding=new Thickness(0),
+                    Margin=new Thickness(2),ToolTip="#"+hex,Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex))};
+                dot.Click+=(_,_)=>{Display(hex);Change(key,hex);};
+                swatches.Children.Add(dot);
+            }
+            controls.Children.Add(swatches);
+        }
+        void ShowTab(int tab)
+        {
+            controls.Children.Clear();
+            for (int i=0;i<categories.Children.Count;i++)
+                ((Button)categories.Children[i]).Background=Ui.Brush(i==tab?"AccentSoft":"Surface");
+            if(tab==0)
+            {
+                Choice("种类","animal",style.animal.ToString(),new[]{"cat","fox","bunny","bear","dog"},new[]{"猫","狐狸","兔子","熊","狗"},tab);
+                Choice("花纹","pattern",style.pattern.ToString(),new[]{"solid","tabby","tuxedo","patches","points","spots","socks"},new[]{"纯色","虎斑","燕尾服","拼色","重点色","斑点","白袜"},tab);
+                Tint("毛色","fur",style.fur);
+                if(style.pattern!=Pattern.solid) Tint("副色","fur2",style.fur2);
+                Tint("耳朵内侧","inner",style.inner);
+            }
+            if(tab==1)
+            {
+                RangeControl("眼睛大小","eyeSize",style.eyeSize,0.6,1.4);
+                RangeControl("瞳孔大小","pupilSize",style.pupilSize,0.3,0.95);
+                Tint("眼睛","eye",style.eye);
+                Tint("瞳孔","pupil",style.pupil);
+                var nose=Ui.Switch(style.nose);
+                nose.Click+=(_,_)=>Change("nose",nose.IsChecked==true);
+                controls.Children.Add(Ui.Pair(Ui.Text("显示鼻子",13),nose));
+            }
+            if(tab==2)
+            {
+                RangeControl("身体胖瘦","chub",style.chub,0.8,1.35);
+                RangeControl("头部大小","head",style.head,0.8,1.25);
+                RangeControl("耳朵大小","ears",style.ears,0.5,1.5);
+                RangeControl("尾巴长度","tail",style.tail,0.4,1.3);
+                if(style.animal is not (Animal.bunny or Animal.bear)) RangeControl("尾巴蓬松度","fluff",style.fluff,0.8,3);
+            }
+            if(tab==3)
+            {
+                Choice("饰品","accessory",style.accessory.ToString(),new[]{"none","collar","bow","santa"},new[]{"无","项圈","蝴蝶结","圣诞帽"},tab);
+                if(style.accessory!=Accessory.none) Tint("饰品颜色","accessoryColor",style.accessoryColor);
+            }
+            if(tab==4)
+            {
+                RangeControl("描边宽度","outlineWidth",style.outlineWidth,0,2);
+                Tint("描边颜色","outline",style.outline);
+                Tint("爱心与星星","accent",style.accent);
+                var word=new TextBox { Text=style.word,MaxLength=16 };
+                word.TextChanged+=(_,_)=>Change("word",word.Text);
+                controls.Children.Add(Ui.Pair(Ui.Text("叫声文字",13),word,150));
+            }
+        }
+        for(int i=0;i<labels.Length;i++)
+        {
+            int index=i;
+            var button=Ui.Light(labels[i],()=>ShowTab(index));
+            button.MinWidth=50;button.Padding=new Thickness(10,5,10,5);button.Margin=new Thickness(2);
+            categories.Children.Add(button);
+        }
+        var gallery = new WrapPanel();
+        void Preset(string name, string json)
+        {
+            var preset = JsonNode.Parse(json)!.AsObject();
+            var look = ReadStyle(preset);
+            var pose = new Animator {heading=-1.22f};
+            pose.play(Act.sit);pose.seek(.7f);
+            var pixels = MotionPlayer.Draw(pose,look,120);
+            var thumbnail = BitmapSource.Create(120,120,96,96,PixelFormats.Pbgra32,null,pixels,480);
+            thumbnail.Freeze();
+            var button = Ui.Light(name,()=>{
+                data=preset.DeepClone().AsObject();
+                editor.Document["appearance"]=data;
+                style=ReadStyle(data);
+                Changed();ShowTab(0);
+            });
+            var label = Ui.Text(name,11);
+            label.HorizontalAlignment=HorizontalAlignment.Center;
+            button.Content = new StackPanel { Children={ new Image { Source=thumbnail,Width=61,Height=61 }, label } };
+            button.Margin=new Thickness(2);button.Padding=new Thickness(3);
+            gallery.Children.Add(button);
+        }
+        Preset("黑猫", """{}""");
+        Preset("奶糖", """{"pattern":"patches","fur":"FFEAC9","fur2":"C06A46","pupil":"35261E","eye":"538B86","inner":"E99992","outline":"854832","nose":true}""");
+        Preset("云灰", """{"pattern":"tabby","fur":"768193","fur2":"3D455D","eye":"A8F5FF","accessory":"collar","accessoryColor":"BDD9EF"}""");
+        Preset("赤狐", """{"animal":"fox","pattern":"tuxedo","fur":"D76031","inner":"572C32","eye":"FCF8D4","fluff":2.5,"word":"嗷！"}""");
+        Preset("雪兔", """{"animal":"bunny","pattern":"solid","fur":"F9F5EA","outline":"CC9999","inner":"EAA1A4","eye":"784452","nose":true,"word":"啾！"}""");
+        Preset("棕熊", """{"animal":"bear","pattern":"solid","fur":"8E563E","fur2":"FFDAA5","eye":"F7C384","inner":"56342C","word":"嗷呜"}""");
+        Preset("小狗", """{"animal":"dog","pattern":"spots","fur":"E6C59B","fur2":"845336","eye":"F4F4E7","inner":"946454","accessory":"bow","word":"汪！"}""");
+        left.Children.Add(Ui.Caption("形象预设","选择后替换本素材包的形象参数。"));
+        left.Children.Add(gallery);
+        ShowTab(0);
+        host.Content=root;
+    }
+}

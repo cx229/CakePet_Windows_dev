@@ -60,10 +60,48 @@ float4 shade(float2 at) {
 
     float3 col = u.fur.rgb; float m = 0;
     if (part <= 9 || part == 12) {
-        // Cream socks and tail tip follow the length of each bone.
-        if (part == 7) m = 1;
-        if (part == 4 || part == 6) m = smoothstep(.82, .87, T);
-        if (part == 9) m = smoothstep(.845, .875, T);
+        if (pat == 6) {
+            if (part == 7) m = 1;
+            if (part == 4 || part == 6) m = smoothstep(.82, .87, T);
+            if (part == 9) m = smoothstep(.845, .875, T);
+        } else if (pat == 1) {
+            float wv = .04 * sin(dorsal * 5);
+            if (part == 0 || part == 1) { float b = abs(frac((T + (part == 1 ? .1 : 0.0) + wv) * 3.4) - .5) * 2; m = smoothstep(0.0, .12, b - lerp(1.02, .60, clamp(dorsal * .75 + .55, 0.0, 1.0))); }
+            else if (part == 9) { float b = abs(frac(T * 5.5) - .5) * 2; m = smoothstep(.0, .15, b - .5); }
+            else if (part >= 3 && part <= 6) { float b = abs(frac(T * 4 + .2) - .5) * 2; m = smoothstep(.0, .15, b - .72) * step(.2, T); }
+            else if (part == 2 && hh > 0) {
+                float a = max(0.0, 1 - smoothstep(.35, .95, uu));
+                [unroll] for (int k = -1; k <= 1; k++) { float len = k == 0 ? .30 : .42; m = max(m, (1 - smoothstep(.03, .065, abs(l - k * .2))) * smoothstep(len, len + .08, uu)); }
+                if (abs(l) > .72) m = max(m, 1 - smoothstep(.03, .06, min(abs(uu - .02), abs(uu + .24))));
+
+            }
+        } else if (pat == 2) {
+            if (part == 0) m = smoothstep(.12, .2, -dorsal - .1);
+            if (part == 1) m = smoothstep(.0, .1, -dorsal - .15);
+            if (part == 7) m = 1;
+            if (part == 4 || part == 6) m = smoothstep(.72, .76, T);
+            if (part == 9) m = smoothstep(.74, .76, T);
+            if (part == 2 && hh > 0 && f > 0) m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * (u.p3.z == 1 ? 0.0 : 1.0));
+            if (part == 12) m = step(dorsal, .25);
+        } else if (pat == 3) {
+            if (part == 0) m = step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);
+            if (part == 2 && hh > 0) m = step(.0, l * 1.1 + uu * .55 - .28 + .06 * sin(uu * 9));
+            if (part == 8) m = w.info.w > 0 ? 1 : 0;
+            if (part == 9) m = step(.35, T);
+            if (part == 5) m = step(T, .3);
+            if (u.p3.z == 4 && part == 8) m = 1;
+        } else if (pat == 4) {
+            if (part >= 7 && part <= 9) m = 1;
+            if (part == 4 || part == 6) m = smoothstep(.45, 1.0, T);
+            if (part == 2 && hh > 0) m = 1 - smoothstep(.45, .95, length(float2(l, uu + .22)) + (f < 0 ? 1.0 : 0.0));
+            if (part == 12) m = 1;
+        } else if (pat == 5) {
+            float2 g = part == 2 ? float2(l, uu) * 2.6 + 7 : float2(T * 4 + part * 3.1, dorsal * 2.1 + 9);
+            float2 c = floor(g), o = frac(g) - .5; float r = hash(c);
+            m = r > .3 ? 1 - smoothstep(.2, .28, length(o - (r - .5) * .3)) : 0;
+            if (part == 2 && f > .3 && uu < .25) m = 0;
+            if (part == 7) m = 0;
+        }
         col = lerp(col, u.fur2.rgb, clamp(m, 0.0, 1.0));
         if (u.p3.z == 1 && part == 7) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.rgb;                       // bear muzzle

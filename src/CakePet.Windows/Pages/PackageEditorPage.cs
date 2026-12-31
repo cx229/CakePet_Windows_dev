@@ -29,8 +29,8 @@ internal sealed partial class PackageEditorPage:UserControl
         var title=Ui.Caption(editor.Document["name"]?.ToString()??"素材包","素材包编辑",true);
         var heading=new DockPanel();var returnButton=Ui.BackButton(()=>{if(ConfirmDiscard())back();});DockPanel.SetDock(returnButton,Dock.Left);heading.Children.Add(returnButton);heading.Children.Add(title);top.Children.Add(heading);
         var tabs=new WrapPanel{Margin=new Thickness(0,12,0,12)};top.Children.Add(tabs);
-        var pages=new (string,Action)[]{("基本信息",Info),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
-        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[1].Background=Ui.Brush("AccentSoft");
+        var pages=new (string,Action)[]{("基本信息",Info),("形象",AppearancePage),("功能",Functions),("动画",Animations),("图片",Images),("碎碎念",Thinking)};
+        var navButtons=new List<Button>();foreach(var (name,action) in pages){int index=navButtons.Count;var b=Ui.Light(name,()=>{if(!FinishFunctionEdit()||!CommitChanges())return;for(int i=0;i<navButtons.Count;i++)navButtons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");action();});navButtons.Add(b);tabs.Children.Add(b);}navButtons[2].Background=Ui.Brush("AccentSoft");
         var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);status.Text="";footer.Children.Add(status);
         layout.Children.Add(host);
         if(linkedScope!=null&&editor.IsAuthored)AuthoredFunctions(linkedId,linkedCommand is "new" or "copy",linkedScope,linkedCommand);else Functions();
@@ -171,26 +171,18 @@ internal sealed partial class PackageEditorPage:UserControl
         var left=new DockPanel();var search=Input();search.ToolTip="搜索动画";search.Margin=new Thickness(0,0,0,6);DockPanel.SetDock(search,Dock.Top);left.Children.Add(search);
         var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>Safe(()=>{var n=AskName("新建动画组","动画组名称");if(n==null)return;if(n=="全部"||n=="未分组"||!ValidAnimationName(n)||editor.Groups(false).Contains(n))throw new InvalidDataException("动画组名称不合法或已存在。");editor.AddGroup(false,n);Changed();refreshAnimationList?.Invoke();}),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
         DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
-        var sampleRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "assets", "black-cat"));
-        if (File.Exists(System.IO.Path.Combine(sampleRoot, "modes.jsonc")))
+        var sample = Ui.Light("＋ 添加整套骨骼动作", () => Safe(() =>
         {
-            var sample = Ui.Light("黑猫奔跑 · 骨骼示例", () => Safe(() =>
-            {
-                var name = editor.Modes.FirstOrDefault(pair => pair.Value?["rig"]?.ToString() is string rig &&
-                    System.IO.Path.GetFileName(rig) == "black-cat.cp3d.json" && File.Exists(editor.ResourcePath(rig))).Key;
-                if (name == null)
-                {
-                    name = editor.ImportAnimation(new PackageEditor(sampleRoot), "黑猫奔跑", "导入");
-                    Changed();
-                }
-                search.Text = "";
-                refreshAnimationList?.Invoke();
-                OpenAnimation(name);
-            }));
-            sample.ToolTip = "首次点击将示例添加到当前素材包并播放";
-            DockPanel.SetDock(sample, Dock.Top);
-            left.Children.Add(sample);
-        }
+            var name = AddMotionSet();
+            search.Text = "";
+            expandedFolders.Add("animation:骨骼动作");
+            refreshAnimationList?.Invoke();
+            OpenAnimation(name);
+        }));
+        sample.ToolTip = "按素材包形象添加缺少的动作，保留已有动画和绑定";
+        sample.Margin = new Thickness(0, 2, 0, 6);
+        DockPanel.SetDock(sample, Dock.Top);
+        left.Children.Add(sample);
         animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);animationDetail.Margin=new Thickness(0);var pane=Ui.ContentPane(animationDetail);Grid.SetColumn(pane,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(pane);host.Content=split;
         refreshAnimationList=()=>{
@@ -213,7 +205,7 @@ internal sealed partial class PackageEditorPage:UserControl
                         var thumb=first==null?null:AnimationThumbnail(first,54);
                         var content=new DockPanel();if(thumb!=null){DockPanel.SetDock(thumb,Dock.Left);content.Children.Add(thumb);}
                         var labels=new StackPanel();var title=Ui.Text(id+" · "+(mode["type"]?.ToString()=="skeletal"?"骨骼动画":frames.Count+"帧"),13);labels.Children.Add(title);labels.Children.Add(Ui.Text(PlaybackSummary(mode),10,true));
-                        if(first==null||string.IsNullOrWhiteSpace(first["res"]?.ToString())||!ImageExists(first["res"]?.ToString()))labels.Children.Add(Ui.Text("动画异常",10,true));
+                        if(first==null||string.IsNullOrWhiteSpace(first["res"]?.ToString())||(mode["motion"]==null&&!ImageExists(first["res"]?.ToString())))labels.Children.Add(Ui.Text("动画异常",10,true));
                         if(PlaybackKind(mode)!="infinite"&&mode["nextMode"]!=null)
                         {
                             var chain=new WrapPanel();var names=ModeChainNames(id);
@@ -245,9 +237,16 @@ internal sealed partial class PackageEditorPage:UserControl
         {
             var name=AskName("新建动画","动画名称");if(name==null)return;
             if(!ValidAnimationName(name)||editor.Modes.ContainsKey(name))throw new InvalidDataException("动画名称不合法或已存在。");
-            var pick=MessageBox.Show("选择动画类型：\n\n是：骨骼动画（独立编辑骨骼姿态与预览）\n否：图片帧动画（图片或 GIF）","新建动画",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
-            if(pick==MessageBoxResult.Cancel)return;
-            if(pick==MessageBoxResult.Yes)
+            string? kind = ChooseAnimationKind();
+            if (kind == null) return;
+            if (kind == "motion")
+            {
+                if (!EditMotion(name, group)) return;
+                refreshAnimationList?.Invoke();
+                OpenAnimation(name);
+                return;
+            }
+            if(kind=="rig")
             {
                 var rigs=editor.SkeletalAssets();string rig;
                 if(rigs.Count>0)rig=rigs[0];
@@ -314,7 +313,7 @@ internal sealed partial class PackageEditorPage:UserControl
             var playbackCard=Ui.Card(playback);playbackCard.Padding=new Thickness(10,7,10,7);playbackCard.Margin=new Thickness(0,0,0,6);settings.Children.Add(playbackCard);
             settings.Children.Add(AnimationSetting("绑定功能",BoundFunctions(id),()=>{if(EditFunctionBindings(id))DrawSettings();}));
             settings.Children.Add(AnimationSetting("碎碎念配置",AnimationThinkingSummary(mode),()=>{if(EditAnimationThinking(id,mode)){Changed();DrawSettings();}}));
-            if(edit!=null)edit.Content=editor.Mode(id)["type"]?.ToString()=="skeletal"?"编辑骨骼动画":"编辑动画 · "+editor.Frames(id).Count+"帧";
+            if(edit!=null)edit.Content=mode["motion"]!=null?"编辑骨骼动作":editor.Mode(id)["type"]?.ToString()=="skeletal"?"编辑骨骼动画":"编辑动画 · "+editor.Frames(id).Count+"帧";
         }
         DrawSettings();
     }
@@ -345,6 +344,7 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly Dictionary<string,BitmapSource> thumbnailCache=new(StringComparer.OrdinalIgnoreCase);
     private Image Thumbnail(PackageEditor source,string res,int size)
     {
+        if (SkeletalMotion.FromResource(res) is { } motion) return MotionThumbnail(source, motion, size);
         var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,8,0)};try{var path=source.ResourcePath(res);var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;if(!thumbnailCache.TryGetValue(key,out var bitmap)){if(SkeletalRigAsset.IsAsset(path)){var pack=source.Preview();bitmap=new WpfImageCache(pack).Get(new Frame(res,new Interval(100,100),0,0,-1,null,"bottom","none","idle"));}else{var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.DecodePixelWidth=256;b.UriSource=new Uri(path);b.EndInit();b.Freeze();bitmap=b;}if(thumbnailCache.Count>=512)thumbnailCache.Clear();thumbnailCache[key]=bitmap;}image.Source=bitmap;}catch{}return image;
     }
     private void Images()

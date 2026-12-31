@@ -158,7 +158,7 @@ internal sealed partial class PackageEditorPage
         {
             var choice=new ResourceChoice(source,id);var mark=Ui.Text("",20);mark.Width=25;mark.VerticalAlignment=VerticalAlignment.Center;
             var res=type=="图片"?id:type=="动画"?source.Frames(id).FirstOrDefault()?["res"]?.ToString():null;
-            var note=type=="动画"?source.Frames(id).Count+" 帧 · "+LoopTitle(source.Mode(id)["loopMode"]?.ToString()):type=="图片"?id:"";
+            var note=type=="动画"?(source.Mode(id)["type"]?.ToString()=="skeletal"?"骨骼动画":source.Frames(id).Count+" 帧")+" · "+LoopTitle(source.Mode(id)["loopMode"]?.ToString()):type=="图片"?id:"";
             var button=ResourceRow(Label(source,id),note,res==null?null:Thumbnail(source,res,40),mark,()=>Toggle(choice));marks.Add((choice,button,mark));body.Children.Add(button);
         }
         void AddFolder(StackPanel target,PackageEditor source,string key,string name,string[] ids,Action<StackPanel> populate)

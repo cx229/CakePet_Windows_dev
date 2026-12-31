@@ -72,7 +72,13 @@ public sealed partial class PackageEditor
             if(map.TryGetValue(key,out var existing))return existing;
             var original=source.Mode(key);var name=key;for(int i=2;Modes.ContainsKey(name)||pending.ContainsKey(name);i++)name=key+"-"+i;
             map[key]=name;var node=original.DeepClone().AsObject();pending[name]=node;node.Remove("groups");
-            if (node["type"]?.ToString() == "skeletal")
+            if (node["type"]?.ToString() == "skeletal" && node["motion"] != null)
+            {
+                if (SkeletalMotion.Find(node["motion"]!.ToString()) == null) throw new InvalidDataException("未知骨骼动作。");
+                if (Document["appearance"] == null && source.Document["appearance"] is JsonObject appearance)
+                    Document["appearance"] = appearance.DeepClone();
+            }
+            else if (node["type"]?.ToString() == "skeletal")
             {
                 var rig = node["rig"]?.ToString() ?? throw new InvalidDataException("动画缺少骨骼模型");
                 if (!copied.TryGetValue(rig, out var dest)) copied[rig] = dest = CopySkeletalFile(source.ResourcePath(rig));

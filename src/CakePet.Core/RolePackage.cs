@@ -21,6 +21,7 @@ public sealed class RolePackage
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
+    public JsonElement Appearance { get; }
     public string Root { get; }
     public string Id { get; }
     public string Name { get; }
@@ -38,6 +39,8 @@ public sealed class RolePackage
 
     private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true)
     {
+        if (Prop(doc, "appearance") is { ValueKind: JsonValueKind.Object } appearance)
+            Appearance = appearance.Clone();
         Root = root;
         Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName",Name);FoodName=Str(doc,"foodName","食物");
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
@@ -59,6 +62,15 @@ public sealed class RolePackage
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
                 Interval? duration = loop == LoopKind.Timed ? Range(Prop(m,"duration")) : null;
                 var type = Str(m,"type","frames");
+                if (type == "skeletal" && Prop(m,"motion").ValueKind == JsonValueKind.String)
+                {
+                    var motion = SkeletalMotion.Find(Str(m,"motion","")) ?? throw new InvalidDataException("未知骨骼动作。");
+                    var samples = motion.Frames(Int(m,"dx",motion.Dx), Int(m,"dy",0));
+                    var following = Str(m,"nextMode","");
+                    modes.Add(entry.Name,new Mode(entry.Name,samples,loop,duration,Prop(m,"finishCycle").ValueKind != JsonValueKind.False,
+                        string.IsNullOrWhiteSpace(following) || following == "null" ? null : following,ReadThinking(Prop(m,"thinking"),warnings),type));
+                    continue;
+                }
                 var sourceFrames = type == "skeletal" ? Prop(m,"keyframes") : Prop(m,"frames");
                 if (type is not ("frames" or "skeletal") || sourceFrames.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Unknown animation type or missing keyframes.");
                 var rig = type == "skeletal" ? Str(m,"rig","") : "";

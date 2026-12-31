@@ -27,6 +27,7 @@ internal sealed partial class PackageEditorPage
             modes[next]=m.DeepClone();if(PlaybackKind(m)=="infinite")break;next=m["nextMode"]?.ToString();
         }
         var doc=new JsonObject{["id"]="preview",["anchorRes"]=editor.Document["anchorRes"]?.DeepClone()??JsonValue.Create(128),["decodeTarget"]=Math.Max(512,ReadInt(editor.Document["decodeTarget"],256)),["modes"]=modes,["functions"]=new JsonObject()};
+        doc["appearance"]=editor.Document["appearance"]?.DeepClone();
         return RolePackage.FromDraft(editor.Root,doc.ToJsonString(),File.Exists);
     }
     private AnimationPreviewPanel AnimationLivePreview(string id,Func<JsonObject> mode,Action<string> open)=>new(this,id,mode,open);
@@ -68,7 +69,7 @@ internal sealed partial class PackageEditorPage
             timer.Stop();try
             {
                 if(pack==null){pack=owner.AnimationPreviewPack(id,read());cache??=new WpfImageCache(pack);DrawChain();}
-                var isStride = read()["type"]?.ToString()=="skeletal" && read()["keyframes"] is JsonArray steps && steps.Count>1;
+                var isStride = read()["type"]?.ToString()=="skeletal";
                 timer.Interval=TimeSpan.FromMilliseconds(isStride ? 16 : 50);
                 cursor=new AnimationCursor(pack,id,new Random());dx=isStride?0:cursor.Current.Dx;dy=isStride?0:cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
                 var oldMode=cursor.Mode.Id;
@@ -243,6 +244,11 @@ internal sealed partial class PackageEditorPage
     }
     private void EditAnimationFrames(string id)
     {
+        if(editor.Mode(id)["motion"]!=null)
+        {
+            if(EditMotion(id,null))refreshAnimationList?.Invoke();
+            return;
+        }
         if(editor.Mode(id)["type"]?.ToString()=="skeletal"){EditSkeletalAnimation(id);return;}
         if(!editor.Modes.ContainsKey(id))return;var draft=editor.Mode(id).DeepClone().AsObject();var frames=draft["frames"] as JsonArray??new JsonArray();if(draft["frames"]==null)draft["frames"]=frames;
         var files=SnapshotImages();var dialog=EditorDialog("编辑动画 · "+id,860,720);var root=new DockPanel{Margin=new Thickness(12)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);

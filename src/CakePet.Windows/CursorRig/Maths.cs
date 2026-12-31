@@ -40,4 +40,11 @@ static class M
     public static float min(float a, float b) => Math.Min(a, b);
     public static float clamp(float x, float a, float b) => Math.Max(a, Math.Min(b, x));
     public static float clamp01(float x) => clamp(x, 0, 1);
+    public static float smooth(float x) { float t = clamp01(x); return t * t * (3 - 2 * t); }
+    public static float frac(float x) => x - (float)Math.Floor(x);
+    public static float wrapAngle(float a) { float x = a % (2 * PI); if (x > PI) x -= 2 * PI; if (x < -PI) x += 2 * PI; return x; }
+    public static float hypot(float a, float b) => (float)Math.Sqrt(a * a + b * b);
+    public static double hypot(double a, double b) => Math.Sqrt(a * a + b * b);
+    static readonly Random R = new Random();
+    public static double random(double a, double b) { lock (R) return a + (b - a) * R.NextDouble(); }
 }
