@@ -12,7 +12,9 @@ public static class CatTemplates
         return JsonNode.Parse(stream)!.AsObject();
     }
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
-    public static string Default(string field)=>Palettes["白酥"]![field]!.ToString();
+    public static string Default(string field)=>Default(field,null);
+    public static string Default(string field,string? preset)=>
+        Palettes[preset=="芝麻酥"?"芝麻酥":"白酥"]![field]!.ToString();
 
     // Export a complete palette with the package, independent of installed presets.
     public static void Apply(JsonObject form,string name)

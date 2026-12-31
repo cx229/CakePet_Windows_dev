@@ -3,5 +3,6 @@
     <EmbeddedResource Include="CatTemplates.json" LogicalName="CakePet.CatTemplates" />
     <EmbeddedResource Include="../../assets/default/风滚草/roll-*.png" LogicalName="CakePet.Wind.%(Filename)" />
     <EmbeddedResource Include="../../assets/baishu-rig/外出/*.png" LogicalName="CakePet.Still.%(Filename)" />
+    <EmbeddedResource Include="../../assets/baishu-rig/支鱼/芝麻酥.png" LogicalName="CakePet.Food.Sesame" />
   </ItemGroup>
 </Project>

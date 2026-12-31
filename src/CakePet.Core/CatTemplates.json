@@ -3,12 +3,14 @@
     "furColor": "FFFFFF", "outlineColor": "040507", "irisColor": "FFFFFF",
     "pupilColor": "050506", "markColor": "C6CCD6", "pattern": "plain",
     "gradientEyes": false, "irisTop": "A62F27", "wrapPaw": false, "wrapTail": false,
-    "pads": false, "padColor": "F59791", "still": "白酥"
+    "pads": false, "padColor": "F59791", "still": "白酥",
+    "mouthColor": "FFFFFF", "foodArt": "白酥"
   },
   "芝麻酥": {
     "furColor": "455770", "outlineColor": "090C14", "irisColor": "DC9C27",
     "pupilColor": "000000", "markColor": "344052", "pattern": "mask",
     "gradientEyes": true, "irisTop": "B41313", "wrapPaw": true, "wrapTail": true,
-    "pads": true, "padColor": "EA6665", "still": "芝麻酥"
+    "pads": true, "padColor": "EA6665", "still": "芝麻酥",
+    "mouthColor": "A82F2A", "foodArt": "芝麻酥"
   }
 }

@@ -50,7 +50,7 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4;
+        const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4;
         var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -157,6 +157,19 @@ internal static class CatSheet
                     if(!seated.Procedural||seated.Joint(j)!=Key("静坐").Joint(j))
                         throw new InvalidDataException($"Seated drift: {name} joint {j}");
             }
+            int foodRow=127+n*2;
+            Put(foodRow,0,Key("食物"),look);
+            Put(foodRow,1,Key("吸引"),look);
+            Put(foodRow,2,Key("投食",0),look);
+            Put(foodRow,3,Key("投食",1),look);
+            Put(foodRow,4,Key("高兴"),look);
+            Put(foodRow,5,Key("扒鱼",4),look);
+            Put(foodRow+1,0,Key("吸引-探头"),look);
+            Put(foodRow+1,1,Key("投食-探头",0),look);
+            Put(foodRow+1,2,Key("投食-探头",1),look);
+            Put(foodRow+1,3,Key("投食-探头",0),look,false,-1);
+            Put(foodRow+1,4,Key("投食",0),look,false,-1);
+            Put(foodRow+1,5,Key("投食",2),look);
             var feeding=new CatTransition();
             int slot=0;
             void Feed(string name,int frame,int count)

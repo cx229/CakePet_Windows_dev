@@ -8,18 +8,19 @@ using CakePet.Core;
 namespace CakePet.Windows.CursorRig;
 
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
-    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still)
+    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,bool SesameFood)
 {
     public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
     public static CatLook Read(JsonElement form)
     {
         string Text(string key,string fallback)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:fallback;
+        string preset=Text("preset",Text("still","白酥"));
         Color Paint(string key)
         {
             string hex=Text(key,"").TrimStart('#');
             if(hex.Length!=6||!int.TryParse(hex,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out var value))
-                value=Convert.ToInt32(CatTemplates.Default(key),16);
+                value=Convert.ToInt32(CatTemplates.Default(key,key=="mouthColor"?preset:null),16);
             return Color.FromArgb(value>>16,(value>>8)&255,value&255);
         }
         bool Flag(string key)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
@@ -28,7 +29,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥")=="芝麻酥"?"芝麻酥":"白酥");
+            Text("still","白酥")=="芝麻酥"?"芝麻酥":"白酥",Paint("mouthColor"),
+            Text("foodArt",preset)=="芝麻酥");
     }
 }
 

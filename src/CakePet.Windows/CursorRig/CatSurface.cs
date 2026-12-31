@@ -619,7 +619,16 @@ internal sealed partial class CatSurface
             using var mouth=new GraphicsPath();
             mouth.AddBezier(At(10,-43,-10),At(10,-29,49*m),At(10,18,59*m),At(10,46,-12));
             mouth.AddBezier(At(10,46,-12),At(10,20,-13),At(10,-16,-13),At(10,-43,-10));
-            g.FillPath(Brushes.White,mouth);g.DrawPath(line,mouth);
+            using var inside=new SolidBrush(look.Mouth);
+            g.FillPath(inside,mouth);
+            if(m>.45f&&look.Mouth.ToArgb()!=Color.White.ToArgb())
+            {
+                using var fang=new GraphicsPath();
+                fang.AddBezier(At(10,-20,-10),At(10,-19,0),At(10,-25,4),At(10,-34,4));
+                fang.AddLine(At(10,-34,4),At(10,-42,-10));
+                g.FillPath(Brushes.White,fang);
+            }
+            g.DrawPath(line,mouth);
             if(m>.45f)g.DrawBezier(thin,At(10,-20,-10),At(10,-19,0),At(10,-25,4),At(10,-34,4));
         }
     }

@@ -30,7 +30,7 @@ internal sealed partial class PackageEditorPage
         {
             var value=form[key]?.ToString()?.TrimStart('#')??"";
             if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
-                value=CatTemplates.Default(key);
+                value=CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null);
             var sample=new Border{Width=28,Height=18,CornerRadius=new CornerRadius(4),BorderBrush=Ui.Brush("Ink"),BorderThickness=new Thickness(.5)};
             var code=Ui.Text("",12);
             code.Margin=new Thickness(8,0,0,0);
@@ -50,7 +50,7 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(Ui.Pair(Ui.Caption(label),button));
         }
         Paint("furColor","毛色");Paint("markColor","花纹颜色");Paint("outlineColor","描边");
-        Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");
+        Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");Paint("mouthColor","嘴内颜色");
         void Toggle(string key,string label)
         {
             var toggle=Ui.Switch(bool.TryParse(form[key]?.ToString(),out var enabled)&&enabled);

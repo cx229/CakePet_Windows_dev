@@ -38,6 +38,17 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
+        if(look.SesameFood)
+        {
+            // The v1.12 prop already points down-right. Align the painted
+            // axis and centre to the jaw-relative coordinates used by Fish.
+            g.RotateTransform(-43);
+            g.ScaleTransform(.76f,.76f);
+            g.TranslateTransform(-478,-488);
+            Original("Food.Sesame",false,true);
+            g.Restore(state);
+            return;
+        }
         using var fishInk=Stroke(Black,line.Width/Math.Clamp(scale,.5f,1f));
         using var fish=new GraphicsPath();
         fish.AddBezier(-157,-9,-83,-74,167,-78,237,-17);
@@ -79,7 +90,7 @@ internal sealed partial class CatSurface
     // The original six wind frames include irregular gaps, wisps and secondary
     // strokes. Recolour their luminance without rotating a repeated pattern.
     private static readonly Dictionary<string,Bitmap> Art=new();
-    private void Original(string key,bool tint)
+    private void Original(string key,bool tint,bool followFacing=false)
     {
         lock(Art)
         {
@@ -92,7 +103,7 @@ internal sealed partial class CatSurface
             }
             var state=g.Save();
             using var world=g.Transform;
-            if(!tint&&world.Elements[0]<0){g.TranslateTransform(1000,0);g.ScaleTransform(-1,1);}
+            if(!followFacing&&!tint&&world.Elements[0]<0){g.TranslateTransform(1000,0);g.ScaleTransform(-1,1);}
             using var attributes=new System.Drawing.Imaging.ImageAttributes();
             if(tint&&look.Fur.ToArgb()!=Color.White.ToArgb())
             {
@@ -117,7 +128,10 @@ internal sealed partial class CatSurface
         switch(layer.Kind)
         {
             case "still": Original("Still."+look.Still,false);break;
-            case "food": Fish(head,42,1);break;
+            case "food":
+                if(look.SesameFood)Original("Food.Sesame",false,true);
+                else Fish(head,42,1);
+                break;
             case "wind": Original("Wind.roll-"+(1+(int)MathF.Round(t*6)%6),true);break;
             case "wait":
                 for(int j=0;j<8;j++)
@@ -154,7 +168,9 @@ internal sealed partial class CatSurface
                             float w=MathF.PI*k/18,length=r*(1-.25f*MathF.Cos(w*4));
                             flower[k]=Offset(c,length*MathF.Cos(w),length*MathF.Sin(w));
                         }
-                        g.FillClosedCurve(Brushes.FloralWhite,flower);g.DrawClosedCurve(line,flower);
+                        using var petals=new SolidBrush(look.Still=="芝麻酥"
+                            ?(j==1?Color.FromArgb(255,194,91):Color.FromArgb(142,36,45)):Color.FloralWhite);
+                        g.FillClosedCurve(petals,flower);g.DrawClosedCurve(line,flower);
                     }
                 }
                 break;
@@ -165,7 +181,8 @@ internal sealed partial class CatSurface
                 // Follow the moving mouth, occluding the nose of the fish as it enters.
                 var saved=g.Save();
                 if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
-                Fish(Offset(head,282-244*t,(-320-193*pose.Peek)*(1-t)-48*t),126,.74f-.22f*t*t);
+                float startX=look.SesameFood?Math.Min(282,839-head.X):282;
+                Fish(Offset(head,startX*(1-t)+38*t,(-320-193*pose.Peek)*(1-t)-48*t),126,.74f-.22f*t*t);
                 g.Restore(saved);
                 break;
             case "catch":
