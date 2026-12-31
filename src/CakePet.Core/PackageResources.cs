@@ -79,4 +79,17 @@ public sealed partial class PackageEditor
         try{var result=Visit(id);foreach(var pair in pending){Modes[pair.Key]=pair.Value;newModes.Add(pair.Key);}return result;}
         catch{foreach(var key in newModes)Modes.Remove(key);foreach(var key in Thinkings.Select(x=>x.Key).Where(x=>!newTexts.Contains(x)).ToArray())Thinkings.Remove(key);throw;}
     }
+
+    public string CopySkeletalFile(string source)
+    {
+        if(!SkeletalRigAsset.IsAsset(source)||!SkeletalRigAsset.IsReadable(source))throw new InvalidDataException("骨骼模型文件无效。");
+        var dir=ResourcePath("skeletal");Directory.CreateDirectory(dir);
+        var name=Segment(Path.GetFileName(source));var stem=name[..^SkeletalRigAsset.Extension.Length];
+        for(int i=0;;i++){var rel="skeletal/"+(i==0?name:stem+"-"+(i+1)+SkeletalRigAsset.Extension);var dest=ResourcePath(rel);if(!File.Exists(dest)){File.Copy(source,dest);return rel;}}
+    }
+    public IReadOnlyList<string> SkeletalAssets()
+    {
+        var dir=ResourcePath("skeletal");if(!Directory.Exists(dir))return Array.Empty<string>();
+        return Directory.EnumerateFiles(dir,"*"+SkeletalRigAsset.Extension,SearchOption.AllDirectories).Where(SkeletalRigAsset.IsReadable).Select(x=>Path.GetRelativePath(Root,x).Replace('\\','/')).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
+    }
 }
