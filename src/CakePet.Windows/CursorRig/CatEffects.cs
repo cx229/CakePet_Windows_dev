@@ -48,6 +48,12 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
+        if(look.Food=="糯米团")
+        {
+            GreenFish(scale,degrees);
+            g.Restore(state);
+            return;
+        }
         if(look.SesameFood)
         {
             // The v1.12 prop already points down-right. Align the painted

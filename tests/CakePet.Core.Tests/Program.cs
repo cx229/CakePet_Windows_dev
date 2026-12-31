@@ -18,7 +18,7 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
-  foreach(string meal in new[]{"白酥","芝麻酥","milk"})
+  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团"})
   {
    catForm["foodChoice"]=meal;
    foreach(string profile in CatTemplates.Names)
@@ -30,11 +30,14 @@ try
   catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
-  foreach(string name in new[]{"元咪","芝麻酥","元咪","白酥"})
+  foreach(string name in new[]{"元咪","糯米团","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
    Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
    Assert((catForm["faceStyle"]?.ToString()=="yuan")==(name=="元咪"),"元咪 face isolation");
+   Assert((catForm["faceStyle"]?.ToString()=="nuomi")==(name=="糯米团"),"糯米团 face isolation");
+   Assert((catForm["bow"]?.GetValue<bool>()==true)==(name=="糯米团"),"bow isolation");
+   Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(catForm))==(name=="元咪"?"milk":name),"default food "+name);
    Assert(catForm["still"]?.ToString()==name,"preset still identity");
    var asset="外出/"+name+".png";
    using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))

@@ -19,5 +19,12 @@
     "gradientEyes": false, "irisTop": "A62F27", "wrapPaw": false, "wrapTail": false,
     "pads": false, "padColor": "F59791", "still": "元咪",
     "mouthColor": "E99786", "foodArt": "milk", "faceStyle": "yuan"
+  },
+  "糯米团": {
+    "furColor": "414047", "outlineColor": "08080A", "irisColor": "A5DFE5",
+    "pupilColor": "030305", "markColor": "D94848", "pattern": "plain",
+    "gradientEyes": false, "irisTop": "91BABB", "wrapPaw": false, "wrapTail": false,
+    "pads": true, "padColor": "F39A9E", "still": "糯米团", "bow": true,
+    "mouthColor": "F29B91", "foodArt": "糯米团", "faceStyle": "nuomi"
   }
 }

@@ -8,8 +8,10 @@ using CakePet.Core;
 namespace CakePet.Windows.CursorRig;
 
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
-    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,bool SesameFood,bool Yuan,bool Milk)
+    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow)
 {
+    public bool SesameFood=>Food=="芝麻酥";
+    public bool Milk=>Food=="milk";
     public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
     public static CatLook Read(JsonElement form)
     {
@@ -30,8 +32,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪",_=>"白酥"},Paint("mouthColor"),
-            food=="芝麻酥",Text("faceStyle","")=="yuan",food=="milk");
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团",_=>"白酥"},Paint("mouthColor"),
+            food,Text("faceStyle","")=="yuan",Text("faceStyle","")=="nuomi",Flag("bow"));
     }
 }
 

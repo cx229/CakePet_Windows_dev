@@ -22,8 +22,9 @@ public static class CatTemplates
         string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
         string choice=Field("foodChoice");
-        if(choice is "白酥" or "芝麻酥" or "milk")return choice;
+        if(choice is "白酥" or "芝麻酥" or "milk" or "糯米团")return choice;
         string art=Field("foodArt");
+        if(art=="糯米团"||art==""&&Field("preset")=="糯米团")return "糯米团";
         if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
         return art=="milk"||Field("faceStyle")=="yuan"?"milk":"白酥";
@@ -36,12 +37,14 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
+        form.Remove("bow");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     public static void SelectStill(JsonObject doc,string name,string root)
     {
         if(doc["modes"]?["外出"]?["frames"] is not JsonArray { Count:1 } frames ||
-            frames[0] is not JsonObject frame || frame["res"]?.ToString() is not ("外出/白酥.png" or "外出/芝麻酥.png" or "外出/元咪.png"))return;
+            frames[0] is not JsonObject frame || !Palettes.ContainsKey(name)||
+            !Names.Any(n=>frame["res"]?.ToString()=="外出/"+n+".png"))return;
         var path="外出/"+name+".png";
         if(File.Exists(Path.Combine(root,path)))frame["res"]=path;
     }

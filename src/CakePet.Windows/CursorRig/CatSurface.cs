@@ -152,7 +152,7 @@ internal sealed partial class CatSurface
             // Yuan's tug prop is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
             if(look.Yuan&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
-                look=look with { Milk=false, SesameFood=false };
+                look=look with { Food="白酥" };
             if(look.Milk&&pose.Mode=="扒鱼"&&pack!=null&&pack.Modes.TryGetValue("趴着",out var rest)&&
                 rest.Frames.Count>0&&pack.CatAt(rest.Frames[0]) is {} prone)
                 pose=pose.DrinkOnGround(prone);
@@ -466,6 +466,7 @@ internal sealed partial class CatSurface
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
+        else if(look.Nuomi)Constellation(edgeA,edgeB,begin,shell);
         else if(look.Pattern is "tabby" or "spots")
         {
             using var bands=new SolidBrush(look.Mark);
@@ -585,6 +586,7 @@ internal sealed partial class CatSurface
                 c.Points[40+i]=Mix(c.Points[40+i],jaw.Points[i],press);
         }
         Coat(c.Points,5);
+        if(look.Nuomi)NuomiDetails(c.Points);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
         if(pose.Fur>.25f)
@@ -672,6 +674,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
+        if(look.Bow)Bow(c.Points);
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
         if(look.Milk)
@@ -685,6 +688,8 @@ internal sealed partial class CatSurface
             }
             if(pose.Has("feed"))return;
         }
+        if(look.Nuomi&&pose.Mouth<=.01f&&!pose.Has("catch")&&!pose.Has("feed")&&pose.Dizzy<.5f)
+            g.DrawLines(thin,new[]{At(10,-14,2),At(10,0,-11),At(10,14,2)});
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
@@ -784,11 +789,17 @@ internal sealed partial class CatSurface
                     g.Restore(clip);
                 }
                 g.DrawPath(line,ring);
-                float pupil=(SesameEyes?39:look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
+                float pupil=(look.Nuomi?41:SesameEyes?39:look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);
-                g.FillEllipse(pupilInk,x-pupil,(y-42-pose.Hang*10-pose.Gaze*10)*open,
+                if(look.Nuomi)
+                {
+                    float ry=52+pose.Hang*7+pose.Gaze*6;
+                    g.FillEllipse(pupilInk,x-pupil,(y-ry)*open,pupil*2,2*ry*open);
+                    g.FillEllipse(Brushes.White,x+5,(y-31)*open,21,21*open);
+                }
+                else g.FillEllipse(pupilInk,x-pupil,(y-42-pose.Hang*10-pose.Gaze*10)*open,
                     pupil*2,(85+pose.Hang*20+pose.Gaze*20)*open);
             }
         }
