@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,rows=23+2*30+6+12+6+4+12+4+4+10+14+24+24;
-        var sheet=new WriteableBitmap(side*(columns+3),side*rows,96,96,PixelFormats.Pbgra32,null);
+        var sheet=new WriteableBitmap(side*(columns+6),side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -77,13 +77,14 @@ internal static class CatSheet
         foreach(var mode in pack.Modes.Values)
         foreach(var frame in mode.Frames)
         {
-            if(pack.CatAt(frame) is not {} key)continue;
+            if(pack.CatAt(frame) is not {} rawKey)continue;
+            var key=rawKey.Timed(mode.Id,0);
             var mirrored=CursorRig.CatSurface.Draw(key,yuanDoc.RootElement,128,-1,false,pack);
             if(!mirrored.Any(x=>x!=0))throw new InvalidDataException(frame.Pose);
             if(yuanSlot<180)Put(108+yuanSlot/3,6+yuanSlot%3,key,yuanDoc.RootElement);
             yuanSlot++;
         }
-        for(int i=0;i<9;i++)Put(168+i/3,6+i%3,Key("扒鱼",i),yuanDoc.RootElement);
+        for(int i=0;i<9;i++)Put(168+i/3,6+i%3,Key("扒鱼",i).Timed("扒鱼",0),yuanDoc.RootElement);
         Put(171,6,Key("食物"),yuanDoc.RootElement);
         Put(171,7,Key("投食",1),yuanDoc.RootElement,false,-1);
         Put(171,8,Key("投食-探头",1),yuanDoc.RootElement,false,-1);
@@ -406,6 +407,31 @@ internal static class CatSheet
                 Put(row+3,i,interrupted.Sample(Key("静坐"),"静坐",200,0,60+27*i)!,look);
                 Put(row+4,i,flight.Flight(Math.Max(0,1-i*.5f),Math.Max(0,(i-3)*.5f)),look,true,i<3?1:-1);
             }
+        }
+        // Same clock and keys across the three profiles, one row per key.
+        var profiles=CatTemplates.Names;
+        for(int profile=0;profile<profiles.Length&&profile<3;profile++)
+        {
+            var preset=new JsonObject();
+            CatTemplates.Apply(preset,profiles[profile]);
+            using var doc=JsonDocument.Parse(preset.ToJsonString());
+            int index=0;
+            foreach(var entry in pack.Modes)
+            foreach(var frame in entry.Value.Frames)
+            {
+                if(pack.CatAt(frame) is not {} raw)continue;
+                var sample=new CatTransition().Sample(raw,entry.Key,120,0,0)!;
+                if(index<rows-1)Put(index,9+profile,sample,doc.RootElement);
+                index++;
+            }
+            var home=new BitmapImage();
+            home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
+            home.DecodePixelWidth=side;
+            home.UriSource=new Uri(pack.ResolveAsset("外出/"+profiles[profile]+".png"));
+            home.EndInit();
+            var homePixels=new byte[side*side*4];
+            new FormatConvertedBitmap(home,PixelFormats.Pbgra32,null,0).CopyPixels(homePixels,side*4,0);
+            sheet.WritePixels(new System.Windows.Int32Rect((9+profile)*side,(rows-1)*side,side,side),homePixels,side*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

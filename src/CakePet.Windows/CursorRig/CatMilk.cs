@@ -61,6 +61,16 @@ internal sealed partial class CatSurface
         g.DrawPath(fill,straw);
     }
 
+    private void GroundMilk()
+    {
+        PointF lip=At(10);
+        var jar=new PointF(901,844);
+        MilkJar(jar,.35f,0,Mix(Offset(jar,-76,-31),lip,pose.Sip));
+        if(pose.Sip<.95f)return;
+        using var mouth=Stroke(Black,8);
+        g.DrawBezier(mouth,Offset(lip,-17,-6),Offset(lip,-10,8),Offset(lip,0,8),Offset(lip,6,3));
+    }
+
     private void SipMilk(PointF lip,float phase,bool pull)
     {
         // Keep the bottle inside the canvas even when the pet is on the ledge.

@@ -136,6 +136,11 @@ internal sealed partial class CatSurface
 
     private void Bristle(List<PointF> p,int from,int to,float amount)
     {
+        if(pose.Mode=="炸毛")
+        {
+            Tufts(p,from,to,amount);
+            return;
+        }
         float next=4;
         using var hair=Stroke(look.Line,look.Stroke*1.06f);
         for(int i=from;i<to;i++)

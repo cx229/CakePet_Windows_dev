@@ -22,8 +22,21 @@ internal sealed partial class CatSurface
             int sign=eye==8?-1:1;
             PointF L(float x,float y)=>At(eye,sign*x,y);
             g.FillEllipse(blush,Box(L(35,42),37,35));
-            g.DrawBezier(lid,L(-41,7),L(-16,2),L(19,-4),L(41,-7));
+            if(pose.Has("joy"))
+                g.DrawBezier(lid,L(-42,9),L(-17,-20),L(20,-20),L(42,7));
+            else if(pose.Has("wait")&&Low)
+                g.DrawBezier(lid,L(-40,-5),L(-19,11),L(17,17),L(40,4));
+            else if(pose.Has("wait")&&Missed)
+                g.DrawLine(lid,L(-38,-8),L(39,6));
+            else g.DrawBezier(lid,L(-41,7),L(-16,2),L(19,-4),L(41,-7));
             if(eye==9)g.FillEllipse(spot,Box(L(60,21),5.4f,5.4f));
+        }
+        if(pose.Has("joy"))
+        {
+            using var smile=Stroke(look.Line,8);
+            PointF M(float x,float y)=>At(10,x,y-12);
+            g.DrawBezier(smile,M(-27,-5),M(-26,10),M(-7,11),M(0,0));
+            g.DrawBezier(smile,M(0,0),M(7,11),M(26,10),M(27,-5));
         }
         g.Restore(state);
         var collarState=g.Save();
@@ -40,7 +53,7 @@ internal sealed partial class CatSurface
 
     private void YuanBell(List<PointF> rim)
     {
-        float exposed=1-Math.Clamp(pose.Flat+pose.Peek,0,1);
+        float exposed=1-Math.Clamp(pose.Flat+pose.Peek+pose.Dizzy,0,1);
         if(exposed<=0)return;
         // Sample the finished chin, including its profile correction. Shorten
         // the far side of the cord as the chest turns away from the viewer.
@@ -64,8 +77,15 @@ internal sealed partial class CatSurface
 
         float swing=Math.Clamp(pose.CollarSwing,-26f,26f)*MathF.PI/180;
         // The pendant rests on the chest. Limit lateral slip while carried.
-        var center=OffsetRoot(knot,-6*MathF.Sin(swing),12+2*pose.Hang);
+        float impact=pose.Mode=="落地"?Math.Clamp((1-pose.Squash)*4,0,1):0;
+        float trail=pose.Reach*(1-pose.Flat);
+        var center=OffsetRoot(knot,-6*MathF.Sin(swing)-9*trail+8*impact,12+2*pose.Hang-4*impact);
         var axis=Vector2.Normalize(V(center)-V(knot));
+        Bell(center,axis,exposed);
+    }
+
+    private void Bell(PointF center,Vector2 axis,float exposed)
+    {
         using var gold=new SolidBrush(Fade(Color.FromArgb(255,193,48),exposed));
         using var yellow=new SolidBrush(Fade(Color.FromArgb(255,234,49),exposed));
         using var slot=Stroke(gold.Color,4);

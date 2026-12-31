@@ -60,6 +60,12 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
+            if(pose.Has("wait")&&(Missed||Low))
+            {
+                float beat=Reaction;
+                if(i==5){v.Z+=Missed?7*beat:3;v.Y+=(Low?11:4)*beat*(1-pose.Peek);}
+                if(i is 6 or 7)v.Z+=(i==6?-1:1)*(Low?21:9)*beat;
+            }
             if(i is 8 or 9)v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
             if(i>=24)v.X*=Size("tailLength");
             float scale=i switch
@@ -139,6 +145,9 @@ internal sealed partial class CatSurface
             using var bitmap=new Bitmap(side,side,side*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);
             using var graphics=Graphics.FromImage(bitmap);
             var look=CatLook.Read(form);
+            if(look.Milk&&pose.Mode=="扒鱼"&&pack!=null&&pack.Modes.TryGetValue("趴着",out var rest)&&
+                rest.Frames.Count>0&&pack.CatAt(rest.Frames[0]) is {} prone)
+                pose=pose.DrinkOnGround(prone);
             using var pen=Stroke(look.Line,look.Stroke);
             using var fur=new SolidBrush(look.Fur);
             graphics.SmoothingMode=SmoothingMode.AntiAlias;
@@ -162,6 +171,7 @@ internal sealed partial class CatSurface
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
+                if(pose.Sip>0)cat.GroundMilk();
             }
             cat.Layers(form,pack,1);
             if(overlay&&pose.HasBody)cat.Overlay();
@@ -644,6 +654,7 @@ internal sealed partial class CatSurface
         }
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
+        if(pose.Has("wait")&&(Low||Missed))ReactionMouth();
         if(look.Milk)
         {
             // Keep the straw at the jaw through the two alternating swallow
@@ -689,6 +700,12 @@ internal sealed partial class CatSurface
 
     private void Eye(int j)
     {
+        if(pose.Has("wait")&&Low)
+        {
+            using var sad=Stroke(look.Pupil,15);
+            g.DrawBezier(sad,At(j,-40,0),At(j,-23,19),At(j,23,19),At(j,40,0));
+            return;
+        }
         var state=g.Save();
         using Brush iris=SesameEyes?new SolidBrush(look.IrisTop):look.Gradient
             ?new LinearGradientBrush(new PointF(0,-80),new PointF(0,80),look.IrisTop,look.Iris)

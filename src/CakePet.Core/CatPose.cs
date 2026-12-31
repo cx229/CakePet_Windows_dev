@@ -49,6 +49,29 @@ public sealed partial class CatPose
         Move(26,0,0,-9*launch+9*land);
         return result;
     }
+    // Reuse the resting skeleton for a grounded drink. The original catch
+    // phases time each sip, without transferring the fish's recoil to the cat.
+    public float Sip {get;private set;}
+    public CatPose DrinkOnGround(CatPose prone)
+    {
+        var p=prone.Timed(Mode,Elapsed);
+        p.local=(Vector3[])prone.local.Clone();
+        float phase=0;
+        foreach(var layer in Layers)if(layer.Kind=="catch")phase=layer.Phase;
+        bool drinking=Has("catch");
+        float nod=drinking?MathF.Sin(phase*MathF.PI):0;
+        float lift=Has("recoil")?1:0;
+        p.Sip=drinking?1:Has("pull")?.35f+.4f*Blink:lift*.28f;
+        p.local[3].X-=56*p.Sip;
+        p.local[4].Y-=20*p.Sip+23*lift;
+        p.local[5]+=new Vector3(-20*p.Sip,9*nod,3*nod-5*lift);
+        p.local[6].Z-=9*nod;
+        p.local[7].Z+=9*nod;
+        p.local[23].Z+=6*p.Sip;
+        p.local[26].Z+=9*nod;
+        return p;
+    }
+
     public bool Procedural=>Driven;
     public float TipFlex {get;private set;}
     public float CollarSwing {get;private set;}
@@ -272,7 +295,8 @@ public sealed class CatTransition
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
-        CatPose? Display(CatPose? pose)=>timed&&pose!=null?pose.Timed(id,now-modeStart):pose;
+        bool variant=id is "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
+        CatPose? Display(CatPose? pose)=>(timed||variant)&&pose!=null?pose.Timed(id,timed?now-modeStart:0):pose;
         if(next is {Driven:true})
         {
             if(goal?.Driven!=true)motor.Reset();
