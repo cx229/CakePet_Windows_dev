@@ -8,7 +8,7 @@ using CakePet.Core;
 namespace CakePet.Windows.CursorRig;
 
 internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pupil,Color Mark,
-    string Pattern,float Stroke,string Caption)
+    string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still)
 {
     public Color Detail=>Fur.GetBrightness()>.82f&&Line.R<12?Color.FromArgb(42,52,68):Line;
     public static CatLook Read(JsonElement form)
@@ -22,10 +22,13 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
                 value=Convert.ToInt32(CatTemplates.Default(key),16);
             return Color.FromArgb(value>>16,(value>>8)&255,value&255);
         }
+        bool Flag(string key)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
         float width=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("lineWidth",out var w)&&
             w.ValueKind==JsonValueKind.Number&&w.TryGetSingle(out float n)&&float.IsFinite(n)?Math.Clamp(n,.6f,1.6f):1;
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
-            Paint("markColor"),Text("pattern","plain"),11*width,Text("outCaption","酥已离家出走！"));
+            Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
+            Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
+            Text("still","白酥")=="芝麻酥"?"芝麻酥":"白酥");
     }
 }
 
@@ -38,6 +41,24 @@ internal sealed partial class CatSurface
         using var skin=new GraphicsPath();
         skin.AddPolygon(points.ToArray());
         g.FillPath(fur,skin);
+        if(look.Pattern=="mask"&&joint==5)
+        {
+            var original=g.Save();
+            g.SetClip(skin,CombineMode.Intersect);
+            var head=bones[5];
+            using var transform=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
+            g.MultiplyTransform(transform,MatrixOrder.Prepend);
+            using var shade=new SolidBrush(look.Mark);
+            float x=pose.Yaw*30;
+            using var mask=new GraphicsPath();
+            mask.AddBezier(x-149,15,x-138,-55,x-65,-38,x,-30);
+            mask.AddBezier(x,-30,x+65,-38,x+138,-55,x+149,15);
+            mask.AddBezier(x+149,15,x+164,99,x+82,119,x,115);
+            mask.AddBezier(x,115,x-82,119,x-164,99,x-149,15);
+            g.FillPath(shade,mask);
+            g.Restore(original);
+            return;
+        }
         if(look.Pattern is not ("tabby" or "spots"))return;
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);

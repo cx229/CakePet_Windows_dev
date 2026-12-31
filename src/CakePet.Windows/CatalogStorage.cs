@@ -185,6 +185,7 @@ internal sealed partial class CatalogStorage
                 if(preset!=null)
                 {
                     CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),preset);
+                    CatTemplates.SelectStill(editor.Document,preset,dest);
                     editor.Document["note"]="猫形骨骼模板。在「形象」中调整所有动作共用的外观与挂件。";
                 }
                 editor.Save(GdiImageCache.IsReadable);

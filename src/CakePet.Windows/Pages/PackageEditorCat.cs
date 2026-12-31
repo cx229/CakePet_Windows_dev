@@ -16,13 +16,14 @@ internal sealed partial class PackageEditorPage
         foreach(var name in CatTemplates.Names)
             presets.Children.Add(Ui.Light(name,()=>{
                 CatTemplates.Apply(form,name);
+                CatTemplates.SelectStill(editor.Document,name,editor.Root);
                 CatPalette(panel,form,update);
                 update();
             }));
         panel.Children.Add(Ui.Caption("套用配色","保留比例与挂件。"));
         panel.Children.Add(presets);
-        var patterns=new[]{"plain","tabby","spots"};
-        var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
+        var patterns=new[]{"plain","tabby","spots","mask"};
+        var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点","面罩"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
         choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];form.Remove("preset");update();}};
         panel.Children.Add(Ui.Pair(Ui.Caption("花纹"),choice));
         void Paint(string key,string label)
@@ -50,10 +51,16 @@ internal sealed partial class PackageEditorPage
         }
         Paint("furColor","毛色");Paint("markColor","花纹颜色");Paint("outlineColor","描边");
         Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");
-        panel.Children.Add(Ui.Caption("首页已召唤文案"));
-        var caption=new TextBox{Text=form["outCaption"]?.ToString()??"酥已离家出走！",MaxLength=14};
-        caption.TextChanged+=(_,_)=>{form["outCaption"]=caption.Text;update();};
-        panel.Children.Add(caption);
+        void Toggle(string key,string label)
+        {
+            var toggle=Ui.Switch(bool.TryParse(form[key]?.ToString(),out var enabled)&&enabled);
+            toggle.Checked+=(_,_)=>{form[key]=true;update();};
+            toggle.Unchecked+=(_,_)=>{form[key]=false;update();};
+            panel.Children.Add(Ui.Pair(Ui.Caption(label),toggle));
+        }
+        Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
+        Toggle("wrapPaw","前爪绷带");Toggle("wrapTail","尾巴绷带");
+        Toggle("pads","露出肉垫");Paint("padColor","肉垫颜色");
     }
 
     private void CatExtras(StackPanel panel,JsonObject form,string[] modes,Action update)

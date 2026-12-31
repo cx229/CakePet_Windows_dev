@@ -331,7 +331,7 @@ internal sealed class PetWindow
         engine.RefreshGeometry();
         var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         long now=clock.ElapsedMilliseconds;
-        var sample=catTrack.Sample(role.Package,role.Animation,now);
+        var sample=catTrack.Sample(role.Package,role.Animation,now,body);
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
         if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
@@ -356,4 +356,3 @@ internal sealed class PetWindow
         ApplyInputStyle();
     }
 }
-

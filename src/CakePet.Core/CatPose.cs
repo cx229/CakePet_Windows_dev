@@ -11,7 +11,7 @@ public sealed class CatPose
     private static readonly int[] Parents=[-1,0,1,2,3,4,5,5,5,5,5,3,11,12,3,14,15,1,17,18,1,20,21,1,23,24,25,26,27,28];
     public static int Parent(int index)=>Parents[index];
     public static int Count=>Names.Length;
-    private readonly Vector3[] local=new Vector3[Count];
+    private Vector3[] local=new Vector3[Count];
     private readonly float[] shape=new float[14];
     public Vector3 Joint(int index)=>local[index];
     public CatLayer[] Layers {get;private init;}=[];
@@ -25,6 +25,29 @@ public sealed class CatPose
         sample.Mode=mode;
         sample.Elapsed=Math.Max(0,elapsed);
         return sample;
+    }
+    // A leap is one continuous physical action. Avoid replaying the launch
+    // on long flights. The landing reach starts only when the target is near.
+    public CatPose Flight(float launch,float land)
+    {
+        if(Reach<=.3f||!HasBody)return this;
+        float weight=Math.Clamp((Reach-.3f)/.7f,0,1);
+        launch=Math.Clamp(launch,0,1)*weight;
+        land=Math.Clamp(land,0,1)*weight;
+        if(launch+land<.001f)return this;
+        var result=(CatPose)MemberwiseClone();
+        result.local=(Vector3[])local.Clone();
+        void Move(int i,float x,float y,float r=0)=>result.local[i]+=new Vector3(x,y,r);
+        Move(5,-12*launch,12*land,-7*launch+9*land);
+        Move(12,-13*launch,12*land);
+        Move(13,-12*launch+20*land,23*land);
+        Move(16,13*land,38*land);
+        Move(18,-16*launch,7*launch);
+        Move(19,-25*launch+44*land,12*launch-15*land);
+        Move(22,-18*launch+30*land,-13*land);
+        Move(23,0,0,-12*launch+8*land);
+        Move(26,0,0,-9*launch+9*land);
+        return result;
     }
     public float Blink=>shape[0];
     public float Fur=>shape[1];
@@ -74,8 +97,9 @@ public sealed class CatPose
     public static CatPose Read(JsonElement p)
     {
         var layers=CatLayer.Parse(p);
+        if(layers.Any(l=>l.Kind=="box"))layers=[new("still","场景",0,1)];
         bool scene=p.TryGetProperty("scene",out var sceneFlag)?sceneFlag.ValueKind==JsonValueKind.True:
-            layers.Any(l=>l.Kind is "wind" or "food");
+            layers.Any(l=>l.Kind is "wind" or "food" or "still");
         var result=new CatPose{Layers=layers,HasBody=!scene};
         if(scene)return result;
         var offsets=p.GetProperty("joints");
@@ -104,7 +128,8 @@ public sealed class CatPose
     {
         if(t<=0)return a;
         if(t>=1)return b;
-        float ease=t*t*(3-2*t);
+        bool rolling=a.Dizzy>.98f&&b.Dizzy>.98f;
+        float ease=rolling?t:t*t*(3-2*t);
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
@@ -113,7 +138,7 @@ public sealed class CatPose
             // Delay tail and ear response without extending the playback clock.
             float lag=i>=23?(i-23)*.045f:(i is 6 or 7) ? .08f:0;
             float u=Math.Max(0,(t-lag)/(1-lag));
-            u=u*u*(3-2*u);
+            u=rolling?t:u*u*(3-2*u);
             var x=a.local[i];var y=b.local[i];
             float delta=(y.Z-x.Z)%360;
             if(delta>180)delta-=360;
@@ -135,14 +160,21 @@ public sealed class CatTransition
     private long started,modeStart;
     private int span;
     public bool Moving=>goal!=current;
-    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now) =>
-        Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+    public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null)
+    {
+        var sample=Sample(package.CatAt(cursor.Current),cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+        if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
+        var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
+        float land=Math.Clamp(1-(float)seconds/.14f,0,1);
+        float launch=Math.Clamp(1-(now-modeStart)/215f,0,1)*(1-land);
+        return sample.Flight(launch,land);
+    }
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
         CatPose? Display(CatPose? pose)=>timed&&pose!=null?pose.Timed(id,now-modeStart):pose;
         if(next==null||current==null||next.HasBody!=current.HasBody||
-            !next.HasBody&&(mode!=id||next.Has("food")))
+            !next.HasBody)
         {
             mode=id;from=goal=current=next;return Display(current);
         }
@@ -154,7 +186,7 @@ public sealed class CatTransition
             from=change?current:At(now-frameAge);
             started=change?now:now-frameAge;
             goal=next;
-            span=change?135:Math.Clamp(duration-6,20,155);
+            span=next.Has("roll")?Math.Clamp(duration,16,60):change?135:Math.Clamp(duration-6,20,155);
         }
         mode=id;
         return Display(current=At(now));

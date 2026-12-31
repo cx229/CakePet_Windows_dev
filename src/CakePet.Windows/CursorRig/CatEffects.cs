@@ -48,53 +48,36 @@ internal sealed partial class CatSurface
         g.Restore(state);
     }
 
-    private void Carton()
+    // The original six wind frames include irregular gaps, wisps and secondary
+    // strokes. Recolour their luminance without rotating a repeated pattern.
+    private static readonly Dictionary<string,Bitmap> Art=new();
+    private void Original(string key,bool tint)
     {
-        using var brown=new SolidBrush(Color.FromArgb(171,150,130));
-        using var depth=new SolidBrush(Color.FromArgb(99,69,42));
-        g.FillRectangle(brown,115,186,768,420);g.DrawRectangle(line,115,186,768,420);
-        g.FillRectangle(Brushes.Tan,392,187,188,73);g.DrawRectangle(line,392,187,188,73);
-        PointF[] hole=[new(239,395),new(311,391),new(272,323),new(411,365),new(484,254),new(499,303),
-            new(595,222),new(573,312),new(756,276),new(673,376),new(771,401),new(719,416),new(772,560),
-            new(642,534),new(530,621),new(310,578)];
-        g.FillPolygon(depth,hole);g.DrawPolygon(line,hole);
-    }
-
-    private void Shards()
-    {
-        using var flap=new SolidBrush(Color.FromArgb(218,197,178));
-        PointF[] centers=[new(105,211),new(357,164),new(235,317),new(774,100),new(906,404),new(80,608),new(642,98)];
-        for(int j=0;j<centers.Length;j++)
+        lock(Art)
         {
-            var c=centers[j];float a=.7f+j*1.74f;
-            var d=new Vector2(MathF.Cos(a),MathF.Sin(a));var n=new Vector2(-d.Y,d.X);
-            PointF[] shard=[P(V(c)+d*79),P(V(c)-d*47-n*21),P(V(c)-d*36+n*18)];
-            g.FillPolygon(flap,shard);g.DrawPolygon(line,shard);
+            if(!Art.TryGetValue(key,out var image))
+            {
+                using var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet."+key)
+                    ??throw new System.IO.InvalidDataException(key);
+                using var source=new Bitmap(stream);
+                Art[key]=image=new Bitmap(source,512,512);
+            }
+            var state=g.Save();
+            using var world=g.Transform;
+            if(!tint&&world.Elements[0]<0){g.TranslateTransform(1000,0);g.ScaleTransform(-1,1);}
+            using var attributes=new System.Drawing.Imaging.ImageAttributes();
+            if(tint&&look.Fur.ToArgb()!=Color.White.ToArgb())
+            {
+                var color=look.Fur;
+                var edge=color.GetBrightness()<.5f?Color.FromArgb(232,235,245):look.Line;
+                var map=new System.Drawing.Imaging.ColorMatrix();
+                map.Matrix00=(color.R-edge.R)/255f;map.Matrix11=(color.G-edge.G)/255f;map.Matrix22=(color.B-edge.B)/255f;
+                map.Matrix40=edge.R/255f;map.Matrix41=edge.G/255f;map.Matrix42=edge.B/255f;
+                attributes.SetColorMatrix(map);
+            }
+            g.DrawImage(image,new Rectangle(0,0,1000,1000),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attributes);
+            g.Restore(state);
         }
-    }
-
-    private void Gust(PointF center,float phase)
-    {
-        var state=g.Save();
-        g.TranslateTransform(center.X,center.Y);g.RotateTransform(360*phase);
-        g.FillEllipse(fur,-206,-206,412,412);
-        for(int i=0;i<9;i++)
-        {
-            g.RotateTransform(360/9f);
-            using var plume=new GraphicsPath();
-            plume.AddBezier(0,-249,112,-258,261,-100,239,-12);
-            plume.AddBezier(246,-12,208,-85,83,-138,23,-101);
-            plume.AddBezier(23,-101,15,-142,32,-194,0,-249);
-            g.FillPath(fur,plume);
-            using var sweep=Stroke(look.Fur,20);
-            g.DrawBezier(sweep,4,-252,84,-259,164,-186,201,-122);
-            g.DrawBezier(sweep,5,-231,56,-191,81,-168,117,-124);
-            using var edge=Stroke(look.Fur.GetBrightness()<.55f?look.Mark:Color.FromArgb(77,77,77),13);
-            g.DrawBezier(edge,27,-228,100,-217,153,-161,159,-136);
-            g.DrawBezier(edge,44,-247,66,-241,88,-230,99,-220);
-            g.DrawBezier(edge,4,-72,56,-100,97,-98,129,-72);
-        }
-        g.Restore(state);
     }
 
     private void DrawLayer(CatLayer layer)
@@ -105,10 +88,9 @@ internal sealed partial class CatSurface
         using var fine=Stroke(Black,8);
         switch(layer.Kind)
         {
-            case "box": Carton();break;
-            case "shards": Shards();break;
+            case "still": Original("Still."+look.Still,false);break;
             case "food": Fish(head,42,1);break;
-            case "wind": Gust(head,t);break;
+            case "wind": Original("Wind.roll-"+(1+(int)MathF.Round(t*6)%6),true);break;
             case "wait":
                 for(int j=0;j<8;j++)
                 {
@@ -161,29 +143,14 @@ internal sealed partial class CatSurface
             case "catch":
                 Fish(Offset(head,13,55-35*t),-111,.32f);break;
             case "roll":
-                for(int j=0;j<4;j++)
+                for(int j=0;j<3;j++)
                 {
-                    var center=head;
-                    float start=360*t+j*90;
-                    g.DrawArc(line,Box(center,362,362),start,47);
-                    g.DrawArc(fine,Box(center,389,389),start+12,33);
-                }
-                break;
-
-            case "caption":
-                using(var font=new Font("Microsoft YaHei",Math.Min(92,690f/Math.Max(1,look.Caption.Length)),FontStyle.Bold,GraphicsUnit.Pixel))
-                {
-                    var state=g.Save();
-                    using var world=g.Transform;
-                    if(world.Elements[0]<0){g.TranslateTransform(1000,0);g.ScaleTransform(-1,1);}
-                    using var bar=Stroke(Paper,151);
-                    g.DrawLine(bar,106,876,883,876);
-                    using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-                    g.DrawString(look.Caption,font,Brushes.Black,new PointF(500,873),format);
-                    g.Restore(state);
+                    float start=360*t+j*120+7;
+                    g.DrawArc(line,Box(head,377,377),start,34);
+                    g.DrawArc(fine,Box(head,400,400),start+5,23);
+                    if(j==0)g.DrawArc(fine,Box(head,423,423),start+11,12);
                 }
                 break;
         }
     }
-
 }

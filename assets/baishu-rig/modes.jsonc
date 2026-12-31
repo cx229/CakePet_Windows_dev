@@ -190,7 +190,6 @@
           "type": "animation.set",
           "modes": [
             "静坐",
-            "炸毛",
             "炸毛-立毛",
             "摇头",
             "趴着",
@@ -1876,7 +1875,7 @@
           "type": "animation.set",
           "modes": [
             "静坐",
-            "炸毛",
+            "炸毛-立毛",
             "摇头",
             "趴着",
             "宕机"
@@ -3666,18 +3665,17 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "外出": {
+      "type": "frames",
       "loopMode": "infinite",
       "groups": [
         "角色展示"
       ],
-      "keyframes": [
+      "frames": [
         {
           "delay": 120,
-          "pose": "外出·1"
+          "res": "外出/白酥.png"
         }
-      ],
-      "type": "skeletal",
-      "rig": "skeletal/baisu.cp3d.json"
+      ]
     },
     "吸引": {
       "loopMode": "infinite",

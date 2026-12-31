@@ -22,6 +22,30 @@ public static class CatTemplates
         form["preset"]=name;
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
+    public static void SelectStill(JsonObject doc,string name,string root)
+    {
+        if(doc["modes"]?["外出"]?["frames"] is not JsonArray { Count:1 } frames ||
+            frames[0] is not JsonObject frame || frame["res"]?.ToString() is not ("外出/白酥.png" or "外出/芝麻酥.png"))return;
+        var path="外出/"+name+".png";
+        if(File.Exists(Path.Combine(root,path)))frame["res"]=path;
+    }
+
+    // Recognize the unmodified experimental preset. Leave custom colours intact.
+    public static bool OldSesame(JsonElement form)
+    {
+        bool Same(string key,string value)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var field)&&
+            field.ValueKind==JsonValueKind.String&&field.ValueEquals(value);
+        return Same("preset","芝麻酥")&&Same("pattern","tabby")&&Same("furColor","555666")&&
+            Same("irisColor","FFDC91")&&Same("outlineColor","191921")&&Same("pupilColor","201B23")&&Same("markColor","858595");
+    }
+    public static JsonElement Upgrade(JsonElement form)
+    {
+        if(!OldSesame(form))return form;
+        var obj=JsonNode.Parse(form.GetRawText())!.AsObject();
+        Apply(obj,"芝麻酥");
+        using var doc=JsonDocument.Parse(obj.ToJsonString());
+        return doc.RootElement.Clone();
+    }
     public static bool NeedsClock(JsonElement form,string mode)
     {
         if(!HasAttachments(form))return false;

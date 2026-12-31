@@ -103,6 +103,7 @@ internal sealed partial class CatSurface
                 cat.Body();
                 cat.Layers(form,pack,0);
                 cat.Head();
+                cat.Forelimbs();
             }
             cat.Layers(form,pack,1);
             if(overlay&&pose.HasBody)cat.Overlay();
@@ -141,23 +142,6 @@ internal sealed partial class CatSurface
         g.FillEllipse(dot,Box(c,r,r*.93f));
     }
     private static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
-
-    // Displace the existing material normals. Tufts are uneven and clustered
-    // along cheeks and flanks, leaving the forehead and chin readable.
-    private void Ruff(List<PointF> p,float amount,bool head)
-    {
-        if(amount<=0)return;
-        var original=p.ToArray();
-        for(int i=1;i<p.Count-1;i++)
-        {
-            if(head && (i<19 || i>139 || i>=68 && i<=92))continue;
-            if(!head && i>29 && i<original.Length-32)continue;
-            var d=Unit(V(original[i+1])-V(original[i-1]));
-            float wave=MathF.Sin(i*1.06f+.58f*MathF.Sin(i*.76f));
-            float h=amount*(6+13*wave+4*MathF.Cos(i*1.14f));
-            p[i]=Offset(p[i],d.Y*h,-d.X*h);
-        }
-    }
 
     private void Body()
     {
@@ -255,52 +239,28 @@ internal sealed partial class CatSurface
              Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
         c.To(Mix(OffsetRoot(left,10-11*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
-        Ruff(c.Points,pose.Fur*.75f,false);
+        float flying=Air;
+        if(flying>0)Fit(c.Points,AirBody(),flying);
+        if(curl>0)Fit(c.Points,Coil(),curl);
         Coat(c.Points,2);
+        if(pose.Fur>.25f)
+        {
+            Bristle(c.Points,0,40,pose.Fur);
+            Bristle(c.Points,end+1,end+40,pose.Fur);
+            Trace(c.Points,line,40,end+1);
+        }
+        else
+        {
         Trace(c.Points,line,0,31);Dot(c.Points[33]);Trace(c.Points,line,35,end+16);
         Trace(c.Points,line,end+17,end+36);Dot(c.Points[end+37],4);Trace(c.Points,line,end+39,end+40);
+        }
         if(flat>.01f)
         {
             using var fold=Stroke(Fade(Detail,flat),8);
             g.DrawBezier(fold,B(13,16,-60),B(13,-44,-35),B(13,-89,-3),B(13,-37,37));
         }
-        // Interior marks follow their articulated limb but can never escape
-        // the skin. The silhouette is already complete before these strokes.
-        var saved=g.Save();
-        using var mask=new GraphicsPath();
-        mask.AddPolygon(c.Points.ToArray());g.SetClip(mask,CombineMode.Intersect);
-        if(hang>.63f)
-        {
-            using var seam=Stroke(Detail,Math.Max(.5f,10*(hang-.63f)/.37f));
-            g.DrawBezier(seam,B(19,0,-48),B(19,25,-50),B(19,38,-36),B(19,45,-21));
-            g.DrawBezier(seam,B(22,-44,21),B(22,-81,-78),B(22,79,-83),B(22,56,2));
-            for(int j=13;j<=16;j+=3)
-                g.DrawBezier(seam,B(j,-50,-42),B(j,-30,31*paw),B(j,32,54*paw),B(j,51,-46));
-        }
-        g.Restore(saved);
-        if(curl>.01f)
-        {
-            var back=new Contour(B(19,-6,14));
-            back.To(B(19,17,-149),B(19,24,-148),B(19,122,-38));
-            Fold(back,curl,B(1,-55,-58));
-        }
-        if(upright>.01f)
-        {
-            using var mark=Stroke(Fade(Detail,upright),7);
-            g.DrawLine(mark,B(13,-19,-55),B(13,-12,-32));
-            g.DrawLine(mark,B(16,-42,-65),B(16,-41,-41));
-            g.DrawLine(mark,B(16,53,-36),B(16,46,4));
-        }
         if(pose.TailFront>.01f)Tail(true);
-    }
-
-    private void Fold(Contour contour,float factor,PointF center)
-    {
-        if(factor<.45f)return;
-        factor=(factor-.45f)/.55f;
-        var points=contour.Points.Select(p=>Mix(center,p,factor)).ToArray();
-        g.FillPolygon(fur,points);
-        g.DrawLines(line,points);
+        Paws(upright,hang,curl);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -324,18 +284,22 @@ internal sealed partial class CatSurface
             dir=Unit(u+2*t*v+3*t*t*w);
             var normal=new Vector2(-dir.Y,dir.X);
             float f=i/60f;
-            radius=33+23*f+6*MathF.Sin(f*MathF.PI)+pose.TailFront*(9-10*f)+pose.Dizzy*8;
+            // A narrow flexible base, soft midsection and an asymmetric tuft.
+            float tip=MathF.Exp(-MathF.Pow((f-.89f)/.21f,2));
+            radius=29+12*MathF.Sin(f*2.7f)+18*tip+pose.TailFront*(16-9*f)+pose.Dizzy*6;
+            center+=normal*(MathF.Sin(6*f)*4+tip*4)*(1-pose.TailFront);
             var p=center+normal*radius;var q=center-normal*radius;
             edgeA.Add(P(p));edgeB.Add(P(q));
         }
         using var stroke=Stroke(Black,look.Stroke);
         using var ink=Stroke(Detail,7);
         var cap=new Contour(edgeA[^1]);
-        var handle=dir*(1.31f*radius);
-        cap.To(P(V(edgeA[^1])+handle),P(V(edgeB[^1])+handle),edgeB[^1]);
+        var handle=dir*(1.34f*radius);
+        cap.To(P(V(edgeA[^1])+handle),P(V(edgeB[^1])+handle*.84f),edgeB[^1]);
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
-        if(look.Pattern!="plain")
+        if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
+        else if(look.Pattern is "tabby" or "spots")
         {
             using var bands=new SolidBrush(look.Mark);
             foreach(int n in new[]{14,32,49})
@@ -360,7 +324,8 @@ internal sealed partial class CatSurface
             Trace(edgeA,stroke,0,edgeA.Count-1);
             Trace(edgeB,stroke,0,edgeB.Count-1);
         }
-        Trace(cap.Points,stroke,0,6);Trace(cap.Points,stroke,9,20);
+        Trace(cap.Points,stroke,0,4);Dot(cap.Points[6],4.5f);
+        Trace(cap.Points,stroke,8,12);Dot(cap.Points[14],4);Trace(cap.Points,stroke,16,20);
         Dot(cap.Points[7],4);
     }
 
@@ -375,20 +340,27 @@ internal sealed partial class CatSurface
         var r=Mix(H(34,-131),E(7,-87,-12,1),.35f);
         var edgeR=E(7,48-10*yaw,25,.8f);
         var edgeL=E(6,-47+6*yaw,23,.82f);
-        var chinR=H(136+14*side,137+9*down);
-        var chinL=H(-151,128-28*side);
+        var chinR=H(141+9*side,120+12*down);
+        var chinL=H(-145,115-16*side+9*down);
         var c=new Contour(l);
         c.To(H(-10,-132),H(10,-131),r);
         c.To(E(7,-28,-94,1),E(7,11,-111,1),edgeR);
-        c.To(H(213,3),H(218+10*yaw,114),chinR);
-        c.To(H(97,150+down*4),H(47,151+down*4),H(0,151+down*4));
-        c.To(H(-65,151+down*4),H(-116,148-12*side),chinL);
-        c.To(H(-222,98-25*side),H(-213,-3),edgeL);
+        c.To(H(213,3),H(218+9*yaw,84),chinR);
+        c.To(H(102,143+down*3),H(50,159),H(0,159));
+        c.To(H(-58,159),H(-112,141-16*side),chinL);
+        c.To(H(-217,76-20*side),H(-213,-3),edgeL);
         c.To(E(6,-11,-111,1),E(6,25,-107,1),l);
-        Ruff(c.Points,pose.Fur,true);
+
         Coat(c.Points,5);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
+        if(pose.Fur>.25f)
+        {
+            Bristle(c.Points,0,65,pose.Fur);
+            Bristle(c.Points,94,140,pose.Fur);
+        }
+        else
+        {
         Trace(c.Points,line,0,39);
         Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
         Trace(c.Points,line,59,61);
@@ -414,13 +386,8 @@ internal sealed partial class CatSurface
             var a=c.Points[j];
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
-        for(int j=8;j<=9;j++)Eye(j);
-        if(pose.Dizzy>.01f)
-        {
-            var fore=new Contour(B(13,16,39));
-            fore.To(B(13,6,-68),B(13,39,-103),B(13,115,-4));
-            Fold(fore,pose.Dizzy,At(3));
         }
+        for(int j=8;j<=9;j++)Eye(j);
         if(pose.Mouth>.01f)
         {
             var m=pose.Mouth;
@@ -430,17 +397,14 @@ internal sealed partial class CatSurface
             g.FillPath(Brushes.White,mouth);g.DrawPath(line,mouth);
             if(m>.45f)g.DrawBezier(thin,At(10,-24,-22),At(10,-23,-8),At(10,-28,1),At(10,-39,1));
         }
-        if(pose.Has("box"))
-        {
-            g.DrawBezier(thin,H(-23,105),H(-15,135),H(0,127),H(0,112));
-            g.DrawBezier(thin,H(0,112),H(4,129),H(21,127),H(24,106));
-        }
     }
 
     private void Eye(int j)
     {
         var state=g.Save();
-        using var iris=new SolidBrush(look.Iris);
+        using Brush iris=look.Gradient
+            ?new LinearGradientBrush(new PointF(0,-64),new PointF(0,64),look.IrisTop,look.Iris)
+            :new SolidBrush(look.Iris);
         using var pupilInk=new SolidBrush(look.Pupil);
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
@@ -453,7 +417,7 @@ internal sealed partial class CatSurface
             PointF[] swirl=new PointF[42];
             for(int i=0;i<swirl.Length;i++)
             {
-                float angle=i*.226f,r=3+1.14f*i;
+                float angle=i*.234f,r=4+1.41f*i;
                 swirl[i]=new PointF(r*MathF.Cos(angle),1.04f*r*MathF.Sin(angle));
             }
             g.DrawLines(line,swirl);
@@ -480,7 +444,7 @@ internal sealed partial class CatSurface
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
                 g.FillPath(iris,ring);g.DrawPath(line,ring);
-                float pupil=34+pose.Hang*5+pose.Gaze*4;
+                float pupil=(look.Gradient?39:34)+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);

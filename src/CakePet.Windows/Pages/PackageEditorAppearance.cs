@@ -145,6 +145,8 @@ internal sealed partial class PackageEditorPage
     {
         var pack=editor.Preview();
         var data=editor.Document["appearance"]!.AsObject();
+        if(pack.Appearance.TryGetProperty("pattern",out var pattern)&&pattern.ValueEquals("mask")&&data["pattern"]?.ToString()=="tabby")
+            CatTemplates.Apply(data,"芝麻酥");
         var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
             m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
             SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)

@@ -12,7 +12,7 @@ internal static class CatSheet
 {
     public static void Write(RolePackage pack,string output)
     {
-        const int side=240,columns=6,rows=7;
+        const int side=220,columns=6,rows=9;
         var sheet=new WriteableBitmap(side*columns,side*rows,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false)
         {
@@ -28,8 +28,7 @@ internal static class CatSheet
             }
             sheet.WritePixels(new System.Windows.Int32Rect(column*side,row*side,side,side),data,side*4,0);
         }
-        string[] modes=["静坐","走路","趴着","轻晃提起","炸毛","摸摸头",
-            "投食","高兴","宕机","翻滚","风滚草","外出"];
+        string[] modes=["静坐","走路","跳起","轻晃提起","快速向右提起","炸毛-立毛"];
         CatPose Key(string name,int index=0)=>pack.CatAt(pack.Modes[name].Frames[index])!;
         for(int n=0;n<2;n++)
         {
@@ -37,23 +36,40 @@ internal static class CatSheet
             CatTemplates.Apply(data,n==0?"白酥":"芝麻酥");
             using var form=JsonDocument.Parse(data.ToJsonString());
             var look=form.RootElement;
-            for(int i=0;i<modes.Length;i++)
-                Put(n+2*(i/columns),i%columns,Key(modes[i]),look);
-            var track=new CatTransition();
-            CatPose Sample(string id,long now)=>track.Sample(Key(id),id,200,0,now)!;
-            Sample("走路",0);Sample("快速向左提起",0);
-            for(int i=0;i<columns;i++)Put(4+n,i,Sample("快速向左提起",i*27),look,i==2);
-            data["attachments"]=new JsonArray(
-                new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["y"]=0,["z"]=0},
-                new JsonObject{["clip"]="食物",["mount"]="头顶",["x"]=106,["y"]=-90,["width"]=340});
+            for(int i=0;i<columns;i++)
+            {
+                Put(n,i,Key(modes[i]),look);
+                Put(2+n,i,Key("翻滚",i),look);
+                Put(4+n,i,Key("风滚草",i),look);
+            }
+            var flight=Key("跳起");
+            Put(6+n,0,flight.Flight(1,0),look);
+            Put(6+n,1,flight,look,true);
+            Put(6+n,2,flight.Flight(0,1),look);
+            var still=new BitmapImage();
+            still.BeginInit();still.CacheOption=BitmapCacheOption.OnLoad;
+            still.DecodePixelWidth=side;
+            still.UriSource=new Uri(pack.ResolveAsset("外出/"+look.GetProperty("still").GetString()+".png"));
+            still.EndInit();
+            var rgba=new FormatConvertedBitmap(still,PixelFormats.Pbgra32,null,0);
+            var buffer=new byte[side*side*4];
+            rgba.CopyPixels(buffer,side*4,0);
+            sheet.WritePixels(new System.Windows.Int32Rect(side*5,(6+n)*side,side,side),buffer,side*4,0);
+            data["attachments"]=new JsonArray(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["z"]=0});
             using var dressed=JsonDocument.Parse(data.ToJsonString());
-            for(int i=0;i<3;i++)Put(6,n*3+i,Key(modes[i]),dressed.RootElement);
+            Put(6+n,3,Key("走路",1),dressed.RootElement);
+            Put(6+n,4,Key("静坐"),dressed.RootElement);
             foreach(var frame in pack.Modes.Values.SelectMany(m=>m.Frames).Distinct())
             {
-                var dataBytes=CursorRig.CatSurface.Draw(pack.CatAt(frame)!,look,128,-1,false,pack);
+                if(pack.CatAt(frame) is not {} key)continue;
+                var dataBytes=CursorRig.CatSurface.Draw(key,look,128,-1,false,pack);
                 if(!dataBytes.Any(x=>x!=0))throw new InvalidDataException(frame.Pose);
             }
         }
+        var track=new CatTransition();
+        track.Sample(Key("走路"),"走路",200,0,0);
+        for(int i=0;i<columns;i++)
+            Put(8,i,track.Sample(Key("快速向左提起"),"提起",200,0,27*i)!,pack.Appearance);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(sheet));
         using var file=File.Create(output);

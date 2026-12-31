@@ -25,7 +25,10 @@ internal sealed partial class CatSurface
         // The neck joint sits inside the head. Project the fastening point onto
         // the lower cheek and move it towards the shoulder in a profile view.
         float side=Math.Clamp(pose.Side+.82f*pose.Peek,0,1);
-        var position=At(5,-176*side,163-65*side-53*pose.Flat-17*pose.Hang);
+        // The fastening stays beneath the jaw, with a shorter drop on the ground.
+        var underJaw=At(5,-103*side,172-12*side-61*pose.Flat-20*pose.Hang);
+        var sternum=At(4,0,105);
+        var position=Mix(underJaw,sternum,.26f*side*(1-pose.Flat));
         var mount=bones[4];
         mount.Translation=V(position);
         return mount;
