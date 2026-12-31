@@ -6,8 +6,6 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
-    private GraphicsPath? yuanPawMask;
-
     private void YuanFace(List<PointF> rim)
     {
         var state=g.Save();
@@ -23,7 +21,7 @@ internal sealed partial class CatSurface
             PointF L(float x,float y)=>At(eye,sign*x,y);
             g.FillEllipse(blush,Box(L(35,42),37,35));
             if(pose.Has("joy"))
-                g.DrawBezier(lid,L(-41,3),L(-17,-3),L(20,-5),L(41,0));
+                g.DrawBezier(lid,L(-41,9),L(-19,-16),L(19,-16),L(41,9));
             else if(pose.Has("wait")&&Low)
                 g.DrawBezier(lid,L(-40,-5),L(-19,11),L(17,17),L(40,4));
             else if(pose.Has("wait")&&Missed)
@@ -32,14 +30,7 @@ internal sealed partial class CatSurface
             if(eye==9)g.FillEllipse(spot,Box(L(60,21),5.4f,5.4f));
         }
         g.Restore(state);
-        var collarState=g.Save();
-        if(yuanPawMask is { PointCount: > 0 })
-        {
-            g.SetClip(yuanPawMask,CombineMode.Exclude);
-            using var edge=Stroke(look.Line,8);
-            yuanPawMask.Widen(edge);
-            g.SetClip(yuanPawMask,CombineMode.Exclude);
-        }
+        var collarState=ProtectPaws();
         YuanBell(rim);
         g.Restore(collarState);
     }

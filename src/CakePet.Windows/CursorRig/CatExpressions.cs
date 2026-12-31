@@ -8,7 +8,6 @@ internal sealed partial class CatSurface
 {
     private bool Missed=>pose.Mode is "吸引落空" or "吸引落空-探头";
     private bool Low=>pose.Mode is "摸头低落" or "摸头低落-探头";
-    private float Reaction=>.68f+.32f*MathF.Sin(pose.Layers.First(l=>l.Kind=="wait").Phase*MathF.Tau);
 
     private void ReactionMark(PointF ear,float t)
     {

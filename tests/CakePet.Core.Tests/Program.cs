@@ -4,6 +4,35 @@ var root=Path.Combine(Path.GetTempPath(),"cakepet-"+Guid.NewGuid());
 Directory.CreateDirectory(root);
 try
 {
+ // The embedded skeleton is also the upgrade source for older packages.
+ using(var rig=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.CatRig")!)
+ using(var doc=System.Text.Json.JsonDocument.Parse(rig))
+ {
+  CatPose Key(string name)=>CatPose.Read(doc.RootElement.GetProperty("poses").GetProperty(name));
+  foreach(var clip in new[]{"炸毛","炸毛-立毛"})
+  {
+   var first=Key(clip+"·1");
+   var track=new CatTransition();
+   track.Sample(first,clip,150,0,0);
+   var bristleTarget=Key(clip+"·2");
+   var moved=track.Sample(bristleTarget,clip,150,90,240)!;
+   Assert(Enumerable.Range(0,23).All(i=>moved.Joint(i)==first.Joint(i)),clip+" changed a non-tail joint");
+   Assert(Enumerable.Range(23,7).Any(i=>moved.Joint(i)!=first.Joint(i)),clip+" lost tail motion");
+  }
+  var hold=Key("探头·1");
+  foreach(var name in new[]{"探头摸摸头·1","探头摸摸头·3","探头宕机·2"})
+  {
+   var pose=Key(name);
+   Assert(pose.Squash==1&&Enumerable.Range(6,4).All(i=>pose.Joint(i)==hold.Joint(i)),name+" changed the face");
+  }
+  var player=new CatTransition();
+  player.Sample(Key("idle"),"静坐",100,0,0);
+  var reveal=player.Sample(Key("探头·4"),"探头中",75,0,100)!;
+  Assert(reveal.Peek==1&&reveal.Mode=="探头中","ledge entry retained the previous body");
+  player.Sample(Key("扒鱼·5"),"扒鱼",70,0,500);
+  Assert(player.Sample(Key("扒鱼·6"),"扒鱼",70,0,570)!.Hang==1,"tug takeoff blended with grounded paws");
+  Assert(player.Sample(Key("扒鱼·7"),"扒鱼",500,0,780)!.Flat==1,"tug impact retained airborne limbs");
+ }
  {
   var catForm=new System.Text.Json.Nodes.JsonObject();
   CatTemplates.Apply(catForm,"元咪");

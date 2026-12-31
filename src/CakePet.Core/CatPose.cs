@@ -132,7 +132,6 @@ public sealed partial class CatPose
     public float Fur=>shape[1];
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
-    public float PeekPress {get;private set;}
     public float Chew {get;private set;}
     public float Dizzy=>shape[4];
     public float TailFront=>shape[5];
@@ -236,9 +235,35 @@ public sealed partial class CatPose
             ReadOnlySpan<float> restAngles=[110,-81,-26,-3,-4,0,0];
             for(int j=23;j<=29;j++)result.local[j].Z=restAngles[j-23];
         }
-        // Keep contact continuous even when the glove layer changes at a cut.
-        if(result.Has("pat")&&result.Peek>.99f)
-            result.PeekPress=Math.Clamp((1-result.Squash)/.08f,0,1);
+        // Older rest keys for the two bristle cycles also key the neck and
+        // ears. Lock them to the raised pose before the spring solver runs.
+        if(result.Drive=="rest"&&result.Fur>.99f)
+        {
+            result.local[4]=new(5.59f,-77.4f,0);
+            result.local[5]=new(7.41f,-102.6f,0);
+            result.local[6].Z=-3;
+            result.local[7].Z=3;
+        }
+        if(result.Has("wait")||result.Has("pat")&&result.Peek>.99f)
+        {
+            // Keep the ears in skull space. Convert the original compressed
+            // pose to a rigid tilt about the same chin contact point.
+            result.local[6]=new(-123,-119,0);
+            result.local[7]=new(123,-119,0);
+            if(result.Peek>.99f&&result.Has("pat"))
+            {
+                ref var head=ref result.local[5];
+                Vector3 Chin(float degrees,float scale)
+                {
+                    float angle=degrees*MathF.PI/180;
+                    return new Vector3(-MathF.Sin(angle),MathF.Cos(angle),0)*(148*scale);
+                }
+                var support=Chin(head.Z,result.Squash);
+                head.Z*=.55f;
+                head+=support-Chin(head.Z,1);
+                result.shape[6]=1;
+            }
+        }
         return result;
     }
     internal static CatPose Blend(CatPose a,CatPose b,float t)
@@ -250,7 +275,6 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
-        pose.PeekPress=a.PeekPress+(b.PeekPress-a.PeekPress)*ease;
         pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
         {
@@ -337,7 +361,7 @@ public sealed class CatTransition
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
-        bool variant=id is "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
+        bool variant=id is "探头中" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
         CatPose? Display(CatPose? pose)=>(timed||variant)&&pose!=null?pose.Timed(id,timed?now-modeStart:0):pose;
         if(next is {Driven:true})
         {
@@ -346,8 +370,12 @@ public sealed class CatTransition
             current=motor.Advance(next,Math.Clamp(frameAge/(float)Math.Max(1,duration),0,1),now);
             return Display(current);
         }
-        if(next==null||current==null||next.HasBody!=current.HasBody||
-            !next.HasBody)
+        // Enter the ledge from below and cut on takeoff and impact. A
+        // cross-fade here would drag a seated body through the ledge or
+        // interpolate between an inverted limb and a grounded one.
+        if(next==null||current==null||next.HasBody!=current.HasBody||!next.HasBody||
+            (id=="探头中"&&mode!=id)||
+            (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {
             mode=id;from=goal=current=next;return Display(current);
         }

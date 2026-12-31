@@ -45,21 +45,23 @@ internal sealed partial class CatSurface
         c.To(F(19,-45,25),B(1,-154,114),B(1,-132,13));
         c.To(B(1,-125,-126+39*t),B(2,-131,-185+36*t),back);
         Coat(c.Points,2);
-        // As the chest descends the near foot folds across the belly.
-        // Draw its inner edge only where it overlaps the torso.
+        // An open crease leads into the toe. The closed wrap mask must
+        // never be stroked, or the landing paw becomes a complete ring.
         PointF Finger(float x,float y)=>F(13,x,y);
-        using var foot=new GraphicsPath();
-        foot.AddBezier(Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(5,-35));
-        foot.AddBezier(Finger(5,-35),Finger(25,-33),Finger(41,-15),Finger(43,10));
-        using var sole=(GraphicsPath)foot.Clone();
-        sole.AddBezier(Finger(43,10),Finger(29,34),Finger(-25,37),Finger(-49,14));
         var save=g.Save();
         using var body=new GraphicsPath();
         body.AddPolygon(c.Points.ToArray());
         g.SetClip(body,CombineMode.Intersect);
-        if(look.WrapPaw)Wrap(sole,Finger,1);
+        if(look.WrapPaw)
+        {
+            using var sole=new GraphicsPath();
+            sole.AddBezier(Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(5,-35));
+            sole.AddBezier(Finger(5,-35),Finger(25,-33),Finger(41,-15),Finger(43,10));
+            sole.AddBezier(Finger(43,10),Finger(29,34),Finger(-25,37),Finger(-49,14));
+            Wrap(sole,Finger,1);
+        }
         using var edge=Stroke(Fade(look.Line,t),8);
-        g.DrawPath(edge,foot);
+        g.DrawBezier(edge,Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(-5,-35));
         g.Restore(save);
         Trace(c.Points,line,0,c.Points.Count-1);
     }
@@ -105,6 +107,8 @@ internal sealed partial class CatSurface
         return c;
     }
 
+    private PointF PullNotch=>Mix(B(13,48,-8),B(16,-48,-8),.5f);
+
     private Contour PullBody(bool kick)
     {
         if(kick)
@@ -118,14 +122,18 @@ internal sealed partial class CatSurface
             c.To(B(1,-178,-23),B(3,-135,-103),top);
             return c;
         }
+        // Keep the abdomen above both trailing toes. The two front paws
+        // share one notch and the far hock returns to the belly independently.
         var back=B(1,30,-159);
         var outline=new Contour(back);
-        outline.To(B(1,170,-183),B(3,184,-88),B(3,178,32));
-        outline.To(B(3,147,73),B(13,94,15),B(13,44,29));
-        outline.To(B(13,26,48),B(13,-28,24),B(13,-45,-9));
-        outline.To(B(22,43,27),B(22,8,52),B(22,-14,13));
-        outline.To(B(19,60,82),B(19,2,34),B(19,-18,-116));
-        outline.To(B(1,-140,-46),B(1,-86,-137),back);
+        var notch=PullNotch;
+        outline.To(B(1,170,-183),B(3,184,-88),B(16,46,-37));
+        outline.To(B(16,51,40),B(16,-29,53),notch);
+        outline.To(B(13,27,46),B(13,-36,47),B(13,-49,-13));
+        outline.To(B(13,-66,-10),B(22,60,-10),B(22,40,-13));
+        outline.To(B(22,37,33),B(22,12,39),B(22,-35,-6));
+        outline.To(B(19,32,42),B(19,-18,54),B(19,-30,-108));
+        outline.To(B(1,-142,-46),B(1,-86,-137),back);
         return outline;
     }
 
@@ -184,6 +192,7 @@ internal sealed partial class CatSurface
             return;
         }
         float next=4;
+        int strand=from;
         using var hair=Stroke(look.Line,look.Stroke*1.06f);
         for(int i=from;i<to;i++)
         {
@@ -195,7 +204,8 @@ internal sealed partial class CatSurface
             while(next<=length)
             {
                 var root=start+along*next;
-                float size=amount*(20+4*MathF.Sin(2.28f*i));
+                float size=amount*(20+8*MathF.Sin(2.4f*strand)+3*MathF.Cos(1.17f*strand));
+                strand++;
                 g.DrawLine(hair,P(root-normal*5),P(root+normal*size+along*(2*MathF.Cos(i))));
                 next+=26+2*MathF.Sin(i*1.82f);
             }
@@ -430,6 +440,7 @@ internal sealed partial class CatSurface
                     g.DrawPath(ink,sole);
                     sole.AddBezier(R(47,15),R(44,52),R(-36,57),R(-43,20));
                 }
+                if(show>.01f)ProtectPaw(sole);
                 Pads(j,sole,paw,show);
             }
         }
@@ -488,12 +499,7 @@ internal sealed partial class CatSurface
             if(wrapped&&paired<.5f)Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
-            // Keep the exact projected cuff for the later collar pass.
-            if(yuanPawMask!=null&&ink>.01f)
-            {
-                yuanPawMask.AddPath(hand,false);
-                yuanPawMask.CloseFigure();
-            }
+            if(ink>.01f)ProtectPaw(hand,j==16);
             Pads(j,hand,paw,w);
         }
     }

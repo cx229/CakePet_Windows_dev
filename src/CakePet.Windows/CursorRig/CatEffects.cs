@@ -253,19 +253,24 @@ internal sealed partial class CatSurface
                 break;
             case "feed":
                 if(look.Milk){SipMilk(head,t,false);break;}
-                // Follow the moving mouth, occluding the nose of the fish as it enters.
-                var saved=g.Save();
-                if(t>.7f)g.SetClip(new RectangleF(-2000,-2000,4000,2000+head.Y+12),CombineMode.Intersect);
-                bool paintedFish=look.FishArt!=null;
-                // Leave room for the rotated tail even when the ledge moves the jaw right.
+                // The cavity and upper rim are already painted. Bring the
+                // complete prop to the jaw, then draw only the near lip over it.
                 float startX=Math.Min(282,839-head.X);
-                // The original fish retains its size until its nose enters
-                // the open mouth. Place its centre one half-length upstream.
-                float biteX=paintedFish?108:38;
-                float biteY=paintedFish?134:48;
-                Fish(Offset(head,startX*(1-t)+biteX*t,(-320-193*pose.Peek)*(1-t)-biteY*t),
-                    126,paintedFish?.80f:.74f-.22f*t*t);
-                g.Restore(saved);
+                float bite=Math.Clamp((t-.48f)/.52f,0,1);
+                bite*=bite*(3-2*bite);
+                float initial=look.FishArt!=null?.8f:.74f;
+                float scale=initial+(.34f-initial)*bite;
+                const float angleIn=126;
+                float rad=angleIn*MathF.PI/180;
+                float reach=240*scale-8;
+                Fish(Offset(head,startX*(1-t)-reach*MathF.Cos(rad)*t,
+                    (-320-193*pose.Peek)*(1-t)-reach*MathF.Sin(rad)*t),angleIn,scale);
+                if(pose.Mouth>=.2f&&bite>0)
+                {
+                    using var lip=new GraphicsPath();
+                    LowerLip(lip);
+                    g.DrawPath(line,lip);
+                }
                 break;
             case "catch":
                 if(look.Milk){SipMilk(head,t,true);break;}
