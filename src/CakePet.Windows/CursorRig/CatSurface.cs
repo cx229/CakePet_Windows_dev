@@ -586,7 +586,7 @@ internal sealed partial class CatSurface
                 c.Points[40+i]=Mix(c.Points[40+i],jaw.Points[i],press);
         }
         Coat(c.Points,5);
-        if(look.Nuomi)NuomiDetails(c.Points);
+        if(look.Nuomi)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
         if(pose.Fur>.25f)
@@ -688,8 +688,8 @@ internal sealed partial class CatSurface
             }
             if(pose.Has("feed"))return;
         }
-        if(look.Nuomi&&pose.Mouth<=.01f&&!pose.Has("catch")&&!pose.Has("feed")&&pose.Dizzy<.5f)
-            g.DrawLines(thin,new[]{At(10,-14,2),At(10,0,-11),At(10,14,2)});
+        // Nuomi only opens its mouth for the bite and chewing keys.
+        if(look.Nuomi&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
@@ -724,8 +724,17 @@ internal sealed partial class CatSurface
 
     private void Eye(int j)
     {
+        bool accent=look.Nuomi&&j==9;
         if(pose.Has("wait")&&Low)
         {
+            if(accent)
+            {
+                using var mark=new GraphicsPath();
+                mark.AddBezier(At(j,40,0),At(j,32,10),At(j,18,14),At(j,0,14));
+                mark.AddBezier(At(j,0,14),At(j,29,46),At(j,52,21),At(j,40,0));
+                using var red=new SolidBrush(look.Mark);
+                g.FillPath(red,mark);
+            }
             using var sad=Stroke(look.Pupil,15);
             g.DrawBezier(sad,At(j,-40,0),At(j,-23,19),At(j,23,19),At(j,40,0));
             return;
@@ -755,6 +764,7 @@ internal sealed partial class CatSurface
                 float angle=i*.234f,r=4+1.41f*i;
                 swirl[i]=new PointF(r*MathF.Cos(angle),1.04f*r*MathF.Sin(angle));
             }
+            if(accent)EyeAccent(swirl[27],swirl[29],swirl[31],swirl[33],28,23);
             g.DrawLines(line,swirl);
         }
         else
@@ -763,9 +773,14 @@ internal sealed partial class CatSurface
             if(open<.16f)
             {
                 float w=pose.Has("pat")?37:49;
-                if(pose.Has("joy"))g.FillEllipse(pupilInk,-54,-16,108,32);
+                if(pose.Has("joy"))
+                {
+                    if(accent)EyeAccent(new(54,0),new(54,9),new(30,16),new(0,16),16,19);
+                    g.FillEllipse(pupilInk,-54,-16,108,32);
+                }
                 else
                 {
+                    if(accent)EyeAccent(new(w,0),new(w*.8f,1),new(w*.45f,1),new(-4,0),12,34);
                     using var shut=Stroke(Black,16);
                     g.DrawBezier(shut,-w,0,-w*.3f,1,w*.3f,1,w,0);
                 }
@@ -778,6 +793,8 @@ internal sealed partial class CatSurface
                 ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
+                if(accent)EyeAccent(new(54,0),new(54,h*.58f),new(31,h+1),new(0,h),
+                    12+21*open,24+5*open);
                 g.FillPath(iris,ring);
                 if(SesameEyes)
                 {

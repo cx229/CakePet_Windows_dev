@@ -6,7 +6,7 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
-    private void NuomiDetails(List<PointF> rim)
+    private void NuomiEars(List<PointF> rim)
     {
         var state=g.Save();
         using var face=new GraphicsPath();
@@ -22,14 +22,18 @@ internal sealed partial class CatSurface
             ear.CloseFigure();
             g.FillPath(blue,ear);
         }
-        // A fixed crescent on eye 9 stays narrow even when the eyelids close.
-        PointF R(float x,float y)=>At(9,x,y);
+        g.Restore(state);
+    }
+
+    // Paint behind the lower outer lid in eye space. The inner edge shares
+    // its curve with the lid, so even a closed eye has no gap above the mark.
+    private void EyeAccent(PointF start,PointF a,PointF b,PointF end,float width,float depth)
+    {
         using var mark=new GraphicsPath();
-        mark.AddBezier(R(54,-2),R(92,29),R(59,78),R(20,66));
-        mark.AddBezier(R(20,66),R(44,56),R(56,27),R(54,-2));
+        mark.AddBezier(start,a,b,end);
+        mark.AddBezier(end,Offset(b,width*.25f,depth),Offset(a,width,depth*.65f),start);
         using var red=new SolidBrush(look.Mark);
         g.FillPath(red,mark);
-        g.Restore(state);
     }
 
     private void Bow(List<PointF> rim)
