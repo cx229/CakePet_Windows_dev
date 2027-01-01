@@ -16,6 +16,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool TasselCollar {get;init;}
     public bool GoldGuard {get;init;}
     public bool DarkEars {get;init;}
+    public bool BrushTail {get;init;}
+    public bool WhiteTip {get;init;}
     public bool CloudTail {get;init;}
     public bool DragonHorns {get;init;}
     public bool JadeEars {get;init;}
@@ -74,6 +76,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             StarCape=Flag("starCape"),LilacTail=Flag("lilacTail"),
             Mint=Text("faceStyle","")=="mint",StarPatch=Flag("starPatch"),RubyDrop=Flag("rubyDrop"),
             StarCollar=Flag("starCollar"),BrassRing=Flag("brassRing"),SeafoamTail=Flag("seafoamTail"),
+            BrushTail=Flag("brushTail"),WhiteTip=Flag("whiteTip"),
             CrownHorns=Flag("crownHorns"),CloudEarring=Flag("cloudEarring"),
             TasselCollar=Flag("tasselCollar"),GoldGuard=Flag("goldGuard"),
             DarkEars=Flag("darkEars"),CloudTail=Flag("cloudTail"),

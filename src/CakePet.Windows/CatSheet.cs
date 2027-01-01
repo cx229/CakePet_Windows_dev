@@ -719,6 +719,47 @@ internal static class CatSheet
                 sheet.WritePixels(new System.Windows.Int32Rect(cakeX,sampleRow*sampleSize+cakeRow++*biteSize,biteSize,biteSize),bite,biteSize*4,0);
             }
         }
+        // Compare silhouettes on the same motion sample, with the same pale
+        // marking on both. Use the unused area to the right of the portraits.
+        const int proofSide=300;
+        var trial=AppearanceLibrary.Builtin("白酥");
+        trial["furColor"]="5C5D76";trial["outlineColor"]="242033";
+        trial["markColor"]="EFEDF6";trial["whiteTip"]=true;
+        trial["faceStyle"]="mint";trial["eyeStyle"]="bicolor";
+        trial["gradientEyes"]=true;trial["irisTop"]="9A4574";trial["irisColor"]="A5A4BB";
+        trial["pupilColor"]="211D31";trial["pads"]=true;trial["padColor"]="9185A2";
+        var round=AppearanceLayers.Freeze(trial);
+        trial["brushTail"]=true;
+        var brush=AppearanceLayers.Freeze(trial);
+        int pairIndex=0;
+        void TailPair(CatPose pose,int facing=1)
+        {
+            var before=CursorRig.CatSurface.Draw(pose,round,proofSide,facing,pack:pack,useTrack:false);
+            var after=CursorRig.CatSurface.Draw(pose,brush,proofSide,facing,pack:pack,useTrack:false);
+            if(pairIndex<2&&before.SequenceEqual(after))throw new InvalidDataException("Tail profile switch had no effect");
+            int x=3000+eyeTile+pairIndex%3*proofSide*2,y=rows*side+pairIndex/3*proofSide;
+            foreach(var data in new[]{before,after})
+            {
+                sheet.WritePixels(new System.Windows.Int32Rect(x,y,proofSide,proofSide),data,proofSide*4,0);
+                x+=proofSide;
+            }
+            pairIndex++;
+        }
+        foreach(string id in new[]{"静坐","走路","轻晃提起","趴着","跳起","蠕动","外出","落地"})
+            TailPair(Key(id).Timed(id,0));
+        TailPair(Key("静坐").Timed("静坐",0),-1);
+        TailPair(Key("走路").Timed("走路",0),-1);
+        foreach(var (id,keys,ms,substeps) in new[]{("走路",3,80,4),("翻滚",6,65,3),("轻晃提起",2,350,4)})
+        {
+            var motion=new CatTransition();
+            int period=keys*ms;
+            for(int n=0;n<keys*substeps*3;n++)
+            {
+                int now=n*ms/substeps;
+                var pose=motion.Sample(Key(id,now/ms%keys),id,ms,now%ms,now,modeAge:now)!;
+                if(now>=2*period)TailPair(pose);
+            }
+        }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
         preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);

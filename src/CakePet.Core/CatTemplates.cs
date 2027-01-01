@@ -47,7 +47,7 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
-        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","dragonHorns","jadeScales","jadeEars","jadeTail",
+        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
             "songHalo","featherWings","starCape","lilacTail"})form.Remove(field);

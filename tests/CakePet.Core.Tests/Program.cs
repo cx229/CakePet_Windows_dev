@@ -19,6 +19,14 @@ try
         bareRobin["foodArt"]!.ToString()=="谐乐小喵","removing wings preserves coat and cake");
  foreach(var field in new[]{"songHalo","featherWings","starCape"})
   Assert(robin[field]!.GetValue<bool>()&&!AppearanceLibrary.Snapshot(bareRobin)[field]!.GetValue<bool>(),field+" removal");
+ var trialTail=AppearanceLibrary.Builtin("白酥");
+ trialTail["brushTail"]=true;trialTail["whiteTip"]=true;
+ var restoredTail=AppearanceLibrary.Borrow(trialTail,AppearanceLibrary.Builtin("白酥"),[6]);
+ Assert(AppearanceLibrary.Same(restoredTail,AppearanceLibrary.Builtin("白酥")),"restore stock tail");
+ var trialCopy=AppearanceLibrary.Borrow(restoredTail,trialTail,[6]);
+ Assert(trialCopy["brushTail"]!.GetValue<bool>()&&trialCopy["whiteTip"]!.GetValue<bool>(),"borrow brush and marking");
+ CatTemplates.Apply(trialCopy,"芝麻酥");
+ Assert(!trialCopy.ContainsKey("brushTail")&&!trialCopy.ContainsKey("whiteTip"),"tail switches cleared by preset");
  var mint=AppearanceLibrary.Builtin("薄荷猫");
  var bareMint=AppearanceLibrary.Borrow(mint,AppearanceLibrary.Builtin("白酥"),[7]);
  Assert(bareMint["eyeStyle"]!.ToString()=="bicolor"&&bareMint["seafoamTail"]!.GetValue<bool>()&&

@@ -479,6 +479,14 @@ internal sealed partial class CatSurface
             float free=TailRadius(FreeRadii,link,blend);
             float rounded=width*(free+(TailRadius(LapRadii,link,blend)-free)*seat);
             radius+=(rounded-radius)*plush;
+            if(look.BrushTail)
+            {
+                // A brush swells behind the root. Compress its coat over the paws
+                // and in a roll, without changing the animated centreline.
+                float contact=Math.Clamp(sit+.65f*pose.Dizzy+.45f*prone,0,1);
+                float gain=.42f-.27f*contact;
+                radius*=1+gain*TailRadius(BrushVolume,link,blend);
+            }
             radius=Math.Min(radius,Math.Max(12,Math.Min(Math.Min(center.X,1000-center.X),
                 Math.Min(center.Y,1000-center.Y))-6));
             center+=normal*(MathF.Sin(6*f)*4+tip*6)*(1-pose.TailFront)*(1-pose.Dizzy);
@@ -507,7 +515,8 @@ internal sealed partial class CatSurface
         using var stroke=Stroke(Black,look.Stroke);
         using var ink=Stroke(Detail,7+3*seat);
         var cap=new Contour(edgeA[^1]);
-        if(plush>0)
+        if(look.BrushTail)BrushTip(cap,edgeB[^1],dir);
+        else if(plush>0)
         {
             // Join two quarter arcs at the nose with a shared tangent.
             var a=V(edgeA[^1]);var b=V(edgeB[^1]);
@@ -526,7 +535,8 @@ internal sealed partial class CatSurface
         }
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
-        if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
+        if(look.WhiteTip)PaleTailMark(edgeA,edgeB,cap.Points,begin);
+        else if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
         else if(look.LilacTail)LilacTail(edgeA,edgeB,cap.Points,begin,shell);
         else if(look.SeafoamTail)SeafoamTail(edgeA,edgeB,cap.Points,begin);
         else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
@@ -582,6 +592,7 @@ internal sealed partial class CatSurface
             Trace(edgeA,stroke,0,edgeA.Count-1);
             Trace(edgeB,stroke,0,edgeB.Count-1);
         }
+        if(look.BrushTail){Trace(cap.Points,stroke,0,cap.Points.Count-1);return;}
         Trace(cap.Points,stroke,0,4);Dot(cap.Points[6],4.5f);
         Trace(cap.Points,stroke,8,12);Dot(cap.Points[14],4);Trace(cap.Points,stroke,16,20);
         Dot(cap.Points[7],4);
