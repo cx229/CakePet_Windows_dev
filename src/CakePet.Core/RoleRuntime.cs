@@ -17,6 +17,8 @@ public sealed class RoleRuntime
     private bool initialized;
     private long functionScan;
     private long animationDispatch=-1;
+    private readonly IdleRhythm rhythm=new();
+    private bool ambient;
     private bool eventReaction;
     public bool PresentationProtected=>eventReaction&&!Animation.Ended;
     public bool StateAnimationActive=>stateAnimationOwned&&!PresentationProtected;
@@ -75,6 +77,20 @@ public sealed class RoleRuntime
                 if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
                 var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
                 if(!explicitEvent&&PresentationProtected)return false;
+                if(id=="f001"&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
+                    Package.Authored!.Variables.TryGetValue("mood",out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
+                    animationDispatch!=Functions.DispatchSerial)
+                {
+                    bool wall=Physics==PhysicalState.Climbing;
+                    if(ambient&&!Animation.Ended&&rhythm.Same(candidates,wall))return true;
+                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var value);
+                    bool Supplemental(string m)=>Package.IsPlayable(m)&&Package.Modes[m].Loop!=LoopKind.Infinite&&Package.Modes[m].Next==null;
+                    var pick=rhythm.Choose(candidates,config,value,wall,Supplemental,random);
+                    animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=false;stateAnimationOwned=true;
+                    Play(id,pick.Mode,idle:true);
+                    Animation.SetIdleTarget(pick.HoldMs);
+                    return true;
+                }
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
                 // The package owns weights (repeated entries) and thresholds.
@@ -133,13 +149,16 @@ public sealed class RoleRuntime
         if(alternatives.Count==0)alternatives=candidates;
         return Play(path,alternatives[random.Next(alternatives.Count)],meal:meal);
     }
-    private bool Play(string path,string mode,bool fallback=false,ConsumedFood? meal=null)
+    private bool Play(string path,string mode,bool fallback=false,ConsumedFood? meal=null,bool idle=false)
     {
+        ambient=idle;
+        if(!idle)rhythm.Reset();
         UsesFallback=fallback;FunctionPath=path;
         Animation=new AnimationCursor(Package,mode,random){Meal=meal};
         Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);
         Animation.ModeEntered+=_=>PublishContext();
         Animation.TimeAdvanced+=Thoughts.Advance;
+        if(idle)Animation.TimeAdvanced+=rhythm.Advance;
         PublishContext();FrameEntered?.Invoke(Animation.Current);
         return true;
     }

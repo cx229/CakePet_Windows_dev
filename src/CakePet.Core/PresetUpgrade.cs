@@ -68,6 +68,43 @@ public static class PresetUpgrade
         doc["mousePresetVersion"]=1;
     }
 
+    // Reconstruct the last shipped values for comparison only. A renamed or
+    // edited binding, a custom duration or any changed frame stays intact.
+    internal static void UpgradeIdle(PackageEditor editor,PackageEditor stock)
+    {
+        var doc=editor.Document;
+        if(doc["idleEdition"]!=null||stock.Document["idleEdition"]?.ToString()!="1")return;
+        var functions=editor.Functions;
+        if(doc["variables"]?["mood"] is JsonObject mood && mood["idleRhythm"]==null &&
+           JsonNode.DeepEquals(functions["f001"],stock.Functions["f001"]) &&
+           JsonNode.DeepEquals(mood["idlePools"],stock.Document["variables"]?["mood"]?["idlePools"]))
+            mood["idleRhythm"]=stock.Document["variables"]!["mood"]!["idleRhythm"]!.DeepClone();
+        var old=stock.Functions["f019"]!.DeepClone();
+        var actions=old["actions"]!.AsArray();
+        actions.RemoveAt(3);
+        actions[1]!.AsObject().Remove("conditions");
+        var branches=actions[2]!["actions"]!.AsArray();
+        var overload=branches[0]!["actions"]!.AsArray();
+        overload.RemoveAt(overload.Count-1);
+        foreach(var (index,op) in new[]{(1,"subtract"),(2,"add")})
+            branches[index]!["actions"]!.AsArray().Add(new JsonObject{
+                ["type"]="variable.set",["variable"]="mood",["operation"]=op,["value"]=3});
+        if(!functions.ContainsKey("f_pat_window")&&JsonNode.DeepEquals(functions["f019"],old))
+        {
+            functions["f019"]=stock.Functions["f019"]!.DeepClone();
+            functions["f_pat_window"]=stock.Functions["f_pat_window"]!.DeepClone();
+            if(doc["functionOrder"] is JsonArray order&&!order.Any(n=>n?.ToString()=="f_pat_window"))order.Add("f_pat_window");
+        }
+        foreach(var name in new[]{"摸摸头","摸摸头-探头","摇头"})
+        {
+            var prior=stock.Mode(name).DeepClone();
+            if(name!="摇头")prior["duration"]=new JsonObject{["min"]=name=="摸摸头"?2000:3000,["max"]=4000};
+            if(name!="摸摸头-探头")prior["nextMode"]=name=="摸摸头"?"摇头":"生气";
+            if(JsonNode.DeepEquals(prior,editor.Modes[name]))editor.Modes[name]=stock.Mode(name).DeepClone();
+        }
+        doc["idleEdition"]=1;
+    }
+
     public static void Run(string root,string? bundled=null)
     {
         const string rig="skeletal/baisu.cp3d.json";
@@ -76,7 +113,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
             UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
@@ -213,6 +250,11 @@ public static class PresetUpgrade
             away.Remove("frames");away["type"]="skeletal";away["rig"]=rig;
             away["keyframes"]=new JsonArray(new JsonObject{["pose"]="外出·1",["delay"]=item["delay"]?.DeepClone()??120});
             changed=true;
+        }
+        if(bundled!=null&&doc["idleEdition"]==null)
+        {
+            UpgradeIdle(editor,new PackageEditor(bundled));
+            changed|=doc["idleEdition"]!=null;
         }
         if(changed)editor.Save();
         bool Used(JsonNode? n,string name)=>n switch{

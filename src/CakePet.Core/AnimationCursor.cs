@@ -34,6 +34,15 @@ public sealed class AnimationCursor
     {
         this.package=package; this.random=random; StartMode=id; Mode=package.Modes[id]; Reset();
     }
+    // Only retime a stock timed clip selected by ambient playback. Authored
+    // chains, explicit reactions and non-default duration ranges are untouched.
+    internal void SetIdleTarget(int holdMs)
+    {
+        if(Mode.Loop!=LoopKind.Timed||Mode.Next!=null)return;
+        if(holdMs>0 && ((Mode.Id is "静坐" or "探头")&&Mode.Duration==new Interval(3000,25000)
+            ||Mode.Id=="趴着"&&Mode.Duration==new Interval(1000,4000)))target=holdMs;
+        if(Mode.Id=="走路"&&Mode.Duration==new Interval(1000,10000))target=Math.Min(target,4000);
+    }
     private void Reset()
     {
         FrameIndex=0;frameElapsed=modeElapsed=0;Ended=false;
