@@ -52,7 +52,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
-        var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=System.Windows.Media.Brushes.IndianRed;
+        var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=Ui.Brush("Berry");
         var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption("角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
         StackPanel Section(string name,string note)
         {
@@ -66,10 +66,10 @@ internal sealed partial class RoleSettingsPage:UserControl
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
             if(index!=8||advanced){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-            sections.Add(layout);var button=Ui.Nav(name,()=>Select(index));button.Margin=new Thickness(0);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
+            sections.Add(layout);var button=Ui.Nav(name,()=>Select(index));button.Margin=new Thickness(0,0,0,5);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}
-        void Summary(Func<string> state){var b=buttons[^1];var label=b.Content.ToString()??"";var text=Ui.Text(label,13);var value=Ui.Text("",11,true);var row=Ui.Pair(text,value);row.MinHeight=0;b.Content=row;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;void Refresh(){value.Text=state();value.Foreground=(value.Text.Contains("强制")||value.Text.Contains("全局")||value.Text.Contains("已关闭")&&value.Text!="已关闭")?System.Windows.Media.Brushes.IndianRed:Ui.Brush("Muted");}summaries.Add(Refresh);Refresh();}
+        void Summary(Func<string> state){var b=buttons[^1];var label=b.Content.ToString()??"";var text=Ui.Text(label,13);var value=Ui.Text("",11,true);var row=Ui.Pair(text,value);row.MinHeight=0;b.Content=row;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;void Refresh(){value.Text=state();value.Foreground=(value.Text.Contains("强制")||value.Text.Contains("全局")||value.Text.Contains("已关闭")&&value.Text!="已关闭")?Ui.Brush("Berry"):Ui.Brush("Muted");}summaries.Add(Refresh);Refresh();}
         void Group(StackPanel page,string title,Func<bool>? visible=null){var t=Ui.Text(title,14,true);t.Margin=new Thickness(4,page.Children.Count==0?0:18,0,6);page.Children.Add(t);if(visible!=null){void Refresh(){t.Visibility=visible()?Visibility.Visible:Visibility.Collapsed;}dependencies.Add(Refresh);Refresh();}}
         SettingCard Card(StackPanel page,string name,string note,bool? enabled=null,Func<RoleSettings,bool,RoleSettings>? setter=null,bool available=true,bool details=true,bool expanded=true,Func<bool>? dependency=null,bool plain=false)
         {
@@ -226,7 +226,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             foreach(var spec in group)
             {
                 var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
-                var validation=Ui.Text("",12);validation.Foreground=System.Windows.Media.Brushes.IndianRed;
+                var validation=Ui.Text("",12);validation.Foreground=Ui.Brush("Berry");
                 validation.Visibility=Visibility.Collapsed;
                 values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
                 limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
@@ -273,7 +273,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();
             clickSwitch.IsChecked=raw.ClickThrough;clickSwitch.IsEnabled=g.ClickThrough;
             var clickRemark=(TextBlock)clickNote.Children[1];clickRemark.Text=g.ClickThrough?"开启后，宠物将不可被点击（按住 Ctrl 临时恢复）":"开启后，宠物将不可被点击（全局点击穿透已关闭）";
-            clickRemark.Foreground=g.ClickThrough?Ui.Brush("Muted"):System.Windows.Media.Brushes.IndianRed;
+            clickRemark.Foreground=g.ClickThrough?Ui.Brush("Muted"):Ui.Brush("Berry");
             move.SetMasterState(raw.Move,g.Move,"关闭后，「"+petName+"」将会静悄悄地",!g.Move?"全局移动已关闭":null);
             climb.SetMasterState(raw.Climb,g.Climb,"无视重力，踏壁而行，如履平地！",!g.Climb?"全局自动攀爬已关闭，原设置保留":null);
             leap.SetMasterState(raw.Leap,g.Leap,"起跳，起飞！",!g.Leap?"全局飞跃已关闭":null);

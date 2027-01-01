@@ -207,6 +207,8 @@ internal sealed partial class PackageEditorPage
         category.SelectionChanged+=(_,_)=>Refresh(true);
         search.TextChanged+=(_,_)=>Refresh(true);
         register?.Invoke(Pick);
-        Refresh(true);return area;
+        Refresh(true);
+        return new Border{Child=area,Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(18),
+            Padding=new Thickness(9,1,9,6)};
     }
 }

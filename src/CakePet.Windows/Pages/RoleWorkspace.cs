@@ -32,7 +32,8 @@ internal sealed partial class PackageEditorPage
         if(!Equals(summonBadge.Content,text))
         {
             summonBadge.Content=text;
-            summonBadge.Background=count>0?System.Windows.Media.Brushes.SeaGreen:System.Windows.Media.Brushes.DimGray;
+            summonBadge.Background=Ui.Brush(count>0?"Mint":"Panel");
+            summonBadge.Foreground=Ui.Brush(count>0?"MintInk":"Muted");
         }
         summonBadge.ToolTip=count>0?$"{count} 个实例 · 点击召回":"点击召唤";
         System.Windows.Automation.AutomationProperties.SetName(summonBadge,text+"，"+summonBadge.ToolTip);
@@ -78,7 +79,7 @@ internal sealed partial class PackageEditorPage
             commands.Children.Add(new Border{Width=1,Background=Ui.Brush("OnPrimary"),Opacity=.35,Margin=new Thickness(0,6,0,6)});
             commands.Children.Add(more);
             commands.HorizontalAlignment=HorizontalAlignment.Center;
-            publishPanel.Children.Add(new Border{Child=commands,Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(8),HorizontalAlignment=HorizontalAlignment.Center});
+            publishPanel.Children.Add(new Border{Child=commands,Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(14),HorizontalAlignment=HorizontalAlignment.Center});
             usage.Margin=new Thickness(0,4,0,0);usage.TextAlignment=TextAlignment.Center;
             publishPanel.Children.Add(usage);
             publishPanel.VerticalAlignment=VerticalAlignment.Center;
@@ -87,7 +88,7 @@ internal sealed partial class PackageEditorPage
             summonBadge.Margin=new Thickness(3,0,4,5);
             summonBadge.Padding=new Thickness(6,2,6,2);
             summonBadge.MinWidth=0;summonBadge.MinHeight=0;summonBadge.FontSize=11;
-            summonBadge.Foreground=System.Windows.Media.Brushes.White;
+            summonBadge.FontWeight=FontWeights.SemiBold;
             summonBadge.VerticalAlignment=VerticalAlignment.Center;
             summonBadge.Cursor=System.Windows.Input.Cursors.Hand;
             RefreshSummon();
@@ -165,7 +166,12 @@ internal sealed partial class PackageEditorPage
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();
             activeTab=label;
-            foreach(var (key,tab) in tabs)tab.Button.Background=Ui.Brush(key==label?"AccentSoft":"Surface");
+            foreach(var (key,tab) in tabs)
+            {
+                tab.Button.Background=Ui.Brush(key==label?"Primary":"Surface");
+                tab.Button.Foreground=Ui.Brush(key==label?"OnPrimary":"Ink");
+                tab.Button.FontWeight=key==label?FontWeights.SemiBold:FontWeights.Normal;
+            }
             RefreshUsage();tabs[label].Open();
         }
         catch(Exception ex){Notice.Show(ex.Message,"打开编辑器");}

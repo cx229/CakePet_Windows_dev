@@ -222,6 +222,16 @@
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
+    <ControlTemplate x:Key="Playhead" TargetType="Thumb">
+        <Grid Background="Transparent">
+            <Ellipse x:Name="knob" Width="14" Height="14" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Surface}" StrokeThickness="1.5"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsDragging" Value="True">
+                <Setter TargetName="knob" Property="Fill" Value="{DynamicResource Berry}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="Slider">
         <Setter Property="Height" Value="30"/>
         <Setter Property="Template">
@@ -251,11 +261,15 @@
                                 </RepeatButton>
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Width="20" Height="20" Cursor="SizeWE" Template="{StaticResource RangeThumb}"/>
+                                <Thumb x:Name="sliderKnob" Width="20" Height="20" Cursor="SizeWE" Template="{StaticResource RangeThumb}"/>
                             </Track.Thumb>
                         </Track>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="Timeline">
+                            <Setter TargetName="sliderKnob" Property="Template" Value="{StaticResource Playhead}"/>
+                            <Setter TargetName="sliderKnob" Property="Width" Value="14"/>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value=".45"/>
                         </Trigger>
@@ -382,10 +396,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="cap" Background="Transparent" CornerRadius="13" Padding="3,8">
-                        <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    <Border x:Name="cap" Background="Transparent" CornerRadius="13" Padding="3,6">
+                        <StackPanel>
+                            <Path x:Name="icon" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" Width="17" Height="17" Margin="0,0,0,3" StrokeThickness="1.65" Stroke="{TemplateBinding Foreground}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="{x:Null}">
+                            <Setter TargetName="icon" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="cap" Property="Background" Value="{DynamicResource Surface}"/>
                         </Trigger>

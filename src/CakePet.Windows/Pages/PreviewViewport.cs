@@ -76,12 +76,17 @@ internal sealed partial class PackageEditorPage
             world.Children.Add(new Image{Source=bitmap,Width=400,Height=400});
             world.Children.Add(outlines);zoomBox.Child=world;
             var surface=new Grid{Background=Brushes.Transparent,ClipToBounds=true,Children={zoomBox}};
+            void UpdateCursor()
+            {
+                surface.Cursor=surface.IsMouseCaptured?Cursors.SizeAll:zoom>1?Cursors.Hand:Cursors.Arrow;
+            }
+            surface.MouseEnter+=(_,_)=>UpdateCursor();
             stage.Children.Add(surface);
             var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Left};
             stage.Children.Add(controls);
             foreach(var b in new[]{Ui.Light("−",()=>SetView(zoom/1.25,panX,panY)),fit,Ui.Light("＋",()=>SetView(zoom*1.25,panX,panY))})
             {
-                b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1);b.Background=Ui.Brush("Sidebar");
+                b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1);b.Background=Ui.Brush("Surface");
                 b.ToolTip=b==fit?"还原视图 · 双击画面":controls.Children.Count==0?"缩小":"放大";
                 controls.Children.Add(b);
             }
@@ -90,7 +95,7 @@ internal sealed partial class PackageEditorPage
             surface.MouseWheel+=(_,e)=>{
                 double next=Math.Clamp(zoom*(e.Delta>0?1.2:1/1.2),1,6);
                 var delta=e.GetPosition(surface)-new Point(surface.ActualWidth/2,surface.ActualHeight/2);
-                SetView(next,delta.X-(delta.X-panX)*next/zoom,delta.Y-(delta.Y-panY)*next/zoom);e.Handled=true;
+                SetView(next,delta.X-(delta.X-panX)*next/zoom,delta.Y-(delta.Y-panY)*next/zoom);UpdateCursor();e.Handled=true;
             };
             Hit? drag=null;
             Point start=default,local=default;
@@ -119,7 +124,7 @@ internal sealed partial class PackageEditorPage
                         SelectAccessory(drag.Index);
                     }
                 }
-                start=e.GetPosition(surface);px=panX;py=panY;surface.CaptureMouse();
+                start=e.GetPosition(surface);px=panX;py=panY;surface.CaptureMouse();UpdateCursor();
             };
             surface.MouseMove+=(_,e)=>{
                 if(!surface.IsMouseCaptured)return;
@@ -145,7 +150,7 @@ internal sealed partial class PackageEditorPage
                 }
             };
             surface.MouseLeftButtonUp+=(_,_)=>surface.ReleaseMouseCapture();
-            surface.LostMouseCapture+=(_,_)=>drag=null;
+            surface.LostMouseCapture+=(_,_)=>{drag=null;UpdateCursor();};
         }
     }
 }

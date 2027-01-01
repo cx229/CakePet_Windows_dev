@@ -359,9 +359,9 @@ internal sealed partial class Launcher : IDisposable
             bool enabled=catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;
             ((TextBlock)policyNote.Children[1]).Text=catalog.ThinkingPolicy switch{ThinkingDisplayPolicy.None=>"关闭所有碎碎念，包括打字统计。",ThinkingDisplayPolicy.Overlap=>"同一位置重叠，新的消息显示在上方。",_=>"新的碎碎念会直接隐藏此前显示的消息。"};
             locations.IsEnabled=enabled;
-            ((TextBlock)typingCaption.Children[0]).Foreground=enabled?Ui.Brush("Ink"):System.Windows.Media.Brushes.IndianRed;
+            ((TextBlock)typingCaption.Children[0]).Foreground=enabled?Ui.Brush("Ink"):Ui.Brush("Berry");
             ((TextBlock)typingCaption.Children[1]).Text=enabled?"自定义按键计数消息及其显示样式。":"全局设置 > 碎碎念已关闭";
-            ((TextBlock)typingCaption.Children[1]).Foreground=enabled?Ui.Brush("Muted"):System.Windows.Media.Brushes.IndianRed;
+            ((TextBlock)typingCaption.Children[1]).Foreground=enabled?Ui.Brush("Muted"):Ui.Brush("Berry");
         }
         policies.IsVisibleChanged+=(_,_)=>{policies.SelectedIndex=(int)catalog.ThinkingPolicy;UpdateThinkingUi();};
         policies.SelectionChanged+=(_,_)=>{if(policies.SelectedIndex<0)return;Safe(()=>{ChangeThinkingPolicy((ThinkingDisplayPolicy)policies.SelectedIndex);UpdateThinkingUi();});};

@@ -94,7 +94,7 @@ internal sealed partial class PackageEditorPage
                     labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
                     var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
                     var cardContent=new Grid();cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(44)});cardContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-                    var preview=new Border{Width=40,Height=40,Background=Ui.Brush("Sidebar"),CornerRadius=new CornerRadius(4),VerticalAlignment=VerticalAlignment.Center};cardContent.Children.Add(preview);
+                    var preview=new Border{Width=40,Height=40,Background=Ui.Brush("Sky"),CornerRadius=new CornerRadius(11),VerticalAlignment=VerticalAlignment.Center};cardContent.Children.Add(preview);
                     var modes=editor.ActionNodes(node["actions"] as JsonArray).Where(n=>n["type"]?.ToString()=="animation.set").SelectMany(n=>(n["modes"] as JsonArray??new()).Select(m=>m?.ToString()??"")).Where(m=>m.Length>0).Distinct().ToArray();
                     preview.Child=ActionPreview(modes,40);
                     Grid.SetColumn(labels,1);labels.Margin=new Thickness(3,0,0,0);cardContent.Children.Add(labels);row.Content=cardContent;row.Background=Ui.Brush(id==active?"AccentSoft":"Surface");row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
@@ -268,7 +268,7 @@ internal sealed partial class PackageEditorPage
         var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var heading=new DockPanel{LastChildFill=true};var headingText=Ui.CompactText(title,13);headingText.FontWeight=FontWeights.Medium;
         if(group){var count=Ui.Text(children!.Count+" 项行为",10,true);count.Margin=new Thickness(5,0,0,0);count.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(count,Dock.Right);heading.Children.Add(count);}
         if(tag!=null){var badge=CompatibilityBadge(tag);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);}var issue=tag==null?AuthoredCapabilities.ActionIssue(node,editor.Document,scope):null;
-        if(issue!=null){var mark=Ui.Text(" !",12);mark.Foreground=Brushes.IndianRed;mark.ToolTip="配置异常";DockPanel.SetDock(mark,Dock.Right);heading.Children.Add(mark);}
+        if(issue!=null){var mark=Ui.Text(" !",12);mark.Foreground=Ui.Brush("Berry");mark.ToolTip="配置异常";DockPanel.SetDock(mark,Dock.Right);heading.Children.Add(mark);}
         heading.Children.Add(headingText);labels.Children.Add(heading);foreach(var note in notes.Where(x=>x.Length>0)){var t=Ui.Text(note,10,true);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;t.ToolTip=note;t.Margin=new Thickness(0,1,0,0);labels.Children.Add(t);}
         var row=new DockPanel();
         if(!group&&type=="animation.set"){var modes=(node["modes"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);var preview=new Border{Width=44,Height=44,Margin=new Thickness(0,0,5,0),Child=ActionPreview(modes,44)};DockPanel.SetDock(preview,Dock.Left);row.Children.Add(preview);}

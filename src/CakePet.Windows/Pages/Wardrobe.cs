@@ -51,7 +51,9 @@ internal sealed partial class PackageEditorPage
         var cards=new WrapPanel();list.Children.Add(new ScrollViewer{Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var preview=new Image{Height=230,Stretch=Stretch.Uniform};
         var label=Ui.CompactText("",15);label.TextAlignment=TextAlignment.Center;
-        var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={preview,label}};
+        var portrait=new Border{Background=CakeArt.Wash("StageStart","StageEnd"),CornerRadius=new CornerRadius(18),
+            Child=new Grid{Children={CakeArt.Sparkles(),preview}},Margin=new Thickness(2,0,2,10)};
+        var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={portrait,label}};
         var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,10,0,0)};
         var accept=Ui.Button(lib.Modified(current)?"覆盖当前形象":"应用形象",()=>dialog.DialogResult=true,true);
         buttons.Children.Add(Ui.Light("取消",()=>dialog.DialogResult=false));buttons.Children.Add(accept);
@@ -130,7 +132,8 @@ internal sealed partial class PackageEditorPage
                     else preferences.Favorites.Remove(name);
                     preferences.Save();Refresh();
                 }));
-                star.FontSize=18;star.Foreground=Ui.Brush(lib.Favorites.ContainsKey(name)?"Accent":"Muted");
+                star.FontSize=18;star.Foreground=Ui.Brush(lib.Favorites.ContainsKey(name)?"ApricotInk":"Muted");
+                star.Background=Ui.Brush(lib.Favorites.ContainsKey(name)?"Apricot":"Surface");
                 star.ToolTip=lib.Favorites.ContainsKey(name)?"取消收藏":"收藏";
                 star.Margin=new Thickness(6);star.Padding=new Thickness(4,1,4,1);
                 star.HorizontalAlignment=HorizontalAlignment.Right;star.VerticalAlignment=VerticalAlignment.Top;

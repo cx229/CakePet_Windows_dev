@@ -40,7 +40,7 @@ internal sealed partial class RoleSettingsPage
             bool enabled=program.Enabled(node),ownEnabled=FunctionProgram.Field(node,"enabled").ValueKind!=JsonValueKind.False;
             var image=new Image{Width=48,Height=48,Stretch=Stretch.Uniform};if(firstMode!=null&&preview!=null)try{image.Source=preview(firstMode);}catch{}
             var thumb=new Border{Width=48,Height=48,Background=Ui.Brush("Sidebar"),CornerRadius=new CornerRadius(5),Child=image,Margin=new Thickness(0,0,8,0)};
-            var labels=Ui.Caption(name,!enabled?"已禁用":lifecycle?"被吃时 · "+effects+" 项行为":"食物功能");if(!enabled)((TextBlock)labels.Children[1]).Foreground=Brushes.IndianRed;
+            var labels=Ui.Caption(name,!enabled?"已禁用":lifecycle?"被吃时 · "+effects+" 项行为":"食物功能");if(!enabled)((TextBlock)labels.Children[1]).Foreground=Ui.Brush("Berry");
             var info=new DockPanel();DockPanel.SetDock(thumb,Dock.Left);info.Children.Add(thumb);info.Children.Add(labels);
             var editButton=Ui.Nav("",()=>edit?.Invoke("edit",id));editButton.Content=info;editButton.HorizontalContentAlignment=HorizontalAlignment.Stretch;editButton.IsEnabled=edit!=null;editButton.Padding=new Thickness(0);editButton.Margin=new Thickness(0);
             var trailing=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
@@ -50,14 +50,14 @@ internal sealed partial class RoleSettingsPage
                 var weight=Ui.Light("权重 "+Weight(),()=>{});
                 weight.Click+=(_,_)=>{
                     var d=Notice.Dialog("刷新权重",390);
-                    var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Text("0 不自动刷新；权重越大，出现得越频繁。",12,true));var input=Ui.NumericBox(Weight(),100);input.Margin=new Thickness(0,10,0,6);input.HorizontalAlignment=HorizontalAlignment.Left;panel.Children.Add(input);var error=Ui.Text("",12);error.Foreground=Brushes.IndianRed;panel.Children.Add(error);
+                    var panel=new StackPanel{Margin=new Thickness(20)};panel.Children.Add(Ui.Text("0 不自动刷新；权重越大，出现得越频繁。",12,true));var input=Ui.NumericBox(Weight(),100);input.Margin=new Thickness(0,10,0,6);input.HorizontalAlignment=HorizontalAlignment.Left;panel.Children.Add(input);var error=Ui.Text("",12);error.Foreground=Ui.Brush("Berry");panel.Children.Add(error);
                     var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};buttons.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));buttons.Children.Add(Ui.Button("保存",()=>{if(!int.TryParse(input.Text,NumberStyles.Integer,CultureInfo.InvariantCulture,out var value)||value<0||value>100){error.Text="请输入 0～100";return;}write(r=>{var map=new Dictionary<string,int>(r.FoodWeights??new());map[id]=value;return r with{FoodWeights=map};});weight.Content="权重 "+Weight();d.DialogResult=true;},true));panel.Children.Add(buttons);d.Content=panel;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};d.ShowDialog();
                 };weight.Margin=new Thickness(4,0,0,0);trailing.Children.Add(weight);
             }
             if(edit!=null)
             {
                 var more=Ui.More(("编辑",()=>edit("edit",id)),("复制",()=>edit("copy",id)),("删除",()=>edit("delete",id)),(ownEnabled?"禁用":"启用",()=>edit("toggle",id)));
-                foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString()=="删除"))item.Foreground=Brushes.IndianRed;
+                foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString()=="删除"))item.Foreground=Ui.Brush("Berry");
                 trailing.Children.Add(more);
             }
             var row=Ui.Pair(editButton,trailing);row.Margin=new Thickness(12,8,8,8);AddRow(row);

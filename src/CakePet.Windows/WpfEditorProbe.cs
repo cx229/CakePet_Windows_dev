@@ -102,7 +102,32 @@ internal sealed partial class PackageEditorPage
             Check(Find<CatPlayer>(page.host).Single().View.Item1==2,"undo lost viewport");
             page.SelectTab("基本信息");window.UpdateLayout();
             Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
+            Launcher.ValidateHomeTheme(root,window);
         }
         finally{window.Close();page.draft?.Dispose();app.Shutdown();}
+    }
+}
+
+internal sealed partial class Launcher
+{
+    // Exercise the same layout and color bindings without touching the user's catalog.
+    internal static void ValidateHomeTheme(string root,Window window)
+    {
+        using var app=new Launcher(root,new HostReply(true,null,[],0,"{}"));
+        app.navigationHost=new ContentControl();
+        app.BuildHomePage();
+        var role=app.MakeHomeCard(Guid.Empty);
+        role.Name.Text="元咪";role.Note.Text="CakePet";
+        app.roleCards.Children.Add(role.Card);
+        app.roleCards.Children.Add(app.MakeMaterialCard(Guid.NewGuid()).Card);
+        app.navigationHost.Content=app.homeShell;
+        window.Content=app.navigationHost;
+        foreach(int width in new[]{800,1080})
+        {
+            window.Width=width;Ui.ApplyPalette(width==800?2:1);window.UpdateLayout();
+            if(role.Thumb.ActualWidth<60||role.Summon!.ActualWidth<60)
+                throw new InvalidOperationException("Home layout clipped");
+        }
+        app.OpenPersonalizationPage();window.UpdateLayout();
     }
 }

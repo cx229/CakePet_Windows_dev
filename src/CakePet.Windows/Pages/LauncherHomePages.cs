@@ -19,6 +19,7 @@ internal sealed partial class Launcher
         public required TextBlock Note;
         public TextBlock? Count,Warning;
         public Button? Summon,Recall;
+        public Border? Activity;
         public Grid? RoleActions;
         public Guid PackId;
         public string Root="",Author="";
@@ -47,13 +48,22 @@ internal sealed partial class Launcher
     {
         var shell=new DockPanel{Margin=new Thickness(16,8,16,12)};homeShell=shell;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shell.Children.Add(top);
-        var bar=new DockPanel();var more=Ui.More(("用户习惯",EditDefaults),("全局设置",OpenGlobalSettings),("重置软件",ResetSoftware),("关于",OpenAboutPage));more.Margin=new Thickness(0);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"重置软件")))item.Foreground=Ui.Brush("Berry");DockPanel.SetDock(more,Dock.Right);bar.Children.Add(more);bar.Children.Add(new Border());top.Children.Add(bar);
-        var logo=Ui.Text("CakePet",36);logo.FontWeight=FontWeights.Bold;logo.TextAlignment=TextAlignment.Center;top.Children.Add(logo);
-        var author=Ui.Text("初心丶CX",12,true);author.TextAlignment=TextAlignment.Center;author.Margin=new Thickness(0,0,0,10);top.Children.Add(author);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,16)};
-        var create=Ui.Button("＋ 创建角色",()=>CreateRole(),true);create.MinWidth=156;create.MinHeight=40;
-        var manage=Ui.Light("素材管理",OpenMaterialPage);manage.MinHeight=40;
-        actions.Children.Add(create);actions.Children.Add(manage);top.Children.Add(actions);
+        var bar=new DockPanel();
+        var more=Ui.More(("用户习惯",EditDefaults),("全局设置",OpenGlobalSettings),("重置软件",ResetSoftware),("关于",OpenAboutPage));
+        foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"重置软件")))item.Foreground=Ui.Brush("Berry");
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        var create=Ui.Button("＋ 创建角色",()=>CreateRole(),true);
+        var manage=Ui.Button("素材管理  ›",OpenMaterialPage);
+        create.MinWidth=132;manage.Background=Ui.Brush("Surface");
+        create.Height=manage.Height=more.Height=40;
+        actions.Children.Add(manage);actions.Children.Add(create);actions.Children.Add(more);
+        DockPanel.SetDock(actions,Dock.Right);bar.Children.Add(actions);
+        var mark=CakeArt.Mark();mark.Margin=new Thickness(0,0,15,0);bar.Children.Add(mark);
+        var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var logo=Ui.Text("CakePet",29);logo.FontWeight=FontWeights.Bold;
+        branding.Children.Add(logo);branding.Children.Add(Ui.Text("初心丶CX",12,true));bar.Children.Add(branding);
+        top.Children.Add(new Border{Background=CakeArt.Wash("Apricot","Peach"),CornerRadius=new CornerRadius(23),
+            Padding=new Thickness(20,15,15,15),Margin=new Thickness(0,6,10,16),Child=bar});
         status=Ui.Text("",11,true);status.Visibility=Visibility.Collapsed;DockPanel.SetDock(status,Dock.Bottom);shell.Children.Add(status);
         roleCards=new WrapPanel();homeScroll=CardScroll(roleCards);shell.Children.Add(homeScroll);
     }
@@ -70,11 +80,12 @@ internal sealed partial class Launcher
         {
             var body=new DockPanel();
             var actions=new Grid{Margin=new Thickness(0,0,0,12)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            var hint=Ui.Text("修改素材包会影响所有使用它的角色。如需独立编辑，请先复制素材包。",13,true);
-            hint.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(hint,Dock.Top);body.Children.Add(hint);
-            var create=StretchButton("＋ 新建素材包",()=>Safe(()=>{if(PickSource(true) is {} pack)EditPack(pack);}));create.Margin=new Thickness(0,0,4,0);create.Height=44;actions.Children.Add(create);
-            var imports=new Grid{Margin=new Thickness(4,0,0,0)};imports.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});imports.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(imports,1);actions.Children.Add(imports);
-            var import=StretchButton("导入 ZIP",ImportMaterialZip);import.Height=44;imports.Children.Add(import);
+            var hint=new Border{Background=Ui.Brush("Sky"),Padding=new Thickness(16,11,16,11),CornerRadius=new CornerRadius(14),
+                Child=Ui.Text("修改素材包会影响所有使用它的角色。如需独立编辑，请先复制素材包。",13),Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(hint,Dock.Top);body.Children.Add(hint);
+            var create=StretchButton("＋ 新建素材包",()=>Safe(()=>{if(PickSource(true) is {} pack)EditPack(pack);}));create.Margin=new Thickness(0,0,4,0);create.Height=44;create.Background=Ui.Brush("Primary");create.Foreground=Ui.Brush("OnPrimary");actions.Children.Add(create);
+            var imports=new Grid();imports.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});imports.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});var importGroup=new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(14),Child=imports,Margin=new Thickness(4,0,0,0)};
+            Grid.SetColumn(importGroup,1);actions.Children.Add(importGroup);
+            var import=StretchButton("导入 ZIP",ImportMaterialZip);import.Height=44;import.Background=Brushes.Transparent;imports.Children.Add(import);
             // Keep ZIP as the Android default; expose Windows directory import via an adjacent dropdown.
             var alternatives=Ui.Light("▾",()=>{});alternatives.Height=44;alternatives.MinWidth=28;alternatives.Margin=new Thickness(2,0,0,0);alternatives.ToolTip="其他导入方式";Grid.SetColumn(alternatives,1);imports.Children.Add(alternatives);
             var menu=new ContextMenu();var dir=new MenuItem{Header="导入目录"};dir.Click+=(_,_)=>ImportPack();menu.Items.Add(dir);alternatives.ContextMenu=menu;alternatives.Click+=(_,_)=>{menu.PlacementTarget=alternatives;menu.IsOpen=true;};
@@ -111,12 +122,22 @@ internal sealed partial class Launcher
     private PackEntry? FindPack(Guid id)=>catalog.Packs.FirstOrDefault(x=>x.Id==id);
     private LauncherCard MakeHomeCard(Guid id)
     {
-        var thumb=new Image{Width=64,Height=64,Stretch=Stretch.Uniform};var imageBox=new Border{Child=thumb,BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(4),Margin=new Thickness(0,0,12,0)};
-        var name=Ui.Text("",18);name.FontWeight=FontWeights.SemiBold;var note=Ui.Text("",12,true);var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(name);labels.Children.Add(note);
-        var top=new DockPanel();var settings=Ui.Light("设置",()=>{if(FindRole(id) is {} role)Edit(role);});settings.MinHeight=36;settings.Margin=new Thickness(8,0,0,0);settings.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);DockPanel.SetDock(imageBox,Dock.Left);top.Children.Add(imageBox);top.Children.Add(labels);
+        var thumb=new Image{Width=78,Height=78,Stretch=Stretch.Uniform};
+        var imageBox=CakeArt.Portrait(thumb,id,false);
+        var name=Ui.CompactText("",17);name.FontWeight=FontWeights.SemiBold;
+        var note=Ui.CompactText("",11,true);
+        var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,note}};
+        var activity=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(8,3,8,3),
+            HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,6,0,0),Child=Ui.Text("",11)};
+        labels.Children.Add(activity);
+        var top=new DockPanel();
+        var grip=CakeArt.Grip();DockPanel.SetDock(grip,Dock.Right);top.Children.Add(grip);
+        var settings=Ui.IconButton("M6,3 L13,10 L6,17","角色设置",()=>{if(FindRole(id) is {} role)Edit(role);});
+        settings.Margin=new Thickness(3,0,0,0);settings.MinHeight=36;settings.VerticalAlignment=VerticalAlignment.Center;
+        DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);top.Children.Add(imageBox);top.Children.Add(labels);
         var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(recall,1);actions.Children.Add(summon);actions.Children.Add(recall);
         var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
-        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions};
+        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity};
         thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
         var menu=new ContextMenu();
         AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
@@ -125,11 +146,11 @@ internal sealed partial class Launcher
     }
     private LauncherCard MakeMaterialCard(Guid id)
     {
-        var thumb=new Image{Width=64,Height=64,Stretch=Stretch.Uniform};var imageBox=new Border{Child=thumb,BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(4),Margin=new Thickness(0,0,12,0)};
+        var thumb=new Image{Width=64,Height=64,Stretch=Stretch.Uniform};var imageBox=CakeArt.Portrait(thumb,id,true);
         var name=Ui.Text("",18);name.FontWeight=FontWeights.SemiBold;var count=Ui.Text("",11,true);count.Margin=new Thickness(4,0,0,0);count.VerticalAlignment=VerticalAlignment.Bottom;var warning=Ui.Text("",11,true);warning.Foreground=Ui.Brush("Berry");warning.Margin=new Thickness(4,0,0,0);
         var title=new WrapPanel();title.Children.Add(name);title.Children.Add(count);title.Children.Add(warning);var note=Ui.Text("",12,true);var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};labels.Children.Add(title);labels.Children.Add(note);
         var more=Ui.More(("加入首页",()=>CreateRole(id)),("编辑",()=>{if(FindPack(id) is {} p)EditPack(p);}),("复制",()=>{if(FindPack(id) is {} p)CopyMaterial(p);}),("导出 ZIP",()=>{if(FindPack(id) is {} p)ExportPack(p);}),("删除",()=>DeleteMaterial(id)));
-        more.VerticalAlignment=VerticalAlignment.Center;foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"删除")))item.Foreground=Ui.Brush("Berry");var row=new DockPanel();DockPanel.SetDock(more,Dock.Right);row.Children.Add(more);DockPanel.SetDock(imageBox,Dock.Left);row.Children.Add(imageBox);row.Children.Add(labels);
+        more.VerticalAlignment=VerticalAlignment.Center;foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"删除")))item.Foreground=Ui.Brush("Berry");var row=new DockPanel();var grip=CakeArt.Grip();DockPanel.SetDock(grip,Dock.Right);row.Children.Add(grip);DockPanel.SetDock(more,Dock.Right);row.Children.Add(more);DockPanel.SetDock(imageBox,Dock.Left);row.Children.Add(imageBox);row.Children.Add(labels);
         var card=Ui.Card(row);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Count=count,Warning=warning,PackId=id};
         thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
@@ -140,6 +161,17 @@ internal sealed partial class Launcher
     private void AttachCardDrag(Border card,Guid id,bool material)
     {
         System.Windows.Point start=default;bool armed=false;string key=material?"CakePetMaterialOrder":"CakePetHomeOrder";
+        card.BorderThickness=new Thickness(2);card.BorderBrush=Brushes.Transparent;
+        card.Cursor=Cursors.Hand;
+        bool target=false;
+        void Highlight(bool drop)
+        {
+            target=drop;
+            card.BorderBrush=drop?Ui.Brush("Accent"):card.IsMouseOver?Ui.Brush("AccentSoft"):Brushes.Transparent;
+            card.Background=Ui.Brush(drop?"AccentSoft":"Surface");
+        }
+        card.MouseEnter+=(_,_)=>Highlight(target);
+        card.MouseLeave+=(_,_)=>{armed=false;Highlight(target);};
         card.PreviewMouseLeftButtonDown+=(_,e)=>{
             armed=true;start=e.GetPosition(card);
             for(var obj=e.OriginalSource as DependencyObject;obj!=null&&obj!=card;obj=obj is Visual?VisualTreeHelper.GetParent(obj):LogicalTreeHelper.GetParent(obj))if(obj is Button||obj is Image){armed=false;break;}
@@ -149,10 +181,19 @@ internal sealed partial class Launcher
             if(open&&FindRole(id) is {} role){e.Handled=true;Edit(role);}
         };
         card.PreviewMouseMove+=(_,e)=>{
-            if(!armed||e.LeftButton!=MouseButtonState.Pressed)return;var point=e.GetPosition(card);if(Math.Abs(point.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(point.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;armed=false;DragDrop.DoDragDrop(card,new DataObject(key,id),DragDropEffects.Move);
+            if(!armed||e.LeftButton!=MouseButtonState.Pressed)return;var point=e.GetPosition(card);if(Math.Abs(point.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(point.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;armed=false;
+            card.Opacity=.55;
+            try{DragDrop.DoDragDrop(card,new DataObject(key,id),DragDropEffects.Move);}
+            finally{card.Opacity=1;Highlight(false);}
         };
-        card.AllowDrop=true;card.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent(key)?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;};
-        card.Drop+=(_,e)=>{if(e.Data.GetData(key) is not Guid from||from==id)return;if(material)MoveCatalogItem(catalog.Packs,p=>p.Id,from,id);else MoveCatalogItem(catalog.Roles,p=>p.Id,from,id);QueueSave();RefreshCards();e.Handled=true;};
+        card.AllowDrop=true;
+        card.DragOver+=(_,e)=>{
+            bool ok=e.Data.GetData(key) is Guid from&&from!=id;
+            if(ok!=target)Highlight(ok);
+            e.Effects=ok?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;
+        };
+        card.DragLeave+=(_,_)=>Highlight(false);
+        card.Drop+=(_,e)=>{Highlight(false);if(e.Data.GetData(key) is not Guid from||from==id)return;if(material)MoveCatalogItem(catalog.Packs,p=>p.Id,from,id);else MoveCatalogItem(catalog.Roles,p=>p.Id,from,id);QueueSave();RefreshCards();e.Handled=true;};
     }
     private static void MoveCatalogItem<T>(List<T> list,Func<T,Guid> key,Guid from,Guid to){int a=list.FindIndex(x=>key(x)==from),b=list.FindIndex(x=>key(x)==to);if(a<0||b<0||a==b)return;var item=list[a];list.RemoveAt(a);list.Insert(b,item);}
     private void RenameHomeRole(Guid id,Action? completed=null)=>Safe(()=>{
@@ -196,14 +237,22 @@ internal sealed partial class Launcher
     {
         ReconcileCards(roleCards,homeViews,catalog.Roles,r=>r.Id,MakeHomeCard,(view,role)=>{
             bool active=pets.Any(p=>p.RoleId==role.Id);EnsurePreview(view,FindPack(role.PackId),active);
-            view.Name.Text=role.Name;view.Note.Text=(active?"● ":"○ ")+(view.Author.Length==0?"未知作者":"by "+view.Author);view.Note.Foreground=active?Brushes.SeaGreen:Ui.Brush("Muted");
-            view.Note.ToolTip=active?"已召唤 · "+pets.Count(p=>p.RoleId==role.Id)+" 个实例":"未召唤";view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[1].Width=active?new GridLength(1,GridUnitType.Star):new GridLength(0);view.Recall.Margin=active?new Thickness(6,0,0,0):new Thickness(0);
+            view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
+            view.Note.Text=view.Author.Length==0?"未知作者":"by "+view.Author;view.Note.ToolTip=view.Note.Text;
+            var badge=view.Activity!;var label=(TextBlock)badge.Child;
+            badge.Background=Ui.Brush(active?"Mint":"Panel");label.Foreground=Ui.Brush(active?"MintInk":"Muted");
+            label.Text=active?"● 已召唤":"○ 未召唤";
+            badge.ToolTip=active?pets.Count(p=>p.RoleId==role.Id)+" 个实例":"未召唤";
+            view.Summon!.FontWeight=FontWeights.SemiBold;
+            view.Summon.Background=Ui.Brush(active?"Sky":"Control");view.Summon.Foreground=Ui.Brush(active?"SkyInk":"Accent");
+            view.Recall!.Background=Ui.Brush("Apricot");view.Recall.Foreground=Ui.Brush("ApricotInk");
+            view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[1].Width=active?new GridLength(1,GridUnitType.Star):new GridLength(0);view.Recall.Margin=active?new Thickness(6,0,0,0):new Thickness(0);
         });
     }
     private void RefreshMaterialCards()
     {
         ReconcileCards(packCards,materialViews,catalog.Packs,p=>p.Id,MakeMaterialCard,(view,pack)=>{
-            EnsurePreview(view,pack,false);var identity=MaterialIdentity(pack);view.Name.Text=identity.Name;var count=catalog.Roles.Count(x=>x.PackId==pack.Id);view.Count!.Text=count>0?"("+count+")":"";view.Count.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
+            EnsurePreview(view,pack,false);var identity=MaterialIdentity(pack);view.Name.Text=identity.Name;var count=catalog.Roles.Count(x=>x.PackId==pack.Id);view.Count!.Foreground=Ui.Brush("SkyInk");view.Count.Text=count>0?$"{count} 个角色使用":"";view.Count.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
             view.Note.Text=identity.Authors.Length>0?"by "+identity.Authors:"";view.Note.Visibility=identity.Authors.Length>0?Visibility.Visible:Visibility.Collapsed;
             var warning=view.Pack?.Warnings.Count??1;view.Warning!.Text=warning>0?"异常":"";view.Warning.Visibility=warning>0?Visibility.Visible:Visibility.Collapsed;view.Warning.ToolTip=view.Pack!=null?string.Join("\n",view.Pack.Warnings):"素材包无法读取";
         });
@@ -246,7 +295,39 @@ internal sealed partial class Launcher
         patRow.Children.Add(Ui.Pair(CaptionLink("预览交互","点击预览角色触发摸摸头",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页点击反应",true))),Choose(new[]{"开启","关闭"},catalog.PreviewPat?0:1,i=>catalog.PreviewPat=i==0)));
         modeRow.Children.Add(Ui.Pair(CaptionLink("召唤后","召唤后首页的预览方式",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页展示",false))),Choose(new[]{"保持展示","切换为已召唤展示"},catalog.HomePreviewMode=="dynamic"?1:0,i=>catalog.HomePreviewMode=i==1?"dynamic":"always")));
         patRow.Margin=modeRow.Margin=new Thickness(10,0,0,0);previews.Add(patRow);previews.Add(modeRow);RefreshRows();
-        var theme=Module("主题");var choice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=168};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0||choice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(choice.SelectedIndex);});};theme.Add(Ui.Pair(Ui.Caption("主题","选择软件界面的显示主题"),choice));
+        var theme=Module("主题");
+        var options=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
+        var names=new[]{"跟随系统","浅色","深色"};
+        void Mark(int value)
+        {
+            for(int n=0;n<options.Children.Count;n++)
+            {
+                var button=(Button)options.Children[n];
+                Ui.SelectTile(button,n==value);
+                System.Windows.Automation.AutomationProperties.SetName(button,names[n]+(n==value?"，已选":""));
+            }
+        }
+        for(int n=0;n<names.Length;n++)
+        {
+            int index=n;
+            var button=Ui.Light("",()=>Safe(()=>{Ui.SetThemePreference(index);Mark(index);}));
+            button.Margin=new Thickness(3);button.Padding=new Thickness(6);
+            button.HorizontalAlignment=HorizontalAlignment.Stretch;
+            var contentRow=new StackPanel();
+            var colors=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Height=22};
+            foreach(var hex in (n switch
+            {
+                1=>new[]{"#FFF6EB","#FFE2A7","#B8F0D9","#6844D8"},
+                2=>new[]{"#211E32","#503742","#22463F","#BFAAFF"},
+                _=>new[]{"#FFE2A7","#FAD9EB","#55427A","#211E32"}
+            }))
+                colors.Children.Add(new Border{Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
+                    CornerRadius=new CornerRadius(7),Margin=new Thickness(2,0,2,0),Width=24});
+            contentRow.Children.Add(colors);
+            var label=Ui.Text(names[n],13);label.TextAlignment=TextAlignment.Center;label.Margin=new Thickness(0,5,0,0);
+            contentRow.Children.Add(label);button.Content=contentRow;options.Children.Add(button);
+        }
+        Mark(Ui.ThemePreference());theme.Add(options);
         navigationHost.Content=LauncherSubPage("个性化设置",new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},OpenGlobalSettings);
     }
     private void OpenPreviewFunctionPicker(string title,bool interaction)

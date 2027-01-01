@@ -18,8 +18,8 @@ internal sealed partial class PackageEditorPage
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
         private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
         private readonly TextBlock counter=Ui.Text("",12,true);
-        private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22};
-        private readonly Canvas marks=new(){Height=7,Margin=new Thickness(8,0,8,0),IsHitTestVisible=false};
+        private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22,Tag="Timeline"};
+        private readonly Canvas marks=new(){Height=7,Margin=new Thickness(7,0,7,0),IsHitTestVisible=false};
         private readonly Button play;
         private readonly DockPanel bar=new(){Margin=new Thickness(2,4,2,1)};
         private bool portrait;
@@ -59,23 +59,41 @@ internal sealed partial class PackageEditorPage
             RowDefinitions.Add(new());
             RowDefinitions.Add(new(){Height=GridLength.Auto});
             var stage=new Grid{ClipToBounds=true};
+            var stars=CakeArt.Sparkles();stage.Children.Add(stars);
             BuildViewport(stage);
             RowDefinitions.Add(new(){Height=GridLength.Auto});
             Grid.SetRow(Filmstrip,2);Children.Add(Filmstrip);
             stage.Children.Add(Corner);
             var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right};
             stage.Children.Add(tools);
-            var canvas=Ui.Card(stage);canvas.Padding=new Thickness(5);canvas.Margin=new Thickness(0);Children.Add(canvas);
+            var wash=CakeArt.Wash("StageStart","StageEnd");
+            var canvas=new Border{Child=stage,CornerRadius=new CornerRadius(21),Padding=new Thickness(6),Background=wash};
+            Children.Add(canvas);
+            var paper=Ui.IconButton("M10 2 A8 8 0 1 0 10 18 A8 8 0 1 0 10 2 M10 2 V18 M13 4 V16 M16 6 V14","切换素色背景",()=>{});
+            paper.Margin=new Thickness(2);paper.Background=Ui.Brush("Surface");
+            paper.Click+=(_,_)=>{
+                bool plain=stars.Visibility==Visibility.Visible;
+                stars.Visibility=plain?Visibility.Collapsed:Visibility.Visible;
+                canvas.Background=plain?Ui.Brush("Surface"):wash;
+                paper.ToolTip=plain?"切换彩色背景":"切换素色背景";
+            };
+            tools.Children.Add(paper);
             error.HorizontalAlignment=HorizontalAlignment.Center;error.VerticalAlignment=VerticalAlignment.Center;stage.Children.Add(error);
             void Toggle(string label,string tip,Func<bool> get,Action<bool> set)
             {
                 var b=Ui.Light(label,()=>{});b.ToolTip=tip;b.Padding=new Thickness(9,5,9,5);b.Margin=new Thickness(2);
-                void Paint()=>b.Background=Ui.Brush(get()?"AccentSoft":"Sidebar");
+                void Paint()
+                {
+                    b.Background=Ui.Brush(get()?"Primary":"Surface");
+                    b.Foreground=Ui.Brush(get()?"OnPrimary":"Ink");
+                }
                 b.Click+=(_,_)=>{set(!get());Paint();Render();};Paint();tools.Children.Add(b);
             }
             Toggle("镜像","水平翻转预览",()=>Mirror,v=>Mirror=v);
             Toggle("骨架","显示骨骼辅助线",()=>Bones,v=>Bones=v);
-            Grid.SetRow(bar,1);Children.Add(bar);
+            var transportCard=new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(15),
+                Margin=new Thickness(0,4,0,2),Padding=new Thickness(4,0,4,1),Child=bar};
+            Grid.SetRow(transportCard,1);Children.Add(transportCard);
             var transport=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             DockPanel.SetDock(transport,Dock.Left);bar.Children.Add(transport);
             Button Tool(string label,string tip,Action click)
@@ -86,7 +104,7 @@ internal sealed partial class PackageEditorPage
             void Step(int direction)=>Seek(Time.At((Index+Time.Count+direction)%Time.Count));
             Tool("","上一帧",()=>Step(-1)).Content=Ui.Glyph("M4,4 L4,16 M16,4 L7,10 L16,16 Z",13);
             play=Tool("","播放",()=>SetPaused(!Paused));
-            play.Background=Ui.Brush("AccentSoft");
+            play.Background=Ui.Brush("Primary");play.Width=33;
             Tool("","下一帧",()=>Step(1)).Content=Ui.Glyph("M16,4 L16,16 M4,4 L13,10 L4,16 Z",13);
             var rate=Tool("1×","播放速度",()=>{});
             var menu=new ContextMenu{PlacementTarget=rate};
@@ -96,8 +114,8 @@ internal sealed partial class PackageEditorPage
                 item.Click+=(_,_)=>{speed=value;rate.Content=item.Header;};menu.Items.Add(item);
             }
             rate.Click+=(_,_)=>menu.IsOpen=true;
-            var repeat=Tool("↻","循环播放",()=>{});repeat.FontSize=17;repeat.Background=Ui.Brush("AccentSoft");
-            repeat.Click+=(_,_)=>{loop=!loop;repeat.Background=loop?Ui.Brush("AccentSoft"):Brushes.Transparent;};
+            var repeat=Tool("↻","循环播放",()=>{});repeat.FontSize=17;repeat.Background=Ui.Brush("Mint");repeat.Foreground=Ui.Brush("MintInk");
+            repeat.Click+=(_,_)=>{loop=!loop;repeat.Background=loop?Ui.Brush("Mint"):Brushes.Transparent;repeat.Foreground=Ui.Brush(loop?"MintInk":"Muted");};
             counter.VerticalAlignment=VerticalAlignment.Center;counter.Margin=new Thickness(6,0,2,0);
             DockPanel.SetDock(counter,Dock.Right);bar.Children.Add(counter);
             var lane=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
@@ -124,6 +142,7 @@ internal sealed partial class PackageEditorPage
             timer.Stop();last=Environment.TickCount64;
             if(!portrait&&!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
             play.Content=Ui.Glyph(Paused?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
+            ((System.Windows.Shapes.Path)play.Content).Stroke=Ui.Brush("OnPrimary");
             play.ToolTip=Paused?"播放":"暂停";
         }
         public void SetPaused(bool pause)

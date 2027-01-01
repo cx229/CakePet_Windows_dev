@@ -175,7 +175,7 @@ internal sealed partial class PackageEditorPage
         left.Children.Add(Ui.Pair(name,commands));
         player.SetView(viewScale,viewX,viewY);
         if(key!="")player.LoadClip(pack,key,editor.Mode(key),appearancePosition);
-        var tabs=new TabControl{Background=Ui.Brush("Sidebar"),BorderBrush=Ui.Brush("Line")};
+        var tabs=new TabControl{Background=Ui.Brush("Surface")};
         void Preserve()
         {
             appearanceClip=key;appearancePosition=player.Time.Position;appearancePaused=player.Paused;
@@ -187,9 +187,10 @@ internal sealed partial class PackageEditorPage
         var current=Ui.CompactText(AppearanceLibrary.Name(data),13);current.MaxWidth=105;
         var link=Ui.Text("更换形象",12);link.Foreground=Ui.Brush("Accent");link.Margin=new Thickness(10,0,5,0);
         change.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={current,link,Ui.Glyph("M7,4 L13,10 L7,16",10)}};
-        change.Margin=new Thickness(0);change.Background=Ui.Brush("Sidebar");change.Padding=new Thickness(9,6,9,6);
+        change.Margin=new Thickness(0);change.Background=Ui.Brush("Surface");change.Padding=new Thickness(9,6,9,6);
         player.Corner.Children.Add(change);
-        player.Corner.Children.Add(Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data)))));
+        var saveLook=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))));
+        saveLook.Background=Ui.Brush("Surface");player.Corner.Children.Add(saveLook);
         var refreshTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
         Action<string> selectMotion=_=>{};
         var picker=MotionPicker(pack,clips.Keys,next=>{
@@ -246,6 +247,14 @@ internal sealed partial class PackageEditorPage
         var sizes=Section("比例",out var reset);
         var extras=Section("装扮",out var add);
         tabs.Items.Add(new TabItem{Header="表情",Content=EyePanel(player,Record)});
+        string[] icons=[
+            "M12 2 A10 10 0 1 0 12 22 C17 22 10 15 17 15 C25 15 22 2 12 2 Z M6 11 h.7 M10 6 h.7 M15 7 h.7",
+            "M2 12 Q12 -2 22 12 Q12 26 2 12 Z M15.5 12 A3.5 3.5 0 1 0 8.5 12 A3.5 3.5 0 1 0 15.5 12",
+            "M2 8 V2 H8 M16 2 H22 V8 M22 16 V22 H16 M8 22 H2 V16 M8 8 H16 V16 H8 Z",
+            "M2 4 Q7 4 11 10 H13 Q18 4 22 4 V20 Q17 20 13 14 H11 Q7 20 2 20 Z M10 10 V14 H14 V10 Z",
+            "M2 11 C3 2 9 3 10 9 M14 9 C15 3 21 2 22 11 M6 15 Q12 23 18 15"
+        ];
+        for(int i=0;i<icons.Length;i++)((TabItem)tabs.Items[i]).Tag=Geometry.Parse(icons[i]);
         tabs.SelectedIndex=Math.Clamp(appearanceTab,0,4);
         void RefreshForm()
         {
@@ -262,7 +271,7 @@ internal sealed partial class PackageEditorPage
         {
             group=new StackPanel();
             var title=Ui.Text(label,12,true);title.Margin=new Thickness(0,0,0,4);group.Children.Add(title);
-            var card=Ui.Card(group);card.Padding=new Thickness(9,7,6,7);sizes.Children.Add(card);
+            var card=Ui.Card(group);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(9,7,6,7);sizes.Children.Add(card);
         }
         void Control(string field,string label,double min,double max)
         {
@@ -298,7 +307,7 @@ internal sealed partial class PackageEditorPage
             DockPanel.SetDock(amount,Dock.Right);row.Children.Add(amount);
             var lane=new Grid{Children={slider}};
             var mark=new Border{Width=1,Height=5,Background=Ui.Brush("Muted"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
-            lane.SizeChanged+=(_,_)=>mark.Margin=new Thickness(8+Math.Max(0,lane.ActualWidth-17)*(1-min)/(max-min),0,0,0);
+            lane.SizeChanged+=(_,_)=>mark.Margin=new Thickness(10+Math.Max(0,lane.ActualWidth-20)*(1-min)/(max-min),0,0,0);
             lane.Children.Add(mark);row.Children.Add(lane);group.Children.Add(row);
             ShowNumber();
             slider.ValueChanged+=(_,_)=>{
