@@ -41,6 +41,19 @@ internal sealed partial class ResidentHost:IDisposable
     }
     private readonly TypingThinking typing=new();
     private readonly TypingInput typingInput;
+    private readonly MouseInput mouseInput=new();
+    private void SampleMouse(PetWindow[] live)
+    {
+        mouseInput.Enable(live.Any(p=>p.WantsCues));
+        if(!live.Any(p=>p.WantsMouse))return;
+        var cue=mouseInput.Take();
+        var cursor=DesktopPlatform.TryCursor();
+        if(cue!=MouseCue.None&&cursor is Point p)
+            foreach(var pet in live)
+                if(pet.HandlesMouse(p)){cue=MouseCue.None;break;}
+        foreach(var pet in live)
+            if(pet.WantsMouse)pet.SampleMouse(cursor,cue);
+    }
     private readonly RandomSchedule randomSchedule=new();
     private readonly Stopwatch clock=Stopwatch.StartNew();
     private readonly bool probe;
@@ -83,7 +96,7 @@ internal sealed partial class ResidentHost:IDisposable
         var now=clock.ElapsedMilliseconds;var dt=Math.Clamp(now-lastTick,0,100);lastTick=now;
         if(launching||exitRequested)CheckSettings(now);
         if(now-lastRandomCheck>=1000){lastRandomCheck=now;foreach(var entry in catalog.Roles.Where(r=>pets.Any(p=>p.RoleId==r.Id)).ToArray())if(randomSchedule.Due(entry.Id,entry.Settings.RandomMode,now)){catalog.Update(entry with{Settings=entry.Settings.RandomMode.Apply(entry.Settings,Random.Shared)});ApplyRunning(catalog.Roles.Single(r=>r.Id==entry.Id));storage.Save();InvalidateCatalog();}}
-        world.Advance(dt);var live=pets.ToArray();foreach(var pet in live)pet.Step(dt);world.UpdateInteractions();foreach(var pet in live)pet.Render();foreach(var food in foodWindows.Values.ToArray())food.Render();
+        world.Advance(dt);var live=pets.ToArray();SampleMouse(live);foreach(var pet in live)pet.Step(dt);world.UpdateInteractions();foreach(var pet in live)pet.Render();foreach(var food in foodWindows.Values.ToArray())food.Render();
         if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){if(typing.RollDay(Today()))typingDirty=true;typing.Advance(now);if(typingDirty&&now-lastTypingSave>=5000)SaveTyping();}
         if(now-lastSnapshotAt>=250&&(probe||settingsProcess is {HasExited:false}))PublishSnapshot();
         // Physics and movement follow the configured interval; text layout has its own deadline.
@@ -347,6 +360,6 @@ internal sealed partial class ResidentHost:IDisposable
     }
     public void Dispose()
     {
-        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);ClearThoughts();tray.Dispose();download?.Cancel();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
+        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();mouseInput.Dispose();world.Clear();Recall(null);ClearThoughts();tray.Dispose();download?.Cancel();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
     }
 }

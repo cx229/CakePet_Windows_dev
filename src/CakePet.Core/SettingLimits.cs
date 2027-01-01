@@ -7,6 +7,7 @@ public static class SettingLimits
     public static IReadOnlyList<NumericSetting> Specs {get;}=new NumericSetting[]{
         new("Count","召唤数量","显示与交互",1,30,1,"个"),new("Scale","大小","显示与交互",.5,3,.01,"倍"),new("Opacity","透明度","显示与交互",0,1,.01,""),
         new("MaxSpeed","最大速度","移动",0,20000,100,"px/s"),new("Gravity","重力强度","移动",0,10000,100,"px/s²"),new("Bounce","反弹系数","移动",0,2,.1,""),new("ThrowCoefficient","抛掷系数","移动",0,3,.05,"倍"),new("ForageMultiplier","觅食速度加成","觅食",0,3,.05,"倍"),new("ForageLeapProbability","觅食飞跃概率","觅食",0,1,.01,""),new("LeapProbability","飞跃概率","移动",0,.5,.01,""),new("LeapSpeed","飞跃速度","移动",100,5000,25,"px/s"),
+        new("MouseSpeed","跟随速度","鼠标交互",.5,8,.25,"身长/秒"),new("MouseDistance","停靠距离","鼠标交互",.7,2,.05,"身长"),
         new("SnapDistance","吸附距离","吸附边缘",0,600,1,"px"),new("SnapSpeed","吸附速度","吸附边缘",0,5000,25,"px/s"),
         new("FoodScale","食物大小","投食",.5,3,.01,"倍"),new("FoodOpacity","食物透明度","投食",.1,1,.01,""),new("FoodLimit","最大数量","投食",1,10,1,"个"),new("FoodLifetimeSeconds","过期时间","投食",1,120,1,"秒"),new("FeedGrowth","变大系数","投食",.01,1,.01,""),new("MaxScale","最大大小","投食",.5,10,.05,"倍"),
         new("ThoughtStyle.Size","字号","碎碎念",0,24,1,"DIP"),new("ThoughtStyle.Alpha","文字透明度","碎碎念",0,1,.01,""),new("ThoughtStyle.Offset","位置偏移","碎碎念",-200,200,1,"px"),new("ThoughtStyle.BackgroundAlpha","背景透明度","碎碎念",0,1,.01,""),
@@ -51,6 +52,7 @@ public static class SettingLimits
             "显示-交互"=>new[]{"Opacity","PixelHit","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "显示-适应"=>new[]{"MonitorId","ScreenConnect"},
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
+            "鼠标交互"=>new[]{"MouseFollow","MouseSpeed","MouseDistance","MouseClicks","MouseWheel"},
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
             "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","FoodAppearances","Grow","FeedGrowth","MaxScale"},

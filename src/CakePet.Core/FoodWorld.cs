@@ -97,6 +97,7 @@ public sealed class FoodWorld
     }
     private static void EmitProximity(PetEngine a,PetEngine b,ProximityRange range,bool entering)
     {
+        if(entering)a.GreetWhileFollowing();
         var data=RoleData(a,b);data["range"]=range.Distance;data["unit"]=range.Unit;
         a.Role.Dispatch(entering?"role.nearEntered":"role.nearLeft",data);
     }
@@ -152,7 +153,7 @@ public sealed class FoodWorld
         pet.QueryObjects=source=>Query(pet,source);
         pet.ResolveObject=raw=>Live(pet,raw);
         pet.AbandonForage=()=>Abandon(pet);
-        pet.ForageAvailable=()=>BestForage(pet)!=null;
+        pet.ForageAvailable=()=>foods.Count!=0&&BestForage(pet)!=null;
         if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=raw=>Live(pet,raw);
     }
     private void Abandon(PetEngine pet)
@@ -211,11 +212,12 @@ public sealed class FoodWorld
     public void Add(PetEngine pet,Guid ownerId=default)
     {
         if(pets.Contains(pet))return;
-        pets.Add(pet);owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
+        pets.Add(pet);pet.Neighbours=pets;owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
     }
     public void Remove(PetEngine pet)
     {
         if(!pets.Remove(pet))return;
+        pet.Neighbours=null;
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
         proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);

@@ -89,6 +89,7 @@ internal static class DesktopPlatform
         if(area.Right<=full.Left||area.Left>=full.Right||area.Bottom<=full.Top||area.Top>=full.Bottom||area.Right-area.Left<4||area.Bottom-area.Top<4)return null;
         taskbar=(area,tray);return taskbar;
     }
+    public static P? TryCursor()=>GetCursorPos(out var p)?new P(p.X,p.Y):null;
     public static P Cursor(){GetCursorPos(out var p);return new P(p.X,p.Y);}
     public static bool ControlDown=>(GetAsyncKeyState(0x11)&0x8000)!=0;
 #if !NATIVE_HOST

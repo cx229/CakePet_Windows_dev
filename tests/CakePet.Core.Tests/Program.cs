@@ -1,4 +1,5 @@
 using CakePet.Core;
+if(args is ["--mouse",var rigPath]){MouseTests.Run(rigPath);return;}
 static void Assert(bool condition,string message){if(!condition)throw new Exception(message);}
 var root=Path.Combine(Path.GetTempPath(),"cakepet-"+Guid.NewGuid());
 Directory.CreateDirectory(root);
