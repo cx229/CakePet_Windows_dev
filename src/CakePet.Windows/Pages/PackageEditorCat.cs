@@ -89,7 +89,7 @@ internal sealed partial class PackageEditorPage
                 Paint("markColor","花纹颜色");
                 if(pattern=="tabby"&&kind=="fine")Paint("stripeTipColor","尾尖与爪尖颜色");
             }
-            if(Read("indigoTail")=="true")Paint("stripeTipColor","渐变尾尖颜色");
+            if(Read("indigoTail")=="true"&&!(pattern=="tabby"&&Read("stripeStyle",Read("faceStyle")=="wolf"?"fine":"wide")=="fine"))Paint("stripeTipColor","渐变尾尖颜色");
             Group("肉垫");
             var pads=Ui.Switch(Read("pads")=="true");
             pads.Click+=(_,_)=>Set("pads",pads.IsChecked==true);

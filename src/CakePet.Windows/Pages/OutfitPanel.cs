@@ -59,11 +59,12 @@ internal sealed partial class PackageEditorPage
             "lightEars" or "jadeEars" or "darkEars"=>"earTint",
             "jadeStreak" or "indigoTail" or "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
             "rangerHat" or "silkHat"=>"hat",
-            "jadeBeads" or "knotCharm" or "petalCollar" or "crescentCollar" or "starCape" or "starCollar" or "tasselCollar" or "goldRibbon" or "bow" or "bell" or "scarf"=>"neck",
             "visor" or "shades" or "starPatch"=>"glasses",
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key
         };
+        // Keep existing layered outfits intact. The two new pendants share the chin anchor.
+        static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm";
         var search=new TextBox();
         pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
@@ -140,7 +141,8 @@ internal sealed partial class PackageEditorPage
                 foreach(var item in builtins)
                 {
                     var trial=current.DeepClone().AsObject();trial.Remove("attachments");
-                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)).ToArray();
+                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)||
+                        item.Group=="颈部"&&x.Group=="颈部"&&(Pendant(item.Key)||Pendant(x.Key))).ToArray();
                     foreach(var x in siblings)trial[x.Key]=x.Key==item.Key;
                     var card=Tile(trial,item.Name,Worn(item.Key),()=>{
                         if(player.FrameEditing)player.SetPaused(true);
