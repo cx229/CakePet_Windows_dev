@@ -37,6 +37,10 @@ internal sealed partial class PackageEditorPage:UserControl
         Unloaded+=(_,_)=>draft?.Dispose();
     }
     internal bool HasUnsavedChanges=>dirty||pending;
+    internal string? QuitBarrier=>editingOutfit?"请先保存或取消右侧的装扮编辑":
+        busy?"素材包正在处理中，请稍后再退出":
+        editorLayers.Children.Count>1?"请先完成当前编辑，再退出 CakePet":
+        HasUnsavedChanges?"素材包还有未保存的修改，已取消退出":null;
     internal bool ConfirmDiscard()
     {
         if(OutfitPending()||busy||editorLayers.Children.Count>1)return false;

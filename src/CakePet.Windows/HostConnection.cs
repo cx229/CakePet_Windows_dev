@@ -178,3 +178,14 @@ internal sealed class HostServer:IDisposable
     public void Dispose(){cancel.Cancel();try{Task.WaitAll(workers,1000);}catch(AggregateException){}cancel.Dispose();}
 }
 #endif
+
+// A new channel for each launch. Activation cannot overwrite a quit request.
+// The host keeps serving catalog and package commands until the client has exited.
+internal sealed class SettingsSession(Guid token):IDisposable
+{
+    private static EventWaitHandle Signal(Guid id,string action)=>new(false,EventResetMode.AutoReset,
+        @"Local\CakePet.Settings."+id.ToString("N")+"."+action);
+    public readonly EventWaitHandle Ready=Signal(token,"ready"),Quit=Signal(token,"quit"),
+        Blocked=Signal(token,"blocked"),CancelStartup=Signal(token,"cancel");
+    public void Dispose(){Ready.Dispose();Quit.Dispose();Blocked.Dispose();CancelStartup.Dispose();}
+}

@@ -39,6 +39,11 @@ internal sealed class NativeTray : IDisposable
         catch{Dispose();throw;}
     }
     private NotifyData Data(uint flags)=>new(){Size=(uint)Marshal.SizeOf<NotifyData>(),Hwnd=hwnd,Id=1,Flags=flags|(useGuid?NifGuid:0),CallbackMessage=Callback,Icon=icon,Tip=tooltip,Info="",InfoTitle="",GuidItem=identity};
+    public void Notify(string message)
+    {
+        var data=Data(0x10);data.InfoTitle="CakePet";data.Info=message;data.InfoFlags=2;
+        ShellNotifyIcon(1,ref data);
+    }
     private void Add()
     {
         var data=Data(NifMessage|NifIcon|NifTip|NifShowTip);
@@ -49,6 +54,7 @@ internal sealed class NativeTray : IDisposable
     }
     private nint OnMessage(nint window,uint message,nint w,nint l)
     {
+        if(NativeMenu.Dispatch(message,w,l))return 1;
         if(message==taskbarCreated&&taskbarCreated!=0){if(!disposed&&hwnd!=0)Add();return 0;}
         if(message==Callback)
         {

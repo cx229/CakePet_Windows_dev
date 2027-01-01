@@ -58,35 +58,62 @@ internal static class Program
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         Launcher? launcher=null;
         using var startupCancel=new CancellationTokenSource();
-        var loading=new Window{Title="CakePet",Width=440,Height=190,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterScreen};
-        var panel=new StackPanel{Margin=new Thickness(24)};
-        var status=new TextBlock{Text="正在连接桌宠…",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,16)};
-        var retry=new Button{Content="重试",Width=100,HorizontalAlignment=HorizontalAlignment.Left,IsEnabled=false};
-        panel.Children.Add(status);panel.Children.Add(retry);AppWindowFrame.Attach(loading,panel);app.MainWindow=loading;
-        loading.Closed+=(_,_)=>{if(launcher==null){startupCancel.Cancel();app.Shutdown();}};
+        var key=args.FirstOrDefault(a=>a.StartsWith("--session="));
+        using var session=Guid.TryParse(key?[10..],out var id)?new SettingsSession(id):null;
+        var wake=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
+        Window? errorWindow=null;
+        void Abort()
+        {
+            startupCancel.Cancel();wake.Stop();app.Shutdown();
+        }
+        wake.Tick+=async(_,_)=>{
+            if(session==null)return;
+            if(session.CancelStartup.WaitOne(0)&&launcher==null){Abort();return;}
+            if(!session.Quit.WaitOne(0))return;
+            if(launcher==null){Abort();return;}
+            wake.Stop();
+            bool closed=false;
+            try{closed=await launcher.TryQuitAsync();}
+            catch(Exception e){IpcLog.Write("settings",null,"quit",0,e);}
+            finally{if(!closed){session.Blocked.Set();wake.Start();}}
+        };
+        if(session!=null)wake.Start();
         async Task Connect()
         {
-            retry.IsEnabled=false;status.Text="正在连接桌宠…";
             try
             {
                 var initial=await HostConnection.CallAsync(new("snapshot"),cancellation:startupCancel.Token);
                 if(startupCancel.IsCancellationRequested)return;
+                if(session!=null&&(session.CancelStartup.WaitOne(0)||session.Quit.WaitOne(0))){Abort();return;}
                 launcher=new Launcher(root,initial);
                 launcher.StartResident();
                 if(args.Length>1&&Guid.TryParse(args[1],out var role))launcher.OpenRole(role);
                 else if(args.Length>1&&args[1]=="global")launcher.OpenGlobalSettings();else launcher.ShowLauncher();
-                loading.Close();
+                errorWindow?.Close();
+                app.Dispatcher.BeginInvoke(new Action(()=>session?.Ready.Set()),DispatcherPriority.Loaded);
             }
             catch(OperationCanceledException) when(startupCancel.IsCancellationRequested){}
             catch(Exception e)
             {
                 if(startupCancel.IsCancellationRequested)return;
+                IpcLog.Write("settings",null,"start",0,e);
                 launcher?.Dispose();launcher=null;
-                status.Text="无法读取桌宠设置："+e.Message;retry.IsEnabled=true;
+                session?.Ready.Set();
+                if(errorWindow==null)
+                {
+                    var card=new StackPanel{Margin=new Thickness(22)};
+                    card.Children.Add(Ui.Text("暂时无法连接桌宠",19));
+                    card.Children.Add(Ui.Text("请确认 CakePet 仍在托盘运行，再试一次。",13,true));
+                    var retry=Ui.Button("重试",()=>{},true);retry.Margin=new Thickness(0,16,0,0);
+                    retry.Click+=async(_,_)=>{retry.IsEnabled=false;await Connect();retry.IsEnabled=true;};
+                    card.Children.Add(retry);
+                    errorWindow=new Window{Title="CakePet",Width=380,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
+                        Background=Ui.Brush("Canvas"),WindowStartupLocation=WindowStartupLocation.CenterScreen};
+                    AppWindowFrame.Attach(errorWindow,card);
+                    errorWindow.Closed+=(_,_)=>{if(launcher==null)Abort();};errorWindow.Show();
+                }
             }
         }
-        retry.Click+=async(_,_)=>await Connect();
-        loading.Show();
         app.Dispatcher.BeginInvoke(new Action(async()=>await Connect()),DispatcherPriority.Background);
         try{return app.Run();}finally{launcher?.Dispose();}
     }
@@ -295,6 +322,44 @@ internal sealed partial class Launcher : IDisposable
             next.Content=null;ReleaseLauncherUi();Application.Current.Shutdown();
         };
     }
+    // A tray quit must never choose a publication target or discard a nested editor.
+    internal async Task<bool> TryQuitAsync()
+    {
+        if(window is not {} target||closingRequested)return false;
+        bool Block(string message)
+        {
+            if(target.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(target);
+            target.Show();target.Activate();
+            var handle=new System.Windows.Interop.WindowInteropHelper(target).Handle;
+            if(handle!=0)BringToFront(handle);
+            Notice.Toast(message);
+            return false;
+        }
+        if(launcherLayers.Children.Count>1)return Block("请先完成当前操作，再退出 CakePet");
+        if(navigationHost.Content is PackageEditorPage page&&page.QuitBarrier is {} reason)return Block(reason);
+        if(!target.IsEnabled)return Block("请先完成当前操作");
+        // Commit a focused numeric editor before checking the autosave queue.
+        System.Windows.Input.Keyboard.ClearFocus();
+        closingRequested=true;
+        navigationHost.IsEnabled=false;
+        try
+        {
+            await commandTail;await WaitForPendingSave();nextSaveAt=0;
+            await SavePendingAsync();
+            if(dirty||saving||commandBusy)return Block("设置尚未保存，已取消退出。请重试。");
+            if(launcherLayers.Children.Count>1||navigationHost.Content is PackageEditorPage {QuitBarrier:not null})
+                return Block("还有未完成的修改，请先返回编辑器处理");
+            closeApproved=true;target.Close();
+            return window==null;
+        }
+        catch(Exception ex){LogSyncError("quit",ex);return Block("设置尚未保存，已取消退出");}
+        finally
+        {
+            if(window!=null){closeApproved=closingRequested=false;navigationHost.IsEnabled=true;}
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetForegroundWindow")]
+    private static extern bool BringToFront(nint handle);
     private async Task SaveAndCloseAsync(Window target)
     {
         try

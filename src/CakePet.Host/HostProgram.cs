@@ -21,7 +21,7 @@ internal static class HostProgram
         return loop.Run();
     }
 }
-internal sealed class ResidentHost:IDisposable
+internal sealed partial class ResidentHost:IDisposable
 {
     private readonly string defaultRoot;
     private readonly CatalogStorage storage;
@@ -74,6 +74,7 @@ internal sealed class ResidentHost:IDisposable
         if(disposed)return;
         ticks++;
         var now=clock.ElapsedMilliseconds;var dt=Math.Clamp(now-lastTick,0,100);lastTick=now;
+        if(launching||exitRequested)CheckSettings(now);
         if(now-lastRandomCheck>=1000){lastRandomCheck=now;foreach(var entry in catalog.Roles.Where(r=>pets.Any(p=>p.RoleId==r.Id)).ToArray())if(randomSchedule.Due(entry.Id,entry.Settings.RandomMode,now)){catalog.Update(entry with{Settings=entry.Settings.RandomMode.Apply(entry.Settings,Random.Shared)});ApplyRunning(catalog.Roles.Single(r=>r.Id==entry.Id));storage.Save();InvalidateCatalog();}}
         world.Advance(dt);var live=pets.ToArray();foreach(var pet in live)pet.Step(dt);world.UpdateInteractions();foreach(var pet in live)pet.Render();foreach(var food in foodWindows.Values.ToArray())food.Render();
         if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){if(typing.RollDay(Today()))typingDirty=true;typing.Advance(now);if(typingDirty&&now-lastTypingSave>=5000)SaveTyping();}
@@ -140,7 +141,7 @@ internal sealed class ResidentHost:IDisposable
             bool allowed=feature.Allowed(catalog.FeatureLimits);
             gates.Add(new(feature.Name,()=>SetGlobalLimit(feature,!allowed),true,allowed));
         }
-        items.Add(new("功能总开关",Children:gates));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough));items.Add(new("清理桌面",Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出",()=>loop.Stop()));return items;
+        items.Add(new("功能总开关",Children:gates));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough));items.Add(new("清理桌面",Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出 CakePet",RequestExit));return items;
     }
     private void Recall(Guid? id){foreach(var pet in pets.Where(p=>id==null||p.RoleId==id).ToArray())pet.Close();ReleaseUnused();}
     private void Summon(RoleEntry entry)
@@ -163,12 +164,20 @@ internal sealed class ResidentHost:IDisposable
     private void OpenSettings(Guid? id=null,bool global=false)
     {
         PublishSnapshot();
-        if(settingsProcess is {HasExited:false}){HostConnection.SignalSettings(id,global);return;}
+        if(exitRequested)return;
+        if(settingsProcess is {HasExited:false}){
+            AllowSetForegroundWindow(settingsProcess.Id);
+            HostConnection.SignalSettings(id,global);return;
+        }
         settingsProcess?.Dispose();
         try{File.Delete(HostConnection.SettingsSignalPath);}catch(IOException){}catch(UnauthorizedAccessException){}
         var path=Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe");
         var info=new ProcessStartInfo(path){UseShellExecute=false};info.ArgumentList.Add("--settings-client");if(id.HasValue)info.ArgumentList.Add(id.Value.ToString());else if(global)info.ArgumentList.Add("global");
-        settingsProcess=Process.Start(info);
+        var token=Guid.NewGuid();
+        info.ArgumentList.Add("--session="+token.ToString("N"));
+        session?.Dispose();session=new SettingsSession(token);
+        settingsProcess=Process.Start(info)??throw new IOException("无法启动设置");
+        BeginWelcome();
     }
     internal Dictionary<string,object?> Sample(string phase)=>MemoryDiagnostics.Sample(phase,new(){["ticks"]=ticks,["intervalMs"]=loop.IntervalMs,["trayRegistered"]=tray.Registered,["pets"]=pets.Count,["foodWindows"]=foodWindows.Count,["settingsOpen"]=settingsProcess is {HasExited:false},["loadedPackages"]=packages.Count,["imageCacheBytes"]=0L,["foodCacheBytes"]=0L,["nativeCacheBytes"]=packages.Values.Sum(p=>p.Images.Bytes)});
     // Only host-owned counters are sampled here; OS process statistics are read in settings.
@@ -282,6 +291,6 @@ internal sealed class ResidentHost:IDisposable
     }
     public void Dispose()
     {
-        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);presenter.Dispose();tray.Dispose();settingsProcess?.Dispose();
+        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);presenter.Dispose();tray.Dispose();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
     }
 }

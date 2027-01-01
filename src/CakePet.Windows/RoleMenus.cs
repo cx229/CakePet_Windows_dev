@@ -17,6 +17,7 @@ internal static class RoleMenus
         var items=new List<NativeMenu.Item>();
         IReadOnlyList<PetWindow> targets=instance==null?live:new[]{instance};
         bool active=live.Count>0;
+        if(instance!=null)items.Add(new(instance.RoleName.Replace("&","&&")+"  ·  #"+instance.InstanceNumber,Enabled:false,Heading:true));
         void Each(Action<PetWindow> action){foreach(var p in targets.ToArray())action(p);}
         NativeMenu.Item TargetAction(string label,Action<PetWindow> action,Func<PetWindow,bool>? allowed=null)
         {

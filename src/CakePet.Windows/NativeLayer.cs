@@ -35,6 +35,7 @@ internal sealed class NativeLayer:IDisposable
     }
     private static nint OnMessage(nint h,uint msg,nint w,nint l)
     {
+        if(NativeMenu.Dispatch(msg,w,l))return 1;
         if(!windows.TryGetValue(h,out var layer))return DefWindowProc(h,msg,w,l);
         try
         {
