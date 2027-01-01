@@ -103,5 +103,13 @@
     "wrapColor": "FFFFFF", "pads": true, "padColor": "F2A799", "still": "不死途",
     "mouthColor": "EB929E", "foodArt": "不死途", "faceStyle": "ranger", "eyeStyle": "ranger",
     "rangerHat": true, "crescentCollar": true, "whiteTip": true
+  },
+  "焦糖糕": {
+    "furColor": "FFC6DE", "outlineColor": "3C1C36", "irisColor": "FF234C",
+    "pupilColor": "5A1033", "markColor": "FFFCFB", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "9A103A", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "F684A7", "still": "焦糖糕",
+    "mouthColor": "F27894", "foodArt": "焦糖糕", "faceStyle": "caramel", "eyeStyle": "crimson",
+    "nightFlower": true, "moonHook": true, "petalCollar": true
   }
 }

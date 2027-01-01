@@ -21,6 +21,13 @@ try
   Assert(robin[field]!.GetValue<bool>()&&!AppearanceLibrary.Snapshot(bareRobin)[field]!.GetValue<bool>(),field+" removal");
  Assert(CatProfiles.Display("不死途")=="不死喵"&&CatProfiles.Short("不死途")=="喵"&&
         CatProfiles.Prop("不死途")=="香蕉"&&CatTemplates.IsFoodArt("不死途"),"ranger and banana");
+ Assert(CatProfiles.Display("焦糖糕")=="焦糖糕"&&CatProfiles.Short("焦糖糕")=="糕"&&
+        CatProfiles.Prop("焦糖糕")=="夜鱼"&&CatTemplates.IsFoodArt("焦糖糕"),"caramel and night fish");
+ var caramel=AppearanceLibrary.Builtin("焦糖糕");
+ var plainCaramel=AppearanceLibrary.Borrow(caramel,AppearanceLibrary.Builtin("白酥"),[7]);
+ Assert(plainCaramel["eyeStyle"]!.ToString()=="crimson"&&plainCaramel["foodArt"]!.ToString()=="焦糖糕","caramel without accessories");
+ foreach(var key in new[]{"nightFlower","moonHook","petalCollar"})
+  Assert(caramel[key]!.GetValue<bool>()&&!plainCaramel[key]!.GetValue<bool>(),key+" removal");
  var ranger=AppearanceLibrary.Builtin("不死途");
  Assert(ranger["foodArt"]!.ToString()=="不死途","default banana");
  var oldRanger=ranger.DeepClone().AsObject();
@@ -132,7 +139,7 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
-  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"})
+  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕"})
   {
    catForm["foodChoice"]=meal;
    foreach(string profile in CatTemplates.Names)
@@ -152,7 +159,7 @@ try
   catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
-  foreach(string name in new[]{"元咪","糯米团","腾咪","月咪","腾咪","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","月咪","腾咪","糯米团","芝麻酥","元咪","白酥"})
+  foreach(string name in new[]{"元咪","糯米团","腾咪","月咪","腾咪","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","月咪","腾咪","糯米团","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
    Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
@@ -187,6 +194,10 @@ try
    Assert((catForm["eyeStyle"]?.ToString()=="song")==(name=="谐乐小喵"),"song eye isolation");
    foreach(var field in new[]{"songHalo","featherWings","starCape","lilacTail"})
     Assert((catForm[field]?.GetValue<bool>()==true)==(name=="谐乐小喵"),field+" isolation");
+   Assert((catForm["faceStyle"]?.ToString()=="caramel")==(name=="焦糖糕"),"caramel face isolation");
+   Assert((catForm["eyeStyle"]?.ToString()=="crimson")==(name=="焦糖糕"),"crimson eye isolation");
+   foreach(var field in new[]{"nightFlower","moonHook","petalCollar"})
+    Assert((catForm[field]?.GetValue<bool>()==true)==(name=="焦糖糕"),field+" isolation");
    Assert((catForm["faceStyle"]?.ToString()=="ranger")==(name=="不死途"),"ranger face isolation");
    Assert((catForm["eyeStyle"]?.ToString()=="ranger")==(name=="不死途"),"ranger eye isolation");
    foreach(var field in new[]{"rangerHat","crescentCollar","whiteTip"})
@@ -198,9 +209,9 @@ try
    var asset="外出/"+name+".png";
    using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))
     Assert(stream is { Length:>0 },"embedded still "+name);
-   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途"))File.WriteAllText(Path.Combine(root,asset),"test");
+   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕"))File.WriteAllText(Path.Combine(root,asset),"test");
    CatTemplates.SelectStill(catDoc,name,root);
-   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
+   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
    else Assert(File.ReadAllText(Path.Combine(root,asset))=="test","preserve existing still");
    Assert(catDoc["modes"]!["外出"]!["frames"]![0]!["res"]!.ToString()==asset,"switch home still");
   }

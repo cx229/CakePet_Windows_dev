@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -626,39 +626,9 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        // Render the draft before registering it, including its image-only fallback.
-        var caramel=JsonNode.Parse("""
-        {
-            "furColor": "FFC6DE",
-            "outlineColor": "3C1C36",
-            "irisColor": "FF234C",
-            "pupilColor": "5A1033",
-            "markColor": "FFFCFB",
-            "pattern": "plain",
-            "gradientEyes": true,
-            "irisTop": "9A103A",
-            "wrapPaw": false,
-            "wrapTail": false,
-            "wrapColor": "FFFFFF",
-            "pads": true,
-            "padColor": "F684A7",
-            "still": "焦糖糕",
-            "mouthColor": "F27894",
-            "foodArt": "焦糖糕",
-            "faceStyle": "caramel",
-            "eyeStyle": "crimson",
-            "nightFlower": true,
-            "moonHook": true,
-            "petalCollar": true,
-            "model": "baisu/2",
-            "preset": "焦糖糕"
-        }
-        """)!.AsObject();
-        var still=CursorRig.CatSurface.Draw(Key("外出"),AppearanceLayers.Freeze(caramel),1000,1,pack:pack);
-        sheet.WritePixels(new System.Windows.Int32Rect(1000,rows*side+4000,1000,1000),still,4000,0);
         foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途","焦糖糕"})
         {
-            var appearance=AppearanceLayers.Freeze(name=="焦糖糕"?caramel:AppearanceLibrary.Builtin(name));
+            var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
             {
                 var pose=Key(mode,frame).Timed(mode,0);
@@ -750,6 +720,7 @@ internal static class CatSheet
                 sheet.WritePixels(new System.Windows.Int32Rect(cakeX,sampleRow*sampleSize+cakeRow++*biteSize,biteSize,biteSize),bite,biteSize*4,0);
             }
         }
+        var caramel=AppearanceLibrary.Builtin("焦糖糕");
         foreach(int facing in new[]{1,-1})
         {
             var seat=Key("静坐");
