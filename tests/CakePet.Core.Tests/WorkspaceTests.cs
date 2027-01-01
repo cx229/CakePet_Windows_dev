@@ -112,11 +112,11 @@ internal static class WorkspaceTests
             }
             foreach(string name in previous.Grouped(false).Single(x=>x.Name=="鼠标交互").Ids.ToArray())previous.Modes.Remove(name);
             previous.Save();PresetUpgrade.Run(preMouse.Root,rigRoot);
-            var upgraded=new PackageEditor(preMouse.Root);
-            Check(upgraded.Function("f_mouse_leftDown")["actions"]![0]!["modes"]![0]!.ToString()=="轻轻低头"&&
-                upgraded.Modes.ContainsKey("纸箱睡")&&upgraded.Modes.ContainsKey("短暂趴下"),"stock mouse upgrade");
-            upgraded.Function("f_mouse_leftDown")["actions"]=new JsonArray();
-            upgraded.Save();PresetUpgrade.Run(preMouse.Root,rigRoot);
+            var mouseUpgrade=new PackageEditor(preMouse.Root);
+            Check(mouseUpgrade.Function("f_mouse_leftDown")["actions"]![0]!["modes"]![0]!.ToString()=="轻轻低头"&&
+                mouseUpgrade.Modes.ContainsKey("纸箱睡")&&mouseUpgrade.Modes.ContainsKey("短暂趴下"),"stock mouse upgrade");
+            mouseUpgrade.Function("f_mouse_leftDown")["actions"]=new JsonArray();
+            mouseUpgrade.Save();PresetUpgrade.Run(preMouse.Root,rigRoot);
             Check(new PackageEditor(preMouse.Root).Function("f_mouse_leftDown")["actions"]!.AsArray().Count==0,"mouse action restored after removal");
         }
         TestComics(temp,rigRoot);
