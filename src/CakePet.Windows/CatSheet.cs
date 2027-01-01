@@ -61,12 +61,15 @@ internal static class CatSheet
         // Preserve the 1000px fallback PNGs. Only the optional comparison
         // grid changes scale to fit the Windows PNG codec's height limit.
         int presetCount=CatTemplates.Names.Length;
-        int joyY=side*rows+Math.Max(1000*((presetCount+3)/3),eyeTile*presetCount);
+        int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*presetCount);
         int moodRows=(240+2*presetCount+15)/16;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
         const int sampleSize=500;
-        int sampleX=side*(9+presetCount);
+        // Landing and mirrored rolls use one column per cat on the left.
+        // Keep feeding samples to the right even after the ninth preset.
+        int firstPreset=Math.Max(9,presetCount);
+        int sampleX=side*(firstPreset+presetCount);
         var sheet=new WriteableBitmap(sampleX+sampleSize,moodY+moodRows*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
@@ -521,7 +524,7 @@ internal static class CatSheet
             {
                 if(pack.CatAt(frame) is not {} raw)continue;
                 var sample=new CatTransition().Sample(raw,entry.Key,120,0,0)!;
-                if(index<rows-1)Put(index,9+profile,sample,doc.RootElement);
+                if(index<rows-1)Put(index,firstPreset+profile,sample,doc.RootElement);
                 index++;
             }
             // Sixty matched time samples for comparing all variants.
@@ -537,7 +540,7 @@ internal static class CatSheet
                     int frameIndex=scaled/ticks;
                     int age=scaled%ticks*100/ticks;
                     var motion=track.Sample(Key(id,frameIndex),id,100,age,scaled*100/ticks)!;
-                    Put(tickRow++,9+profile,motion,doc.RootElement);
+                    Put(tickRow++,firstPreset+profile,motion,doc.RootElement);
                 }
             }
             for(int meal=0;meal<meals.Length;meal++)
@@ -554,11 +557,11 @@ internal static class CatSheet
                     var actual=CursorRig.CatSurface.Draw(sample,doc.RootElement,side,1,pack:pack);
                     var expected=CursorRig.CatSurface.Draw(Key(mode,1),chosen.RootElement,side,1,pack:pack);
                     if(!actual.SequenceEqual(expected))throw new InvalidDataException($"Incoming {meals[meal]} on {profiles[profile]} / {mode}");
-                    Put(row,9+profile,sample,doc.RootElement);
+                    Put(row,firstPreset+profile,sample,doc.RootElement);
                 }
                 Incoming("投食",mealRow+meal);
                 Incoming("投食-探头",mealRow+meals.Length+meal);
-                Put(mealRow+2*meals.Length+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
+                Put(mealRow+2*meals.Length+meal,firstPreset+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
             }
             var touchdownTrack=new CatTransition();
             for(int i=0;i<15;i++)
@@ -570,7 +573,7 @@ internal static class CatSheet
             var patTrack=new CatTransition();
             patTrack.Sample(Key("静坐"),"静坐",200,0,0);
             for(int i=0;i<15;i++)
-                Put(patRow+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
+                Put(patRow+i,firstPreset+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
             if(profiles[profile] is "元咪" or "萤绒绒")
@@ -607,7 +610,7 @@ internal static class CatSheet
                 }
             }
             var home=Key("外出");
-            Put(202,9+profile,home,doc.RootElement);
+            Put(202,firstPreset+profile,home,doc.RootElement);
             // Use the blank strip beside the three columns of portraits.
             var tearPreview=CursorRig.CatSurface.Draw(seatedEyes.WithEyes(tears),doc.RootElement,eyeTile,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(3000,rows*side+profile*eyeTile,
@@ -624,22 +627,27 @@ internal static class CatSheet
         int sampleRow=0;
         foreach(var name in new[]{"萤绒绒","月咪","腾咪"})
         {
-            var form=AppearanceLibrary.Builtin(name=="腾咪"?"糯米团":name);
-            if(name=="腾咪")
-            {
-                form["still"]=name;form["faceStyle"]="teng";form["eyeStyle"]="nuomi";
-                form["padColor"]="A9DAE9";form["bow"]=false;
-                foreach(var key in new[]{"darkEars","crownHorns","cloudEarring","tasselCollar","goldGuard","cloudTail"})form[key]=true;
-                var fallback=CursorRig.CatSurface.Draw(Key("外出"),AppearanceLayers.Freeze(form),1000,1,pack:pack);
-                sheet.WritePixels(new System.Windows.Int32Rect(0,rows*side+3000,1000,1000),fallback,4000,0);
-            }
-            var appearance=AppearanceLayers.Freeze(form);
+            var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
             {
                 var pose=Key(mode,frame).Timed(mode,0);
                 var sample=CursorRig.CatSurface.Draw(pose,appearance,sampleSize,1,pack:pack);
                 sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),sample,sampleSize*4,0);
             }
+        }
+        // Follow the same wrist through a whole roll in both orientations.
+        var teng=AppearanceLibrary.Builtin("腾咪");
+        var withGuard=AppearanceLayers.Freeze(teng);
+        teng["goldGuard"]=false;
+        var withoutGuard=AppearanceLayers.Freeze(teng);
+        foreach(int facing in new[]{1,-1})
+        for(int k=0;k<6;k++)
+        {
+            var key=Key("翻滚",k);
+            var guarded=CursorRig.CatSurface.Draw(key,withGuard,sampleSize,facing,pack:pack);
+            var plain=CursorRig.CatSurface.Draw(key,withoutGuard,sampleSize,facing,pack:pack);
+            if(guarded.SequenceEqual(plain))throw new InvalidDataException($"Missing paw guard in roll {facing}/{k}");
+            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),guarded,sampleSize*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

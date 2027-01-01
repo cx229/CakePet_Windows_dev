@@ -10,6 +10,16 @@ try
         CatProfiles.Prop("月咪")==CatProfiles.Prop("糯米团")&&CatProfiles.Prop("月咪")=="云鱼","Yue shares Nuomi's fish");
  var yue=AppearanceLibrary.Builtin("月咪");
  var nuomi=AppearanceLibrary.Builtin("糯米团");
+ var teng=AppearanceLibrary.Builtin("腾咪");
+ Assert(CatProfiles.Display("腾咪")=="腾咪"&&CatProfiles.Short("腾咪")=="咪"&&
+        CatProfiles.Prop("腾咪")==CatProfiles.Prop("糯米团"),"Teng names and fish");
+ foreach(var field in new[]{"furColor","irisColor","pupilColor","markColor","irisTop","gradientEyes","foodArt"})
+  Assert(teng[field]!.ToString()==nuomi[field]!.ToString(),"Teng and Nuomi share "+field);
+ Assert(teng["furColor"]!.ToString()==yue["furColor"]!.ToString()&&teng["eyeStyle"]!.ToString()=="nuomi"&&
+        teng["padColor"]!.ToString()=="A9DAE9"&&!teng["wrapPaw"]!.GetValue<bool>(),"Teng palette");
+ var dressed=AppearanceLibrary.Borrow(yue,teng,[7]);
+ Assert(dressed["crownHorns"]!.GetValue<bool>()&&!dressed["dragonHorns"]!.GetValue<bool>()&&
+        dressed["jadeTail"]!.GetValue<bool>()&&!dressed["cloudTail"]!.GetValue<bool>(),"separate outfit and tail");
  var horns=AppearanceLibrary.Borrow(nuomi,yue,[7]);
  Assert(horns["dragonHorns"]!.GetValue<bool>()&&horns["faceStyle"]!.ToString()=="nuomi"&&
         !horns["jadeTail"]!.GetValue<bool>(),"borrow horns independently");
@@ -98,7 +108,7 @@ try
   catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
-  foreach(string name in new[]{"元咪","糯米团","月咪","雪花酥","狼咪","咖啡喵","萤绒绒","月咪","糯米团","芝麻酥","元咪","白酥"})
+  foreach(string name in new[]{"元咪","糯米团","腾咪","月咪","腾咪","雪花酥","狼咪","咖啡喵","萤绒绒","月咪","腾咪","糯米团","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
    Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
@@ -122,15 +132,18 @@ try
    Assert((catForm["faceStyle"]?.ToString()=="yue")==(name=="月咪"),"Yue face isolation");
    foreach(string item in new[]{"dragonHorns","jadeTail","jadeScales","jadeEars"})
     Assert((catForm[item]?.GetValue<bool>()==true)==(name=="月咪"),item+" isolation");
-   var defaultFood=name switch{"元咪"=>"milk","月咪"=>"糯米团",_=>name};
+   foreach(var field in new[]{"crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail"})
+    Assert((catForm[field]?.GetValue<bool>()==true)==(name=="腾咪"),field+" isolation");
+   Assert((catForm["eyeStyle"]?.ToString()=="nuomi")==(name=="腾咪"),"Teng eye style isolation");
+   var defaultFood=name switch{"元咪"=>"milk","月咪" or "腾咪"=>"糯米团",_=>name};
    Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(catForm))==defaultFood,"default food "+name);
    Assert(catForm["still"]?.ToString()==name,"preset still identity");
    var asset="外出/"+name+".png";
    using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))
     Assert(stream is { Length:>0 },"embedded still "+name);
-   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪"))File.WriteAllText(Path.Combine(root,asset),"test");
+   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪"))File.WriteAllText(Path.Combine(root,asset),"test");
    CatTemplates.SelectStill(catDoc,name,root);
-   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
+   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
    else Assert(File.ReadAllText(Path.Combine(root,asset))=="test","preserve existing still");
    Assert(catDoc["modes"]!["外出"]!["frames"]![0]!["res"]!.ToString()==asset,"switch home still");
   }
