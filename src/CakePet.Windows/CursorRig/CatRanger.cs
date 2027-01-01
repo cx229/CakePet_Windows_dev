@@ -90,8 +90,8 @@ internal sealed partial class CatSurface
     {
         // A single skull attachment. Keep both ears visible and tuck the brim
         // inwards when the pet rolls up beside its tail.
-        float tuck=pose.Dizzy;
-        PointF H(float x,float y)=>At(5,x*(1-.26f*tuck)-7,-122+10*tuck+(y-.095f*x)*(1-.36f*tuck));
+        float tuck=pose.CurledUp?1:pose.Dizzy;
+        PointF H(float x,float y)=>Crown(x*(1-.26f*tuck)-7,-122+10*tuck+(y-.095f*x)*(1-.36f*tuck));
         using var edge=Stroke(Color.FromArgb(39,33,52),8);
         using var band=new SolidBrush(Color.FromArgb(46,40,59));
         using var silver=new SolidBrush(Color.FromArgb(211,210,225));

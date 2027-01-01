@@ -2635,6 +2635,7 @@
       ]
     }
   },
+  "tailAnchorEdition": 1,
   "comicEdition": 1,
   "restEdition": 1,
   "boxNapEdition": 1,
@@ -4277,8 +4278,8 @@
       "loopMode": "off",
       "groups": ["情绪"],
       "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "comic": {"tail": "tap", "side": 1},
-      "defaultComic": {"tail": "tap", "side": 1}
+      "comic": {"tail": "tap", "side": -1},
+      "defaultComic": {"tail": "tap", "side": -1}
     },
     "不满": {
       "type": "skeletal",
@@ -4299,8 +4300,8 @@
       "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
       "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
       "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "sulk", "tail": "tap", "side": 1},
-      "defaultComic": {"gesture": "sulk", "tail": "tap", "side": 1}
+      "comic": {"gesture": "sulk", "tail": "tap", "side": -1},
+      "defaultComic": {"gesture": "sulk", "tail": "tap", "side": -1}
     },
     "很生气": {
       "type": "skeletal",
@@ -4321,8 +4322,8 @@
       "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
       "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
       "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "rage", "tail": "lash", "side": 1, "anger": true, "smoke": true, "delay": 220},
-      "defaultComic": {"gesture": "rage", "tail": "lash", "side": 1, "anger": true, "smoke": true, "delay": 220}
+      "comic": {"gesture": "rage", "tail": "lash", "side": -1, "anger": true, "smoke": true, "delay": 220},
+      "defaultComic": {"gesture": "rage", "tail": "lash", "side": -1, "anger": true, "smoke": true, "delay": 220}
     },
     "气得发抖": {
       "type": "skeletal",

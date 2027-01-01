@@ -133,7 +133,7 @@ internal sealed partial class CatSurface
             bones[7]=Matrix3x2.CreateScale(.86f)*bones[7];
         }
         FitTailMotion();
-        SideTail(Size("tailLength"),facing);
+        SideTail(Size("tailLength"));
         RestTail(Size("tailLength"));
     }
 
@@ -258,10 +258,10 @@ internal sealed partial class CatSurface
             {
                 if(look.FeatherWings)cat.FeatherWings(false);
                 // Tuck the halo behind the curled tail, but keep it in front of the outing box.
-                if(look.SongHalo&&!pose.Has("outing"))cat.SongHalo();
+                if(look.SongHalo&&!pose.Has("outing")&&!pose.CurledUp)cat.SongHalo();
                 if(pose.Has("outing"))cat.Outing(form);else cat.Body();
                 if(look.FeatherWings)cat.FeatherWings(true);
-                if(look.SongHalo&&pose.Has("outing"))cat.SongHalo();
+                if(look.SongHalo&&(pose.Has("outing")||pose.CurledUp))cat.SongHalo();
                 if(look.Scarf&&pose.RestAmount<.65f)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
@@ -479,8 +479,27 @@ internal sealed partial class CatSurface
 
     private void Tail(bool front,List<PointF>? body=null)
     {
-        // A partial ribbon exposes an open cross-section when it passes the hip.
-        // Change depth once, as a whole, while the root is inside the haunch.
+        // Both passes sample exactly the same ribbon during a sweep. The
+        // occlusion boundary moves out from the root after the paws clear.
+        if(pose.SideCurl>0)
+        {
+            float depth=Math.Clamp((pose.SideCurl-.54f)/.4f,0,1);
+            if(!front&&depth<=0||front&&depth>=1)return;
+            if(!front){TailRibbon(false,0,null,true);return;}
+            var saved=g.Save();
+            try
+            {
+                if(depth>0)
+                {
+                    var root=bones[23].Translation;
+                    float plane=root.X-125+depth*(pose.Comic?.Side==1?810:315);
+                    g.SetClip(new RectangleF(plane,-200,1500,1400),CombineMode.Intersect);
+                }
+                TailRibbon(true,5,body,true);
+            }
+            finally {g.Restore(saved);}
+            return;
+        }
         float layer=pose.Procedural?.68f:.92f;
         if(!front && pose.TailFront>=layer)return;
         int begin=front?Math.Clamp((int)(59-54*pose.TailFront),5,56):0;
@@ -489,6 +508,11 @@ internal sealed partial class CatSurface
             if(pose.TailFront<layer)return;
             begin=5;
         }
+        TailRibbon(front,begin,body,false);
+    }
+
+    private void TailRibbon(bool front,int begin,List<PointF>? body,bool sweep)
+    {
         var edgeA=new List<PointF>();var edgeB=new List<PointF>();
         const int last=CatPose.TailSteps;
         Span<Vector2> nodes=stackalloc Vector2[last+1];
@@ -514,9 +538,10 @@ internal sealed partial class CatSurface
             // Sink the open cross-section into the pelvis, including authored
             // crawl keys. Fade the correction before the second tail link.
             float tuck=Math.Max(.54f,Math.Clamp(pose.TailFront*4,0,1));
-            for(int n=0;n<7;n++)
+            int hidden=sweep?2:7;
+            for(int n=0;n<hidden;n++)
             {
-                float u=1-n/7f;
+                float u=1-n/(float)hidden;
                 nodes[n]=Vector2.Lerp(nodes[n],bones[1].Translation,tuck*u*u);
             }
         }

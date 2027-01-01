@@ -17,7 +17,7 @@ internal sealed partial class CatSurface
         using var band=Stroke(Color.FromArgb(185,158,118),5);
         for(int sign=-1;sign<=1;sign+=2)
         {
-            PointF H(float x,float y)=>At(5,sign*(61+x)+18*pose.Yaw,y-92+pose.HeadPitch*6);
+            PointF H(float x,float y)=>Crown(sign*(61+x)+18*pose.Yaw,y-92+pose.HeadPitch*6);
             using var horn=new GraphicsPath();
             horn.AddBezier(H(-15,2),H(-24,-18),H(1,-31),H(-11,-67));
             horn.AddLine(H(-11,-67),H(1,-61));

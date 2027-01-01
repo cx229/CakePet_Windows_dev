@@ -9,15 +9,16 @@ internal sealed partial class CatSurface
 {
     // Draw through the existing fur, stripe, bandage and tail ornament paths.
     // The tip follows the midsection by up to 85 ms, including on rebound.
-    private void SideTail(float length,int facing)
+    private void SideTail(float length)
     {
         if(pose.Comic is not {} cue||pose.SideCurl<=0)return;
-        int side=cue.Side*facing;
-        Vector2 hip=bones[1].Translation;
-        float room=side<0?hip.X-86:914-hip.X;
-        float segment=Math.Min(55*(.65f+.35f*length),Math.Max(33,(room-115)/5.55f));
-        var target=hip+new Vector2(side*115,0);
-        bones[23].Translation=Vector2.Lerp(bones[23].Translation,target,pose.SideCurl);
+        // The renderer mirrors the entire animal. Stay in rig space, with
+        // joint 23 fixed on the haunch even for an authored cross-body tap.
+        var root=bones[23].Translation;
+        var last=root;
+        var target=new Vector3(root,0);
+        float room=cue.Side<0?root.X-76:924-root.X;
+        float segment=Math.Min(57*(.65f+.35f*length),Math.Max(12,room/6));
         float t=pose.ComicTime%3200;
         static float Tap(float t,float start)
         {
@@ -36,11 +37,25 @@ internal sealed partial class CatSurface
                 "shake"=>.31f+.074f*MathF.Sin(.051f*age),
                 _=>.51f+.046f*MathF.Sin(age*.006f)
             };
-            // Integrate the link angles instead of pulling a fat tip back
-            // across its own spine. Keep a broad radius on the inside edge.
-            float angle=(42-13*(j-1)-bend*(13+12*(j-1)))*MathF.PI/180;
-            target+=segment*new Vector2(side*MathF.Cos(angle),MathF.Sin(angle));
-            bones[23+j].Translation=Vector2.Lerp(bones[23+j].Translation,target,pose.SideCurl);
+            // Rotate each link through depth. The wave reaches the tip last,
+            // so the links never all point straight at the camera together.
+            var step=bones[23+j].Translation-last;
+            last=bones[23+j].Translation;
+            float phase=Math.Clamp((pose.SideCurl-.056f*(j-1))/.72f,0,1);
+            float u=phase*phase*(3-2*phase);
+            float arc=MathF.Sin(MathF.PI*u);
+            float angle=(29-9*(j-1)-bend*(12+10*(j-1)))*MathF.PI/180;
+            float radius=step.Length()+(segment-step.Length())*u;
+            float dy=step.Y*(1-u)+segment*MathF.Sin(angle)*u;
+            // Lift the free end over the toes and keep the proximal arc low.
+            dy+=radius*arc*(.64f-.2f*j);
+            dy=Math.Clamp(Math.Clamp(target.Y+dy,70,Math.Max(924,root.Y))-target.Y,-radius,radius);
+            float horizontal=MathF.Sqrt(Math.Max(0,radius*radius-dy*dy));
+            float start=step.X<0?MathF.PI:0;
+            float yaw=start+((cue.Side<0?MathF.PI:0)-start)*u;
+            float dx=Math.Clamp(horizontal*MathF.Cos(yaw),60-target.X,940-target.X);
+            target+=new Vector3(dx,dy,MathF.Sqrt(Math.Max(0,horizontal*horizontal-dx*dx)));
+            bones[23+j].Translation=new(target.X,target.Y);
         }
     }
 

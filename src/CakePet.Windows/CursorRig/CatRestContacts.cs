@@ -9,12 +9,12 @@ internal sealed partial class CatSurface
     {
         // The breast faces the ground during a stretch and is hidden by
         // the arms or chin in folded rests. Keep the chin patch on the head.
-        if(look.Firefly)
+        if(look.TintedPaws||look.Robin||pose.LongStretch&&tips.Length==1)
         {
             using var mask=new GraphicsPath();
             mask.AddPolygon(edge.Points.ToArray());
             g.FillPath(fur,mask);
-            foreach(int j in tips)MintTip(mask,B(j,7,8));
+            if(look.TintedPaws)foreach(int j in tips)MintTip(mask,B(j,7,8));
         }
         else Coat(edge.Points,2);
         Trace(edge.Points,line,0,edge.Points.Count-1);

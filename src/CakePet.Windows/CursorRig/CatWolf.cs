@@ -58,6 +58,15 @@ internal sealed partial class CatSurface
         }
         else
         {
+            if(BackVisible)
+            {
+                var frame=BackFrame();
+                PointF D(float x,float y)=>P(Vector2.Transform(new Vector2(x,y),frame));
+                using var bars=Stroke(look.Mark,21);
+                for(int i=-1;i<=1;i++)g.DrawBezier(bars,D(i*56,-175),D(i*56,-133),D(i*56+25,-78),D(i*56+12,-46));
+                g.Restore(state);
+                return;
+            }
             // Shoulder bars curve over the back. Keep the belly unmarked.
             float side=Math.Clamp(pose.Side+pose.Peek+pose.Hang+pose.Dizzy,0,1);
             using var stripe=Stroke(Fade(look.Mark,side),21);

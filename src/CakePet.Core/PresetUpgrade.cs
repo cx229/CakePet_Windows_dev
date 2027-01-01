@@ -76,7 +76,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
             UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
@@ -84,6 +84,21 @@ public static class PresetUpgrade
         if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
         var modes=editor.Modes;
         bool changed=false;
+        if(bundled!=null&&doc["tailAnchorEdition"]==null)
+        {
+            var stock=new PackageEditor(bundled);
+            foreach(var id in new[]{"拍尾","闹脾气","暴怒"})
+            {
+                if(modes[id] is not JsonObject mode||stock.Modes[id]?["defaultComic"] is not JsonObject preset)continue;
+                var previous=preset.DeepClone().AsObject();
+                previous["side"]=1;
+                if(!JsonNode.DeepEquals(mode["defaultComic"],previous))continue;
+                if(JsonNode.DeepEquals(mode["comic"],previous))mode["comic"]=preset.DeepClone();
+                mode["defaultComic"]=preset.DeepClone();
+            }
+            doc["tailAnchorEdition"]=1;
+            changed=true;
+        }
         // Add missing presets once. Preserve renamed, edited or deleted actions
         // on later launches and only expand an untouched stock menu.
         if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null||doc["mousePresetVersion"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&

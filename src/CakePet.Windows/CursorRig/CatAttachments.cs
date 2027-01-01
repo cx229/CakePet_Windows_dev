@@ -11,12 +11,34 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
+    // Rest poses author the ear bases independently of the muzzle. Keep the
+    // ordinary head coordinate system, but register its brow on that ear line.
+    private Matrix3x2 CrownFrame()
+    {
+        if(!pose.CurledUp&&pose.RestStyle!="loaf")return bones[5];
+        var a=bones[6].Translation;var b=bones[7].Translation;
+        var x=Unit(b-a)*MathF.Sqrt(MathF.Abs(bones[5].GetDeterminant()));
+        var y=new Vector2(-x.Y,x.X);
+        var origin=(a+b)*.5f+y*(pose.RestStyle=="deepCoil"?57:100);
+        return new(x.X,x.Y,y.X,y.Y,origin.X,origin.Y);
+    }
+    private PointF Crown(float x,float y)=>P(Vector2.Transform(new Vector2(x,y),CrownFrame()));
+
+    private bool BackVisible=>pose.FoldedRest||pose.Reclining||pose.LongStretch||
+        pose.IsProneNap||pose.RestStyle is "sprawl" or "prone";
+    private Matrix3x2 BackFrame()
+    {
+        if(!BackVisible)return bones[2];
+        var spine=bones[2].Translation;
+        var x=Unit(bones[3].Translation-bones[1].Translation);
+        return new(x.X,x.Y,-x.Y,x.X,spine.X,spine.Y);
+    }
     private Matrix3x2 Mount(string name)=>name switch
     {
-        "头顶"=>Matrix3x2.CreateTranslation(0,-153)*bones[5],
+        "头顶"=>Matrix3x2.CreateTranslation(0,-153)*CrownFrame(),
         "头"=>bones[5],"左耳"=>bones[6],"右耳"=>bones[7],
         "嘴巴"=>bones[10],"脖子"=>Collar(),"左前爪"=>bones[13],
-        "右前爪"=>bones[16],"尾尖"=>bones[29],"重心"=>bones[0],"背部"=>bones[2],
+        "右前爪"=>bones[16],"尾尖"=>bones[29],"重心"=>bones[0],"背部"=>BackFrame(),
         _=>Matrix3x2.CreateTranslation(500,500)
     };
 

@@ -104,8 +104,8 @@ internal sealed partial class CatSurface
     {
         // Keep the open end visible between the ears when held near the top edge.
         float clearance=pose.Has("outing")?0:16*(1-Math.Clamp(pose.Hang+pose.Dizzy,0,1));
-        var center=V(At(5,0,-208+19*pose.Hang-clearance));
-        var axis=Vector2.TransformNormal(new Vector2(1,-.17f),bones[5]);
+        var center=V(Crown(0,-208+19*pose.Hang-clearance));
+        var axis=Vector2.TransformNormal(new Vector2(1,-.17f),CrownFrame());
         var normal=new Vector2(-axis.Y,axis.X);
         float spread=1-.17f*pose.Hang;
         var bounds=Vector2.Abs(axis)*(81*spread)+Vector2.Abs(normal)*25+new Vector2(9);
@@ -138,6 +138,18 @@ internal sealed partial class CatSurface
             return;
         }
 
+        if(BackVisible)
+        {
+            // Fold towards the pelvis. Use the dorsal tangent on both passes,
+            // even when the head is below the chest or buried in the flank.
+            var frame=BackFrame();
+            float lift=pose.CurledUp?90:pose.RestStyle=="sprawl"?56:84;
+            float reachBack=pose.CurledUp?145:126;
+            var mount=Vector2.Transform(new Vector2(foreground?12:35,foreground?-lift:-lift-19),frame);
+            var tip=Vector2.TransformNormal(foreground?new Vector2(-reachBack,-33):new Vector2(-95,-104),frame);
+            Feather(P(mount),tip,foreground?.74f:.58f,1,foreground?-1:1);
+            return;
+        }
         float side=Math.Clamp(Math.Max(pose.Side,Math.Max(Air,pose.Flat)),0,1);
         float peek=Math.Clamp(pose.Peek,0,1),roll=Math.Clamp(pose.Dizzy,0,1);
         float turn=Math.Max(side,roll);

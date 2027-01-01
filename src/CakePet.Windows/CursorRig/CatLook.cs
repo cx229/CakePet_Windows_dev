@@ -115,6 +115,32 @@ internal sealed partial class CatSurface
         using var skin=new GraphicsPath();
         skin.AddPolygon(points.ToArray());
         g.FillPath(fur,skin);
+        if(joint==5&&pose.CurledUp)
+        {
+            // A buried muzzle has no visible face. In profile only the
+            // crescent surrounding the near eye reaches the viewer.
+            if(pose.RestStyle=="deepCoil")return;
+            var saved=g.Save();
+            using var cheek=new GraphicsPath();
+            cheek.AddBezier(At(5,-168,-108),At(5,-40,-72),At(5,-7,48),At(5,-131,120));
+            cheek.AddLine(At(5,-215,121),At(5,-215,-110));
+            cheek.CloseFigure();
+            g.SetClip(cheek,CombineMode.Intersect);
+            if(look.Robin)RobinFace(skin);
+            else if(look.Ranger)RangerFace(skin);
+            else if(look.TintedPaws)TintedFace(skin);
+            g.SetClip(skin,CombineMode.Intersect);
+            using var mark=new SolidBrush(look.Mark);
+            if(look.Pattern=="mask")g.FillEllipse(mark,Box(At(9),82,48));
+            else if(look.Pattern=="spots")g.FillEllipse(mark,Box(At(5,-121,-67),47,58));
+            else if(look.FineStripes||look.Pattern=="tabby")
+            {
+                using var stripe=Stroke(look.Mark,look.FineStripes?13:24);
+                for(int n=0;n<3;n++)g.DrawLine(stripe,At(5,-158+32*n,-106),At(5,-135+32*n,-44));
+            }
+            g.Restore(saved);
+            return;
+        }
         if(look.Robin&&joint==5)RobinFace(skin);
         if(look.TintedPaws||look.Robin&&joint==2)
         {
@@ -151,7 +177,7 @@ internal sealed partial class CatSurface
         if(look.Pattern is not ("tabby" or "spots"))return;
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        var m=bones[joint];
+        var m=joint==2?BackFrame():bones[joint];
         using var local=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(local,MatrixOrder.Prepend);
         using var brush=new SolidBrush(look.Mark);

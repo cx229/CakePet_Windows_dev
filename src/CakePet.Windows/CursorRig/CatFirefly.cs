@@ -146,7 +146,7 @@ internal sealed partial class CatSurface
         if(pose.Has("outing")||pose.Peek>.1f||pose.Dizzy>.1f)return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        if(pose.Flat<.1f&&pose.Side<.4f)
+        if(!BackVisible&&pose.Flat<.1f&&pose.Side<.4f)
         {
             var chest=Mix(At(2),At(3),.38f);
             using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
