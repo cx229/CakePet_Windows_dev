@@ -2108,8 +2108,6 @@
             "香箱睡",
             "趴着睡",
             "盘成一团",
-            "侧躺睡",
-            "遮脸睡",
             "摊平睡",
             "瘫了",
             "醒来",
@@ -4326,24 +4324,6 @@
       "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
       "comic": {"gesture": "coil", "zzz": true},
       "defaultComic": {"gesture": "coil", "zzz": true}
-    },
-    "侧躺睡": {
-      "type": "skeletal",
-      "rig": "skeletal/baisu.cp3d.json",
-      "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "sideNap", "zzz": true},
-      "defaultComic": {"gesture": "sideNap", "zzz": true}
-    },
-    "遮脸睡": {
-      "type": "skeletal",
-      "rig": "skeletal/baisu.cp3d.json",
-      "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "cover", "zzz": true},
-      "defaultComic": {"gesture": "cover", "zzz": true}
     },
     "摊平睡": {
       "type": "skeletal",

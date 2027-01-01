@@ -37,7 +37,9 @@ internal static class CatSheet
             using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);
         }
         Save("reference",pack.CatAt(pack.Modes["趴着"].Frames[0])!);
-        foreach(var (id,file) in new[]{("趴着睡","prone"),("侧躺睡","side"),("遮脸睡","cover"),("伸懒腰","stretch")})
+        Save("walk",pack.CatAt(pack.Modes["走路"].Frames[0])!);
+        Save("sit",pack.CatAt(pack.Modes["静坐"].Frames[0])!);
+        foreach(var (id,file) in new[]{("趴着睡","prone"),("伸懒腰","stretch")})
         {
             var cursor=new AnimationCursor(pack,id,new Random(17));
             var track=new CatTransition();
@@ -54,7 +56,7 @@ internal static class CatSheet
                     throw new InvalidDataException($"Unexpected pose {id} at {ms}");
                 // Test the actual sampled chain, including the respiratory
                 // offsets. Supporting feet may flex but must not slide.
-                int[] feet=sample.Reclining?[16,19,22]:[13,16,19,22];
+                int[] feet=[13,16,19,22];
                 foreach(var foot in feet)
                 {
                     var at=System.Numerics.Vector2.Zero;
@@ -90,8 +92,8 @@ internal static class CatSheet
             1 when ms<20200=>("气急败坏",17000),
             1 when ms<23000=>("点头惊醒",20200),
             1=>("打哈欠",23000),
-            _ when ms<12000=>("遮脸睡",0),
-            _ when ms<24000=>("侧躺睡",12000),
+            _ when ms<12000=>("香箱睡",0),
+            _ when ms<24000=>("盘成一团",12000),
             _=>("醒来",24000)
         };
         var font=new Typeface("Microsoft YaHei UI");
@@ -133,7 +135,7 @@ internal static class CatSheet
 
     private static BitmapSource EmotionSheet(RolePackage pack,bool rest)
     {
-        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","侧躺睡","遮脸睡","摊平睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
+        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","摊平睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
         const int side=200;
         var presets=CatTemplates.Names;
         var canvas=new WriteableBitmap(side*names.Length,side*(presets.Length+3),96,96,PixelFormats.Pbgra32,null);
@@ -163,17 +165,17 @@ internal static class CatSheet
                 var key=pack.CatAt(pack.Modes[names[j]].Frames[0]);
                 int ms=rest?CatPose.RestPreview(key?.Comic?.Gesture):j==11?1520:1090;
                 if(rest&&j==1)ms=1770;
-                if(rest&&j==9)ms=1950;
+                if(names[j]=="瘫了")ms=1950;
                 Put(i,j,names[j],ms,form.RootElement,i%2==0?1:-1);
             }
         }
-        for(int j=0;j<12;j++)
+        for(int j=0;j<names.Length;j++)
         {
             if(rest)
             {
-                int[] ages=[0,1320,4600,6400,6810,7190,8000,11300,21540,22100,24100,25800];
+                int[] ages=[0,1320,4600,6400,7190,11300,21540,22100,24100,25800];
                 Put(presets.Length,j,"睡觉",ages[j],pack.Appearance,1);
-                Put(presets.Length+1,j,"伸懒腰",j*275,pack.Appearance,1);
+                Put(presets.Length+1,j,"伸懒腰",j*310,pack.Appearance,1);
                 Put(presets.Length+2,j,"气急败坏",750+j*37,pack.Appearance,1);
                 continue;
             }

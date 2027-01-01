@@ -77,7 +77,7 @@ internal sealed partial class CatSurface
     private void StretchSkin()
     {
         // The far forefoot and far hock stay behind the load-bearing side.
-        var back=B(1,-12,-126);
+        var back=B(1,-7,-160);
         var heel=new Contour(B(20,-27,3));
         heel.To(B(21,34,-32),B(22,15,-64),B(22,39,-19));
         heel.To(B(22,70,32),B(22,15,44),B(22,-36,26));
@@ -89,14 +89,18 @@ internal sealed partial class CatSurface
         other.To(B(15,-29,99),B(14,-83,47),B(14,-38,-24));
         RestCoat(other,16);
         var c=new Contour(back);
-        c.To(B(2,13,-135),B(3,-76,-91),B(3,36,-66));
-        c.To(B(3,111,-43),B(12,24,-24),B(13,-2,-43));
+        c.To(B(2,5,-171),B(3,-58,-119),B(3,44,-87));
+        c.To(B(3,134,-31),B(12,41,-18),B(13,-2,-43));
         c.To(B(13,50,-39),B(13,62,29),B(13,4,31));
-        c.To(B(13,-104,38),B(12,-60,63),B(3,-61,81));
-        c.To(B(3,-123,34),B(1,98,62),B(1,62,94));
-        c.To(B(1,17,134),B(19,46,-35),B(19,58,-9));
+        // Match StrideBody's hanging belly. The shoulder and hock keep
+        // the abdomen rounded even when the neck drops below the hips.
+        var brisket=B(3,-14,Math.Min(151,965-At(3).Y));
+        var fold=B(1,39,155);
+        c.To(B(13,-90,36),OffsetRoot(brisket,58,14),brisket);
+        c.To(OffsetRoot(brisket,-63,-15),B(1,86,140),fold);
+        c.To(OffsetRoot(fold,-28,9),B(19,47,-33),B(19,58,-9));
         c.To(B(19,80,43),B(19,-48,46),B(19,-53,9));
-        c.To(B(18,-58,7),B(1,-183,-130),back);
+        c.To(B(18,-66,-11),B(1,-185,-151),back);
         RestCoat(c,13,19);
         using var pawShape=new GraphicsPath();
         pawShape.AddPolygon(c.Points.ToArray());

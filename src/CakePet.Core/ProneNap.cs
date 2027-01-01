@@ -105,20 +105,23 @@ public sealed partial class CatPose
         float load=Pulse(t,0,1100,3200);
         float reach=Pulse(t,230,1590,3200);
         float deep=Pulse(t,1070,2000,2830);
-        float lift=68*load+43*reach;
-        float dip=91*reach+16*deep;
+        float lift=43*load+32*reach;
+        float dip=48*reach+11*deep;
         var q=TurnHead(new HeadGesture(.89f,-.18f-.24f*reach,0,.24f));
         q.RestAmount=1;q.RestStyle="stretch";
         q.shape[5]=0;q.shape[6]=.98f-.065f*reach;
         q.shape[0]=Math.Max(Blink,Math.Clamp(1.75f*reach,0,1));
-        var hip=new Vector2(341-24*load,795-lift);
-        var chest=new Vector2(592+39*reach,744+dip);
-        var head=new Vector2(671+17*reach,660+dip);
-        q.RestChain(hip,new(464,737-.47f*lift+.25f*dip),chest,head,3+4*reach);
-        q.RestLimb(11,chest,chest+new Vector2(5,10),new(693,898+19*reach),new(807,951));
-        q.RestLimb(14,chest,chest+new Vector2(72,-14),new(765,861+18*reach),new(872,915));
-        q.RestLimb(17,hip,hip+new Vector2(-30,11),new(261+24*load,865-.75f*lift),new(283,948));
-        q.RestLimb(20,hip,hip+new Vector2(29,10),new(365+16*load,859-.65f*lift),new(388,938));
+        // Keep the walking proportions (185 between pelvis and chest).
+        // The forelegs reach ahead of the ribcage while the pelvis lifts.
+        var hip=new Vector2(405-14*load,789-lift);
+        var chest=new Vector2(598+28*reach,785+dip);
+        var head=new Vector2(716+7*reach,708+dip);
+        var spine=Vector2.Lerp(hip,chest,.50f)-new Vector2(0,14+8*reach);
+        q.RestChain(hip,spine,chest,head,2+5*reach);
+        q.RestLimb(11,chest,chest+new Vector2(6,10),new(671,900+14*reach),new(787,951));
+        q.RestLimb(14,chest,chest+new Vector2(64,-14),new(744,873+17*reach),new(863,921));
+        q.RestLimb(17,hip,hip+new Vector2(-44,12),new(325+13*load,869-.60f*lift),new(345,948));
+        q.RestLimb(20,hip,hip+new Vector2(40,10),new(436+9*load,865-.56f*lift),new(444,938));
         q.RestPlume(new(-63,-47),[214,237,257,279,310,348],56,-30*load+18*deep);
         return q;
     }
