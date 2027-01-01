@@ -127,6 +127,24 @@ internal static class WorkspaceTests
         Check(player2.Sample(Key("扒鱼",7),"扒鱼",70,35,35)!.Eyes?.Left=="tears","cue was skipped");
         Check(Key("宕机",0).Eyes?.Left=="dot"&&Key("吸引落空",0).Eyes?.Left=="round"&&Key("摸头低落",0).Eyes==null,"shared pose leaked");
         Check(source.Functions.ToJsonString()==originalBindings,"expressions changed functions");
+        // Sample live motion after the initial transient. Opposite keys must
+        // still turn the face after smoothing, with no drift in the seated body.
+        var joyTrack=new CatTransition();
+        var turns=new List<CatPose>();
+        for(int ms=0;ms<1200;ms+=20)
+        {
+            var joyKey=Key("高兴",ms/100%3);
+            var poseAtTime=joyTrack.Sample(joyKey,"高兴",100,ms%100,ms)!;
+            if(ms>=600)turns.Add(poseAtTime);
+        }
+        Check(turns.Min(p=>p.Joint(5).Z)<-7&&turns.Max(p=>p.Joint(5).Z)>7,"joy roll lost to smoothing");
+        Check(turns.Min(p=>p.Joint(8).X)<-98&&turns.Max(p=>p.Joint(8).X)>-56,"missing face turn");
+        Check(turns.Max(p=>p.Joint(5).Y)-turns.Min(p=>p.Joint(5).Y)>5,"missing upward arc");
+        foreach(int joint in new[]{0,1,2,3,13,16,23,29})
+            Check(turns.All(p=>p.Joint(joint)==turns[0].Joint(joint)),"joy moved seated support");
+        foreach(string id in new[]{"摇头","高兴-探头","摸头低落","吸引落空","宕机","投食"})
+            Check(edited.Modes[id].Frames.All(f=>edited.CatAt(f)?.TurningJoy==false),id+" inherited joy turn");
+        Check(Key("摇头",0).Has("shake")&&Key("摇头",1).Joint(5).Z==0,"original shake lost");
 
         var dir=Path.Combine(temp,"looks");
         var clock=new PreviewTimeline([100,300,120]);

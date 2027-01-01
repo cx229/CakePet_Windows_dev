@@ -70,7 +70,9 @@ internal sealed partial class CatSurface
             }
             if(i is 8 or 9)
             {
-                v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
+                // Space the eyes around the moving muzzle, not the skull origin.
+                float centre=pose.TurningJoy?(pose.Joint(8).X+pose.Joint(9).X)*.5f:0;
+                v.X=centre+(v.X-centre)*Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
                 if(look.Wolf)v.Y+=12;
                 v.Y-=42*gaze;
             }
@@ -619,6 +621,13 @@ internal sealed partial class CatSurface
             float front=202-3*turn+extra, back=-202+5*turn-extra;
             float baseY=152+4*turn+extra*.55f;
             float center=31*turn;
+            if(pose.TurningJoy)
+            {
+                // The far cheek recedes, while the chin follows the muzzle.
+                front-=11*Math.Max(0,yaw);
+                back+=11*Math.Max(0,-yaw);
+                center+=25*yaw;
+            }
             var jaw=new Contour(edgeR);
             // Vertical cheek tangents, then a broad, nearly horizontal chin.
             jaw.To(H(184, -55),H(front,-12),H(front,36),11);
@@ -829,8 +838,9 @@ internal sealed partial class CatSurface
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
-        // In the 2D face, yaw moves the eyes without changing their relative width.
-        g.ScaleTransform(1f,1+.105f*pose.Flat);
+        // Only the far eyelid foreshortens during the seated turn.
+        float far=pose.TurningJoy?Math.Max(0,(j==8?-1:1)*pose.Yaw):0;
+        g.ScaleTransform(1-.16f*far,1+.105f*pose.Flat);
         g.RotateTransform(-14*pose.Gaze);
         var style=Expression(j,pose.Eyes);
         float open=OpenAmount(style,pose.Eyes);

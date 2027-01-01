@@ -88,6 +88,12 @@ def motion(key):
     if happy:
         tilt=[-10,5,9][n-5];blink=1;head=(head[0]+tilt*2,head[1]-31)
         effect="joy";progress=(n-5)*.5;ear=3*tilt/4
+    if happy and not probe:
+        # The seated turn follows the three feed_fish poses. Rotate the
+        # muzzle across the skull while the chin stays over the shoulders.
+        dx,dy,tilt,turn,eye_y=[(8,-191,-12,43,25),(15,-205,2,-8,14),(20,-186,11,-42,25)][n-5]
+        head=(chest[0]+dx,chest[1]+dy)
+        yaw=round(turn/50,2)
     if probe:
         # Rotate about the resting chin. Most compression goes into the
         # crown and the pressed ear, with only a small load on the chest.
@@ -232,14 +238,23 @@ def motion(key):
     if group=="蠕动":spine=(524,801) if tucked else (507,838)
     put((spine[0],spine[1]-13))
     put(chest);put(between(chest,head,.43));put(head,tilt)
-    if probe and pat:
+    if happy and not probe:
+        for sign in (-1,1):
+            far=max(0,sign*turn)
+            local(sign*123+round(turn*.28),-119+round(far*.27),round(-tilt*.43-sign*3,1))
+        for sign in (-1,1):
+            far=max(0,sign*turn)
+            local(sign*(77-round(far*.23))+turn,eye_y+round(far*.08))
+        local(turn,eye_y+77)
+    elif probe and pat:
         # Lower only the ear underneath the moving glove.
         left,right=[(0,1),(0,1),(1,0),(1,0),(.6,.15)][n-1]
         local(-123-15*left,-119+32*left,-43*left)
         local(123+15*right,-119+32*right,43*right)
     else:
         local(-123+7*yaw,-119-9*yaw,-ear);local(123-6*yaw,-119,ear)
-    local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,109+mouth*2)
+    if not (happy and not probe):
+        local(-77+33*yaw,32,16*anger);local(77+29*yaw,32,-16*anger);local(48*yaw,109+mouth*2)
     # Two links per limb. Solve an elbow/knee offset perpendicular to reach.
     for feet,base_point,sign in [(front,chest,1),(rear,hip,-1)]:
         for sign_x,foot in zip([-1,1],feet):
@@ -275,8 +290,14 @@ def motion(key):
 
 keys=dict.fromkeys(f['pose'] for m in modes.values() for f in m.get('keyframes', []))
 poses={key:motion(key) for key in keys}
-# Old packages may still refer to this key after the stock rig is upgraded.
-poses["外出·1"]=dict(scene=True,layers=[dict(kind="still",mount="场景")])
+# This portrait has no timeline keys. Preserve the pose used by the built-in box scene.
+outing=[[500,495,0],[69,-55,0],[-78,40,0],[-91,75,0],[-61,13,0],[-57,-53,-14],
+        [-120,-119,0],[122,-120,0],[-101,39,0],[68,39,0],[-16,104,0],
+        [49,7,0],[-19,95,0],[-61,60,48],[-69,7,0],[-56,87,0],[-64,66,48],
+        [-36,20,0],[23,37,0],[30,25,0],[42,15,0],[24,26,0],[20,18,0],
+        [27,-54,-38],[60,0,-6],[62,0,-16],[60,0,-16],[62,0,-11],[62,0,7],[60,0,0]]
+poses["外出·1"]=dict(joints=dict(zip(names,outing)),shape=[0,0,0,0,0,0,1,0,0,0,0,0,0,-.3],
+                    layers=[dict(kind="outing",mount="场景",z=-1)])
 doc={"format":"cakepet.skeletal/1","renderer":"baisu/2","skeleton":"cat/1",
      "joints":poses["idle"]["joints"],"bones":bones,"poses":poses}
 (base/"skeletal/baisu.cp3d.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(',',':'))+'\n',encoding="utf8")

@@ -237,6 +237,7 @@ public sealed partial class CatPose
             result.shape[11]=Math.Clamp((1-result.Squash)*4,0,1)*result.Side;
             result.shape[13]=result.Side*.7f;
         }
+        result.TurningJoy=result.Drive=="rest"&&result.Yaw!=0&&result.Has("joy");
         if(result.Drive=="rest"&&result.Has("pat")&&result.Peek==0)
         {
             // Keep the seated support and tail drive. Limit pressure to the

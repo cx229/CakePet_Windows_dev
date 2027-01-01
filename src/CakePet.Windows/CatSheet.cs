@@ -54,7 +54,12 @@ internal static class CatSheet
         const int side=220,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows+1000*((CatTemplates.Names.Length+2)/3),96,96,PixelFormats.Pbgra32,null);
+        // Optional baseline for the diagnostic contact sheet only.
+        const int tile=344;
+        var baseline=Path.Combine("tests","CakePet.Core.Tests","Fixtures","joy-06dfefb.json");
+        using var reference=File.Exists(baseline)?JsonDocument.Parse(File.ReadAllText(baseline)):null;
+        int joyY=side*rows+1000*((CatTemplates.Names.Length+2)/3);
+        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),joyY+(reference==null?0:3*tile*CatTemplates.Names.Length),96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -520,6 +525,26 @@ internal static class CatSheet
                 var whiteFish=PullWith("白酥");
                 if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
                     throw new InvalidDataException("Yuan tug prop must be independent of meals");
+            }
+            if(reference!=null)
+            {
+                // Both tracks start on the same beat. Let the springs reach a
+                // periodic orbit and export a full cycle, including the seam.
+                var frames=pack.Modes["高兴"].Frames;
+                var oldKeys=frames.Select(f=>CatPose.Read(reference.RootElement.GetProperty(f.Pose!))).ToArray();
+                var tracks=new[]{new CatTransition(),new CatTransition()};
+                for(int tick=0;tick<75;tick++)
+                for(int version=0;version<2;version++)
+                {
+                    int k=tick/5%3;
+                    var target=version==0?oldKeys[k]:Key("高兴",k);
+                    var sample=tracks[version].Sample(target,"高兴",100,tick%5*20,tick*20)!;
+                    if(tick<60)continue;
+                    var portraitBytes=CursorRig.CatSurface.Draw(sample,doc.RootElement,tile,1,pack:pack);
+                    int pos=(tick-60)*2+version;
+                    sheet.WritePixels(new System.Windows.Int32Rect(pos%10*tile,joyY+(3*profile+pos/10)*tile,
+                        tile,tile),portraitBytes,tile*4,0);
+                }
             }
             var home=Key("外出");
             Put(202,9+profile,home,doc.RootElement);
