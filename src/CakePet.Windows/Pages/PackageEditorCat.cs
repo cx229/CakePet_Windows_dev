@@ -40,7 +40,7 @@ internal sealed partial class PackageEditorPage
         string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         var food=new ComboBox
         {
-            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"},
+            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","珍珠奶茶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"},
             SelectedIndex=Math.Max(0,Array.IndexOf(foods,form["foodChoice"]?.ToString())),Width=140
         };
         food.SelectionChanged+=(_,_)=>

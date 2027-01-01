@@ -160,7 +160,7 @@ internal sealed partial class CatSurface
                 ?pack.CatAt(mode.Frames[0]):null;
             if(pose.Mode=="扒鱼")
             {
-                if(look.Milk&&First("趴着") is {} prone)pose=pose.DrinkOnGround(prone);
+                if(look.MilkTea&&First("趴着") is {} prone)pose=pose.DrinkOnGround(prone);
                 else if(pose.Has("recoil"))pose=First("快速向左提起")??pose;
                 else if(pose.Flat>.99f&&!pose.Has("catch")&&!pose.Has("pull"))pose=First("趴着")??pose;
             }
@@ -199,7 +199,7 @@ internal sealed partial class CatSurface
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
-                if(pose.Sip>0)cat.GroundMilk();
+                if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
             if(overlay&&pose.HasBody)cat.Overlay();
@@ -724,13 +724,13 @@ internal sealed partial class CatSurface
         }
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
-        if(look.Milk)
+        if(look.MilkTea)
         {
             // Keep the straw at the jaw through the two alternating swallow
-            // keys. During a blend the feed layer may already own the jar.
+            // keys. During a blend the feed layer may already own the cup.
             if(!pose.Has("feed")&&!pose.Has("joy")&&Math.Abs(pose.Chew)>.01f)
             {
-                SipMilk(P(Mount("嘴巴").Translation),1,false);
+                SipTea(P(Mount("嘴巴").Translation),1,false);
                 return;
             }
             if(pose.Has("feed"))return;
