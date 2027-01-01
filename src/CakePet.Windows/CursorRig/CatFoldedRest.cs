@@ -26,23 +26,30 @@ internal sealed partial class CatSurface
             c.To(H(-98,139),H(-147,103),H(-165,72));
             Coat(c.Points,5);
             Trace(c.Points,line,0,42);
-            Trace(c.Points,fine,42,46);
+            Trace(c.Points,fine,42,48);
             Trace(c.Points,line,56,120);
-            g.DrawBezier(fine,Far(-42,18),Far(-34,12),Far(-18,9),Far(-5,11));
-            g.DrawBezier(fine,Near(32,17),Near(40,20),Near(48,24),Near(56,32));
+            // The muzzle slips behind the nearer thigh. Both the skin and
+            // the outline follow the knee, not the independently moving head.
+            var knee=B(18,-56,-78-4*pose.Breath);
+            var thigh=new Contour(B(18,-157,21));
+            thigh.To(B(18,-154,-30),B(18,-108,-76),knee);
+            thigh.To(B(18,33,-81),B(18,85,-6),B(18,68,66));
+            thigh.To(B(18,61,95),B(19,26,-16),B(19,11,16));
+            g.FillPolygon(fur,thigh.Points.ToArray());
+            Trace(thigh.Points,fine,0,60);
         }
         else
         {
             c.To(H(-193,47),H(-152,-18),Far(-37,17));
             c.To(Far(-38,-74),Far(15,-85),Far(58,-1));
-            c.To(H(-39,-132),H(-20,-132),Near(-57,-1));
+            c.To(H(-39,-120),H(-34,-118),Near(-57,-1));
             c.To(Near(-7,-86),Near(38,-92),Near(59,17));
-            c.To(H(145,-66),H(176,-32),H(171,39));
+            c.To(H(144,-57),H(176,-32),H(171,39));
             c.To(H(166,152),H(97,176),H(2,177));
             c.To(H(-87,178),H(-145,118),H(-165,72));
             Coat(c.Points,5);
             Trace(c.Points,line,0,15);Dot(c.Points[17],4);
-            Trace(c.Points,line,19,82);
+            Trace(c.Points,line,19,84);
             Trace(c.Points,line,91,140);
             Eye(9);
         }
@@ -82,6 +89,7 @@ internal sealed partial class CatSurface
             c.To(B(19,-19,55),B(18,-203,181),B(1,-149,-32));
             c.To(B(1,-136,-134),B(2,-139,-119),back);
             RestCoat(c);
+            if(deep)return;
             // The raised knee separates flank and chest, then rounds into
             // the hollow under the cheek. The paws fold below that curve.
             var knee=B(18,-45,-94-3*pose.Breath);

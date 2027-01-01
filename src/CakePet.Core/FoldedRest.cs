@@ -61,14 +61,14 @@ public sealed partial class CatPose
                 q.RestChain(hip,new(455,664-10*breath),chest,head,1.4f*nod);
                 // Side profile and the back of the skull have different visible
                 // surfaces. Keep the ear clip, muzzle and lids on those surfaces.
-                q.local[6]=deep?new(-91,-93,-31-8*ear):new(-102,-102,-22-8*ear);
-                q.local[7]=deep?new(112,6,68+5*ear):new(53,-102,14+6*ear);
+                q.local[6]=deep?new(-76,-101,-22-8*ear):new(-105,-103,-22-8*ear);
+                q.local[7]=deep?new(102,9,62+5*ear):new(31,-89,12+6*ear);
                 q.local[8]=new(-153,12,0);
                 q.local[9]=new(-84,7,0);
                 q.local[10]=deep?new(-114,75,0):new(-141,74,-19);
                 q.RestLimb(11,chest,new(521,763),new(504,864),new(434,894));
                 q.RestLimb(14,chest,new(631,769),new(675,873),new(595,914));
-                q.RestLimb(17,hip,new(303,764),new(400,749),new(418,885));
+                q.RestLimb(17,hip,new(303,764),new(deep?424:400,749),new(deep?455:418,885));
                 q.RestLimb(20,hip,new(411,787),new(421,868),new(502,909));
                 q.RestPlume(new(-103,-12),[94,58,28,5,deep?-16:-5,deep?-33:-8],79,0);
                 // The lower arc stays planted while the tuft nuzzles the cheek.
