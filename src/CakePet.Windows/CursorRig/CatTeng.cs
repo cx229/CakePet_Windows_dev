@@ -6,7 +6,7 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
-    private static readonly Color TailBlue=Color.FromArgb(67,143,161);
+    private static readonly Color TailBlue=Color.FromArgb(137,216,215);
     private static readonly Color CloudInk=Color.FromArgb(21,64,80);
     private static readonly Color SunGold=Color.FromArgb(255,224,122);
     private static readonly Color GoldEdge=Color.FromArgb(162,104,32);
@@ -132,29 +132,56 @@ internal sealed partial class CatSurface
         clip.AddPolygon(shell);
         g.SetClip(clip,CombineMode.Intersect);
         PointF S(int i,float t)=>Mix(a[Math.Clamp(i-begin,0,a.Count-1)],b[Math.Clamp(i-begin,0,b.Count-1)],t);
-        // Keep the lap join in body colour and let the blue begin on the
-        // rounded part of the tail, below the crease separating it from the paw.
-        if(front&&begin<20)
+        // Use absolute sections of the tail, even when the lap hides its first
+        // links. A single screen-space ramp would reverse on a curled tail.
+        if(begin<49)
         {
-            using var root=new GraphicsPath();
-            root.AddLines(a.Take(6).ToArray());
-            root.AddBezier(a[5],S(begin+12,.28f),S(begin+6,.75f),b[14]);
-            root.AddLines(b.Take(15).Reverse().ToArray());
-            g.FillPath(fur,root);
-        }
-        if(begin<47)
-        {
-            int first=front&&begin<20?begin+14:begin;
+            int first=Math.Max(begin,front?20:14);
             var stripe=new List<PointF>();
             for(int i=first;i<=49;i++)stripe.Add(S(i,1));
             for(int i=49;i>=first;i--)
             {
-                float u=Math.Clamp((i-22)/27f,0,1);
-                float start=front?Math.Clamp((i-first)/8f,0,1):1;
-                stripe.Add(S(i,1-.33f*(1-u*u)*start));
+                float taper=Math.Clamp((i-31)/18f,0,1);
+                float rise=Math.Clamp((i-(front?20:14))/12f,0,1);
+                stripe.Add(S(i,1-.30f*(1-taper*taper)*rise));
             }
-            g.FillPolygon(Brushes.White,stripe.ToArray());
+            using var pearl=new SolidBrush(Color.FromArgb(237,249,245));
+            g.FillPolygon(pearl,stripe.ToArray());
         }
+
+        // Fade the two coat colours together under a single veil of body fur.
+        // Each span is one tail link. Butt the spans without antialiasing the
+        // shared edges to avoid two translucent seams across a moving tail.
+        if(begin<50)
+        {
+            var smoothing=g.SmoothingMode;
+            g.SmoothingMode=SmoothingMode.None;
+            Span<int> opacity=stackalloc int[]{255,255,220,123,32,0};
+            var band=new PointF[22];
+            for(int link=begin/10;link<5;link++)
+            {
+                int start=Math.Max(begin,link*10),end=10*(link+1);
+                int count=end-start+1;
+                for(int i=0;i<11;i++)
+                {
+                    band[i]=S(start+Math.Min(i,count-1),0);
+                    band[21-i]=S(start+Math.Min(i,count-1),1);
+                }
+                int alpha=opacity[link+1]+(opacity[link]-opacity[link+1])*(end-start)/10;
+                var from=S(start,.5f);var to=S(end,.5f);
+                if(link==0||Vector2.DistanceSquared(V(from),V(to))<1)
+                {
+                    using var solid=new SolidBrush(Color.FromArgb(alpha,look.Fur));
+                    g.FillPolygon(solid,band);
+                    continue;
+                }
+                using var tint=new LinearGradientBrush(from,to,Color.FromArgb(alpha,look.Fur),
+                    Color.FromArgb(opacity[link+1],look.Fur)){WrapMode=WrapMode.TileFlipXY};
+                g.FillPolygon(tint,band);
+            }
+            g.SmoothingMode=smoothing;
+        }
+        // Gold is applied above the gradient and stays at full contrast.
         using var gold=new SolidBrush(SunGold);
         using var trim=Stroke(CloudInk,5);
         if(begin<31)
