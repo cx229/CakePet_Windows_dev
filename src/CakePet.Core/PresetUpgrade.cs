@@ -80,6 +80,7 @@ public static class PresetUpgrade
            JsonNode.DeepEquals(mood["idlePools"],stock.Document["variables"]?["mood"]?["idlePools"]))
             mood["idleRhythm"]=stock.Document["variables"]!["mood"]!["idleRhythm"]!.DeepClone();
         var old=stock.Functions["f019"]!.DeepClone();
+        old.AsObject().Remove("keepCurrentReaction");
         var actions=old["actions"]!.AsArray();
         actions.RemoveAt(3);
         actions[1]!.AsObject().Remove("conditions");

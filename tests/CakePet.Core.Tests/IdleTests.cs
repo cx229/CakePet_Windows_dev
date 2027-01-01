@@ -37,7 +37,12 @@ internal static class IdleTests
         Check(role.Animation.Mode.Id=="静坐","no forced anger chain");
         role.AdvanceFunctions(8000);
         Check(Value("pat_count")==0,"separate pat sessions");
-        Pat();Pat();Pat();Pat();
+        Pat();
+        var pat=role.Animation;
+        role.Advance(120);
+        Pat();Pat();
+        Check(role.Animation==pat && pat.ModeElapsed==120 && Value("pat_count")==3,"burst input must not rewind the gesture");
+        Pat();
         Check(role.Animation.Mode.Id=="宕机"&&Value("pat_count")==0&&Value("mood")==0,"overload is counted once per burst");
         role.SetEnvironment(true,PhysicalState.Free);
         role.Advance(3000);

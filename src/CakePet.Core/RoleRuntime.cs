@@ -77,6 +77,12 @@ public sealed class RoleRuntime
                 if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
                 var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
                 if(!explicitEvent&&PresentationProtected)return false;
+                // Keep counting burst input without rewinding the same reaction.
+                // Additional animation actions in a single dispatch still queue.
+                if(explicitEvent&&PresentationProtected&&FunctionPath==id&&animationDispatch!=Functions.DispatchSerial&&
+                    candidates.Length==1&&candidates[0]==Animation.Mode.Id&&
+                    Package.Authored!.Functions.TryGetValue(id,out var binding)&&Field(binding,"keepCurrentReaction").ValueKind==JsonValueKind.True)
+                    return true;
                 if(id=="f001"&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
                     Package.Authored!.Variables.TryGetValue("mood",out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
                     animationDispatch!=Functions.DispatchSerial)
