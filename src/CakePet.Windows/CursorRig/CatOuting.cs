@@ -80,7 +80,8 @@ internal sealed partial class CatSurface
         g.FillPath(fur,arm);
         if(look.Firefly)MintTip(arm,Q(0,16));
         if(look.Wolf)WolfSock(arm,Q,1);
-        if(joint==13&&look.WrapPaw)Wrap(arm,(x,y)=>Q(x,y-41),1);
+        if(joint==13&&look.GoldGuard)GoldGuard(arm,Q,1,-39);
+        else if(joint==13&&look.WrapPaw)Wrap(arm,(x,y)=>Q(x,y-41),1);
         Pads(joint,arm,paw,1);
         g.DrawPath(line,arm);
     }

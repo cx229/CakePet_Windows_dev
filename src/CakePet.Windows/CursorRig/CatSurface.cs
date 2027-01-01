@@ -206,7 +206,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -512,7 +512,8 @@ internal sealed partial class CatSurface
         }
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
-        if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
+        if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell);
+        else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
         else if(look.Wolf&&look.Pattern=="tabby"&&!look.Stars)WolfTail(edgeA,edgeB,begin,shell);
         else if(look.Stars)Constellation(edgeA,edgeB,begin,shell);
@@ -547,7 +548,12 @@ internal sealed partial class CatSurface
             join.AddBezier(root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             join.AddLine(edgeA[3],edgeB[3]);
             join.AddLine(edgeB[3],Mix(root,B(1,0,0),.32f));
-            g.FillPath(fur,join);
+            if(look.CloudTail)
+            {
+                using var blue=new SolidBrush(TailBlue);
+                g.FillPath(blue,join);
+            }
+            else g.FillPath(fur,join);
             g.DrawBezier(stroke,root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=Mix(root,edgeB[11],.46f);
@@ -671,7 +677,7 @@ internal sealed partial class CatSurface
         }
         if(look.Wolf&&pose.Fur<=.25f)WolfCheeks(c.Points);
         Coat(c.Points,5);
-        if(look.Nuomi&&!look.JadeEars)NuomiEars(c.Points);
+        if((look.DarkEars||look.Nuomi)&&!look.JadeEars)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
         if(pose.Fur>.25f)
@@ -755,9 +761,12 @@ internal sealed partial class CatSurface
         if(look.Wolf||look.Visor)WolfAccessories();
         if(look.Coffee||look.Shades)CoffeeAccessories();
         if(look.EarTag)EarTag(edgeR,bones[7]);
-        if(look.DragonHorns)DragonHorns();
+        if(look.CrownHorns)CrownHorns();
+        else if(look.DragonHorns)DragonHorns();
+        if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
-        if(look.Bow||look.GoldRibbon)
+        if(look.TasselCollar)TasselCollar(c.Points);
+        else if(look.Bow||look.GoldRibbon)
         {
             var state=ProtectPaws();
             if(look.GoldRibbon)GoldRibbon(c.Points);else Bow(c.Points);

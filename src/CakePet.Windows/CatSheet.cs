@@ -61,7 +61,7 @@ internal static class CatSheet
         // Preserve the 1000px fallback PNGs. Only the optional comparison
         // grid changes scale to fit the Windows PNG codec's height limit.
         int presetCount=CatTemplates.Names.Length;
-        int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*presetCount);
+        int joyY=side*rows+Math.Max(1000*((presetCount+3)/3),eyeTile*presetCount);
         int moodRows=(240+2*presetCount+15)/16;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
@@ -622,9 +622,18 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪"})
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪"})
         {
-            var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
+            var form=AppearanceLibrary.Builtin(name=="腾咪"?"糯米团":name);
+            if(name=="腾咪")
+            {
+                form["still"]=name;form["faceStyle"]="teng";form["eyeStyle"]="nuomi";
+                form["padColor"]="A9DAE9";form["bow"]=false;
+                foreach(var key in new[]{"darkEars","crownHorns","cloudEarring","tasselCollar","goldGuard","cloudTail"})form[key]=true;
+                var fallback=CursorRig.CatSurface.Draw(Key("外出"),AppearanceLayers.Freeze(form),1000,1,pack:pack);
+                sheet.WritePixels(new System.Windows.Int32Rect(0,rows*side+3000,1000,1000),fallback,4000,0);
+            }
+            var appearance=AppearanceLayers.Freeze(form);
             foreach(var (mode,frame) in shots)
             {
                 var pose=Key(mode,frame).Timed(mode,0);

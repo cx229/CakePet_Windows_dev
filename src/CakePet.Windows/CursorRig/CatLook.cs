@@ -11,6 +11,12 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow,bool Snow,bool EarTag,Color Wrap,bool Wolf,bool Visor,
     bool Coffee,bool Shades,bool Scarf)
 {
+    public bool CrownHorns {get;init;}
+    public bool CloudEarring {get;init;}
+    public bool TasselCollar {get;init;}
+    public bool GoldGuard {get;init;}
+    public bool DarkEars {get;init;}
+    public bool CloudTail {get;init;}
     public bool DragonHorns {get;init;}
     public bool JadeEars {get;init;}
     public bool JadeScales {get;init;}
@@ -47,11 +53,14 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪",_=>"白酥"},Paint("mouthColor"),
-            food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue",Flag("bow"),
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪",_=>"白酥"},Paint("mouthColor"),
+            food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue" or "teng",Flag("bow"),
             Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            CrownHorns=Flag("crownHorns"),CloudEarring=Flag("cloudEarring"),
+            TasselCollar=Flag("tasselCollar"),GoldGuard=Flag("goldGuard"),
+            DarkEars=Flag("darkEars"),CloudTail=Flag("cloudTail"),
             DragonHorns=Flag("dragonHorns"),JadeEars=Flag("jadeEars"),
             JadeTail=Flag("jadeTail"),JadeScales=Flag("jadeScales"),
             Firefly=Text("faceStyle","")=="firefly",FireflyClip=Flag("fireflyClip"),GoldRibbon=Flag("goldRibbon"),
