@@ -122,7 +122,13 @@ internal sealed partial class PackageEditorPage
             for(int i=start;i<Math.Min(frames.Count,start+3+(int)Math.Ceiling(rail.ViewportWidth/66));i++)
             {
                 if(frames[i].Shot.Source!=null)continue;
-                var pose=pack.CatAt(pack.Modes[player.Id].Frames[i]);
+                var frame=pack.Modes[player.Id].Frames[i];
+                if(!SkeletalRigAsset.IsAsset(frame.Resource))
+                {
+                    frames[i].Shot.Source=player.Still(frame);
+                    continue;
+                }
+                var pose=pack.CatAt(frame);
                 if(pose!=null)frames[i].Shot.Source=DrawCat(pose.Timed(player.Id,player.Time.At(i)),player.LookAt(i),player.Pack,108);
             }
         }

@@ -230,7 +230,7 @@ internal sealed partial class PackageEditorPage
         }
         catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return false;}
         finally {busy=false;IsEnabled=true;}
-        if(copy&&!leaving)role?.Reopen(activeTab);
+        if(copy&&!leaving){if(role!=null)role.Reopen(activeTab);else back();}
         return true;
     }
 

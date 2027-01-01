@@ -444,7 +444,7 @@ internal sealed partial class PackageEditorPage:UserControl
         }
         if(selectedFolder.Length>0)expandedFolders.Add("image-tree:");for(var current=selectedFolder;current.Length>0;current=Parent(current))expandedFolders.Add("image-tree:"+current);DrawTree();RenderContent();
     }
-    private string selectedThinkingGroup="全部";
+    private string selectedThinkingGroup="";
     private void Thinking()
     {
         animationDetail=null;animationList=null;
@@ -462,7 +462,7 @@ internal sealed partial class PackageEditorPage:UserControl
         string[] GroupIds(string group)=>group=="全部"?editor.Thinkings.Select(x=>x.Key).ToArray():editor.Grouped(true).FirstOrDefault(g=>g.Name==group).Ids??Array.Empty<string>();
         void DrawGroups()
         {
-            if(!GroupNames().Contains(selectedThinkingGroup))selectedThinkingGroup="全部";groups.Children.Clear();
+            if(!GroupNames().Contains(selectedThinkingGroup))selectedThinkingGroup="";groups.Children.Clear();
             foreach(var group in GroupNames())
             {
                 var button=Ui.Nav("",()=>{if(group==selectedThinkingGroup)return;if(!FinishFunctionEdit())return;selectedThinkingGroup=group;selectedText=null;DrawGroups();DrawTexts();});button.Content=Ui.Caption(group,GroupIds(group).Length+" 条");button.Background=Ui.Brush(group==selectedThinkingGroup?"AccentSoft":"Surface");button.Padding=new Thickness(8,5,5,5);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
@@ -474,8 +474,18 @@ internal sealed partial class PackageEditorPage:UserControl
         void RenameGroup(string group)=>Safe(()=>{if(!FinishFunctionEdit())return;var name=AskName("重命名分组","分组名称",group);if(name==null||name==group)return;if(string.IsNullOrWhiteSpace(name)||GroupNames().Contains(name))throw new InvalidDataException("分组名称无效或已存在。");editor.Document["thinkingGroups"]=StringNodes(editor.Groups(true).Select(x=>x==group?name:x));foreach(var id in editor.Thinkings.Select(x=>x.Key).ToArray())if(editor.Membership(true,id).Contains(group))editor.SetMembership(true,id,editor.Membership(true,id).Select(x=>x==group?name:x));if(selectedThinkingGroup==group)selectedThinkingGroup=name;Changed();CommitChanges();DrawGroups();DrawTexts();});
         void DrawTexts()
         {
-            title.Text=selectedThinkingGroup;texts.Children.Clear();string filter=search.Text.Trim();
-            foreach(var id in GroupIds(selectedThinkingGroup))
+            string filter=search.Text.Trim();
+            string group=selectedThinkingGroup.Length>0?selectedThinkingGroup:filter.Length>0?"全部":"";
+            title.Text=group.Length>0?group:"碎碎念清单";
+            texts.Children.Clear();
+            if(group.Length==0)
+            {
+                texts.Children.Add(Ui.Light("查看全部碎碎念 · "+editor.Thinkings.Count,()=>{
+                    selectedThinkingGroup="全部";DrawGroups();DrawTexts();
+                }));
+                return;
+            }
+            foreach(var id in GroupIds(group))
             {
                 var value=editor.Thinkings[id]?["text"]?.ToString()??"";if(!value.Contains(filter,StringComparison.OrdinalIgnoreCase)&&!id.Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
                 var count=editor.ThinkingReferences(id).Count();var caption=Ui.Caption(value.Length==0?"无效碎碎念 · 文本为空":value,count==0?"未被引用":count+" 次引用");var line=(TextBlock)caption.Children[0];line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;
@@ -491,8 +501,8 @@ internal sealed partial class PackageEditorPage:UserControl
             active=selectedText=id;pendingNew=newlyCreated;finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(Staged)return Accept();var choice=Notice.Show("保存当前碎碎念的修改？","碎碎念",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};DrawGroups();DrawTexts();Render();
         }
         void Show(string id){if(active==id)return;if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();Begin(id,false);}
-        void CreateText(){if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var id="t"+Guid.NewGuid().ToString("N").Substring(0,8);editor.Thinkings[id]=new JsonObject{["text"]=""};if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,id,new[]{selectedThinkingGroup});Changed();Begin(id,true);}
-        void ImportText(){if(!FinishFunctionEdit()||!CommitChanges())return;ChooseExternal("碎碎念",(source,id)=>{snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var imported=editor.ImportText(source,id);if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,imported,editor.Membership(true,imported).Append(selectedThinkingGroup));Changed();Begin(imported,true);});}
+        void CreateText(){if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var id="t"+Guid.NewGuid().ToString("N").Substring(0,8);editor.Thinkings[id]=new JsonObject{["text"]=""};if(selectedThinkingGroup=="")selectedThinkingGroup="全部";if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,id,new[]{selectedThinkingGroup});Changed();Begin(id,true);}
+        void ImportText(){if(!FinishFunctionEdit()||!CommitChanges())return;ChooseExternal("碎碎念",(source,id)=>{snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var imported=editor.ImportText(source,id);if(selectedThinkingGroup=="")selectedThinkingGroup="全部";if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,imported,editor.Membership(true,imported).Append(selectedThinkingGroup));Changed();Begin(imported,true);});}
         void Render()
         {
             if(active==null)return;var id=active;var node=editor.Thinkings[id]!.AsObject();var dock=new DockPanel();var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};footer.Children.Add(Ui.Light("取消",Cancel));footer.Children.Add(Ui.Button("确定",()=>Accept(),true));DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);

@@ -122,6 +122,18 @@ internal sealed partial class PackageEditorPage
                 var button=Find<Button>(page.host).Single(b=>b.ToolTip is string t&&t.StartsWith(id+" · ")&&t.EndsWith(" 帧"));
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
+            Motion("落地");
+            var link=Find<Button>(page.host).Single(b=>b.Content is string t&&t.StartsWith("落地 · 关联功能")&&t.Contains("抛掷落地"));
+            var viewBefore=(player.Id,player.Time.Position,player.Paused,player.View);
+            var inspect=window.Dispatcher.InvokeAsync(()=>{
+                var child=Find<PackageEditorPage>(page.editorLayers).Single(x=>x!=page);
+                try{Check(child.finishFunctionEdit!=null,"reference did not open the function");}
+                finally{child.back();}
+            },DispatcherPriority.Background);
+            link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Dispatcher.Invoke(()=>window.UpdateLayout(),DispatcherPriority.Background);
+            inspect.Task.GetAwaiter().GetResult();
+            Check(page.activeTab=="形象"&&viewBefore==(player.Id,player.Time.Position,player.Paused,player.View),"reference lost preview");
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
             Tab("五官");Scope("仅当前动作");Click("弯弯眼");
@@ -268,10 +280,15 @@ internal sealed partial class Launcher
         window.Content=app.navigationHost;
         foreach(int width in new[]{800,1080})
         {
+            SetRoleActions(role,false);
             window.Width=width;Ui.ApplyPalette(width==800?2:1);window.UpdateLayout();
             window.Dispatcher.Invoke(()=>window.UpdateLayout(),DispatcherPriority.Background);
             if(role.Thumb.ActualWidth<60||material.Thumb.ActualWidth<48||role.Summon!.ActualWidth<60)
                 throw new InvalidOperationException($"Home layout clipped at {width} ({role.Thumb.ActualWidth}, {role.Summon?.ActualWidth})");
+            SetRoleActions(role,true);window.UpdateLayout();
+            if(role.Recall!.ActualWidth<=role.Summon.ActualWidth||role.Summon.ActualWidth<52||
+               Grid.GetColumn(role.Recall)>=Grid.GetColumn(role.Summon))
+                throw new InvalidOperationException($"Recall should precede and be wider than home at {width}");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();
         app.OpenAboutPage();window.UpdateLayout();

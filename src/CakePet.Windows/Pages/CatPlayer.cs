@@ -17,6 +17,9 @@ internal sealed partial class PackageEditorPage
     {
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
         private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
+        private readonly Image surface=new(){Width=400,Height=400,Stretch=Stretch.Uniform,RenderTransformOrigin=new Point(.5,.5)};
+        private WpfImageCache? stills;
+        public BitmapSource Still(CakePet.Core.Frame frame)=>(stills??=new WpfImageCache(Pack)).Get(frame);
         private readonly TextBlock counter=Ui.Text("",12,true);
         private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22,Tag="Timeline"};
         private readonly Canvas marks=new(){Height=7,Margin=new Thickness(7,0,7,0),IsHitTestVisible=false};
@@ -158,7 +161,7 @@ internal sealed partial class PackageEditorPage
         }
         public void LoadClip(RolePackage pack,string id,JsonObject mode,long position=0)
         {
-            Pack=pack;editedTrack=null;ModeData=mode;Id=id;
+            stills?.Clear();stills=null;Pack=pack;editedTrack=null;ModeData=mode;Id=id;
             var frames=pack.Modes[id].Frames;
             var signature=id+"|"+string.Join(",",frames.Select(f=>f.Delay.Min+"-"+f.Delay.Max));
             if(!lengths.TryGetValue(signature,out var values))
@@ -209,21 +212,31 @@ internal sealed partial class PackageEditorPage
             try
             {
                 var frame=Pack.Modes[Id].Frames[Index];
-                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id),elapsed);
-                byte[] pixels;hits.Clear();
-                if(sample!=null)
+                if(!SkeletalRigAsset.IsAsset(frame.Resource))
                 {
-                    if(Paused)sample=sample.WithEyes(sample.Eyes);
-                    if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
-                    pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null);
+                    hits.Clear();track=new();
+                    surface.Source=Still(frame);
+                    surface.RenderTransform=Mirror?new ScaleTransform(-1,1):Transform.Identity;
                 }
                 else
                 {
-                    var model=SkeletalRigAsset.Model(Pack.ResolveAsset(frame.Resource));
-                    var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
-                    pixels=BaiSuSkin.Draw(model,pose,LookAt(Index),400,Mirror?-1:1,Bones);
+                    surface.Source=bitmap;surface.RenderTransform=Transform.Identity;
+                    var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id),elapsed);
+                    byte[] pixels;hits.Clear();
+                    if(sample!=null)
+                    {
+                        if(Paused)sample=sample.WithEyes(sample.Eyes);
+                        if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
+                        pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null);
+                    }
+                    else
+                    {
+                        var model=SkeletalRigAsset.Model(Pack.ResolveAsset(frame.Resource));
+                        var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
+                        pixels=BaiSuSkin.Draw(model,pose,LookAt(Index),400,Mirror?-1:1,Bones);
+                    }
+                    bitmap.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
                 }
-                bitmap.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
                 DrawSelection();error.Text="";
             }
             catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());timer.Stop();error.Text="当前帧无法预览";}

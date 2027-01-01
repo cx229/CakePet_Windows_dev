@@ -112,9 +112,8 @@ internal sealed partial class PackageEditorPage
         if(pack.Appearance.TryGetProperty("pattern",out var pattern)&&pattern.ValueEquals("mask")&&data["pattern"]?.ToString()=="tabby")
             CatTemplates.Apply(data,"芝麻酥");
         BeginAppearanceHistory();
-        var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
-            m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
-            SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
+        var clips=pack.Modes.Values.Where(m=>m.Frames.FirstOrDefault(f=>SkeletalRigAsset.IsAsset(f.Resource)) is {} first &&
+            SkeletalRigAsset.Model(pack.ResolveAsset(first.Resource)).TryGetProperty("renderer",out var type)
             && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))).ToDictionary(m=>m.Id);
         var layout=new Grid{MaxWidth=1380};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
