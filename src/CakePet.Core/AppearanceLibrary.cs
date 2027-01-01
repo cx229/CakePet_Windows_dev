@@ -11,9 +11,9 @@ public sealed class AppearanceLibrary
         ("眼睛配色","irisColor pupilColor irisTop gradientEyes"),
         ("眼型","eyeStyle"),
         ("脸型与嘴巴","faceStyle mouthColor"),
-        ("耳朵","earSize earTag"),
+        ("耳朵","earSize earTag fireflyClip"),
         ("尾巴","tailLength tailWidths stars wrapTail"),
-        ("装扮","bow bell earTag visor shades scarf wrapPaw wrapTail wrapColor stars attachments"),
+        ("装扮","bow bell earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
         ("肉垫","pads padColor"),
         ("食物","foodChoice foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
@@ -67,7 +67,7 @@ public sealed class AppearanceLibrary
     {
         var value=Snapshot(form);
         foreach(string key in new[]{"preset","skinName","foodChoice"})value.Remove(key);
-        foreach(string key in new[]{"bow","earTag","visor","shades","scarf"})value[key]??=false;
+        foreach(string key in new[]{"bow","earTag","visor","shades","scarf","fireflyClip","goldRibbon"})value[key]??=false;
         foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeSpacing","pawSize","tailLength"})
             value[key]??=1;
         if(value["attachments"] is JsonArray {Count:0})value.Remove("attachments");

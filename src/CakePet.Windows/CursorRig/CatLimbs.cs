@@ -409,8 +409,8 @@ internal sealed partial class CatSurface
             far.AddLine(R(53,-120),M(0,-132));
             if(look.Firefly)
             {
-                MintTip(near,L(0,14),opacity);
-                MintTip(far,R(0,14),opacity);
+                MintTip(near,L(0,-16),opacity);
+                MintTip(far,R(0,-16),opacity);
             }
             else
             {

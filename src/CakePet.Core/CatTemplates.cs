@@ -51,6 +51,8 @@ public static class CatTemplates
         form.Remove("visor");
         form.Remove("shades");
         form.Remove("scarf");
+        form.Remove("fireflyClip");
+        form.Remove("goldRibbon");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     // Old copies live in user packages. Compare the bytes, never just a familiar filename.

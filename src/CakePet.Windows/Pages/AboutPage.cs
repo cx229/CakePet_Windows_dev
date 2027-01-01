@@ -33,7 +33,7 @@ internal sealed partial class Launcher
         var author=Ui.Pair(Ui.Caption("软件开发 · 初心丶CX","Windows  /  Android"),Link("项目主页",project));
         author.Margin=new Thickness(8,12,0,0);body.Children.Add(author);
         Title("内置角色与创作者");
-        var strip=new System.Windows.Controls.Primitives.UniformGrid{Columns=7};
+        var strip=new System.Windows.Controls.Primitives.UniformGrid{Columns=4};
         foreach(string skin in CatTemplates.Names)
         {
             var card=new StackPanel();
@@ -45,7 +45,7 @@ internal sealed partial class Launcher
                 source.DecodePixelWidth=144;source.StreamSource=stream;source.EndInit();source.Freeze();image.Source=source;
             }
             card.Children.Add(image);
-            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵"=>"初心丶CX",_=>""};
+            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵" or "萤绒绒"=>"初心丶CX",_=>""};
             var title=Ui.CompactText(CatProfiles.Display(skin),14);title.TextAlignment=TextAlignment.Center;card.Children.Add(title);
             var by=Ui.CompactText(creator,12,true);by.TextAlignment=TextAlignment.Center;card.Children.Add(by);
             strip.Children.Add(new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(16),

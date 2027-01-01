@@ -68,6 +68,10 @@ internal static class MealTests
         Check(customDrop.Art=="milk"&&measured=="milk"&&normalDrop.Art=="狼咪"&&normalDrop.ArtOverride==null,"shared package food isolation");
         Check(restored.WithFoodAppearance("f022","").FoodAppearances.Count==0&&restored.FoodAppearances.Count==1,"reset food override");
         world.Remove(customDrop);world.Remove(normalDrop);
+        var rollSettings=restored.WithFoodAppearance("f022","萤绒绒");
+        var rollDrop=world.Spawn(wolf,area,requestedFood:"f022",appearances:rollSettings.FoodAppearances)!;
+        Check(rollDrop.Art=="萤绒绒"&&restored.FoodAppearances["f022"]=="milk","oak roll override isolation");
+        world.Remove(rollDrop);
         var tea=Feed(yuan,wolf);
         var sip=new CatTransition().Sample(shared,wolf.Role.Animation,0);
         Check(sip is {MealArt:"milk",Eyes:{Left:"smile",Right:"round"}},"drink erased edited eyes");

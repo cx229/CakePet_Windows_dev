@@ -52,17 +52,22 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
-        const int tile=344;
+        const int eyeTile=420,moodHeight=165;
         var baseline=Path.Combine("tests","CakePet.Core.Tests","Fixtures","joy-06dfefb.json");
         using var reference=File.Exists(baseline)?JsonDocument.Parse(File.ReadAllText(baseline)):null;
-        int joyY=side*rows+1000*((CatTemplates.Names.Length+2)/3);
-        int moodY=joyY+(reference==null?0:3*tile*CatTemplates.Names.Length);
-        const int moodHeight=165;
-        int proofX=side*(9+CatTemplates.Names.Length);
-        var sheet=new WriteableBitmap(proofX+1000,moodY+16*moodHeight,96,96,PixelFormats.Pbgra32,null);
+        // Preserve the 1000px fallback PNGs. Only the optional comparison
+        // grid changes scale to fit the Windows PNG codec's height limit.
+        int presetCount=CatTemplates.Names.Length;
+        int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*presetCount);
+        int moodRows=(240+2*presetCount+15)/16;
+        int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
+        int moodY=joyY+(reference==null?0:3*tile*presetCount);
+        const int sampleSize=500;
+        int sampleX=side*(9+presetCount);
+        var sheet=new WriteableBitmap(sampleX+sampleSize,moodY+moodRows*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -568,7 +573,7 @@ internal static class CatSheet
                 Put(patRow+i,9+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
-            if(profiles[profile]=="元咪")
+            if(profiles[profile] is "元咪" or "萤绒绒")
             {
                 var tug=Key("扒鱼",3).Timed("扒鱼",0);
                 byte[] PullWith(string meal)
@@ -579,7 +584,7 @@ internal static class CatSheet
                 }
                 var whiteFish=PullWith("白酥");
                 if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
-                    throw new InvalidDataException("Yuan tug prop must be independent of meals");
+                    throw new InvalidDataException(profiles[profile]+" tug prop must be independent of meals");
             }
             if(reference!=null)
             {
@@ -604,7 +609,6 @@ internal static class CatSheet
             var home=Key("外出");
             Put(202,9+profile,home,doc.RootElement);
             // Use the blank strip beside the three columns of portraits.
-            const int eyeTile=420;
             var tearPreview=CursorRig.CatSurface.Draw(seatedEyes.WithEyes(tears),doc.RootElement,eyeTile,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(3000,rows*side+profile*eyeTile,
                 eyeTile,eyeTile),tearPreview,eyeTile*4,0);
@@ -612,8 +616,8 @@ internal static class CatSheet
             var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);
         }
-        // Render a candidate before adding its PNG to the stock portrait catalogue.
-        using var candidate=JsonDocument.Parse(File.ReadAllText(Path.Combine("tests","CakePet.Core.Tests","Fixtures","firefly.json")));
+        // Full alpha samples for spotting contact and clipping problems at desktop scale.
+        var firefly=AppearanceLayers.Freeze(AppearanceLibrary.Builtin("萤绒绒"));
         var shots=new (string Mode,int Frame)[]{
             ("静坐",0),("走路",1),("轻晃提起",0),("探头",0),("趴着",0),("翻滚",2),
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
@@ -621,11 +625,9 @@ internal static class CatSheet
         for(int i=0;i<shots.Length;i++)
         {
             var (mode,frame)=shots[i];
-            int size=i==12?1000:500;
-            var pixels2=CursorRig.CatSurface.Draw(Key(mode,frame).Timed(mode,0),candidate.RootElement,size,1,pack:pack);
-            int x=i==12?0:i%2*500;
-            int y=i<12?i/2*500:i==12?3000:4000+(i-13)/2*500;
-            sheet.WritePixels(new System.Windows.Int32Rect(proofX+x,y,size,size),pixels2,size*4,0);
+            var pose=Key(mode,frame).Timed(mode,0);
+            var sample=CursorRig.CatSurface.Draw(pose,firefly,sampleSize,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,i*sampleSize,sampleSize,sampleSize),sample,sampleSize*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

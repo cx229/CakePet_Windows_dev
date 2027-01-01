@@ -97,13 +97,14 @@ internal sealed partial class CatSurface
     {
         float show=1-Math.Clamp(pose.Flat+pose.Peek+pose.Dizzy,0,1);
         if(show<=0)return;
-        int mid=80+(int)MathF.Round(4*pose.Side);
+        float profile=pose.Has("outing")?0:Math.Clamp(pose.Side,0,1);
+        int mid=80+(int)MathF.Round(9*profile);
         var axis=Unit(V(rim[mid-3])-V(rim[mid+3]));
         var down=new Vector2(-axis.Y,axis.X);
         var center=V(rim[mid])+down*9;
-        float drop=Math.Min(1-.36f*pose.Hang,Math.Clamp((980-center.Y)/74,0,1));
+        float drop=Math.Min(1-.36f*pose.Hang-.45f*profile,Math.Clamp((980-center.Y)/74,0,1));
         if(drop<.08f)return;
-        PointF Q(float x,float y)=>P(center+axis*x*(1-.24f*pose.Hang)+down*y*drop);
+        PointF Q(float x,float y)=>P(center+axis*x*(1-.24f*pose.Hang-.22f*profile)+down*y*drop);
         using var cloth=new SolidBrush(Fade(Color.FromArgb(255,204,79),show));
         using var trim=Stroke(Fade(Color.FromArgb(174,116,37),show),6);
         using var light=Stroke(Fade(Color.FromArgb(255,244,186),show),6);
@@ -141,7 +142,7 @@ internal sealed partial class CatSurface
         if(pose.Has("outing")||pose.Peek>.1f||pose.Dizzy>.1f)return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        if(pose.Flat<.1f)
+        if(pose.Flat<.1f&&pose.Side<.4f)
         {
             var chest=Mix(At(2),At(3),.38f);
             g.FillEllipse(Brushes.White,Box(chest,64,97));
@@ -150,8 +151,12 @@ internal sealed partial class CatSurface
         // in a stride is a separate layer behind the abdomen.
         if(pose.Side>.1f||pose.Flat>.1f||Air>.1f||pose.Landing>=0||pose.Has("catch")||pose.Has("pull"))
         {
-            foreach(int j in new[]{13,16,19})
-                MintTip(skin,B(j,0,19*paw));
+            MintTip(skin,B(19,0,19*paw));
+            if(pose.Flat<.5f||pose.Has("catch")||pose.Has("pull"))
+            {
+                MintTip(skin,B(13,0,19*paw));
+                MintTip(skin,B(16,0,19*paw));
+            }
             if(pose.Has("catch")||pose.Has("pull"))MintTip(skin,B(22,0,19*paw));
         }
         g.Restore(saved);

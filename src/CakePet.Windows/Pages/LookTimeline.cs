@@ -235,7 +235,7 @@ internal sealed partial class PackageEditorPage
         "foodChoice" or "foodArt"=>"道具",
         "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
         "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
-        "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",
+        "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",
         _=>"外观"
     };
 }

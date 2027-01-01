@@ -212,7 +212,7 @@ internal sealed partial class PackageEditorPage
                     Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
                     var dialogTest=window.Dispatcher.InvokeAsync(()=>{
                         var popup=layers.Children[layers.Children.Count-1];
-                        try{Press(popup,"支鱼");Press(popup,"确定");}
+                        try{Press(popup,"橡木卷");Press(popup,"确定");}
                         catch{if(layers.Children.Count>1)Press(popup,"关闭");throw;}
                     },DispatcherPriority.Background);
                     Press(linked,"更换外观");
@@ -222,7 +222,7 @@ internal sealed partial class PackageEditorPage
             },DispatcherPriority.Background);
             Press(linked,"投食设置 ›");nested.Task.GetAwaiter().GetResult();
             Check(linked.activeTab=="形象","nested settings replaced appearance");
-            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="芝麻酥"&&
+            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="萤绒绒"&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             Launcher.ValidateHomeTheme(root,window);
         }
