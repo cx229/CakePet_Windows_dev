@@ -83,7 +83,9 @@ public static class CatTemplates
                 "雪花酥"=>"170221FE9713B6E5BF925A3C696FAFE18F32798FA9746A81EC1C43965F272515",
                 _=>""
             };
-            if(Convert.ToHexString(digest)==legacy)return name;
+            var hex=Convert.ToHexString(digest);
+            // Robin also shipped a second stock portrait with folded wings.
+            if(hex==legacy||name=="谐乐小喵"&&hex=="DD4CD8E2442E85D1A30A37919240C46EEE8C5B10ED21C21BACC991D9906F7794")return name;
             using var original=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name);
             return original!=null&&file.Length==original.Length&&
                 digest.AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(original))?name:null;
