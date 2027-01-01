@@ -78,7 +78,7 @@ internal sealed partial class CatSurface
                 float z=13+23*f;
                 float x=Math.Clamp(head.X+direction*(196+120*f+14*MathF.Sin(f*12)),55,945);
                 // Keep the sleeping marks above the raised back in a curl.
-                float y=Math.Clamp(head.Y-(pose.RestStyle=="coil"?244:138)-301*f,55,922);
+                float y=Math.Clamp(head.Y-(pose.CurledUp?285:pose.RestStyle=="loaf"?177:138)-301*f,55,922);
                 PointF[] stroke=[new(x-z,y-z*.75f),new(x+z*.73f,y-1.2f*z),new(x-z*.63f,y+z*1.26f),new(x+z,y+.82f*z)];
                 using var halo=Stroke(Color.FromArgb(alpha,Paper),22);
                 using var letter=Stroke(Color.FromArgb(alpha,75,91,151),12);

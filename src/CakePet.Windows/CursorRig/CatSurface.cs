@@ -121,6 +121,17 @@ internal sealed partial class CatSurface
                 }
             }
         }
+        if(pose.CurledUp)
+        {
+            // The eye pair no longer defines the screen axis in profile.
+            bones[9]=Matrix3x2.CreateRotation(-.56f)*bones[9];
+            if(pose.RestStyle=="coil")bones[6]=Matrix3x2.CreateScale(.72f)*bones[6];
+        }
+        if(pose.RestStyle=="loaf")
+        {
+            bones[9]=Matrix3x2.CreateScale(.70f,1)*bones[9];
+            bones[7]=Matrix3x2.CreateScale(.86f)*bones[7];
+        }
         FitTailMotion();
         SideTail(Size("tailLength"),facing);
         RestTail(Size("tailLength"));
@@ -242,7 +253,7 @@ internal sealed partial class CatSurface
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
                 if(pose.Reclining)cat.SideArm();
-                if(pose.RestStyle=="coil"&&pose.RestAmount>.76f)cat.Tail(true);
+                if(pose.CurledUp&&pose.RestAmount>.76f)cat.Tail(true);
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
@@ -293,7 +304,7 @@ internal sealed partial class CatSurface
         if(pose.FoldedRest)
         {
             if(!tailOnly)FoldedSkin();
-            else if(pose.RestStyle=="coil")Tail(true);
+            else if(pose.CurledUp)Tail(true);
             return;
         }
         if(pose.Reclining||pose.LongStretch)
@@ -422,7 +433,7 @@ internal sealed partial class CatSurface
         Paws(upright*(1-pose.RestAmount),hang,curl);
         g.Restore(pawState);
         SleepingPaws();
-        if((pose.RestStyle!="coil"||pose.RestAmount<=.76f)&&peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
+        if((!pose.CurledUp||pose.RestAmount<=.76f)&&peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -578,7 +589,7 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
-        if(front&&pose.RestStyle=="coil")
+        if(front&&pose.CurledUp)
         {
             // Continue the outside of the haunch down into the tail.
             var start=B(1,-149,-32);
@@ -660,6 +671,7 @@ internal sealed partial class CatSurface
 
     private void Head()
     {
+        if(pose.CurledUp){CurledHead();return;}
         // One weighted face cage. Ear bases also follow the temple so moving
         // an ear preserves the cheek and the short bridge above the eyes.
         float yaw=pose.Yaw,side=pose.Side,down=Math.Max(pose.Flat,pose.RestAmount),raised=pose.Hang;
@@ -680,6 +692,16 @@ internal sealed partial class CatSurface
         c.To(H(-229,76-20*side),H(-213,-3),edgeL);
         c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
 
+        if(pose.RestStyle=="loaf")
+        {
+            // A narrower far temple and a fuller near cheek on the lowered head.
+            var jaw=new Contour(edgeR);
+            jaw.To(H(191,-6),H(194,73),H(158,115));
+            jaw.To(H(132,147),H(96,153),H(53,153));
+            jaw.To(H(-28,153),H(-118,147),H(-161,109));
+            jaw.To(H(-204,70),H(-199,-3),edgeL);
+            for(int i=1;i<80;i++)c.Points[40+i]=jaw.Points[i];
+        }
         // Keep the existing point topology for ear ink, fur and folded poses.
         float fit=1-Math.Clamp(raised+down+pose.Reach+pose.Dizzy+pose.Peek,0,1);
         float turn=Math.Clamp(side,0,1);

@@ -4,22 +4,23 @@ namespace CakePet.Core;
 
 public sealed partial class CatPose
 {
-    public bool FoldedRest=>RestStyle is "loaf" or "coil" or "flop";
+    public bool CurledUp=>RestStyle is "coil" or "deepCoil";
+    public bool FoldedRest=>CurledUp||RestStyle is "loaf" or "flop";
 
     // The wrists and ankles belong to the support plane, even when tucked
     // out of sight. Let the ribcage move between them and the head.
     private CatPose FoldOnFloor(string style,float t)
     {
-        bool coil=style=="coil",flop=style=="flop";
-        float phase=(t+(coil?1450:0))%(flop?5000:6000);
+        bool deep=style=="deepCoil",coil=deep||style=="coil",flop=style=="flop";
+        float phase=(t+(deep?3270:coil?1450:0))%(flop?5000:6000);
         float breath=MathF.Sin(MathF.Tau*phase/(flop?5000:3000));
         float nod=Pulse(phase,760,1880,3260);
         float ear=flop?Pulse(phase,1250,1460,2120):Pulse(phase,3280,3410,3720);
         float tip=flop?Pulse(phase,3130,3480,4270):Pulse(phase,3690,4110,4780);
         var face=style switch
         {
-            "loaf"=>new HeadGesture(.21f,-.22f-.1f*nod,0,.32f),
-            "coil"=>new HeadGesture(-.77f,-.28f-.08f*nod,0,.46f),
+            "loaf"=>new HeadGesture(.82f,-.47f-.12f*nod,0,.41f),
+            "coil" or "deepCoil"=>new HeadGesture(-1,-.6f,0,.5f),
             _=>new HeadGesture(0,-.16f,0,.9f+.1f*nod)
         };
         var q=TurnHead(face);
@@ -35,30 +36,43 @@ public sealed partial class CatPose
             {
                 var hip=new Vector2(386,826);
                 var chest=new Vector2(565,830-6*breath);
-                var head=new Vector2(587,714-5*breath+12*nod);
-                q.RestChain(hip,new(464,792-9*breath),chest,head,1.6f*nod);
+                var head=new Vector2(598,736-4*breath+11*nod);
+                q.RestChain(hip,new(464,792-9*breath),chest,head,4+1.6f*nod);
+                // In three-quarter view the far lid and ear recede behind the cheek.
+                q.local[6].X=-104;q.local[7].X=132;
+                q.local[7].Y+=9;
+                q.local[8].X=-15;q.local[9].X=118;
+                q.local[10].X=68;
                 q.RestLimb(11,chest,new(490,821),new(451,922),new(525,943));
                 q.RestLimb(14,chest,new(627,822),new(678,918),new(608,943));
                 q.RestLimb(17,hip,new(330,842),new(300,911),new(386,942));
                 q.RestLimb(20,hip,new(420,849),new(443,909),new(474,930));
-                q.RestPlume(new(-43,4),[151,144,158,180,198,221],42,16*tip);
+                q.RestPlume(new(25,-20),[186,176,158,133,103,79],37,7*tip);
                 break;
             }
             case "coil":
+            case "deepCoil":
             {
                 // The spine arcs up the back, across the shoulders, then
                 // in toward the tucked hind feet. The tail cradles the jaw.
                 var hip=new Vector2(360,755);
-                var chest=new Vector2(581,709-4*breath);
-                var head=new Vector2(597-9*nod,741+10*nod-2*breath);
-                q.RestChain(hip,new(442,704-9*breath),chest,head,19+2*nod);
+                var chest=new Vector2(627,684-5*breath);
+                var head=deep?new Vector2(594-6*nod,754+5*nod):new Vector2(614-6*nod,784+4*nod);
+                q.RestChain(hip,new(455,664-10*breath),chest,head,1.4f*nod);
+                // Side profile and the back of the skull have different visible
+                // surfaces. Keep the ear clip, muzzle and lids on those surfaces.
+                q.local[6]=deep?new(-114,-67,-49-8*ear):new(-101,-96,-26-8*ear);
+                q.local[7]=deep?new(95,14,86+6*ear):new(30,-99,17+6*ear);
+                q.local[8]=new(-153,12,0);
+                q.local[9]=new(-73,12,0);
+                q.local[10]=deep?new(-114,75,0):new(-132,82,-19);
                 q.RestLimb(11,chest,new(521,763),new(504,864),new(434,894));
                 q.RestLimb(14,chest,new(631,769),new(675,873),new(595,914));
-                q.RestLimb(17,hip,new(313,786),new(357,845),new(410,891));
+                q.RestLimb(17,hip,new(303,764),new(400,749),new(418,885));
                 q.RestLimb(20,hip,new(411,787),new(421,868),new(502,909));
-                q.RestPlume(new(-103,-12),[94,58,28,5,-7,-23],79,0);
+                q.RestPlume(new(-103,-12),[94,58,28,5,-6,deep?-28:-9],79,0);
                 // The lower arc stays planted while the tuft nuzzles the cheek.
-                q.local[27].Z-=3*tip;
+                q.local[27].Z-=2*tip;
                 q.local[28].Z-=4*tip-2*nod;
                 break;
             }

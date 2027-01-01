@@ -52,7 +52,7 @@ internal static class CatSheet
         Save("walk",pack.CatAt(pack.Modes["走路"].Frames[0])!);
         Save("sit",pack.CatAt(pack.Modes["静坐"].Frames[0])!);
         foreach(var (id,file,frames) in new[]{
-            ("香箱睡","loaf",fps*6),("盘成一团","coil",fps*6),("瘫了","flop",fps*5),
+            ("香箱睡","loaf",fps*6),("盘成一团","coil",fps*6),("盘成一团","deepCoil",fps*6),("瘫了","flop",fps*5),
             ("趴着睡","prone",192),("伸懒腰","stretch",96)})
         {
             var cursor=new AnimationCursor(pack,id,new Random(17));
@@ -62,7 +62,11 @@ internal static class CatSheet
             {
                 int ms=i*1000/fps;
                 cursor.Advance(ms-cursor.ModeElapsed);
-                var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException(id);
+                var key=pack.CatAt(cursor.Current)??throw new InvalidDataException(id);
+                if(file=="deepCoil"&&key.Comic is {} cue)
+                    key=key.WithComic(cue with {Gesture=file});
+                var sample=track.Sample(key,id,cursor.FrameDuration,cursor.FrameElapsed,ms,true,cursor.ModeElapsed)
+                    ??throw new InvalidDataException(id);
                 if(id=="趴着睡"&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
                     throw new InvalidDataException($"Missing prone contact at {ms}");
                 if(file!="prone"&&(sample.RestStyle!=file||sample.Asleep!=(file is not ("flop" or "stretch"))))

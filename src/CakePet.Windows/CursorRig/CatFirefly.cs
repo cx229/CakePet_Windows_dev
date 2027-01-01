@@ -8,6 +8,9 @@ internal sealed partial class CatSurface
 {
     private void FireflyFace(GraphicsPath skin)
     {
+        // The curled sleeper faces into its flank. Only the outer coat
+        // and the clip on the back of the ear are visible from this side.
+        if(pose.RestStyle=="deepCoil")return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var muzzle=new GraphicsPath();

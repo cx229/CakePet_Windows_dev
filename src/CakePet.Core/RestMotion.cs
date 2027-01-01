@@ -15,7 +15,7 @@ public sealed partial class CatPose
     public static int RestPreview(string? gesture)=>gesture switch
     {
         "doze"=>1390,"startle"=>1470,"yawn"=>1370,"wake"=>740,"stretch"=>1590,
-        "loaf" or "prone" or "coil" or "sideNap" or "cover" or "sprawl" or "flop"=>3180,
+        "loaf" or "prone" or "coil" or "deepCoil" or "sideNap" or "cover" or "sprawl" or "flop"=>3180,
         "sleepCycle"=>8370,_=>0
     };
 
@@ -32,7 +32,7 @@ public sealed partial class CatPose
             "doze" or "stretch"=>3200,"startle"=>2800,"yawn"=>2900,"wake"=>2450,
             "sleepCycle"=>26000,"flop"=>5000,_=>12000
         };
-        bool sustain=Comic?.SustainSleep==true&&gesture is "loaf" or "prone" or "coil" or "sideNap" or "cover" or "sprawl";
+        bool sustain=Comic?.SustainSleep==true&&gesture is "loaf" or "prone" or "coil" or "deepCoil" or "sideNap" or "cover" or "sprawl";
         float t=sustain?ms:ms>0&&ms%period==0?period:ms%period;
         bool cycle=gesture=="sleepCycle";
         if(cycle)
@@ -69,7 +69,7 @@ public sealed partial class CatPose
         if(Drive!="rest"||Peek>.01f||Side>.12f||Hang>.12f||Dizzy>.1f)return this;
         if(gesture is "sideNap" or "cover")return SideSleep(gesture,ms);
         if(gesture=="stretch")return cycle&&t>=3100?this:PlayStretch(t);
-        if(gesture is "loaf" or "coil" or "flop")return FoldOnFloor(gesture,t);
+        if(gesture is "loaf" or "coil" or "deepCoil" or "flop")return FoldOnFloor(gesture,t);
         bool wake=gesture=="wake";
         float w=wake?1-S((t-810)/1320):sustain?S(t/1140):S(t/1140)*(1-S((t-10300)/1420));
         if(w<=0)return this;
