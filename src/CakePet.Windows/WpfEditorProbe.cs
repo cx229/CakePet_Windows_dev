@@ -433,7 +433,7 @@ internal sealed partial class PackageEditorPage
             var role=new RoleWorkspace(entry.Name,()=>2,()=>0,_=>Task.CompletedTask,
                 (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
                     initialSection:section,instances:()=>[],debugInstance:_=>{},editFood:(command,id)=>linked.EditFood(command,id),
-                    embedded:true,advanced:advanced,dialogRoot:linked.DialogRoot),
+                    embedded:true,advanced:advanced,dialogRoot:()=>linked.DialogRoot),
                 (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
             linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
             var layers=new Grid{Children={linked}};

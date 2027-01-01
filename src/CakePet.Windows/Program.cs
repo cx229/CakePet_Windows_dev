@@ -657,7 +657,7 @@ internal sealed partial class Launcher : IDisposable
                 catalog.Defaults=SettingLimits.Clamp(patch(Current()).Settings.Normalize());QueueSave();
             },()=>dialog.DialogResult=true,defaults:true,applyHabits:ApplyHabits,exportHabits:ExportHabits,
                 importHabits:()=>ImportHabits(()=>Refresh(0)),resetHabits:()=>ResetHabits(()=>Refresh(0)),
-                initialSection:section,reopen:Refresh,embedded:true,dialogRoot:launcherLayers)
+                initialSection:section,reopen:Refresh,embedded:true,dialogRoot:()=>launcherLayers)
                 {Margin=new Thickness(14,0,14,14)};
         }
         Refresh(0);dialog.ShowDialog();
@@ -766,7 +766,7 @@ internal sealed partial class Launcher : IDisposable
                 deleteRole:()=>{if(!page!.ConfirmDiscard())return;DeleteHomeRole(entry.Id);if(FindRole(entry.Id)==null)BackHome();},
                 editFood:(command,id)=>page!.EditFood(command,id),
                 foodPreview:mode=>preview.Modes.TryGetValue(mode,out var animation)&&animation.Frames.Count>0?cache.Get(animation.Frames[0]):null,
-                embedded:true,advanced:advanced,dialogRoot:page!.DialogRoot);
+                embedded:true,advanced:advanced,dialogRoot:()=>page!.DialogRoot);
             body.Unloaded+=(_,_)=>cache.Clear();
             return body;
         }
