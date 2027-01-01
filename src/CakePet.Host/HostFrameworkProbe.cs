@@ -10,8 +10,9 @@ internal static class HostFrameworkProbe
 {
     private static int ImportProbe(string root,string output)
     {
-        string dataRoot=Path.Combine(Path.GetTempPath(),"cakepet-import-probe-"+Guid.NewGuid().ToString("N"));
-        string pipe="CakePet.ImportProbe."+Environment.ProcessId;
+        var fixture=Guid.NewGuid();
+        string dataRoot=HostConnection.FixtureRoot(fixture);
+        string pipe=HostConnection.FixturePipe(fixture);
         try
         {
             using var loop=new HostLoop();
@@ -72,11 +73,13 @@ internal static class HostFrameworkProbe
                     if(HostConnection.Call(new("recall",roleId),pipe).Instances.Length!=0)throw new InvalidDataException("Recall failed");
                     if(HostConnection.Call(new("summon",roleId),pipe).Instances.Length!=1)throw new InvalidDataException("Summon failed");
                     if(!HostConnection.Call(new("diagnostics"),pipe).Success)throw new InvalidDataException("Diagnostics failed");
+                    if(File.Exists(Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe")))
+                        resident.CheckPublishedClient(fixture).WaitAsync(TimeSpan.FromSeconds(26)).GetAwaiter().GetResult();
                 }
                 finally{loop.Post(loop.Stop);}
             });
             loop.Run();work.GetAwaiter().GetResult();
-            File.WriteAllText(output,"Package registration IPC passed");return 0;
+            File.WriteAllText(output,"Package registration IPC passed"+(resident.CheckedQuit?" · Settings readiness, tray quit and client exit passed":""));return 0;
         }
         catch(Exception e){File.WriteAllText(output,e.ToString());return 1;}
         finally{if(Directory.Exists(dataRoot))Directory.Delete(dataRoot,true);}
@@ -126,5 +129,42 @@ internal static class HostFrameworkProbe
         }
         catch(Exception e){File.WriteAllText(output+".error",e.ToString());return 1;}
         finally{if(Directory.Exists(dataRoot))Directory.Delete(dataRoot,true);}
+    }
+}
+
+internal sealed partial class ResidentHost
+{
+    private Guid? fixtureId;
+    internal bool CheckedQuit {get;private set;}
+    // Exercise the published WPF binary with a unique mutex, data root, events and pipe.
+    internal Task CheckPublishedClient(Guid fixture)
+    {
+        var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        long deadline=0;
+        void Watch()
+        {
+            try
+            {
+                if(settingsProcess==null||fixtureId==null)throw new InvalidOperationException("Missing test client");
+                if(clock.ElapsedMilliseconds>deadline)throw new TimeoutException("Published settings did not acknowledge quit");
+                if(settingsProcess.HasExited)
+                {
+                    if(!exitRequested||settingsProcess.ExitCode!=0)throw new InvalidDataException("Client closed before tray quit or returned failure");
+                    CheckedQuit=true;loop.Tick-=Watch;done.TrySetResult();return;
+                }
+                if(!launching&&!exitRequested)RequestExit();
+            }
+            catch(Exception e){loop.Tick-=Watch;done.TrySetException(e);}
+        }
+        loop.Post(()=>{
+            try
+            {
+                if(!probe)throw new InvalidOperationException();
+                fixtureId=fixture;deadline=clock.ElapsedMilliseconds+22000;
+                OpenSettings();loop.Tick+=Watch;
+            }
+            catch(Exception e){done.TrySetException(e);}
+        });
+        return done.Task;
     }
 }

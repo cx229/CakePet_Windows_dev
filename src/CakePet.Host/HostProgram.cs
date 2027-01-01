@@ -170,11 +170,12 @@ internal sealed partial class ResidentHost:IDisposable
             HostConnection.SignalSettings(id,global);return;
         }
         settingsProcess?.Dispose();
-        try{File.Delete(HostConnection.SettingsSignalPath);}catch(IOException){}catch(UnauthorizedAccessException){}
+        if(!probe)try{File.Delete(HostConnection.SettingsSignalPath);}catch(IOException){}catch(UnauthorizedAccessException){}
         var path=Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe");
         var info=new ProcessStartInfo(path){UseShellExecute=false};info.ArgumentList.Add("--settings-client");if(id.HasValue)info.ArgumentList.Add(id.Value.ToString());else if(global)info.ArgumentList.Add("global");
         var token=Guid.NewGuid();
         info.ArgumentList.Add("--session="+token.ToString("N"));
+        if(probe&&fixtureId is {} fixture)info.ArgumentList.Add("--fixture="+fixture.ToString("N"));
         session?.Dispose();session=new SettingsSession(token);
         settingsProcess=Process.Start(info)??throw new IOException("无法启动设置");
         BeginWelcome();

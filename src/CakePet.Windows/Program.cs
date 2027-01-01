@@ -53,7 +53,9 @@ internal static class Program
             return 0;
         }
         root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","assets","default"));
-        using var mutex=new System.Threading.Mutex(true,"Local\\CakePet.Settings",out bool first);
+        if(Guid.TryParseExact(args.FirstOrDefault(a=>a.StartsWith("--fixture="))?[10..],"N",out var test))
+            HostConnection.Fixture=test;
+        using var mutex=new System.Threading.Mutex(true,"Local\\CakePet.Settings"+HostConnection.Fixture?.ToString("N"),out bool first);
         if(!first)return 0;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         Launcher? launcher=null;
@@ -98,6 +100,7 @@ internal static class Program
                 if(startupCancel.IsCancellationRequested)return;
                 IpcLog.Write("settings",null,"start",0,e);
                 launcher?.Dispose();launcher=null;
+                if(HostConnection.Fixture!=null){app.Shutdown(1);return;}
                 session?.Ready.Set();
                 if(errorWindow==null)
                 {
@@ -241,7 +244,7 @@ internal sealed partial class Launcher : IDisposable
     private readonly List<Action> globalGateRefresh=new();
     public Launcher(string root,HostReply initial)
     {
-        defaultRoot=root;storage=new CatalogStorage(root,true,initialCatalog:initial.Catalog);
+        defaultRoot=root;storage=new CatalogStorage(root,true,dataRoot:HostConnection.Fixture is {} test?HostConnection.FixtureRoot(test):null,initialCatalog:initial.Catalog);
         UpdateLive(initial);
         saveTimer.Tick+=(_,_)=>StartSave();
         timer.Tick+=(_,_)=>Tick();

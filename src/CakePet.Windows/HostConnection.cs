@@ -43,7 +43,10 @@ internal sealed class LivePet
 internal sealed class HostRejectedException(string message):InvalidOperationException(message) {}
 internal static class HostConnection
 {
-    internal static string PipeName=>"CakePet.Host."+Environment.UserName+"."+System.Diagnostics.Process.GetCurrentProcess().SessionId;
+    internal static string FixtureRoot(Guid id)=>Path.Combine(Path.GetTempPath(),"cakepet-import-probe-"+id.ToString("N"));
+    internal static string FixturePipe(Guid id)=>"CakePet.ImportProbe."+id.ToString("N");
+    internal static Guid? Fixture {get;set;}
+    internal static string PipeName=>Fixture is {} test?FixturePipe(test):"CakePet.Host."+Environment.UserName+"."+System.Diagnostics.Process.GetCurrentProcess().SessionId;
     private static int lastHostPid;
     internal static int LastHostPid=>Volatile.Read(ref lastHostPid);
     internal static HostReply Call(HostRequest request,string? pipeName=null)=>CallAsync(request,pipeName).GetAwaiter().GetResult();
@@ -85,7 +88,7 @@ internal static class HostConnection
         catch(InvalidOperationException){return false;}
         catch(Exception){return null;}
     }
-    internal static string SettingsSignalPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","settings-activation.txt");
+    internal static string SettingsSignalPath=>Fixture is {} test?Path.Combine(FixtureRoot(test),"signal"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","settings-activation.txt");
     internal static void SignalSettings(Guid? role,bool global=false){CakePet.Core.ArchiveIO.Write(SettingsSignalPath,role?.ToString()??(global?"global":"home"));}
 }
 internal static class IpcLog

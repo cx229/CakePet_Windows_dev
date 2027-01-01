@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage
         Dispatcher.PushFrame(loop);
         ready.GetAwaiter().GetResult();
         page.SelectTab("形象");
-        var window=new Window{Content=page,Width=1100,Height=740,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
+        var window=new Window{Content=new Grid{Children={new ContentControl{Content=page}}},Width=1100,Height=740,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
         static IEnumerable<T> Find<T>(DependencyObject parent) where T:DependencyObject
         {
             if(parent is T match)yield return match;
@@ -150,6 +150,7 @@ internal sealed partial class PackageEditorPage
             Check(Find<CatPlayer>(page.host).Single().View.Item1==2,"undo lost viewport");
             page.SelectTab("基本信息");window.UpdateLayout();
             Check(page.QuitBarrier!=null,"unpublished material failed to veto tray exit");
+            Launcher.ValidateBlockedQuit(root,window,page);
             Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
             Launcher.ValidateHomeTheme(root,window);
         }
@@ -159,6 +160,21 @@ internal sealed partial class PackageEditorPage
 
 internal sealed partial class Launcher
 {
+    internal static void ValidateBlockedQuit(string root,Window host,PackageEditorPage page)
+    {
+        var empty=System.Text.Json.JsonSerializer.Serialize(new CakePet.Core.RoleCatalog(),CakePet.Core.CoreJson.Default.RoleCatalog);
+        using var app=new Launcher(root,new HostReply(true,null,[],0,empty));
+        app.window=host;app.launcherLayers=(Grid)host.Content;
+        app.navigationHost=(ContentControl)app.launcherLayers.Children[0];
+        host.WindowState=WindowState.Minimized;
+        bool closed=app.TryQuitAsync().GetAwaiter().GetResult();
+        host.Dispatcher.Invoke(()=>host.UpdateLayout(),DispatcherPriority.Background);
+        if(closed||host.WindowState==WindowState.Minimized||
+            app.navigationHost.Content!=page||!page.HasUnsavedChanges)
+            throw new InvalidOperationException("Tray quit failed to restore the unpublished editor");
+
+    }
+
     // Exercise the same layout and color bindings without touching the user's catalog.
     internal static void ValidateHomeTheme(string root,Window window)
     {
