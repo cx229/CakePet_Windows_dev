@@ -40,8 +40,8 @@ internal sealed partial class PackageEditorPage
                 return box;
             }
             panel.Children.Add(Ui.Caption("动作","只修改当前动画，可和已有的表情、装扮叠加。"));
-            Choice("身体","gesture",["沿用原动作","扭头","生气","发抖","仰头尖叫","无语","暴怒","跺爪","放松"],
-                ["","sulk","angry","tremble","scream","blank","rage","stomp","cool"]);
+            var body=Choice("身体","gesture",["沿用原动作","扭头","生气","发抖","仰头尖叫","无语","暴怒","跺爪","放松","打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","侧躺睡","遮脸睡","摊平睡","瘫了","伸懒腰","醒来","睡觉全过程"],
+                ["","sulk","angry","tremble","scream","blank","rage","stomp","cool","doze","startle","yawn","loaf","prone","coil","sideNap","cover","sprawl","flop","stretch","wake","sleepCycle"]);
             var tail=Choice("坐姿尾巴","tail",["沿用原动作","侧卷","拍地","甩尾","抖动"],["","curl","tap","lash","shake"]);
             var side=Choice("尾巴位置","side",["左侧","右侧"],["-1","1"],0,true);
             panel.Children.Add(Ui.Caption("漫画气泡","气泡与下方的特效可以同时播放。"));
@@ -55,15 +55,16 @@ internal sealed partial class PackageEditorPage
             text.TextChanged+=(_,_)=>Set("text",JsonValue.Create(text.Text),true);
             void Sync()
             {
-                side.IsEnabled=tail.SelectedIndex>0;
+                tail.IsEnabled=body.SelectedIndex<9;
+                side.IsEnabled=tail.IsEnabled&&tail.SelectedIndex>0;
                 placement.IsEnabled=frame.IsEnabled=bubble.SelectedIndex>0;
                 dots.IsEnabled=bubble.SelectedIndex==1;
                 text.IsEnabled=bubble.SelectedIndex==3;
             }
-            tail.SelectionChanged+=(_,_)=>Sync();bubble.SelectionChanged+=(_,_)=>Sync();Sync();
+            body.SelectionChanged+=(_,_)=>Sync();tail.SelectionChanged+=(_,_)=>Sync();bubble.SelectionChanged+=(_,_)=>Sync();Sync();
             panel.Children.Add(Ui.Caption("叠加特效"));
             var row=new WrapPanel();panel.Children.Add(row);
-            foreach(var (field,title) in new[]{("waves","声波"),("anger","怒筋"),("sweat","汗滴"),("smoke","冒烟")})
+            foreach(var (field,title) in new[]{("waves","声波"),("anger","怒筋"),("sweat","汗滴"),("smoke","冒烟"),("zzz","Zzz"),("puff","鼻涕泡"),("sigh","叹气")})
             {
                 var box=new CheckBox{Content=title,IsChecked=cue[field]?.ToString()=="true",Margin=new Thickness(6,7,9,9)};
                 box.Click+=(_,_)=>Set(field,box.IsChecked==true?JsonValue.Create(true):null);
@@ -77,7 +78,7 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(Ui.Pair(Ui.Text("特效延迟（毫秒）",13),delay));
             var clear=new WrapPanel();
             clear.Children.Add(Ui.Light("清除特效",()=>{
-                foreach(string key in new[]{"bubble","frame","text","dots","position","waves","anger","sweat","smoke","delay"})cue.Remove(key);
+                foreach(string key in new[]{"bubble","frame","text","dots","position","waves","anger","sweat","smoke","delay","zzz","puff","sigh"})cue.Remove(key);
                 timer.Stop();Build();refresh();
             }));
             clear.Children.Add(Ui.Light("还原动作和特效",()=>{

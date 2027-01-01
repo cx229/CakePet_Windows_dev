@@ -123,6 +123,7 @@ internal sealed partial class CatSurface
         }
         FitTailMotion();
         SideTail(Size("tailLength"),facing);
+        RestTail(Size("tailLength"));
     }
 
     private void FitTailMotion()
@@ -236,10 +237,13 @@ internal sealed partial class CatSurface
             if(pose.HasBody)
             {
                 if(pose.Has("outing"))cat.Outing(form);else cat.Body();
-                if(look.Scarf)cat.CoffeeScarf();
+                if(look.Scarf&&pose.RestAmount<.65f)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
+                if(pose.RestStyle=="cover"&&pose.RestAmount>.1f)
+                    cat.IndependentPaw(13,cat.B(13,-140,62),45,pose.RestAmount);
+                if(pose.RestStyle=="coil"&&pose.RestAmount>.76f)cat.Tail(true);
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
@@ -340,6 +344,7 @@ internal sealed partial class CatSurface
         if(curl>0)Fit(c.Points,Coil(),curl);
         bool pulling=pose.Has("pull")||pose.Has("catch")||pose.Has("recoil");
         if(pulling)Fit(c.Points,PullBody(pose.Has("recoil")),1);
+        RestOutline(c.Points);
         if(tailOnly)
         {
             if(peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
@@ -404,9 +409,10 @@ internal sealed partial class CatSurface
             bodyClip.AddPolygon(c.Points.ToArray());
             g.SetClip(bodyClip,CombineMode.Intersect);
         }
-        Paws(upright,hang,curl);
+        Paws(upright*(1-pose.RestAmount),hang,curl);
         g.Restore(pawState);
-        if(peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
+        SleepingPaws();
+        if((pose.RestStyle!="coil"||pose.RestAmount<=.76f)&&peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
     }
 
     private PointF OffsetRoot(PointF p,float x,float y)=>P(V(p)+Vector2.TransformNormal(new Vector2(x,y),bones[0]));
@@ -632,7 +638,7 @@ internal sealed partial class CatSurface
     {
         // One weighted face cage. Ear bases also follow the temple so moving
         // an ear preserves the cheek and the short bridge above the eyes.
-        float yaw=pose.Yaw,side=pose.Side,down=pose.Flat,raised=pose.Hang;
+        float yaw=pose.Yaw,side=pose.Side,down=Math.Max(pose.Flat,pose.RestAmount),raised=pose.Hang;
         PointF H(float x,float y)=>At(5,x,y);
         PointF E(int ear,float x,float y,float weight)=>Mix(H((ear==6?-123:123)+x,-119+y),At(ear,x,y),weight);
         var l=Mix(H(-24,-130),E(6,91,-12,1),.35f);
@@ -794,19 +800,20 @@ internal sealed partial class CatSurface
         else if(look.DragonHorns)DragonHorns();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
-        if(look.TasselCollar)TasselCollar(c.Points);
-        else if(look.Bow||look.GoldRibbon)
+        if(pose.RestAmount<.62f&&look.TasselCollar)TasselCollar(c.Points);
+        else if(pose.RestAmount<.62f&&(look.Bow||look.GoldRibbon))
         {
             var state=ProtectPaws();
             if(look.GoldRibbon)GoldRibbon(c.Points);else Bow(c.Points);
             g.Restore(state);
         }
         if(look.Yuan)YuanFace(c.Points);
-        if(look.Bell)
+        if(pose.RestAmount<.62f&&look.Bell)
         {
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);
         }
         for(int j=8;j<=9;j++)Eye(j);
+        if(pose.Yawn>.02f){YawningMouth();return;}
         if(pose.Cry>.025f&&!pose.Has("feed")&&!pose.Has("catch"))
         {
             var center=At(10,0,-10);

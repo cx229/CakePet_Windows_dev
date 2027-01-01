@@ -5,7 +5,7 @@ namespace CakePet.Core;
 
 // Per-animation cues, never part of the palette or the shared skeleton.
 public sealed record ComicTrack(string Gesture,string Tail,int Side,string Bubble,string Frame,
-    string Text,int Dots,int Position,bool Waves,bool Anger,bool Sweat,bool Smoke,int Delay)
+    string Text,int Dots,int Position,bool Waves,bool Anger,bool Sweat,bool Smoke,int Delay,bool Zzz,bool Puff,bool Sigh)
 {
     public static ComicTrack? Read(JsonElement mode)
     {
@@ -20,12 +20,13 @@ public sealed record ComicTrack(string Gesture,string Tail,int Side,string Bubbl
             var breaks=StringInfo.ParseCombiningCharacters(text);
             if(breaks.Length>12)text=text[..breaks[12]];
         }
-        var cue=new ComicTrack(Pick("gesture","sulk","angry","tremble","scream","blank","rage","stomp","cool"),
+        var cue=new ComicTrack(Pick("gesture","sulk","angry","tremble","scream","blank","rage","stomp","cool",
+            "doze","startle","yawn","loaf","prone","coil","sideNap","cover","sprawl","flop","stretch","wake","sleepCycle"),
             Pick("tail","curl","tap","lash","shake"),Num("side")==1?1:-1,
             Pick("bubble","dots","scribble","text","question","alert","heart","empty"),
             Pick("frame","cloud","burst","none"),text,Math.Clamp(Num("dots",3),1,6),Math.Sign(Num("position")),
-            On("waves"),On("anger"),On("sweat"),On("smoke"),Math.Clamp(Num("delay"),0,5000));
-        return cue.Gesture==""&&cue.Tail==""&&cue.Bubble==""&&!cue.Waves&&!cue.Anger&&!cue.Sweat&&!cue.Smoke?null:cue;
+            On("waves"),On("anger"),On("sweat"),On("smoke"),Math.Clamp(Num("delay"),0,5000),On("zzz"),On("puff"),On("sigh"));
+        return cue.Gesture==""&&cue.Tail==""&&cue.Bubble==""&&!cue.Waves&&!cue.Anger&&!cue.Sweat&&!cue.Smoke&&!cue.Zzz&&!cue.Puff&&!cue.Sigh?null:cue;
     }
 }
 
@@ -51,6 +52,7 @@ public sealed partial class CatPose
         var pose=move?TargetCopy():(CatPose)MemberwiseClone();
         pose.Comic=cue;pose.ComicTime=Math.Max(0,ms);
         if(!move)return pose;
+        if(RestPreview(cue.Gesture)>0)return pose.RestSample(cue.Gesture,ms);
         float t=ms%3200;
         float enter=Ease(t/310),hold=enter*(1-Ease((t-2750)/450));
         float beat=MathF.Sin(t*.044f);
@@ -79,6 +81,7 @@ public sealed partial class CatPose
         if(cue.Gesture=="stomp")
         {
             float step=MathF.Sin(t*.016f)*hold;
+            pose.Stomp=step;
             pose.local[13].Y-=Math.Max(0,step)*53;
             pose.local[16].Y+=Math.Min(0,step)*53;
             pose.local[5].Y-=MathF.Abs(step)*11;

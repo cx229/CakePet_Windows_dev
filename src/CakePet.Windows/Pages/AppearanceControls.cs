@@ -171,6 +171,7 @@ internal sealed partial class PackageEditorPage
                         {
                             // The idle bind pose hides the gesture and any delayed effects.
                             int ms=Math.Max(1090,cue.Delay+(cue.Bubble=="dots"?(cue.Dots-1)*235+100:230));
+                            if(CatPose.RestPreview(cue.Gesture)>0)ms=CatPose.RestPreview(cue.Gesture);
                             pose=new CatTransition().Sample(pose,id,frame.Delay.Min,0,ms,modeAge:ms)!;
                         }
                         image.Source=DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:pack.Appearance,pack,112);

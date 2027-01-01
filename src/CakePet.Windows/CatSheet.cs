@@ -14,16 +14,16 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
-        var canvas=mode=="@emotions"?EmotionSheet(pack):PreviewImage(pack,mode);
+        var canvas=mode is "@emotions" or "@rest"?EmotionSheet(pack,mode=="@rest"):PreviewImage(pack,mode);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
     }
 
-    private static BitmapSource EmotionSheet(RolePackage pack)
+    private static BitmapSource EmotionSheet(RolePackage pack,bool rest)
     {
-        string[] names=["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
+        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","侧躺睡","遮脸睡","摊平睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
         const int side=200;
         var presets=CatTemplates.Names;
         var canvas=new WriteableBitmap(side*names.Length,side*(presets.Length+3),96,96,PixelFormats.Pbgra32,null);
@@ -48,10 +48,25 @@ internal static class CatSheet
         {
             var data=new JsonObject();CatTemplates.Apply(data,presets[i]);
             using var form=JsonDocument.Parse(data.ToJsonString());
-            for(int j=0;j<names.Length;j++)Put(i,j,names[j],j==11?1520:1090,form.RootElement,i%2==0?1:-1);
+            for(int j=0;j<names.Length;j++)
+            {
+                var key=pack.CatAt(pack.Modes[names[j]].Frames[0]);
+                int ms=rest?CatPose.RestPreview(key?.Comic?.Gesture):j==11?1520:1090;
+                if(rest&&j==1)ms=1770;
+                if(rest&&j==9)ms=1950;
+                Put(i,j,names[j],ms,form.RootElement,i%2==0?1:-1);
+            }
         }
         for(int j=0;j<12;j++)
         {
+            if(rest)
+            {
+                int[] ages=[0,1320,4600,6400,6810,7190,8000,11300,21540,22100,24100,25800];
+                Put(presets.Length,j,"睡觉",ages[j],pack.Appearance,1);
+                Put(presets.Length+1,j,"伸懒腰",j*275,pack.Appearance,1);
+                Put(presets.Length+2,j,"气急败坏",750+j*37,pack.Appearance,1);
+                continue;
+            }
             Put(presets.Length,j,"很生气",j*95,pack.Appearance,1);
             Put(presets.Length+1,j,"拍尾",j*95,pack.Appearance,1);
             Put(presets.Length+2,j,"尖叫",j*210,pack.Appearance,-1);
@@ -74,7 +89,7 @@ internal static class CatSheet
             Label("CakePet",gutter/2,header/2);
             for(int j=0;j<names.Length;j++)Label(names[j],gutter+side*(j+.5),header/2);
             for(int i=0;i<presets.Length;i++)Label(CatProfiles.Display(presets[i]),gutter/2,header+side*(i+.5));
-            string[] rows=["侧尾过程","拍尾过程","尖叫过程"];
+            string[] rows=rest?["睡觉全过程","伸腰过程","跺爪修正"]:["侧尾过程","拍尾过程","尖叫过程"];
             for(int i=0;i<3;i++)Label(rows[i],gutter/2,header+side*(presets.Length+i+.5));
         }
         var sheet=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);

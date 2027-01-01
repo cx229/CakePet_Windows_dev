@@ -13,7 +13,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"comicEdition\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         var editor=new PackageEditor(root);
         var doc=editor.Document;
         if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
@@ -21,24 +21,31 @@ public static class PresetUpgrade
         bool changed=false;
         // Add missing presets once. Preserve renamed, edited or deleted actions
         // on later launches and only expand an untouched stock menu.
-        if(bundled!=null&&doc["comicEdition"]==null&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
+        if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
            CatPose.IsCat(SkeletalRigAsset.Model(editor.ResourcePath(rig))))
         {
             var template=new PackageEditor(bundled);
             var additions=new List<string>();
-            foreach(var (id,node) in template.Modes)
-                if(node is JsonObject mode&&mode["comic"]!=null&&!modes.ContainsKey(id))
+            var stock=new List<string>{"静坐","宕机","摇头","趴着","扒鱼","走路","蠕动","翻滚","高兴"};
+            foreach(var (group,edition) in new[]{("情绪","comicEdition"),("睡眠与休息","restEdition")})
+            {
+                bool installed=doc[edition]!=null;
+                bool added=false;
+                foreach(var (id,node) in template.Modes)
                 {
+                    if(node is not JsonObject mode||mode["defaultComic"]==null||!template.Membership(false,id).Contains(group))continue;
+                    if(installed){stock.Add(id);continue;}
+                    if(modes.ContainsKey(id))continue;
                     modes[id]=mode.DeepClone();
-                    additions.Add(id);
+                    additions.Add(id);added=true;
                 }
-            if(additions.Count>0&&!editor.Groups(false).Contains("情绪"))editor.AddGroup(false,"情绪");
-            string[] stock=["静坐","宕机","摇头","趴着","扒鱼","走路","蠕动","翻滚","高兴"];
+                if(added&&!editor.Groups(false).Contains(group))editor.AddGroup(false,group);
+                if(!installed)doc[edition]=1;
+            }
             if(editor.Functions["f040"]?["actions"] is JsonArray {Count:>0} actions&&
                actions[0]?["type"]?.ToString()=="animation.set"&&actions[0]?["modes"] is JsonArray pool&&
                pool.Select(n=>n?.ToString()).SequenceEqual(stock))
                 foreach(string id in additions)pool.Add(id);
-            doc["comicEdition"]=1;
             changed=true;
         }
         if(modes["炸毛"]?["keyframes"] is JsonArray {Count:4} keys&&keys[2]?["pose"]?.ToString()=="炸毛·3"&&

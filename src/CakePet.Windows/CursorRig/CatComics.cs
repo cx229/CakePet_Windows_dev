@@ -66,6 +66,54 @@ internal sealed partial class CatSurface
         using var red=Stroke(scarlet,12);
         using var fill=new SolidBrush(Paper);
         using var mark=new SolidBrush(ink);
+        bool sleepFX=CatPose.RestPreview(cue.Gesture)==0||original.Asleep||cue.Gesture is "doze" or "startle" or "yawn";
+        if(cue.Zzz&&sleepFX)
+        {
+            int direction=cue.Bubble!=""?-side:side;
+            for(int i=0;i<3;i++)
+            {
+                float f=(tick* .28f+i*.17f)%1;
+                if(f>.74f)continue;
+                int alpha=(int)(255*Math.Clamp(Math.Min(f,.74f-f)*7,0,1));
+                float z=13+23*f;
+                float x=Math.Clamp(head.X+direction*(196+120*f+14*MathF.Sin(f*12)),55,945);
+                float y=Math.Clamp(head.Y-138-301*f,55,922);
+                PointF[] stroke=[new(x-z,y-z*.75f),new(x+z*.73f,y-1.2f*z),new(x-z*.63f,y+z*1.26f),new(x+z,y+.82f*z)];
+                using var halo=Stroke(Color.FromArgb(alpha,Paper),22);
+                using var letter=Stroke(Color.FromArgb(alpha,75,91,151),12);
+                g.DrawLines(halo,stroke);g.DrawLines(letter,stroke);
+            }
+        }
+        if(cue.Puff&&sleepFX)
+        {
+            float f=tick%3.54f/3.54f;
+            float r=10+52*MathF.Sin(f*MathF.PI);
+            var c=Offset(lip,side*(r+4),-r*.4f);
+            c.Y=Math.Min(987-r,c.Y);
+            using var rim=Stroke(Color.FromArgb(213,81,119,158),6);
+            using var soap=new SolidBrush(Color.FromArgb(171,192,232,255));
+            g.FillEllipse(soap,Box(c,r,r));g.DrawEllipse(rim,Box(c,r,r));
+            g.FillEllipse(fill,Box(Offset(c,-.32f*r,-.35f*r),r*.19f,r*.22f));
+        }
+        if(cue.Sigh)
+        {
+            float f=tick%3.3f/2;
+            if(f<1)
+            {
+                int dir=cue.Bubble!=""?-side:side;
+                var c=Offset(lip,dir*(154+154*f),-30-80*f);
+                int a=(int)(252*MathF.Sin(f*MathF.PI));
+                using var cloud=new SolidBrush(Color.FromArgb(a,Paper));
+                using var rim=Stroke(Color.FromArgb(a,112,124,149),6);
+                PointF Q(float x,float y)=>Offset(c,x*dir,y);
+                using var sigh=new GraphicsPath();
+                sigh.AddBezier(Q(-68,9),Q(-8,-2),Q(-43,-48),Q(-8,-40));
+                sigh.AddBezier(Q(-8,-40),Q(22,-78),Q(68,-45),Q(50,-20));
+                sigh.AddBezier(Q(50,-20),Q(87,6),Q(45,49),Q(15,24));
+                sigh.AddBezier(Q(15,24),Q(-14,45),Q(-27,10),Q(-68,9));
+                g.FillPath(cloud,sigh);g.DrawPath(rim,sigh);
+            }
+        }
         if(cue.Waves&&(cue.Gesture!="scream"||original.Cry>.08f))
         {
             for(int i=0;i<3;i++)

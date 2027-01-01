@@ -2100,7 +2100,20 @@
             "尖叫",
             "赌气",
             "气消了",
-            "无语"
+            "无语",
+            "睡觉",
+            "打瞌睡",
+            "点头惊醒",
+            "打哈欠",
+            "香箱睡",
+            "趴着睡",
+            "盘成一团",
+            "侧躺睡",
+            "遮脸睡",
+            "摊平睡",
+            "瘫了",
+            "醒来",
+            "伸懒腰"
           ],
           "interrupt": true
         },
@@ -2499,7 +2512,9 @@
     }
   },
   "comicEdition": 1,
+  "restEdition": 1,
   "modeGroups": [
+    "睡眠与休息",
     "情绪",
     "待机",
     "移动",
@@ -4248,6 +4263,123 @@
       "eyes": {"left": "half", "right": "half", "transition": "cut"},
       "comic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240},
       "defaultComic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240}
+    },
+    "睡觉": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 26000, "verticalAlign": "top"}],
+      "comic": {"gesture": "sleepCycle", "zzz": true},
+      "defaultComic": {"gesture": "sleepCycle", "zzz": true}
+    },
+    "打瞌睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "comic": {"gesture": "doze", "bubble": "dots", "dots": 3, "delay": 600},
+      "defaultComic": {"gesture": "doze", "bubble": "dots", "dots": 3, "delay": 600}
+    },
+    "点头惊醒": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 2800, "verticalAlign": "top"}],
+      "comic": {"gesture": "startle", "bubble": "alert", "frame": "burst", "delay": 1530},
+      "defaultComic": {"gesture": "startle", "bubble": "alert", "frame": "burst", "delay": 1530}
+    },
+    "打哈欠": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 2900, "verticalAlign": "top"}],
+      "comic": {"gesture": "yawn"},
+      "defaultComic": {"gesture": "yawn"}
+    },
+    "香箱睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "loaf", "zzz": true},
+      "defaultComic": {"gesture": "loaf", "zzz": true}
+    },
+    "趴着睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "prone", "puff": true},
+      "defaultComic": {"gesture": "prone", "puff": true}
+    },
+    "盘成一团": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "coil", "zzz": true},
+      "defaultComic": {"gesture": "coil", "zzz": true}
+    },
+    "侧躺睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "sideNap", "zzz": true},
+      "defaultComic": {"gesture": "sideNap", "zzz": true}
+    },
+    "遮脸睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "cover", "zzz": true},
+      "defaultComic": {"gesture": "cover", "zzz": true}
+    },
+    "摊平睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
+      "comic": {"gesture": "sprawl", "zzz": true},
+      "defaultComic": {"gesture": "sprawl", "zzz": true}
+    },
+    "瘫了": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 5000, "verticalAlign": "top"}],
+      "comic": {"gesture": "flop", "sigh": true, "bubble": "dots", "dots": 6, "delay": 620},
+      "defaultComic": {"gesture": "flop", "sigh": true, "bubble": "dots", "dots": 6, "delay": 620}
+    },
+    "醒来": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 2450, "verticalAlign": "top"}],
+      "comic": {"gesture": "wake"},
+      "defaultComic": {"gesture": "wake"}
+    },
+    "伸懒腰": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "comic": {"gesture": "stretch"},
+      "defaultComic": {"gesture": "stretch"}
     }
   },
   "thinkingGroups": [

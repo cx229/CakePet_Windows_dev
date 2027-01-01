@@ -35,6 +35,11 @@ internal static class WorkspaceTests
         Check(At("走路",75).Comic is {Dots:4,Waves:true}&&At("行走",75).Comic==null,"shared keys leaked");
         Check(At("尖叫",1070).Comic==null&&At("无语",1200).Comic?.Text=="自定义","settings reverted");
         Check(At("很生气",1100).SideCurl>.99f&&At("静坐",1100).SideCurl==0,"lost side curl");
+        Check(At("打哈欠",1300).Yawn>.75f&&At("打哈欠",2820).Yawn==0,"yawn did not close");
+        Check(At("睡觉",4600).Yawn>.7f&&At("睡觉",9700).Asleep&&At("睡觉",24100).RestStyle=="stretch"&&
+              At("睡觉",25999).RestAmount==0,"sleep sequence went out of phase");
+        Check(At("盘成一团",3300).Breath!=At("盘成一团",4400).Breath&&At("瘫了",1500).Blink<.8f,"sleep distinct from flop");
+        Check(At("气急败坏",883).Stomp>.9f&&At("气急败坏",1080).Stomp<-.9f,"alternate paws");
         Check(!pack.FixedPreview("拍尾")&&pack.HasTimedLayers("拍尾"),"single frame lost clock");
     }
 
@@ -89,6 +94,18 @@ internal static class WorkspaceTests
         if(!Directory.Exists(rigRoot))return;
         MealTests.Run(rigRoot,bundled);
         TestComics(temp,rigRoot);
+        using(var preSleep=new PackageDraft(rigRoot))
+        {
+            var v1=new PackageEditor(preSleep.Root);
+            var pool=v1.Functions["f040"]!["actions"]![0]!["modes"]!.AsArray();
+            while(pool.Count>21)pool.RemoveAt(21);
+            v1.Document.Remove("restEdition");
+            foreach(string n in v1.Grouped(false).Single(g=>g.Name=="睡眠与休息").Ids)v1.Modes.Remove(n);
+            v1.Mode("无语").Remove("comic");v1.Save();
+            PresetUpgrade.Run(preSleep.Root,rigRoot);
+            var v2=new PackageEditor(preSleep.Root);
+            Check(v2.Mode("无语")["comic"]==null&&v2.Preview().Candidates("menu/pool").Contains("睡觉"),"v1 menu or edits lost");
+        }
         foreach(string name in CatTemplates.Names)
         {
             var slim=Path.Combine(temp,"preset-"+name);

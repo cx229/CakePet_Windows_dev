@@ -488,6 +488,18 @@ internal sealed partial class CatSurface
         }
         if(pose.Flat>0&&pose.Reach>0)return;
         float paired=pose.Procedural?Math.Clamp((sit-.44f)/.23f,0,1):0;
+        if(pose.RestAmount>0)
+        {
+            if(sit>.02f)RestingPaws(sit* sit);
+            return;
+        }
+        if(paired>.99f&&pose.Comic?.Gesture=="stomp")
+        {
+            int lifted=pose.Stomp>0?13:16;
+            foreach(int j in new[]{29-lifted,lifted})
+                IndependentPaw(j,B(j,j==13?-11:11,-124+(lifted==j?Math.Abs(pose.Stomp)*45:0)),39,1);
+            return;
+        }
         if(paired>0)RestingPaws(paired);
         if(paired>=1)return;
         float w=Math.Clamp(sit+hang+gait,0,1);
