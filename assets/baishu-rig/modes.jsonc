@@ -446,7 +446,14 @@
       "conditions": {
         "event": "mouse.leftDown"
       },
-      "actions": []
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "轻轻低头"
+          ]
+        }
+      ]
     },
     "f_mouse_rightDown": {
       "name": "鼠标右键按下",
@@ -456,7 +463,14 @@
       "conditions": {
         "event": "mouse.rightDown"
       },
-      "actions": []
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "轻轻摇头"
+          ]
+        }
+      ]
     },
     "f_mouse_wheelUp": {
       "name": "滚轮向上",
@@ -466,7 +480,14 @@
       "conditions": {
         "event": "mouse.wheelUp"
       },
-      "actions": []
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "抬头回应"
+          ]
+        }
+      ]
     },
     "f_mouse_wheelDown": {
       "name": "滚轮向下",
@@ -476,7 +497,14 @@
       "conditions": {
         "event": "mouse.wheelDown"
       },
-      "actions": []
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "短暂趴下"
+          ]
+        }
+      ]
     },
     "f010": {
       "name": "探头中",
@@ -2592,7 +2620,8 @@
     "投喂",
     "探头",
     "角色展示",
-    "基础姿势"
+    "基础姿势",
+    "鼠标交互"
   ],
   "modes": {
     "待机": {
@@ -4204,6 +4233,111 @@
       ],
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json"
+    },
+    "轻轻低头": {
+      "loopMode": "off",
+      "groups": [
+        "鼠标交互"
+      ],
+      "keyframes": [
+        {
+          "delay": 65,
+          "verticalAlign": "top",
+          "pose": "摸摸头·1"
+        },
+        {
+          "delay": 65,
+          "verticalAlign": "top",
+          "pose": "摸摸头·2"
+        },
+        {
+          "delay": 65,
+          "verticalAlign": "top",
+          "pose": "摸摸头·3"
+        },
+        {
+          "delay": 65,
+          "verticalAlign": "top",
+          "pose": "摸摸头·4"
+        },
+        {
+          "delay": 65,
+          "verticalAlign": "top",
+          "pose": "摸摸头·5"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
+    },
+    "轻轻摇头": {
+      "loopMode": "off",
+      "groups": [
+        "鼠标交互"
+      ],
+      "keyframes": [
+        {
+          "delay": 75,
+          "verticalAlign": "top",
+          "pose": "摇头·1"
+        },
+        {
+          "delay": 75,
+          "verticalAlign": "top",
+          "pose": "摇头·2"
+        },
+        {
+          "delay": 75,
+          "verticalAlign": "top",
+          "pose": "摇头·1"
+        },
+        {
+          "delay": 75,
+          "verticalAlign": "top",
+          "pose": "摇头·2"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
+    },
+    "抬头回应": {
+      "loopMode": "off",
+      "groups": [
+        "鼠标交互"
+      ],
+      "keyframes": [
+        {
+          "delay": 85,
+          "verticalAlign": "top",
+          "pose": "投食·5"
+        },
+        {
+          "delay": 85,
+          "verticalAlign": "top",
+          "pose": "投食·6"
+        },
+        {
+          "delay": 85,
+          "verticalAlign": "top",
+          "pose": "投食·7"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
+    },
+    "短暂趴下": {
+      "loopMode": "off",
+      "groups": [
+        "鼠标交互"
+      ],
+      "keyframes": [
+        {
+          "delay": 270,
+          "verticalAlign": "top",
+          "pose": "蠕动·1"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
     }
   },
   "thinkingGroups": [
@@ -4620,5 +4754,6 @@
   ],
   "appearance": {
     "model": "baisu/2"
-  }
+  },
+  "mousePresetVersion": 1
 }

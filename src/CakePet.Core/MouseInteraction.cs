@@ -9,7 +9,15 @@ public sealed partial class PetEngine
     private Point? pointer, parking, blockedAt;
     private bool pointerHeld, walking;
     private double followSpeed;
-    private int preferredSide;
+    // Fixed per instance, even when several pets start at exactly the same point.
+    private static int nextFollower;
+    private readonly double variation=(System.Threading.Interlocked.Increment(ref nextFollower)*.61803398875)%1;
+    private Point? plannedCursor;
+    private double plannedGap,plannedSize;
+    public bool PreferMouse {get;set;}=true;
+    internal bool SuppressAutoForage=>pointer.HasValue&&(pointerHeld||PreferMouse)&&
+        !Role.Snapped&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
+        (FollowingMouse||CanInteract&&Body.MaxSpeed>0&&(Space==null||Space.Contains(pointer.Value)));
     private MouseCue pendingCue;
     public bool FollowingMouse=>parking.HasValue;
     public bool WalkingToMouse=>walking;
@@ -21,10 +29,12 @@ public sealed partial class PetEngine
 
     public void SampleMouse(Point? position,MouseCue input=MouseCue.None,bool hold=false)
     {
+        if(hold&&FollowingMouse)position=pointer;
         pointer=position;
         pointerHeld=hold;
         if(position==null){StopFollowing();return;}
-        if(!hold&&input!=MouseCue.None)pendingCue=input;
+        if(hold)pendingCue=MouseCue.None;
+        else if(input!=MouseCue.None)pendingCue=input;
     }
 
     private void StopFollowing()
@@ -33,7 +43,7 @@ public sealed partial class PetEngine
         if(!FollowingMouse)return;
         parking=blockedAt=null;
         walking=MouseParked=false;
-        preferredSide=0;
+        plannedCursor=null;
         followSpeed=0;
         Role.RefreshFunctions();
     }
@@ -63,46 +73,68 @@ public sealed partial class PetEngine
             foreach(var a in Space.Areas)
                 if(cursor.X>=a.Left&&cursor.X<=a.Right&&cursor.Y>=a.Top&&cursor.Y<=a.Bottom){area=a;break;}
         double Fit(double v,double a,double b)=>b-a<size?(a+b)/2:Math.Clamp(v,a+size*.5,b-size*.5);
-        // Keep the same side during small motions. Pick another slot near edges
-        // or when an earlier follower already reserved this one.
-        if(preferredSide==0||(Center.X-cursor.X)*preferredSide< -size*.65)
-            preferredSide=Center.X<cursor.X?-1:1;
-        double bestCost=double.PositiveInfinity;
-        Point best=Center;
-        int side=preferredSide;
-        for(int i=0;i<8;i++)
+        // Plan from the approach vector, not from a set of screen slots. Only
+        // spread out when another pet is already on the same approach.
+        var from=Center-cursor;
+        double angle=from.Length<1 ? variation*2*Math.PI : Math.Atan2(from.Y,from.X);
+        double radius=Math.Max(.76,gap+(variation-.5)*.12)*size;
+        Point FitPoint(double direction,double distance)=>new(
+            Fit(cursor.X+Math.Cos(direction)*distance,area.Left,area.Right),
+            Fit(cursor.Y+Math.Sin(direction)*distance,area.Top,area.Bottom));
+        var result=FitPoint(angle,radius);
+        if((result-cursor).Length<radius*.8)
         {
-            int sign=i%2==0?preferredSide:-preferredSide;
-            double row=(i/2) switch{1=>-1,2=>1,_=>0};
-            var wanted=cursor+new Point(sign*(gap+(i>=6?1.05:0)),.22+row*1.05)*size;
-            var candidate=new Point(Fit(wanted.X,area.Left,area.Right),Fit(wanted.Y,area.Top,area.Bottom));
-            double cost=i*.08+(candidate-wanted).Length/size;
-            if((Center.X-cursor.X)*sign< -size*.6)cost+=.25;
-            if(Math.Abs(candidate.X-cursor.X)<size*.65&&Math.Abs(candidate.Y-cursor.Y)<size*.65)cost+=20;
-            if(Neighbours is {} pets)
+            // At a screen edge, turn the approach gently back into the work area.
+            var inward=new Point((area.Left+area.Right)*.5,(area.Top+area.Bottom)*.5)-cursor;
+            angle=Math.Atan2(inward.Y,inward.X);
+            result=FitPoint(angle,radius);
+        }
+        if(Neighbours is not {Count:>1} pets)return result;
+        double best=double.PositiveInfinity;
+        // Bounded local detours. A blocked path may end a few body lengths
+        // farther out. No pet can evict an earlier arrival.
+        double turn=variation<.5?-1:1;
+        for(int i=0;i<13;i++)
+        {
+            double spread=i==0?0:Math.Sqrt(i)*(.36+.14*variation);
+            double direction=angle+turn*spread;
+            turn=-turn;
+            double r=radius;
+            var candidate=FitPoint(direction,r);
+            for(int pass=0;pass<4;pass++)
+            {
+                double crowd=0;
                 for(int j=0;j<pets.Count;j++)
                 {
                     var other=pets[j];
                     if(other==this)continue;
-                    var offset=candidate-(other.parking??other.Center);
-                    double separation=Math.Max(Math.Abs(offset.X),Math.Abs(offset.Y));
-                    cost+=Math.Max(0,1-separation/((size+other.DisplaySize)*.5))*6;
+                    var target=other.plannedCursor is Point p&&(p-cursor).Length<size*.55
+                        ? other.parking??other.Center:other.Center;
+                    double separation=(candidate-target).Length/((size+other.DisplaySize)*.5);
+                    crowd+=Math.Max(0,1-separation);
                 }
-            if(cost<bestCost){best=candidate;bestCost=cost;side=sign;}
-            if(cost==0)break;
+                double actual=(candidate-cursor).Length;
+                double cost=spread*.27+Math.Abs(actual-radius)/size*.32+crowd*3+
+                    Math.Max(0,.74-actual/size)*12;
+                if(cost<best){result=candidate;best=cost;}
+                if(crowd<.04||best<.04)break;
+                r+=size*(.78+variation*.23);
+                candidate=FitPoint(direction,r);
+            }
+            if(best<.04)break;
         }
-        preferredSide=side;
-        return best;
+        return result;
     }
 
-    // A short steering correction for a pet in our path. Do not push it,
-    // teleport either participant or take control of the other engine.
+    // Only soften the approach near a blocker. Keep a positive forward
+    // component and taper steering to zero at the destination.
     private Point Steer(Point delta)
     {
-        if(Neighbours is not {} pets||pets.Count<2)return delta;
-        var forward=delta*(1/delta.Length);
+        if(Neighbours is not {Count:>1} pets)return delta;
+        double length=delta.Length;
+        var forward=delta*(1/length);
         var normal=new Point(-forward.Y,forward.X);
-        double nearest=delta.Length;
+        double nearest=length;
         Point result=delta;
         for(int i=0;i<pets.Count;i++)
         {
@@ -114,9 +146,10 @@ public sealed partial class PetEngine
             double across=normal.X*offset.X+normal.Y*offset.Y;
             if(ahead<=0||ahead>=nearest||ahead>clearance*1.8||Math.Abs(across)>=clearance)continue;
             nearest=ahead;
-            double side=across>0?-1:1;
+            double side=Math.Abs(across)<.01?(variation<.5?-1:1):Math.Sign(-across);
             if(Space!=null&&!Space.Contains(other.Center+normal*(side*clearance)))side=-side;
-            result=offset+normal*(side*clearance);
+            double pressure=(1-Math.Abs(across)/clearance)*(1-ahead/(clearance*1.8));
+            result=(forward+normal*(side*pressure*Math.Min(1,length/clearance)))*(length*(1-.5*pressure));
         }
         return result;
     }
@@ -133,7 +166,7 @@ public sealed partial class PetEngine
         }
         // Edge forage needs gravity to return the pet to a walkable surface.
         // Track forage can take over directly from anywhere in the work area.
-        if(CanForage&&ForagePathSetting=="edge"&&Body.GravitySurface!=Edge.None&&ForageAvailable?.Invoke()==true)
+        if(!pointerHeld&&CanForage&&ForagePathSetting=="edge"&&Body.GravitySurface!=Edge.None&&ForageAvailable?.Invoke()==true)
         {
             StopFollowing();
             return false;
@@ -145,24 +178,35 @@ public sealed partial class PetEngine
         // Preserve the current edge during an authored reaction. Clearing
         // walking here would re-fire walkStarted after its own animation.
         if(Role.PresentationProtected){followSpeed=0;return FollowingMouse;}
-        if(pointerHeld||blockedAt!=null)
-        {
-            followSpeed=0;
-            if(walking)
-            {
-                walking=false;
-                Role.RefreshFunctions();
-            }
-            return FollowingMouse;
-        }
         if(!FollowingMouse)
         {
             surfaceSegment=null;
             Body.Reset(Body.Position);
             Role.SetClimbing(false);
         }
-        parking=ParkingPoint(cursor,MouseDistance);
-        var delta=parking.Value-Center;
+        if(pointerHeld)
+        {
+            // Ctrl and direct interaction freeze the pet without releasing it
+            // to gravity or emitting a spurious arrival or queued click.
+            parking=Center;
+            if(!wasParked)plannedCursor=null;
+            followSpeed=0;
+            walking=false;
+            MouseParked=true;
+            if(starting||wasWalking||!wasParked)Role.RefreshFunctions();
+            return true;
+        }
+        if(blockedAt!=null)return true;
+        // Once parked, nearby pets (including newcomers) cannot restart us.
+        // Compare against the original pointer, so slow travel still accumulates.
+        bool replan=plannedCursor is not Point last||plannedSize!=DisplaySize||plannedGap!=MouseDistance||
+            (last-cursor).Length>DisplaySize*(wasParked ? .32 : .085);
+        if(replan)
+        {
+            parking=ParkingPoint(cursor,MouseDistance);
+            plannedCursor=cursor;plannedGap=MouseDistance;plannedSize=DisplaySize;
+        }
+        var delta=parking!.Value-Center;
         double remaining=delta.Length;
         // Hysteresis keeps hand tremor from restarting the walk animation.
         walking=remaining>DisplaySize*(wasParked ? .19 : .035);
@@ -172,7 +216,7 @@ public sealed partial class PetEngine
             double limit=Math.Min(Body.MaxSpeed,MouseSpeed*DisplaySize);
             followSpeed=Math.Min(Math.Min(limit,remaining*8),followSpeed+limit*dt*6);
             var direction=Steer(delta);
-            var step=direction*(Math.Min(remaining,followSpeed*dt)/Math.Max(.001,direction.Length));
+            var step=direction*(Math.Min(remaining,followSpeed*dt)/remaining);
             Face(Math.Abs(delta.X)>DisplaySize*.12?parking.Value:cursor);
             var start=Center;
             Body.MoveFrame(step,Bounds);
@@ -184,7 +228,7 @@ public sealed partial class PetEngine
                 blockedAt=cursor;
             }
         }
-        if(!walking){followSpeed=0;Face(cursor);}
+        if(!walking){followSpeed=0;parking=Center;if(replan||wasWalking)Face(cursor);}
         MouseParked=!walking&&blockedAt==null;
         PublishMouse(starting,wasWalking,wasParked,input);
         return FollowingMouse;

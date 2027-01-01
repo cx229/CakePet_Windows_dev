@@ -47,12 +47,14 @@ internal sealed partial class ResidentHost:IDisposable
         mouseInput.Enable(live.Any(p=>p.WantsCues));
         if(!live.Any(p=>p.WantsMouse))return;
         var cue=mouseInput.Take();
+        var control=DesktopPlatform.ControlDown;
+        if(control)cue=MouseCue.None;
         var cursor=DesktopPlatform.TryCursor();
         if(cue!=MouseCue.None&&cursor is Point p)
             foreach(var pet in live)
                 if(pet.HandlesMouse(p)){cue=MouseCue.None;break;}
         foreach(var pet in live)
-            if(pet.WantsMouse)pet.SampleMouse(cursor,cue);
+            if(pet.WantsMouse)pet.SampleMouse(cursor,cue,control);
     }
     private readonly RandomSchedule randomSchedule=new();
     private readonly Stopwatch clock=Stopwatch.StartNew();

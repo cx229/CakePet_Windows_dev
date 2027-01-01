@@ -15,7 +15,11 @@ internal sealed partial class CatalogStorage
 #endif
     public CatalogStorage(string bundled,bool remote=false,string? dataRoot=null,string? initialCatalog=null)
     {
-        root=dataRoot??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet");
+        // The host and settings client both resolve the same packaged assets.
+        // Keep the trial catalog separate, including when a normal install exists.
+        bool mouseTrial=dataRoot==null&&File.Exists(Path.GetFullPath(Path.Combine(bundled,"..","mouse-follow-test.txt")));
+        root=dataRoot??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            mouseTrial?"CakePet-MouseTest":"CakePet");
         this.remote=remote;
         Catalog=remote?RoleCatalog.Parse(initialCatalog??throw new ArgumentNullException(nameof(initialCatalog))):RoleCatalog.Load(FilePath);
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
@@ -23,12 +27,34 @@ internal sealed partial class CatalogStorage
         var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!remote&&File.Exists(Path.Combine(rig,"modes.jsonc")))
             foreach(var entry in Catalog.Packs)
-                try{PresetUpgrade.Run(Resolve(entry));}
+                try
+                {
+                    PresetUpgrade.Run(Resolve(entry));
+                    if(mouseTrial&&entry.Builtin!=null)PresetUpgrade.UpgradeMouseTrial(Resolve(entry),rig);
+                }
                 catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
             if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
+            if(mouseTrial&&source==rig)
+            {
+                const string preset="芝麻酥";
+                var id=Guid.NewGuid();
+                var entry=new PackEntry(id,CatProfiles.Display(preset),id.ToString("N")){Builtin=preset};
+                var destination=Resolve(entry);
+                try
+                {
+                    CatTemplates.CopyPreset(source,destination,preset,imageReady:GdiImageCache.IsReadable);
+                    Catalog.Packs.Add(entry);
+                    var role=Catalog.AddRole(id,entry.Name,CatProfiles.Short(preset));
+                    Catalog.Update(role with{Settings=role.Settings with{MouseFollow=true,AutoFeed=false}});
+                    Catalog.AutoSummon=true;
+                    Save();
+                }
+                catch{if(Directory.Exists(destination))Directory.Delete(destination,true);throw;}
+                return;
+            }
             var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,"");Save();
         }
         else if(Catalog.Packs.Count>0&&!Catalog.Packs.Any(p=>p.Builtin=="白酥"))

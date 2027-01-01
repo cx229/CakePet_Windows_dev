@@ -13,7 +13,7 @@ internal sealed partial class RoleSettingsPage:UserControl
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
     internal int SelectedSection {get;private set;}
-    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Grid? dialogRoot=null)
+    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<Grid>? dialogRoot=null)
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
@@ -25,7 +25,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         bool FoodOn()=>Limits().Feed&&current().Settings.Feed;
         bool ClimbOn()=>MoveOn()&&Limits().Climb&&current().Settings.Climb;
         var root=new DockPanel{Margin=embedded?new Thickness(0):new Thickness(16,8,16,12)};
-        if(dialogRoot==null){dialogRoot=new Grid{Children={root}};Content=dialogRoot;}
+        if(dialogRoot==null){var local=new Grid{Children={root}};Content=local;dialogRoot=()=>local;}
         else Content=root;
         var nav=new StackPanel();var host=new ContentControl();var overview=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,6,0)};
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
@@ -43,7 +43,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         {
             var groups=from==mouseIndex&&from>=0?new[]{"鼠标交互"}:from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
             bool any=false;foreach(var g in thresholdGroups){bool show=from<0||groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
-            var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot,"数值范围"){PreferredWidth=860,Content=sections[8]};
+            var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot(),"数值范围"){PreferredWidth=860,Content=sections[8]};
             limitsChanged=false;
             try{dialog.ShowDialog();}
             finally{dialog.Content=null;}
@@ -263,20 +263,22 @@ internal sealed partial class RoleSettingsPage:UserControl
         int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         mouseIndex=sections.Count;
-        var mouse=Section("鼠标交互","跟随指针，配置按键和滚轮事件");
+        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+entry.Name+"」会跟随鼠标指针。";
+        var mouse=Section("鼠标交互",mouseNote);
         bool canReact=pack==null||pack.Authored!=null;
         Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
-        Group(mouse,"跟着你走");
-        var follow=Card(mouse,"跟随鼠标","移动到指针旁边，给你留出点击的位置",s.MouseFollow,(r,v)=>r with{MouseFollow=v});
-        Number(follow,"跟随速度","按角色大小换算，受移动页的最大速度限制",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
-        Number(follow,"停靠距离","角色中心与指针的水平间距，靠近屏幕边缘时自动换侧",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
+        const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
+        var follow=Card(mouse,"跟随鼠标",followNote,s.MouseFollow,(r,v)=>r with{MouseFollow=v});
+        Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
+        Number(follow,"停靠距离","角色与指针的期望距离。前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
+        Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
         dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
-            "移动到指针旁边，给你留出点击的位置",!MoveOn()?"开启移动后即可跟随":null));
-        Group(mouse,"陪你操作");
-        var reactions=Card(mouse,"鼠标事件","在「功能」里添加鼠标交互条件，选择动画、碎碎念或其他行为。直接点击角色仍使用原有交互。",details:true);
-        Flag(reactions,"鼠标按键","跟随时接收桌面左键、右键按下事件",s.MouseClicks,(r,v)=>r with{MouseClicks=v});
-        Flag(reactions,"鼠标滚轮","跟随时接收向上、向下滚动事件",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
-        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件");
+            followNote,!MoveOn()?"请先开启移动。":null));
+        var reactions=Card(mouse,"鼠标事件","在「功能」中修改对应动作。直接点击角色时，仍使用原有交互。",details:true);
+        Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
+        Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
+        Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
+        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件。");
         dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
@@ -311,7 +313,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         else
         {
         NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互","跟随指针，配置按键和滚轮事件"));
+        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互",mouseNote));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
         NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
         NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));

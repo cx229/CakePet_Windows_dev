@@ -424,11 +424,16 @@ internal sealed partial class PackageEditorPage
             var role=new RoleWorkspace(entry.Name,()=>2,()=>0,_=>Task.CompletedTask,
                 (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
                     initialSection:section,instances:()=>[],debugInstance:_=>{},editFood:(command,id)=>linked.EditFood(command,id),
-                    embedded:true,advanced:advanced,dialogRoot:linked.DialogRoot),
+                    embedded:true,advanced:advanced,dialogRoot:()=>linked.DialogRoot),
                 (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
             linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
             var layers=new Grid{Children={linked}};
+            Check(linked.SettingsPage?.SelectedSection==4,"role settings failed during initial navigation");
             window.Content=Notice.Attach(layers);window.UpdateLayout();
+            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="鼠标交互"));
+            mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
+            linked.RefreshSettings(4);window.UpdateLayout();
             void Press(DependencyObject parent,string name)
             {
                 var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&x.IsEnabled&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);

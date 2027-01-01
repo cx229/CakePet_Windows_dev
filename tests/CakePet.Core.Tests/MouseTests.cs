@@ -14,6 +14,25 @@ internal static class MouseTests
         draft.Document["name"]="芝麻酥";
         CatProfiles.Apply(draft.Document,"芝麻酥");
         var pack=draft.Preview();
+        var trial=Directory.CreateTempSubdirectory("cakepet-upgrade-");
+        try
+        {
+            CatTemplates.CopyPreset(root,trial.FullName,"芝麻酥");
+            var previousPack=new PackageEditor(trial.FullName);
+            previousPack.Document.Remove("mousePresetVersion");
+            previousPack.Function("f_mouse_leftDown")["actions"]=new JsonArray();
+            previousPack.Modes.Remove("轻轻低头");
+            previousPack.Function("f_mouse_rightDown")["actions"]![0]!["modes"]=new JsonArray("静坐");
+            previousPack.Save();
+            PresetUpgrade.UpgradeMouseTrial(trial.FullName,root);
+            var updated=new PackageEditor(trial.FullName);
+            Check(updated.Function("f_mouse_leftDown")["actions"]![0]!["modes"]![0]!.ToString()=="轻轻低头"&&
+                updated.Function("f_mouse_rightDown")["actions"]![0]!["modes"]![0]!.ToString()=="静坐","only upgrade empty bindings");
+            updated.Function("f_mouse_leftDown")["actions"]=new JsonArray();
+            updated.Save();PresetUpgrade.UpgradeMouseTrial(trial.FullName,root);
+            Check(new PackageEditor(trial.FullName).Function("f_mouse_leftDown")["actions"]!.AsArray().Count==0,"don't restore removed actions");
+        }
+        finally{trial.Delete(true);}
         var area=new Bounds(0,0,1280,720);
         var world=new FoodWorld(new Random(2));
         PetEngine Create()
@@ -49,13 +68,24 @@ internal static class MouseTests
         RunFor(a,260,pointer);
         var rest=a.Center;
         Check(!a.WalkingToMouse&&a.FollowingMouse&&a.Role.Animation.Mode.Id=="静坐"&&!a.Contains(pointer),"sit away from pointer");
-        Check(a.Facing==1&&Math.Abs(pointer.X-rest.X-128*.85)<5,"face cursor");
+        Check(a.Facing==1&&Math.Abs((pointer-rest).Length-128*.85)<14,"face cursor");
         RunFor(a,150,pointer+new Point(3,-2));
         Check((rest-a.Center).Length<.01,"jitter");
         Check(a.MouseParked&&Equals(a.Role.ReadDebugValue("self.mouseParked"),true),"park condition");
-        Check(!pack.Authored!.HasMouseButtons&&!pack.Authored.HasMouseWheel,"empty mappings need no raw input");
-        a.SampleMouse(pointer,MouseCue.Left);a.Step(16);
-        Check(!a.Role.PresentationProtected&&a.Role.Animation.Mode.Id=="静坐","no implicit click animation");
+        Check(pack.Authored!.HasMouseButtons&&pack.Authored.HasMouseWheel,"stock mappings registered");
+        foreach(var (cue,mode) in new[]{(MouseCue.Left,"轻轻低头"),(MouseCue.Right,"轻轻摇头"),
+            (MouseCue.WheelUp,"抬头回应"),(MouseCue.WheelDown,"短暂趴下")})
+        {
+            a.SampleMouse(pointer,cue);a.Step(16);
+            Check(a.Role.Animation.Mode.Id==mode&&a.Role.PresentationProtected,"default "+mode);
+            for(int i=0;i<10;i++){a.SampleMouse(pointer,cue);a.Step(16);}
+            RunFor(a,20,pointer);
+            Check(a.Role.Animation.Mode.Id=="静坐"&&a.Center==rest&&!a.Role.QueuedModes.Any(),"short reaction without backlog");
+        }
+        var legacy=(settings with{MouseClicks=false}).Normalize();
+        Check(!legacy.MouseLeft&&!legacy.MouseRight&&legacy.MouseClicks==null,"old input opt out");
+        var copied=SettingLimits.ApplyGroup(new(),settings with{MouseLeft=false,PreferMouse=false},"鼠标交互");
+        Check(!copied.MouseLeft&&copied.MouseRight&&!copied.PreferMouse,"independent switches");
         a.SampleMouse(rest,MouseCue.Left,true);a.Step(80);
         Check(a.Center==rest&&!a.WalkingToMouse,"direct interaction");
         a.PatHead();a.Step(30);
@@ -72,9 +102,13 @@ internal static class MouseTests
         Check(Convert.ToDouble(a.Role.Functions.Values["mood"])>mood,"encounter still dispatched");
         Check((a.Center-b.Center).Length>120&&!a.WalkingToMouse&&!b.WalkingToMouse,"separate parking");
         a.SetForagePath("track");a.SetAutoForage(true);
-        Check(a.StartForage(new Point(840,350))&&!a.FollowingMouse,"forage takes priority");
+        var distant=world.Spawn(a,area)!;
+        RunFor(a,120,pointer);
+        Check(a.MouseParked&&!a.Foraging&&!a.ForageAvailable!(),"ignore passive food");
+        a.PreferMouse=false;
+        Check(a.ChooseForage!()&&!a.FollowingMouse,"forage takes priority");
         a.Step(16);Check(a.Foraging&&a.ForageDriving&&!a.FollowingMouse,"food owns travel");
-        a.StopForage();RunFor(a,4,pointer);
+        a.StopForage();a.PreferMouse=true;world.UpdateInteractions();RunFor(a,4,pointer);
         Check(a.FollowingMouse,"resume");
         var fish=world.Spawn(a,area)!;
         Check(world.Hold(fish),"hold food");
@@ -94,6 +128,44 @@ internal static class MouseTests
         Check(!b.FollowingMouse&&b.Role.FunctionPath!="f_mouse_park","off");
         // Edit the same sesame package entirely in memory, as a player would.
         world.Remove(a);world.Remove(b);
+        using(var paused=Create())
+        {
+            var target=new Point(1050,500);
+            paused.SetAutoForage(true);paused.SetForagePath("track");paused.PreferMouse=false;
+            RunFor(paused,5,target);var at=paused.Center;
+            Check(paused.WalkingToMouse,"walking before Ctrl");
+            for(int i=0;i<150;i++){paused.SampleMouse(new Point(300,160),MouseCue.Left,true);paused.Step(16);}
+            Check(!paused.Foraging&&!paused.WalkingToMouse&&paused.Center==at&&!paused.Role.PresentationProtected,"Ctrl prevents movement and clicks");
+            paused.PreferMouse=true;RunFor(paused,15,target);
+            Check(paused.WalkingToMouse&&paused.Center!=at&&!paused.Role.PresentationProtected,"release resumes without queued click");
+            world.Remove(paused);
+        }
+        var crowd=Enumerable.Range(0,24).Select(_=>Create()).ToArray();
+        void CrowdStep(Point p)
+        {
+            foreach(var pet in crowd)RunFor(pet,1,p);
+        }
+        var middle=new Point(640,360);
+        foreach(var target in new[]{middle,new Point(5,4),new Point(895,440)})
+        {
+            for(int i=0;i<520;i++)CrowdStep(target);
+            var positions=crowd.Select(p=>p.Center).ToArray();
+            Console.WriteLine($"24 followers at {target.X},{target.Y}: parked {crowd.Count(p=>p.MouseParked)}, distinct {positions.Distinct().Count()}, radius {positions.Min(q=>(q-target).Length):F0}..{positions.Max(q=>(q-target).Length):F0}");
+            Check(crowd.All(p=>p.MouseParked),"crowd settled");
+            Check(positions.Distinct().Count()==crowd.Length,"no identical destinations");
+            Check(positions.Max(p=>(p-target).Length)>200,"allow early stop");
+            for(int i=0;i<240;i++)CrowdStep(target+new Point(i%7,-i%5));
+            Check(crowd.Select(p=>p.Center).SequenceEqual(positions),"no reflow on jitter");
+        }
+        var previous=crowd.Select(p=>p.Center).ToArray();
+        world.Remove(crowd[0]);
+        using(var newcomer=Create())
+        {
+            for(int i=0;i<340;i++){RunFor(newcomer,1,new Point(895,440));CrowdStep(new Point(895,440));}
+            Check(crowd.Select(p=>p.Center).SequenceEqual(previous),"arrivals do not displace peers");
+            world.Remove(newcomer);
+        }
+        foreach(var pet in crowd){world.Remove(pet);pet.Dispose();}
         draft.RenameMode("走路","自定义移动");
         draft.RenameMode("静坐","自定义等待");
         draft.Function("f_mouse_walk")["actions"]![0]!["modes"]=new JsonArray("蠕动");

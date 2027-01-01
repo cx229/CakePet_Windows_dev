@@ -5,6 +5,38 @@ namespace CakePet.Core;
 // Only touch known experimental templates. A custom sequence or replacement PNG is user data.
 public static class PresetUpgrade
 {
+    // Only migrate the empty event stubs shipped in the first mouse trial.
+    // The marker also preserves an action deliberately cleared after this upgrade.
+    public static void UpgradeMouseTrial(string root,string bundled)
+    {
+        var path=Path.Combine(root,"modes.jsonc");
+        var text=File.ReadAllText(path);
+        if(text.Contains("\"mousePresetVersion\"")||!text.Contains("\"f_mouse_walk\""))return;
+        var editor=new PackageEditor(root);
+        var doc=editor.Document;
+        if(doc["id"]?.ToString()!="baisu-rig"||doc["modeGroups"] is not JsonArray groups)return;
+        var stock=ArchiveIO.Read(Path.Combine(bundled,"modes.jsonc"));
+        if(stock["mousePresetVersion"]?.ToString()!="1")return;
+        bool changed=false;
+        foreach(var cue in new[]{"leftDown","rightDown","wheelUp","wheelDown"})
+        {
+            var key="f_mouse_"+cue;
+            if(editor.Functions[key] is not JsonObject current||current["actions"] is not JsonArray {Count:0}||
+                stock["functions"]?[key] is not JsonObject preset||preset["actions"] is not JsonArray actions||
+                actions[0]?["modes"]?[0]?.ToString() is not string name||editor.Modes.ContainsKey(name)||
+                stock["modes"]?[name] is not JsonObject mode)continue;
+            var stub=preset.DeepClone().AsObject();stub["actions"]=new JsonArray();
+            if(!JsonNode.DeepEquals(current,stub))continue;
+            editor.Modes[name]=mode.DeepClone();
+            current["actions"]=actions.DeepClone();
+            changed=true;
+        }
+        if(!changed)return;
+        if(!groups.Any(g=>g?.ToString()=="鼠标交互"))groups.Add(JsonValue.Create("鼠标交互"));
+        doc["mousePresetVersion"]=1;
+        editor.Save();
+    }
+
     public static void Run(string root)
     {
         const string rig="skeletal/baisu.cp3d.json";

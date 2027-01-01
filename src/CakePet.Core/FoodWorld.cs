@@ -346,10 +346,11 @@ public sealed class FoodWorld
         var b=pet.ActivityArea??new Bounds(pet.Bounds.Left,pet.Bounds.Top,pet.Bounds.Right+pet.DisplaySize,pet.Bounds.Bottom+pet.DisplaySize);
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
-    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
+    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>(f.Held||!pet.SuppressAutoForage)&&!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage)return false;
+        if(pet.SuppressAutoForage&&preferred?.Held!=true&&!foods.Any(f=>f.Held))return false;
         pet.Role.Dispatch("food.forageRequested");
         var target=preferred!=null&&!Ignored(pet,preferred)&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
         if(target==null||!pet.StartForage(target.Center))return false;

@@ -52,7 +52,7 @@ public static class SettingLimits
             "显示-交互"=>new[]{"Opacity","PixelHit","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "显示-适应"=>new[]{"MonitorId","ScreenConnect"},
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
-            "鼠标交互"=>new[]{"MouseFollow","MouseSpeed","MouseDistance","MouseClicks","MouseWheel"},
+            "鼠标交互"=>new[]{"MouseFollow","MouseSpeed","MouseDistance","PreferMouse","MouseLeft","MouseRight","MouseWheel"},
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
             "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","FoodAppearances","Grow","FeedGrowth","MaxScale"},

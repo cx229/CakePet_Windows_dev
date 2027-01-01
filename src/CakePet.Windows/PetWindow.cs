@@ -151,9 +151,10 @@ internal sealed class PetWindow
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
         engine.MouseSpeed=settings.MouseSpeed;
         engine.MouseDistance=settings.MouseDistance;
+        engine.PreferMouse=settings.PreferMouse;
         WantsMouse=settings.MouseFollow;
         WantsCues=WantsMouse&&role.Package.Authored is {} program&&
-            ((settings.MouseClicks&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
+            (((settings.MouseLeft||settings.MouseRight)&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
         if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
@@ -358,12 +359,13 @@ internal sealed class PetWindow
     internal bool WantsCues {get;private set;}
     private bool DirectInput=>pressed||menuOpen||clickCount>0;
     internal bool HandlesMouse(P p)=>DirectInput||(!clickThrough||DesktopPlatform.ControlDown)&&(pixelHit?HitAt(p):engine.Contains(p));
-    internal void SampleMouse(P? point,MouseCue cue)
+    internal void SampleMouse(P? point,MouseCue cue,bool control)
     {
-        if(!(cue is MouseCue.Left or MouseCue.Right?settings.MouseClicks:settings.MouseWheel))cue=MouseCue.None;
+        if(cue switch {MouseCue.Left=>!settings.MouseLeft,MouseCue.Right=>!settings.MouseRight,
+            MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
         // Let the player reach a resting pet. A pet crossing the cursor
         // on its way to the other side must not park on top of it.
-        bool hold=DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
+        bool hold=control||DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
         engine.SampleMouse(point,cue,hold);
     }
     internal void Step(long dt)
