@@ -59,6 +59,7 @@ public sealed record RoleSettings
     public double FoodScale {get;init;}=1.4;
     public double FoodOpacity {get;init;}=.7;
     public bool FoodAtEdge {get;init;}=true;
+    public HashSet<string> DisabledFoods {get;init;}=new(StringComparer.Ordinal);
     public Dictionary<string,int> FoodWeights {get;init;}=new(StringComparer.Ordinal);
     public Dictionary<string,string> FoodAppearances {get;init;}=new(StringComparer.Ordinal);
     public RoleSettings WithFoodAppearance(string id,string? art)

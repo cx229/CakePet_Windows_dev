@@ -20,7 +20,6 @@
     <Compile Include="../CakePet.Windows/CursorRig/*.cs" Link="Shared/CursorRig/%(Filename)%(Extension)" />
     <Content Include="../../assets/baishu-rig/modes.jsonc" Link="assets/baishu-rig/modes.jsonc" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../assets/baishu-rig/skeletal/baisu.cp3d.json" Link="assets/baishu-rig/skeletal/baisu.cp3d.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../assets/baishu-rig/外出/白酥.png" Link="assets/baishu-rig/外出/白酥.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.6" />
     <EmbeddedResource Include="../CakePet.Windows/CursorRig/cat.hlsl" LogicalName="CakePet.CursorRig.cat.hlsl" />
   </ItemGroup>

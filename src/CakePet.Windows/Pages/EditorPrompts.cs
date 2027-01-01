@@ -50,15 +50,18 @@ internal sealed partial class PackageEditorPage
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
         var d=EditorDialog(quit?"退出前保存修改？":"返回前保存修改？",452,230);d.Compact=true;
         var body=new StackPanel{Margin=new Thickness(16,0,16,16)};
-        var chips=new WrapPanel{Margin=new Thickness(0,7,0,14)};
-        body.Children.Add(chips);
+        var chips=new WrapPanel();
+        body.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(12),
+            Padding=new Thickness(10,8,10,8),Margin=new Thickness(0,3,0,13),Child=chips});
+        if(modifiedPages.Count==0)chips.Children.Add(Ui.Text("当前素材包有未保存的修改",13));
         string? navigate=null;
         foreach(var label in modifiedPages.Order())
             if(label=="素材包信息"||tabs.ContainsKey(label))
                 chips.Children.Add(Ui.Light(label+" ›",()=>{navigate=label;d.DialogResult=false;}));
             else chips.Children.Add(Ui.Text(label,13));
         var row=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-        row.Children.Add(Ui.Light("继续编辑",()=>d.DialogResult=false));
+        var resume=Ui.Button("继续编辑",()=>d.DialogResult=false,true);
+        resume.IsDefault=true;d.Loaded+=(_,_)=>resume.Focus();
         async void SaveBeforeLeaving(bool copy)
         {
             if(d.Busy)return;
@@ -68,25 +71,30 @@ internal sealed partial class PackageEditorPage
             finally{d.Busy=false;}
             if(ok)d.DialogResult=true;
         }
-        row.Children.Add(Ui.Light(quit?"丢弃并退出":"丢弃修改",()=>d.DialogResult=true));
+        var discard=Ui.Light(quit?"丢弃并退出":"丢弃修改",()=>d.DialogResult=true);
+        discard.Foreground=Ui.Brush("Muted");
+        discard.MouseEnter+=(_,_)=>discard.Foreground=Ui.Brush("Berry");
+        discard.MouseLeave+=(_,_)=>discard.Foreground=Ui.Brush("Muted");
+        row.Children.Add(discard);
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
         void Part(Button b)
         {
             b.Margin=new Thickness(0);b.BorderThickness=new Thickness(0);
             b.Background=System.Windows.Media.Brushes.Transparent;commands.Children.Add(b);
         }
-        Part(Ui.Button("覆盖当前素材包",()=>SaveBeforeLeaving(false),true));
+        Part(Ui.Light("覆盖当前素材包",()=>SaveBeforeLeaving(false)));
         if(role!=null||saveCopy!=null)
         {
-            var more=Ui.Button("▾",()=>{},true);more.MinWidth=28;more.Padding=new Thickness(6);
+            var more=Ui.Light("▾",()=>{});more.MinWidth=28;more.Padding=new Thickness(6);
             var menu=new ContextMenu{PlacementTarget=more,Placement=PlacementMode.Bottom};
             var copy=new MenuItem{Header="另存为新素材包"};
             copy.Click+=(_,_)=>SaveBeforeLeaving(true);menu.Items.Add(copy);
             more.Click+=(_,_)=>menu.IsOpen=true;
-            commands.Children.Add(new Border{Width=1,Background=Ui.Brush("OnPrimary"),Opacity=.35,Margin=new Thickness(0,6,0,6)});
+            commands.Children.Add(new Border{Width=1,Background=Ui.Brush("Muted"),Opacity=.35,Margin=new Thickness(0,6,0,6)});
             Part(more);
         }
-        row.Children.Add(new Border{Child=commands,Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(14)});
+        row.Children.Add(new Border{Child=commands,Background=Ui.Brush("Control"),CornerRadius=new CornerRadius(14),Margin=new Thickness(3,0,6,0)});
+        row.Children.Add(resume);
         body.Children.Add(row);
         var users=Ui.Text(usage.Text,12,true);users.TextAlignment=TextAlignment.Right;users.Margin=new Thickness(0,5,0,0);
         body.Children.Add(users);d.Content=body;

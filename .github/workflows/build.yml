@@ -45,7 +45,7 @@ jobs:
             if (!(Test-Path "$folder/$required")) { throw "Incomplete Lite build: $required" }
           }
           if ((Test-Path "$folder/assets/default") -or (Get-ChildItem $folder -Recurse -Filter coreclr.dll) -or
-              (Get-ChildItem "$folder/assets/baishu-rig" -Recurse -File).Count -ne 3) { throw "Unexpected Lite assets or runtime" }
+              (Get-ChildItem "$folder/assets/baishu-rig" -Recurse -File).Count -ne 2) { throw "Unexpected Lite assets or runtime" }
           Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
           $files = Get-ChildItem $folder -Recurse -File
           Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"

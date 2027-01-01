@@ -140,12 +140,13 @@ public sealed partial class CatPose
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
     public string? MealArt {get;private set;}
-    public CatPose WithMeal(string art)
+    public FoodPicture? MealPicture {get;private set;}
+    public CatPose WithMeal(string art,FoodPicture? picture=null)
     {
         // The shared key and motor output stay pristine. This render-only
         // sample also bypasses the cache of poses shared by all instances.
         var sample=(CatPose)MemberwiseClone();
-        sample.MealArt=art;
+        sample.MealArt=art;sample.MealPicture=picture;
         return sample;
     }
     public float Dizzy=>shape[4];
@@ -375,7 +376,7 @@ public sealed class CatTransition
         if(original!=null&&original!=key&&sample!=null)sample=original.SampleEyes(sample,cursor.FrameElapsed,cursor.FrameDuration);
         sample=Follow(sample,body,now,facing);
         if(cursor.Meal?.Art is {} art && sample!=null && key!=null && (key.Has("feed")||Math.Abs(key.Chew)>.01f))
-            sample=sample.WithMeal(art);
+            sample=sample.WithMeal(art,cursor.Meal?.Picture);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
         float land=Math.Clamp(1-(float)seconds/.14f,0,1);
@@ -397,7 +398,7 @@ public sealed class CatTransition
             eyeKey=null;priorEyes=lastEyes=null;
             mode=id;from=goal=current=next;return next;
         }
-        bool variant=id is "探头中" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
+        bool variant=id is "探头中" or "生气" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
         if(eyeKey!=next||mode!=id){priorEyes=lastEyes;eyeKey=next;}
         CatPose? Display(CatPose? pose)
         {

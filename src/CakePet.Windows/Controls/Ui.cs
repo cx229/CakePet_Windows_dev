@@ -150,7 +150,7 @@ internal static class Ui
     public static TextBlock Ellipsis(string value,double size=12,bool muted=true)
     {var text=Text(value,size,muted);text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;text.ToolTip=value;return text;}
     public static Button Help(string title,string help)
-    {var button=Light("?",()=>Notice.Show(string.IsNullOrWhiteSpace(help)?title:help,title));button.Content=Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);button.Width=22;button.Height=22;button.MinWidth=0;button.Padding=new Thickness(4);button.Margin=new Thickness(3,0,0,0);return button;}
+    {var button=Light("?",()=>Notice.Show(string.IsNullOrWhiteSpace(help)?title:help,title));button.Content=Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);button.Width=28;button.Height=28;button.ToolTip=help;button.MinWidth=0;button.Padding=new Thickness(4);button.Margin=new Thickness(3,0,0,0);return button;}
     public static Button CloseButton(Action close)
     {var button=Light("×",close);button.FontSize=26;button.Width=44;button.Height=40;button.Padding=new Thickness(0);button.Margin=new Thickness(0);button.ToolTip="关闭";return button;}
     public static StackPanel Caption(string title,string note="",bool main=false)

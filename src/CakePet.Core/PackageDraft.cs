@@ -6,15 +6,47 @@ public sealed class PackageDraft : IDisposable
 {
     private readonly string source;
     private Dictionary<string,(long Length,long Modified)> baseline;
-    public string Root {get;}
+    public string Root {get;private set;}
+    public bool InMemory=>Root==source;
 
-    public PackageDraft(string source)
+    public PackageDraft(string source,bool lazy=false)
     {
         this.source=Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
         baseline=Inventory(this.source);
-        Root=Directory.CreateTempSubdirectory("CakePet-editor-").FullName;
-        try { CopyFiles(this.source,Root,baseline.Keys); }
-        catch { Dispose();throw; }
+        Root=this.source;
+        if(!lazy)Materialize();
+    }
+    private void CheckSource()
+    {
+        var current=Inventory(source);
+        if(current.Count!=baseline.Count||baseline.Any(p=>!current.TryGetValue(p.Key,out var v)||v!=p.Value))
+            throw new IOException("素材包已在其他位置更改，请重新打开或另存为新素材包。");
+    }
+    public void Materialize()
+    {
+        if(!InMemory)return;
+        CheckSource();
+        var temp=Directory.CreateTempSubdirectory("CakePet-editor-").FullName;
+        try{CopyFiles(source,temp,baseline.Keys);Root=temp;}
+        catch{Remove(temp);throw;}
+    }
+    // Configuration-only edits never need a duplicate of the rig or user artwork.
+    public void PublishManifest(string json)
+    {
+        if(!InMemory)throw new InvalidOperationException();
+        CheckSource();
+        var preview=RolePackage.FromDraft(source,json,File.Exists);
+        if(preview.PlayableModes.Count==0)throw new InvalidDataException("素材包没有可用动画。");
+        var manifest=Path.Combine(source,"modes.jsonc");
+        var temp=manifest+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            File.WriteAllText(temp,json);
+            File.Move(temp,manifest,true);
+            var info=new FileInfo(manifest);
+            baseline["modes.jsonc"]=(info.Length,info.LastWriteTimeUtc.Ticks);
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
     }
 
     private static Dictionary<string,(long,long)> Inventory(string root)
@@ -51,6 +83,7 @@ public sealed class PackageDraft : IDisposable
 
     public void Overwrite()
     {
+        if(InMemory)throw new InvalidOperationException();
         var next=source+".pending-"+Guid.NewGuid().ToString("N");
         var backup=source+".previous-"+Guid.NewGuid().ToString("N");
         try
@@ -75,5 +108,5 @@ public sealed class PackageDraft : IDisposable
         try { if(Directory.Exists(path))Directory.Delete(path,true); }
         catch(IOException){}catch(UnauthorizedAccessException){}
     }
-    public void Dispose()=>Remove(Root);
+    public void Dispose(){if(!InMemory)Remove(Root);}
 }

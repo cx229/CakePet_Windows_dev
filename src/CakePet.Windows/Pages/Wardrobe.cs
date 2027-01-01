@@ -156,6 +156,7 @@ internal sealed partial class PackageEditorPage
         if(dialog.ShowDialog()!=true||!accept.IsEnabled)return;
         if(active!=selected&&!cleared.Contains(active))lookChanges[active]=current.DeepClone();
         if(!lib.Drafts.ContainsKey(selected))RestoreExtras(lib,selected,source);
+        if(editor.Modes["外出"]?["frames"]!=null)EnsureFiles();
         lib.Apply(editor,source,selected,false);
         recentChanges[selected]=lib.Recent[selected]?.DeepClone();
         thumbnailCache.Clear();RememberEdit();BaiSuAppearance();
@@ -186,7 +187,7 @@ internal sealed partial class PackageEditorPage
             ArchiveIO.Extract(Path.Combine(LibraryRoot,id+".zip"),dir.FullName);
             var package=new PackageEditor(dir.FullName);
             var extracted=package.Document["appearance"]!.AsObject();
-            CopyExtras(extracted,package,editor);
+            EnsureFiles();CopyExtras(extracted,package,editor);
             form["attachments"]=extracted["attachments"]?.DeepClone();
         }
         finally{dir.Delete(true);}

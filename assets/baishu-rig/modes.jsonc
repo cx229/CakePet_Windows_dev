@@ -159,7 +159,7 @@
           "modes": [
             "静坐",
             "蠕动",
-            "炸毛-立毛",
+            "炸毛",
             "摇头",
             "趴着",
             "走路",
@@ -190,7 +190,7 @@
           "type": "animation.set",
           "modes": [
             "静坐",
-            "炸毛-立毛",
+            "炸毛",
             "摇头",
             "趴着",
             "宕机"
@@ -1901,7 +1901,7 @@
           "type": "animation.set",
           "modes": [
             "静坐",
-            "炸毛-立毛",
+            "炸毛",
             "摇头",
             "趴着",
             "宕机"
@@ -2683,7 +2683,9 @@
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json"
     },
-    "炸毛": {
+    "生气": {
+      "defaultEyes": { "left": "angry", "right": "angry", "transition": "cut" },
+      "eyes": { "left": "angry", "right": "angry", "transition": "cut" },
       "loopMode": "timed",
       "duration": {
         "min": 1000,
@@ -2716,9 +2718,7 @@
             160
           ],
           "verticalAlign": "top",
-          "pose": "炸毛·3",
-          "defaultEyes": { "left": "angry", "transition": "cut" },
-          "eyes": { "left": "angry", "transition": "cut" }
+          "pose": "炸毛·3"
         },
         {
           "delay": [
@@ -2732,7 +2732,7 @@
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json"
     },
-    "炸毛-立毛": {
+    "炸毛": {
       "loopMode": "timed",
       "duration": {
         "min": 1500,
@@ -2826,7 +2826,7 @@
         "max": 1500
       },
       "finishCycle": true,
-      "nextMode": "炸毛",
+      "nextMode": "生气",
       "groups": [
         "待机",
         "摸摸头"
@@ -3701,17 +3701,11 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "外出": {
-      "type": "frames",
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
-      "groups": [
-        "角色展示"
-      ],
-      "frames": [
-        {
-          "delay": 120,
-          "res": "外出/白酥.png"
-        }
-      ]
+      "groups": ["角色展示"],
+      "keyframes": [{ "delay": 120, "pose": "外出·1" }]
     },
     "吸引": {
       "loopMode": "infinite",

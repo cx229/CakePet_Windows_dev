@@ -23,6 +23,7 @@ internal sealed partial class PackageEditorPage
                 (model.CatAt(model.Modes[id].Frames[0])?.Has("outing")==true&&editor.Mode(id)["frames"] is JsonArray));
             if(!hasStill)
             {
+                EnsureFiles();
                 // A skeleton-only pack still needs a drawable standby frame.
                 var cache=new WpfImageCache(model);
                 try
@@ -95,7 +96,7 @@ internal sealed partial class PackageEditorPage
         {
             var add=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
             add.Children.Add(Ui.Button("创建猫形骨骼",()=>Safe(()=>{
-                editor.AddCatAppearance(new PackageEditor(TemplateRoot),"白酥");Changed();AppearancePage();
+                EnsureFiles();editor.AddCatAppearance(new PackageEditor(TemplateRoot),"白酥");Changed();AppearancePage();
             }),true));
 
             center.Children.Add(add);
@@ -127,7 +128,8 @@ internal sealed partial class PackageEditorPage
         var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
         var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
         DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
-        var checks=new Dictionary<string,CheckBox>();
+        var checks=new Dictionary<string,Button>();
+        var total=Ui.Text("",12,true);total.VerticalAlignment=VerticalAlignment.Center;
         bool Bulk()=>player.Scope.Kind==RangeKind.Multiple;
         var bulkBar=new WrapPanel();
         DockPanel.SetDock(bulkBar,Dock.Top);area.Children.Add(bulkBar);
@@ -142,13 +144,18 @@ internal sealed partial class PackageEditorPage
             (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray list&&list.Any(x=>x?["look"]!=null);
         void Mark(string key,TextBlock badge)
         {
-            bool eyes=Edited(key),look=Styled(key);
-            badge.Visibility=eyes||look?Visibility.Visible:Visibility.Collapsed;
-            badge.Foreground=Ui.Brush(look?"MintInk":"Accent");
-            badge.ToolTip=look?(eyes?"已调形象和表情":"已调形象"):"已设表情";
+            PaintBadge(badge,MotionBadge(key));
         }
+        bool queued=false;
         void DrawVisible()
         {
+            if(queued)return;
+            queued=true;
+            scroll.Dispatcher.InvokeAsync(RenderBatch,System.Windows.Threading.DispatcherPriority.Background);
+        }
+        void RenderBatch()
+        {
+            queued=false;int budget=2;
             if(!scroll.IsVisible||scroll.ActualHeight<=0)return;
             foreach(var (id,(button,image,_)) in cards)
             {
@@ -159,7 +166,9 @@ internal sealed partial class PackageEditorPage
                 {
                     var frames=pack.Modes[id].Frames;
                     var frame=frames[frames.Count/2];
-                    image.Source=cache.Get(frame);
+                    image.Source=pack.CatAt(frame) is {} pose?
+                        DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:pack.Appearance,pack,112):cache.Get(frame);
+                    if(--budget==0){DrawVisible();return;}
                 }
                 catch(Exception){button.ToolTip="该动作暂时无法预览";}
             }
@@ -188,11 +197,15 @@ internal sealed partial class PackageEditorPage
         string[] VisibleKeys()=>cards.Where(c=>c.Value.Button.Parent==tiles).OrderBy(c=>tiles.Children.IndexOf(c.Value.Button)).Select(c=>c.Key).ToArray();
         void Sync()
         {
+            total.Text=$"已选 {expressionScope.Motions.Count} 个";
             bulkBar.Visibility=Bulk()?Visibility.Visible:Visibility.Collapsed;
             foreach(var (id,check) in checks)
             {
                 check.Visibility=bulkBar.Visibility;
-                check.IsChecked=expressionScope.Motions.Contains(id);
+                bool active=expressionScope.Motions.Contains(id);
+                check.Content=active?"✓":"";
+                check.Background=Ui.Brush(active?"Primary":"Surface");
+                check.Foreground=Ui.Brush(active?"OnPrimary":"Ink");
             }
         }
         void Toggle(string key)
@@ -209,6 +222,7 @@ internal sealed partial class PackageEditorPage
             expressionScope.Motions.UnionWith(VisibleKeys());player.ScopeChanged?.Invoke();
         }));
         bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;expressionScope.Motions.Clear();player.ScopeChanged?.Invoke();}));
+        bulkBar.Children.Add(total);
         player.ScopeChanged+=Sync;
         void Pick(string key)
         {
@@ -227,15 +241,21 @@ internal sealed partial class PackageEditorPage
             var badge=Ui.Text("●",10);badge.Foreground=Ui.Brush("Accent");badge.ToolTip="已设表情";
             badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
             var stack=(StackPanel)button.Content;button.Content=null;
-            var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
-                ToolTip="选择 "+key+" · Shift 连选",Padding=new Thickness(3)};
-            check.Click+=(_,e)=>{e.Handled=true;Toggle(key);};
+            var check=Ui.Light("",()=>Toggle(key));
+            check.HorizontalAlignment=HorizontalAlignment.Left;check.VerticalAlignment=VerticalAlignment.Top;
+            check.MinWidth=check.MinHeight=0;check.Width=check.Height=17;check.FontSize=11;
+            check.Margin=new Thickness(0);check.Padding=new Thickness(0);check.BorderThickness=new Thickness(1);
+            check.BorderBrush=Ui.Brush("Accent");check.ToolTip="选择 "+key+" · Shift 连选";
             checks[key]=check;
             button.Content=new Grid{Children={stack,badge,check}};
             button.ToolTip=key+" · "+pack.Modes[key].Frames.Count+" 帧";
             cards[key]=(button,art,badge);
         }
         Sync();
+        repaintBadges=()=>{
+            foreach(var (id,entry) in cards)Mark(id,entry.Mark);
+            player.Markers();player.InvalidateStrip?.Invoke();
+        };
         if(refreshTimer!=null)refreshTimer.Tick+=(_,_)=>{
             refreshTimer.Stop();if(!area.IsLoaded)return;
             cache.Clear();pack=editor.Preview();cache=new WpfImageCache(pack);

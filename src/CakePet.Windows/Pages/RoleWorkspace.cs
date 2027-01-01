@@ -172,13 +172,17 @@ internal sealed partial class PackageEditorPage
         try
         {
             var source=editor.Root;
-            var copy=await Task.Run(()=>new PackageDraft(source));
-            try { editor=new PackageEditor(copy.Root);draft=copy; }
-            catch { copy.Dispose();throw; }
+            draft=await Task.Run(()=>new PackageDraft(source,lazy:true));
         }
         finally { busy=false;IsEnabled=true;status.Text=""; }
     }
 
+    private void EnsureFiles()
+    {
+        if(!Staged||draft is not {InMemory:true})return;
+        draft.Materialize();editor.UseDraft(draft);
+        if(pending||dirty)editor.Save(WpfImageCache.IsReadable);
+    }
     internal string TipTopic=>string.IsNullOrEmpty(activeTab)?"素材包":activeTab;
     private async void SelectTab(string label)
     {
@@ -191,6 +195,7 @@ internal sealed partial class PackageEditorPage
                 else section=settings.SelectedSection;
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();
+            if(label is "图片" or "功能" or "动画" or "碎碎念")EnsureFiles();
             if(Staged)Ui.SetArea(label is "设置" or "高级"?Ui.Area.Settings:Ui.Area.Material);
             if(activeTab=="形象"&&expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
             activeTab=label;
@@ -217,8 +222,23 @@ internal sealed partial class PackageEditorPage
         {
             status.Text=copy?"正在创建素材包…":"正在更新素材包…";
             string destination=originalRoot;
-            if(copy)destination=await (role?.SaveAs??saveCopy!)(draft.Root,name!.Trim());
-            else { await Task.Run(draft.Overwrite);saved(); }
+            if(copy)
+            {
+                EnsureFiles();
+                destination=await (role?.SaveAs??saveCopy!)(draft.Root,name!.Trim());
+            }
+            else
+            {
+                if(draft.InMemory)
+                {
+                    editor.Document["version"]=RolePackage.ContractVersion;
+                    var json=editor.Document.ToJsonString(ArchiveIO.Options);
+                    await Task.Run(()=>draft.PublishManifest(json));
+                }
+                else await Task.Run(draft.Overwrite);
+                saved();
+            }
+            CaptureSaved();
             pending=false;RefreshMarks();
             try { PublishLooks(destination,copy); }
             catch(Exception error)
@@ -260,6 +280,7 @@ internal sealed partial class PackageEditorPage
             }
             else
             {
+                EnsureFiles();
                 var dialog=EditorDialog("投食 · 功能",1120,720);
                 var child=new PackageEditorPage(editor.Root,()=>{pending=true;MarkPage("功能");},()=>dialog.DialogResult=true,otherPacks,"food",id,command);
                 dialog.CanClose=child.ConfirmDiscard;

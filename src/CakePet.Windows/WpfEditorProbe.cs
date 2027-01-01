@@ -44,7 +44,7 @@ internal sealed partial class PackageEditorPage
                 var loaded=CakePet.Core.RolePackage.Load(dest,WpfImageCache.IsReadable);
                 if(loaded.Name!=display||loaded.ShortName!=CakePet.Core.CatProfiles.Short(key)||
                     !loaded.HasSkeletalAppearance||CakePet.Core.CatTemplates.Food(loaded.Appearance)!=food||
-                    loaded.Modes["外出"].Type!="skeletal"||Directory.GetFiles(dest,"*.png",SearchOption.AllDirectories).Length!=1)
+                    loaded.Modes["外出"].Type!="skeletal"||Directory.GetFiles(dest,"*.png",SearchOption.AllDirectories).Length!=0)
                     throw new InvalidDataException("Incomplete or duplicated built-in resources: "+display);
             }
             storage.Reset(bundled);
@@ -81,7 +81,7 @@ internal sealed partial class PackageEditorPage
         try
         {
             window.Show();window.UpdateLayout();
-            Check(page.editor.Root!=root&&page.usage.Text.Contains("3 个角色"),"material draft or usage missing");
+            Check(page.draft?.InMemory==true&&page.usage.Text.Contains("3 个角色"),"material draft or usage missing");
             var player=Find<CatPlayer>(page.host).Single();
             player.Seek(0);
             var tabs=Find<TabControl>(page.host).First();
@@ -101,10 +101,12 @@ internal sealed partial class PackageEditorPage
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
             Tab("表情");
+            Check(new[]{"落地","扒鱼","生气"}.All(id=>page.MotionBadge(id)==Badge.None),"preset badges");
             Check(player.Scope.Kind==RangeKind.Action,"expression scope must open on this action");
             Scope("多个动作");
             player.Scope.Motions.Add("翻滚");player.ScopeChanged?.Invoke();
             Click("微笑");
+            Check(page.MotionBadge("翻滚")==Badge.Pending,"missing pending badge");
             Check(page.editor.Mode("翻滚")["eyes"]?["left"]?.ToString()=="smile"&&page.editor.Document["appearance"]?["eyes"]==null,"batch expression isolation");
             Click("恢复默认");Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
@@ -130,7 +132,7 @@ internal sealed partial class PackageEditorPage
                 Check(double.IsNaN(bar.Width)&&bar.Height>0,"horizontal scrollbar has vertical metrics");
                 Check(ReferenceEquals(Ui.Brush("Canvas"),paper),"stale colors");
             }
-            Scope("仅当前动作");Click("微笑");
+            Scope("当前动作");Click("微笑");
             Check(player.Pose?.Eyes?.Left=="smile","action eye preview");
             Scope("指定帧");Click("疑惑");
             Check(player.Pose?.Eyes?.Left=="round","frame eye preview");
@@ -177,7 +179,7 @@ internal sealed partial class PackageEditorPage
             Check(page.activeTab=="形象"&&viewBefore==(player.Id,player.Time.Position,player.Paused,player.View),"reference lost preview");
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
-            Tab("五官");Scope("仅当前动作");Click("弯弯眼");
+            Tab("五官");Scope("当前动作");Click("弯弯眼");
             Check(page.editor.Mode("静坐")["look"]?["eyeStyle"]?.ToString()=="yuan","action appearance");
             Scope("指定帧");Click("椭圆眼");
             Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
@@ -215,7 +217,7 @@ internal sealed partial class PackageEditorPage
             string baseline=page.editor.Document.ToJsonString();
             Check(page.QuitBarrier?.Contains("素材包")==true,"dirty editor failed to veto tray exit");
             Add();Check(page.QuitBarrier?.Contains("装扮")==true,"local panel failed to veto tray exit");
-            Motion("翻滚");Scope("仅当前动作");Outfit("取消");
+            Motion("翻滚");Scope("当前动作");Outfit("取消");
             Check(!page.editingOutfit&&baseline==page.editor.Document.ToJsonString(),"cancelled outfit changed manifest");
             Motion("静坐");Scope("指定帧");Add();Outfit("保存装扮");
             Check(page.editor.Document["wardrobe"]?.AsArray().Count==1&&page.editor.Mode("静坐")["keyframes"]?[0]?["look"]?["wear"]!=null,"outfit was not saved");
@@ -256,26 +258,21 @@ internal sealed partial class PackageEditorPage
                 finally{frame.Continue=false;}
             }).Task.Unwrap();
             Dispatcher.PushFrame(frame);prepared.GetAwaiter().GetResult();
-            Press(linked,"编辑默认道具 ›");
+            Press(linked,"编辑角色食物 ›");
             Check(linked.activeTab=="形象"&&Find<TabControl>(linked.host).First().SelectedIndex==PropTab,"missing feed to props link");
             Press(linked,"快乐茶");
             var nested=window.Dispatcher.InvokeAsync(()=>{
                 try
                 {
-                    Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
-                    var dialogTest=window.Dispatcher.InvokeAsync(()=>{
-                        var popup=layers.Children[layers.Children.Count-1];
-                        try{Press(popup,"橡木卷");Press(popup,"确定");}
-                        catch{if(layers.Children.Count>1)Press(popup,"关闭");throw;}
-                    },DispatcherPriority.Background);
-                    Press(linked,"更换外观");
-                    dialogTest.Task.GetAwaiter().GetResult();
+                    Check(linked.editor.Preview().SelectedFoods().Count()==2&&
+                        Find<TextBlock>(linked).Any(t=>t.Text=="快乐茶")&&Find<Button>(linked).Count(b=>Equals(b.Content,"已启用"))>=2,
+                        "feed settings lost draft food selection");
                 }
                 finally{if(linked.feedSettings!=null)linked.feedSettings.DialogResult=true;}
             },DispatcherPriority.Background);
             Press(linked,"投食设置 ›");nested.Task.GetAwaiter().GetResult();
             Check(linked.activeTab=="形象","nested settings replaced appearance");
-            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="萤绒绒"&&
+            Check(linked.editor.Preview().SelectedFoods().Contains("milk")&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             Launcher.ValidateHomeTheme(root,window);
         }

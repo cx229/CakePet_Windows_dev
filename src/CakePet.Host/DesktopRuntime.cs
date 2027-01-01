@@ -8,8 +8,8 @@ namespace CakePet.Windows;
 internal sealed record RuntimeGuide(string Title,string Detail,string Status,string? Primary=null,float Progress=0)
 {
     internal static readonly RuntimeGuide Missing=new("需要 .NET 10 桌面运行时",
-        "设置与形象编辑需要 Windows Desktop Runtime x64。",
-        "微软免费共享组件，通常只需安装一次。","下载并安装");
+        "设置和形象编辑需安装「.NET 桌面运行时」Windows x64。",
+        "免费共享组件，通常只需安装一次，无需 SDK。","下载并安装");
     internal static readonly RuntimeGuide Incomplete=new("设置组件无法启动",
         "请确认已完整解压 CakePet 轻量版。","请保留 settings 目录及其中的文件。","重新检测");
 }

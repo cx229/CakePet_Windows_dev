@@ -90,10 +90,36 @@ internal sealed partial class CatSurface
         g.DrawLine(cross,-radius,radius,radius,-radius);
     }
 
+    private FoodPicture? foodPicture;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FoodPicture,Bitmap> foodBitmaps=new();
+    private bool DrawPicture(FoodPicture item)
+    {
+        try
+        {
+            var bitmap=foodBitmaps.GetValue(item,p=>{
+                using var stream=System.IO.File.OpenRead(p.Path);
+                using var source=Image.FromStream(stream);
+                if(source.Width>4096||source.Height>4096)throw new ArgumentException();
+                return new Bitmap(source);
+            });
+            lock(bitmap)
+            {
+                float size=470*item.Scale/Math.Max(bitmap.Width,bitmap.Height);
+                float w=bitmap.Width*size,h=bitmap.Height*size;
+                g.RotateTransform(item.Angle-42);
+                g.DrawImage(bitmap,-w/2,-h/2,w,h);
+            }
+            return true;
+        }
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
+        {return false;}
+    }
+
     private void Fish(PointF point,float degrees,float scale)
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
+        if(foodPicture!=null&&DrawPicture(foodPicture)){g.Restore(state);return;}
         if(look.Food is "糯米团" or "咖啡喵")
         {
             BandedFish(scale,degrees);

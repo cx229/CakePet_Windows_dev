@@ -35,6 +35,29 @@ internal sealed partial class ResidentHost
         }
         launching=false;guide=lastPainted=null;welcome?.Dispose();welcome=null;
     }
+    private void GuideLink(bool copy)
+    {
+        if(guide==null||install!=null)return;
+        const string page="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0";
+        try
+        {
+            if(copy)
+            {
+                welcome!.CopyLink(page);
+                ShowGuide(guide with{Status="链接已复制。请选择「.NET 桌面运行时」下的 Windows x64。"});
+            }
+            else
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page){UseShellExecute=true});
+                ShowGuide(guide with{Status="安装完成后，点击「重新检测」即可继续。"});
+            }
+        }
+        catch(Exception e)
+        {
+            ReportError("runtime-link",e);
+            ShowGuide(guide with{Status=copy?"无法复制，请重试或打开官网。":"无法打开浏览器，请复制链接。"});
+        }
+    }
     private void GuideAction(bool retry)
     {
         if(guide==null||install!=null)return;
@@ -69,7 +92,7 @@ internal sealed partial class ResidentHost
         }
         else if(install!=null&&Volatile.Read(ref progress) is {} state)guide=state;
     }
-    private WelcomeCard Card()=>welcome??=new WelcomeCard(greeting=WelcomeCard.Next(greeting),CloseWelcome,GuideAction);
+    private WelcomeCard Card()=>welcome??=new WelcomeCard(greeting=WelcomeCard.Next(greeting),CloseWelcome,GuideAction,GuideLink);
     private void BeginWelcome()
     {
         guide=lastPainted=null;
@@ -150,7 +173,31 @@ internal sealed class WelcomeCard:IDisposable
     private readonly string message;
     private readonly bool dark=NativeMenu.Dark();
     private RuntimeGuide? state;
-    public WelcomeCard(int choice,Action cancel,Action<bool> action)
+    [DllImport("user32.dll",SetLastError=true)] private static extern bool OpenClipboard(nint owner);
+    [DllImport("user32.dll")] private static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] private static extern nint SetClipboardData(uint format,nint memory);
+    [DllImport("user32.dll")] private static extern bool CloseClipboard();
+    [DllImport("kernel32.dll")] private static extern nint GlobalAlloc(uint flags,nuint size);
+    [DllImport("kernel32.dll")] private static extern nint GlobalLock(nint h);
+    [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(nint h);
+    [DllImport("kernel32.dll")] private static extern nint GlobalFree(nint h);
+    internal void CopyLink(string url)
+    {
+        var data=System.Text.Encoding.Unicode.GetBytes(url+"\0");
+        if(!OpenClipboard(layer.Handle))throw new System.ComponentModel.Win32Exception();
+        nint h=0;
+        try
+        {
+            h=GlobalAlloc(2,(nuint)data.Length);
+            var ptr=GlobalLock(h);
+            if(ptr==0)throw new System.ComponentModel.Win32Exception();
+            try{Marshal.Copy(data,0,ptr,data.Length);}finally{GlobalUnlock(h);}
+            if(!EmptyClipboard()||SetClipboardData(13,h)==0)throw new System.ComponentModel.Win32Exception();
+            h=0;
+        }
+        finally{if(h!=0)GlobalFree(h);CloseClipboard();}
+    }
+    public WelcomeCard(int choice,Action cancel,Action<bool> action,Action<bool> link)
     {
         message=messages[choice];
         var work=DesktopPlatform.Primary.Work;
@@ -161,12 +208,20 @@ internal sealed class WelcomeCard:IDisposable
             var p=DesktopPlatform.Cursor();
             var dx=(p.X-x)/scale;var dy=(p.Y-y)/scale;
             if(dx is >=367 and <=406&&dy is >=10 and <=47){cancel();return;}
-            if(state==null||dy is <151 or >192)return;
+            if(state==null)return;
+            bool options=state.Primary!=null&&state!=RuntimeGuide.Incomplete;
+            if(options&&dy is >=106 and <=145)
+            {
+                if(dx is >=25 and <=155)link(false);
+                else if(dx is >=160 and <=292)action(false);
+                else if(dx is >=298 and <=395)link(true);
+                return;
+            }
+            if(dy is <151 or >192)return;
             if(dx is >=25 and <=125)cancel();
             else if(state.Primary!=null)
             {
-                if(dx is >=130 and <=247&&state!=RuntimeGuide.Incomplete)action(true);
-                else if(dx is >=250 and <=395)action(state==RuntimeGuide.Incomplete);
+                if(dx is >=250 and <=395)action(true);
             }
         };
     }
@@ -204,23 +259,26 @@ internal sealed class WelcomeCard:IDisposable
                 g.DrawString(content.Title,heading,ink,28,22);
                 g.DrawString(content.Detail,note,ink,28,60);
                 g.DrawString(content.Status,note,ink,28,84);
-                if(content.Primary!=null&&content!=RuntimeGuide.Incomplete)
-                    g.DrawString("从微软官方下载，校验后由你确认安装。",note,blue,28,110);
-                else if(content.Primary==null)
+                if(content.Primary==null)
                 {
                     Round(shadow,30,121,358,6,3);
                     if(content.Progress>.02f)Round(blue,30,121,358*Math.Min(1,content.Progress),6,3);
                 }
-                void Button(string text,int left,int w,bool primary=false)
+                void Button(string text,int left,int w,bool primary=false,int top=152)
                 {
-                    Round(primary?blue:shadow,left,152,w,38,15);
-                    g.DrawString(text,note,primary?(dark?Brushes.Black:Brushes.White):ink,new RectangleF(left,152,w,38),centered);
+                    Round(primary?blue:shadow,left,top,w,38,15);
+                    g.DrawString(text,note,primary?(dark?Brushes.Black:Brushes.White):ink,new RectangleF(left,top,w,38),centered);
                 }
                 Button(content.Primary!=null?"稍后再说":content.Progress>=1?"关闭":"取消下载",25,100);
-                if(content.Primary is {} primary)
+                if(content.Primary!=null)
                 {
-                    if(content!=RuntimeGuide.Incomplete)Button("重新检测",132,110);
-                    Button(primary,250,144,true);
+                    if(content!=RuntimeGuide.Incomplete)
+                    {
+                        Button("前往微软官网下载 ↗",25,130,true,106);
+                        Button("软件协助下载安装",160,132,false,106);
+                        Button("复制链接",298,97,false,106);
+                    }
+                    Button("重新检测",250,144,content==RuntimeGuide.Incomplete);
                 }
             }
             else

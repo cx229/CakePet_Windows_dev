@@ -85,7 +85,7 @@ internal static class CatSheet
             }
             sheet.WritePixels(new System.Windows.Int32Rect(column*side,row*side,side,side),data,side*4,0);
         }
-        string[] modes=["静坐","走路","跳起","轻晃提起","快速向右提起","炸毛-立毛"];
+        string[] modes=["静坐","走路","跳起","轻晃提起","快速向右提起","炸毛"];
         CatPose Key(string name,int index=0)=>pack.CatAt(pack.Modes[name].Frames[index])!;
         // Exercise every custom eye on all faces in the same renderer used by the host.
         foreach(string preset in CatTemplates.Names)
@@ -529,7 +529,7 @@ internal static class CatSheet
             }
             // Sixty matched time samples for comparing all variants.
             int tickRow=141;
-            foreach(string id in new[]{"扒鱼","炸毛","炸毛-立毛","摇头","高兴","吸引落空","宕机","摸头低落","翻滚","落地"})
+            foreach(string id in new[]{"扒鱼","生气","炸毛","摇头","高兴","吸引落空","宕机","摸头低落","翻滚","落地"})
             {
                 var track=new CatTransition();
                 var sequence=pack.Modes[id].Frames;
@@ -623,7 +623,7 @@ internal static class CatSheet
         var shots=new (string Mode,int Frame)[]{
             ("静坐",0),("走路",1),("轻晃提起",0),("探头",0),("趴着",0),("翻滚",2),
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
-            ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
+            ("外出",0),("摸摸头",1),("生气",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
         foreach(var name in new[]{"萤绒绒","月咪","腾咪"})
         {

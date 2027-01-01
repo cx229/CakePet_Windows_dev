@@ -24,7 +24,7 @@ public static class CatTemplates
         string Field(string key)=>form.ValueKind==JsonValueKind.Object&&
             form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
         string choice=Field("foodChoice");
-        if(IsFoodArt(choice))return choice;
+        if(IsFoodArt(choice)||choice.StartsWith("custom-",StringComparison.Ordinal))return choice;
         string art=Field("foodArt");
         if(art=="咖啡喵"||art==""&&(Field("preset")=="咖啡喵"||Field("faceStyle")=="coffee"))return "咖啡喵";
         if(art=="狼咪"||art==""&&(Field("preset")=="狼咪"||Field("faceStyle")=="wolf"))return "狼咪";
@@ -94,8 +94,7 @@ public static class CatTemplates
         const string rig="skeletal/baisu.cp3d.json";
         File.Copy(Path.Combine(source,rig),Path.Combine(dest,rig));
         var editor=new PackageEditor(dest);
-        SelectStill(editor.Document,name,dest);
-        if(!File.Exists(Path.Combine(dest,"外出",name+".png")))throw new InvalidDataException("预装外出图缺失");
+        // The shipped outing references a rig pose. Only authored bitmap packs need a still.
         if(display!=null||name!="白酥")
         {
             Apply(editor.Document["appearance"]!.AsObject(),name);

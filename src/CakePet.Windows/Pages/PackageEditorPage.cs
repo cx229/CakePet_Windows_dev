@@ -28,6 +28,7 @@ internal sealed partial class PackageEditorPage:UserControl
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;
+        if(Staged)CaptureSaved();
         if(linkedScope!=null&&editor.IsAuthored)
         {
             var done=Ui.Light("返回",()=>{if(ConfirmDiscard())back();});
@@ -61,7 +62,9 @@ internal sealed partial class PackageEditorPage:UserControl
         }
         catch(Exception e){Notice.Show(e.Message,"素材包编辑");}
     }
-    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
+    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{
+            if(Staged&&draft is {InMemory:true}){dirty=false;pending=true;RefreshUsage();return true;}
+            var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
     private void Save(){if(Staged)Publish(false);else CommitChanges();}
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);
     private void RemoveNewImages(HashSet<string> original){foreach(var path in editor.Images().Where(x=>!original.Contains(x)))try{if(!editor.ImageReferenced(path))File.Delete(editor.ResourcePath(path));}catch(IOException){}catch(UnauthorizedAccessException){}}

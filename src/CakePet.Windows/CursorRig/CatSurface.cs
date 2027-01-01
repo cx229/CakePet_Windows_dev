@@ -198,7 +198,7 @@ internal sealed partial class CatSurface
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
-            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur);
+            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur){foodPicture=pose.MealPicture??pack?.Picture(look.Food)};
             cat.geometry=geometry;
             if(tailOnly)
             {
@@ -686,7 +686,7 @@ internal sealed partial class CatSurface
         using var thin=Stroke(Black,8);
         if(pose.Fur>.25f)
         {
-            if(pose.Mode=="炸毛")
+            if(pose.Mode=="生气")
             {
                 Tufts(c.Points,0,20,pose.Fur*.65f);
                 Trace(c.Points,line,20,40);
@@ -750,7 +750,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(!look.Wolf&&!look.Coffee&&!look.Firefly&&(pose.Fur<.9f||pose.Mode=="炸毛"))
+        if(!look.Wolf&&!look.Coffee&&!look.Firefly&&(pose.Fur<.9f||pose.Mode=="生气"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));

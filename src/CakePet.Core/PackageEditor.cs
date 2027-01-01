@@ -4,7 +4,8 @@ namespace CakePet.Core;
 // The editable document preserves unknown fields and ordering. Only modes.jsonc is rewritten.
 public sealed partial class PackageEditor
 {
-    public string Root {get;}
+    public string Root {get;private set;}
+    public void UseDraft(PackageDraft draft)=>Root=draft.Root;
     public JsonObject Document {get;}
     public JsonObject Modes=>Object("modes");
     public JsonObject Functions=>Object("functions");
@@ -81,7 +82,8 @@ public sealed partial class PackageEditor
     }
     private static IEnumerable<JsonObject> Wearables(JsonObject doc)=>
         ((doc["appearance"] as JsonObject)?["attachments"] as JsonArray??new JsonArray()).OfType<JsonObject>()
-            .Concat((doc["wardrobe"] as JsonArray??new JsonArray()).OfType<JsonObject>());
+            .Concat((doc["wardrobe"] as JsonArray??new JsonArray()).OfType<JsonObject>())
+            .Concat((doc["foodImages"] as JsonArray??new JsonArray()).OfType<JsonObject>());
     private static bool MatchesAttachment(JsonObject item,string path)=>
         string.Equals(item["res"]?.ToString().Replace((char)92,'/'),path.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase);
     public bool ImageReferenced(string path)
@@ -97,7 +99,16 @@ public sealed partial class PackageEditor
         if(IsAuthored){foreach(var (fid,action) in AuthoredActions())if(action["type"]?.ToString()=="thinking.set"&&action["pool"] is JsonObject p&&p.ContainsKey(id))yield return ("功能 / "+(Function(fid)["name"]?.ToString()??fid),action);}
         else foreach(var path in FunctionPaths()) {var f=Function(path);if(f["thinking"]?["pool"] is JsonObject p&&p.ContainsKey(id))yield return ("功能 / "+path,f);}
     }
-    public RolePackage Preview()=>RolePackage.FromDraft(Root,Document.ToJsonString(),File.Exists);
+    private string? previewJson,previewRoot;
+    private RolePackage? previewCache;
+    public void InvalidatePreview()=>previewCache=null;
+    public RolePackage Preview()
+    {
+        string json=Document.ToJsonString();
+        if(previewCache!=null&&previewRoot==Root&&previewJson==json)return previewCache;
+        var model=RolePackage.FromDraft(Root,json,File.Exists);
+        previewJson=json;previewRoot=Root;return previewCache=model;
+    }
     public IReadOnlyList<string> Groups(bool thinking)=> (Document[thinking?"thinkingGroups":"modeGroups"] as JsonArray??new JsonArray()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0).Distinct().ToArray();
     public IReadOnlyList<string> Membership(bool thinking,string id)=>((thinking?Thinkings:Modes)[id]?["groups"] as JsonArray??new JsonArray()).Select(x=>x?.ToString()??"").ToArray();
     public void SetMembership(bool thinking,string id,IEnumerable<string> groups){var item=(thinking?Thinkings:Modes)[id]!.AsObject();item["groups"]=new JsonArray(groups.Distinct().Select(x=>(JsonNode?)JsonValue.Create(x)).ToArray());}

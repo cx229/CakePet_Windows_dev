@@ -18,7 +18,7 @@ public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interva
 public sealed record Mode(string Id, IReadOnlyList<Frame> Frames, LoopKind Loop, Interval? Duration, bool FinishCycle, string? Next, Thinking? Thinking, string Type = "frames");
 public sealed record Function(IReadOnlyList<string> Modes, Thinking Thinking);
 
-public sealed class RolePackage
+public sealed partial class RolePackage
 {
     public const string ContractVersion = "1.21";
     public FunctionProgram? Authored {get;}
@@ -77,6 +77,7 @@ public sealed class RolePackage
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
+        LoadFoodPictures(doc,warnings);
         var wardrobe=Prop(doc,"wardrobe") is {ValueKind:JsonValueKind.Array} closet?
             System.Text.Json.Nodes.JsonNode.Parse(closet.GetRawText())!.AsArray():null;
         int eyeKey=0;
@@ -120,11 +121,11 @@ public sealed class RolePackage
                     if(SkeletalRigAsset.IsAsset(path))
                     {
                         var model=SkeletalRigAsset.Model(path);
-                        if(CatPose.IsCat(model))
+                        if (CatPose.IsCat(model))
                         {
                             if(!catKeys.TryGetValue((path,pose),out var key))
                                 catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
-                            if(HasCatAttachments)
+                            if(HasCatAttachments||entry.Name is "生气" or "炸毛" or "外出")
                             {
                                 frame=frame with {LayerMode=entry.Name};
                                 key=key.Timed(entry.Name,0);

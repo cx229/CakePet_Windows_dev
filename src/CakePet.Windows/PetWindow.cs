@@ -154,7 +154,7 @@ internal sealed class PetWindow
     }
     private bool configured;
     private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,
-        opacity:settings.FoodOpacity,weights:settings.FoodWeights,requestedFood:foodId,appearances:settings.FoodAppearances,
+        opacity:settings.FoodOpacity,weights:settings.FoodWeights,requestedFood:foodId,appearances:settings.FoodAppearances,disabledFoods:settings.DisabledFoods,
         measureFood:(id,art)=>{
             var v=images.GetFoodVisual(id,art);
             return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);

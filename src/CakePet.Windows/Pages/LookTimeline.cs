@@ -66,14 +66,16 @@ internal sealed partial class PackageEditorPage
     {
 
         var strip=player.Filmstrip;strip.Visibility=Visibility.Visible;
-        var bar=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
-        var help=Ui.Text("编辑范围  ⓘ",12,true);
+        var bar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+        var help=Ui.Text("编辑范围",12,true);
         help.VerticalAlignment=VerticalAlignment.Center;
+        var info=Ui.Light("ⓘ",()=>Notice.Show(help.ToolTip?.ToString()??"","编辑范围"));
+        info.MinWidth=0;info.Width=28;info.Height=28;info.FontSize=12;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
         var card=new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(13),
             Padding=new Thickness(6),Margin=new Thickness(0,0,0,6)};
         if(scopePanel!=null)
         {
-            var box=new StackPanel();box.Children.Add(help);box.Children.Add(bar);card.Child=box;
+            bar.Children.Add(help);bar.Children.Add(info);card.Child=bar;
             scopePanel.Children.Add(card);
         }
         else strip.Children.Add(bar);
@@ -88,7 +90,7 @@ internal sealed partial class PackageEditorPage
         string lastId="";
         Button Add(string name,Action run,bool multi=false)
         {
-            var b=Ui.Light(name,run);b.Padding=new Thickness(8,4,8,4);b.Margin=new Thickness(2,1,2,1);b.FontSize=12;(multi?selection:bar).Children.Add(b);return b;
+            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1,1,1,1);b.FontSize=12;(multi?selection:bar).Children.Add(b);return b;
         }
         Button all=null!,clear=null!;
         void Choose(RangeKind kind)
@@ -99,7 +101,7 @@ internal sealed partial class PackageEditorPage
             if(player.FrameEditing||kind==RangeKind.Multiple)player.SetPaused(true);
             player.ScopeChanged?.Invoke();
         }
-        foreach(var (kind,name) in new[]{(RangeKind.Whole,"全部动作"),(RangeKind.Action,"仅当前动作"),(RangeKind.Multiple,"多个动作"),(RangeKind.Frames,"指定帧")})
+        foreach(var (kind,name) in new[]{(RangeKind.Whole,"全部动作"),(RangeKind.Action,"当前动作"),(RangeKind.Multiple,"多个动作"),(RangeKind.Frames,"指定帧")})
         {
             if(!allowWhole&&kind is RangeKind.Whole or RangeKind.Multiple)continue;
             buttons[kind]=Add(name,()=>Choose(kind));
@@ -108,7 +110,7 @@ internal sealed partial class PackageEditorPage
             if(player.Scope.Expressions&&Notice.Show("可能改变高兴、低落、投食等动作的表现。已有动作和帧的单独设置会保留。","修改全部动作的表情？",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                 Choose(RangeKind.Whole);
         }));
-        more.ToolTip="更多表情范围";more.MinWidth=26;more.Width=28;more.Padding=new Thickness(1);bar.Children.Add(more);
+        more.ToolTip="更多表情范围";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
         all=Add("全选",()=>{
             player.SetPaused(true);player.Scope.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
         },true);
@@ -177,7 +179,7 @@ internal sealed partial class PackageEditorPage
             }
             bool wide=expressions&&player.Scope.Kind==RangeKind.Whole;
             card.Background=Ui.Brush(wide?"Apricot":"AccentSoft");
-            help.Text=wide?"全部动作 · 全局表情  ⓘ":player.Scope.Kind==RangeKind.Multiple?$"编辑范围 · 已选 {player.Scope.Motions.Count} 个动作  ⓘ":"编辑范围  ⓘ";
+            help.Text=wide?"全局表情":"编辑范围";
             buttons[RangeKind.Frames].IsEnabled=supported;
             foreach(var (key,b) in buttons)
             {
@@ -188,7 +190,7 @@ internal sealed partial class PackageEditorPage
             rail.Visibility=selection.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
             clear.IsEnabled=player.Scope.Selected.Count>1;
             string target=player.Scope.Selected.Count>1?$"选中的 {player.Scope.Selected.Count} 帧":$"第 {index+1} 帧";
-            help.ToolTip=player.Scope.Kind switch
+            info.ToolTip=help.ToolTip=player.Scope.Kind switch
             {
                 RangeKind.Multiple=>"勾选左侧动作，点击缩略图只切换预览。仅修改指定属性，保留各帧设置。",
                 RangeKind.Whole=>"修改基础形象，保留动作和帧的单独设置。",
@@ -221,8 +223,7 @@ internal sealed partial class PackageEditorPage
                 if(CustomEyes(key))labels.Add("表情");
                 if(key?["look"] is JsonObject look)
                     foreach(var (field,_) in look)labels.Add(Category(field));
-                mark.Text=key?["eyeCues"]!=null?"◆":labels.Count==0?"":labels.Count>1?"●●":"●";
-                mark.Foreground=Ui.Brush(labels.FirstOrDefault() switch{"表情"=>"Berry","五官"=>"SkyInk","比例"=>"MintInk","外观"=>"ApricotInk",_=>"Accent"});
+                PaintBadge(mark,MotionBadge(player.Id,i));
                 b.ToolTip=$"第 {i+1} 帧 · {player.Time.Length(i)} ms · Ctrl 多选 / Shift 连选"+
                     (labels.Count>0?"\n"+string.Join(" · ",labels):"");
             }

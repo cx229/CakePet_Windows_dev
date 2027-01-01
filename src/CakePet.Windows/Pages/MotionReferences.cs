@@ -56,6 +56,7 @@ internal sealed partial class PackageEditorPage
                 chooser.ShowDialog();
                 if(selected==null)return;
                 if(!editor.IsAuthored){SelectTab("功能");return;}
+                EnsureFiles();
                 var dialog=EditorDialog("功能 · "+Title(selected),1120,720);
                 bool modified=false;
                 var child=new PackageEditorPage(editor.Root,()=>modified=true,()=>dialog.DialogResult=true,otherPacks,

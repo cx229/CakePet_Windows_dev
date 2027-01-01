@@ -439,9 +439,9 @@ try
   WorkspaceTests.Run(root,args[0]);
   var rigEditor=new PackageEditor(Path.GetFullPath(Path.Combine(args[0],"..","baishu-rig")));
   var links=rigEditor.MotionLinks(rigEditor.Preview());
-  Assert(links.Where(l=>l.Motion=="炸毛").Select(l=>l.Function).Distinct().Count()==6,"nested chains");
+  Assert(links.Where(l=>l.Motion=="生气").Select(l=>l.Function).Distinct().Count()==6,"nested chains");
   Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).Distinct().Count()==4,"shared animation references");
-  Assert(!links.Any(l=>l.Motion=="炸毛"&&l.Entry=="炸毛"),"indirect links");
+  Assert(!links.Any(l=>l.Motion=="生气"&&l.Entry=="生气"),"indirect links");
  }
  foreach(var spec in SettingLimits.Specs)
  {

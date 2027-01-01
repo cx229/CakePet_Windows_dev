@@ -5,7 +5,10 @@ namespace CakePet.Core;
 public readonly record struct FoodExtent(double Width,double Height);
 
 // Value snapshot only. Animation queues must not retain the food window or its owner.
-public readonly record struct ConsumedFood(Guid Id,string? Art);
+public readonly record struct ConsumedFood(Guid Id,string? Art)
+{
+    public FoodPicture? Picture {get;init;}
+}
 
 public sealed class FoodInstance
 {
@@ -23,7 +26,7 @@ public sealed class FoodInstance
     }
     public string? ArtOverride {get;}
     public string? Art {get;}
-    internal ConsumedFood Snapshot=>new(Id,Art);
+    internal ConsumedFood Snapshot=>new(Id,Art){Picture=Owner.Role.Package.Picture(Art)};
     public Guid Id { get; }=Guid.NewGuid();
     public PetEngine Owner { get; }
     public AnimationCursor Animation { get; }
@@ -221,20 +224,30 @@ public sealed class FoodWorld
         foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);foreach(var other in pets)other.Role.Functions?.ForgetObject(pet);foreach(var food in foods)food.Functions?.ForgetObject(pet);
     }
     public FoodInstance? Spawn(PetEngine owner,Bounds area,double size=48,long? lifetimeMs=60000,bool edge=true,int maximum=10,Func<string,FoodExtent>? dimensions=null,double opacity=.7,IReadOnlyDictionary<string,int>? weights=null,string? requestedFood=null,
-        IReadOnlyDictionary<string,string>? appearances=null,Func<string,string?,FoodExtent>? measureFood=null)
+        IReadOnlyDictionary<string,string>? appearances=null,Func<string,string?,FoodExtent>? measureFood=null,IReadOnlySet<string>? disabledFoods=null)
     {
         if(!pets.Contains(owner)||!owner.FeedingEnabled||foods.Count(f=>SameOwner(f.Owner,owner))>=maximum)return null;
         var candidates=owner.Role.Package.Candidates("feed/food");
         if(candidates.Count==0||!double.IsFinite(size)||size<=0||lifetimeMs<=0)return null;
         var selected=candidates[random.Next(candidates.Count)];
         string? definition=null;var foodName=owner.Role.Package.FoodName;
-        var program=owner.Role.Package.Authored;
-        if(program!=null){double SelectionWeight(string id)=>Math.Clamp(weights?.GetValueOrDefault(id,1)??1,0,100);
-            var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)&&(requestedFood==null?SelectionWeight(f.Id)>0:f.Id==requestedFood)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>requestedFood!=null?1:SelectionWeight(f.Id),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
-        // Apply a role preference only to a compatible skeletal food, never to bitmap foods.
         var pack=owner.Role.Package;
-        var art=definition!=null?appearances?.GetValueOrDefault(definition):null;
-        if(!CatTemplates.IsFoodArt(art)||pack.CatAt(pack.Modes[selected].Frames[0])?.Has("food")!=true)art=null;
+        var program=pack.Authored;
+        string? art=null;
+        if(program!=null)
+        {
+            double Weight(string id)=>Math.Clamp(weights?.GetValueOrDefault(id,1)??1,0,100);
+            var choices=program.Foods().Where(f=>f.Modes.Any(pack.IsPlayable))
+                .SelectMany(f=>pack.FoodOptions(f.Id,f.Name).Select(option=>(Definition:f.Id,f.Modes,option.Id,option.Name,option.Art)))
+                .Where(f=>disabledFoods?.Contains(f.Id)!=true&&
+                    (requestedFood==null?Weight(f.Id)>0:f.Id==requestedFood||f.Definition==requestedFood)).ToArray();
+            if(choices.Length==0)return null;
+            var choice=Pick(choices,f=>requestedFood!=null?1:Weight(f.Id),random);
+            definition=choice.Definition;foodName=choice.Name;
+            art=choice.Art??appearances?.GetValueOrDefault(definition);
+            var modes=choice.Modes.Where(pack.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];
+        }
+        if((!CatTemplates.IsFoodArt(art)&&pack.Picture(art)==null)||pack.CatAt(pack.Modes[selected].Frames[0])?.Has("food")!=true)art=null;
         var extent=measureFood?.Invoke(selected,art)??dimensions?.Invoke(selected)??new FoodExtent(size,size);
         if(!double.IsFinite(extent.Width)||!double.IsFinite(extent.Height)||extent.Width<=0||extent.Height<=0||area.Right<=area.Left||area.Bottom<=area.Top)return null;
         var scale=Math.Min(1,Math.Min((area.Right-area.Left)/extent.Width,(area.Bottom-area.Top)/extent.Height));

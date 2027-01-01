@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.IO;
+using System.Windows.Media.Imaging;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,24 +19,6 @@ internal sealed partial class PackageEditorPage
         CatTemplates.Food(pose.FrameLook.ValueKind==JsonValueKind.Object?pose.FrameLook:pack.Appearance);
     internal static ImageSource PropImage(RolePackage pack,CatPose pose,string art)=>
         DrawCat(pose.WithMeal(art),pack.Appearance,pack,144);
-
-    private static WrapPanel PropChoices(RolePackage pack,CatPose pose,string? initial,string defaultLabel,
-        string defaultArt,Action<string> changed)
-    {
-        var row=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
-        var buttons=new List<Button>();
-        for(int i=0;i<FoodArtIds.Length;i++)
-        {
-            int index=i;
-            var image=new Image{Height=48,Source=PropImage(pack,pose,i==0?defaultArt:FoodArtIds[i])};
-            var b=Ui.PreviewTile(image,i==0?defaultLabel:FoodArtLabels[i],92,()=>{
-                foreach(var button in buttons)Ui.SelectTile(button,button==buttons[index]);
-                changed(FoodArtIds[index]);
-            });
-            Ui.SelectTile(b,i==ArtIndex(initial));buttons.Add(b);row.Children.Add(b);
-        }
-        return row;
-    }
 
     // A local cursor owns all preview state. It never selects a clip in the main timeline.
     private static FrameworkElement PropStage(RolePackage pack,string foodMode,Func<string> art,int size,out Action refresh)
@@ -114,49 +98,138 @@ internal sealed partial class PackageEditorPage
     private void PropPanel(StackPanel body,StackPanel header,JsonObject data,Action record)
     {
         var pack=editor.Preview();
-        var caption=Ui.Text("食物默认外观",15);
-        caption.FontWeight=FontWeights.SemiBold;
-        if(role!=null)
-            header.Children.Add(Ui.Pair(caption,Ui.Light("投食设置 ›",OpenFeedSettings)));
-        else header.Children.Add(caption);
-        header.Children.Add(Ui.Text("共用此素材包的角色默认使用这里的外观。可在投食设置中单独更换。",12,true));
+        var caption=Ui.Text("角色食物",15);
+        caption.FontWeight=FontWeights.SemiBold;caption.VerticalAlignment=VerticalAlignment.Center;
+        caption.ToolTip="可多选。共用此素材包的角色共享食物列表，投食权重和启用状态可分别设置。";
+        var tools=new StackPanel{Orientation=Orientation.Horizontal};
         var mode=pack.Candidates("feed/food").Prepend("食物").FirstOrDefault(id=>
             pack.Modes.TryGetValue(id,out var m)&&m.Frames.Count>0&&pack.CatAt(m.Frames[0])?.Has("food")==true);
-        if(mode==null){body.Children.Add(Ui.Text("此素材包没有可换外观的食物。",13,true));return;}
+        header.Children.Add(Ui.Pair(caption,tools));
+        if(mode==null){body.Children.Add(Ui.Text("此素材包没有骨骼食物。",13,true));return;}
         var pose=pack.CatAt(pack.Modes[mode].Frames[0])!;
-        var basis=data.DeepClone().AsObject();basis.Remove("foodChoice");
-        string fallback=CatTemplates.Food(AppearanceLayers.Freeze(basis));
-        string Current()=>CatTemplates.Food(AppearanceLayers.Freeze(data));
-        string value=Current();
-        var selected=Ui.Text(ArtName(value),13);
-        var stage=PropStage(pack,mode,()=>value,136,out var redraw);
-        void Refresh()
+        var selected=pack.SelectedFoods().ToList();
+        string value=CatTemplates.Food(AppearanceLayers.Freeze(data));
+        if(!CatTemplates.IsFoodArt(value)&&pack.Picture(value)==null)value="白酥";
+        if(selected.Count==0)selected.Add(value);
+        if(!selected.Contains(value))value=selected[0];
+        void SaveList()
         {
-            selected.Text=ArtName(value);
-            redraw();
+            data["foodChoices"]=StringNodes(selected);
+            data["foodChoice"]=selected.Contains(value)?value:selected[0];
+            record();
         }
-        body.Children.Add(stage);
-        var preview=Ui.Light("放大预览",()=>{
-            var d=EditorDialog("互动预览 · "+ArtName(value),460,460);d.Compact=true;
+        void Import(bool local)
+        {
+            string? path;
+            if(local)
+            {
+                var file=new Microsoft.Win32.OpenFileDialog{Title="添加角色食物",Filter="图片|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"};
+                if(file.ShowDialog()!=true)return;
+                path=file.FileName;
+            }
+            else
+            {
+                EnsureFiles();
+                var picked=PickResources("图片",Array.Empty<string>(),false);
+                if(picked==null||picked.Count==0)return;
+                path=editor.ResourcePath(picked[0]);
+            }
+            var item=ImportFood(path,local);
+            if(item==null)return;
+            (editor.Document["foodImages"]??=new JsonArray()).AsArray().Add(item);
+            value=item["id"]!.ToString();selected.Add(value);SaveList();
+            body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
+        }
+        var add=Ui.Light("＋",()=>{});
+        add.ToolTip="添加食物";add.ContextMenu=new ContextMenu{PlacementTarget=add};
+        foreach(var (title,local) in new[]{("从电脑上传",true),("从素材包选择",false)})
+        {
+            var item=new MenuItem{Header=title};
+            item.Click+=(_,_)=>Safe(()=>Import(local));add.ContextMenu.Items.Add(item);
+        }
+        add.Click+=(_,_)=>add.ContextMenu.IsOpen=true;
+        tools.Children.Add(add);if(role!=null)tools.Children.Add(Ui.Light("投食设置 ›",OpenFeedSettings));
+        body.Children.Add(PropStage(pack,mode,()=>value,136,out var redraw));
+        var count=Ui.Text("",12,true);count.ToolTip=caption.ToolTip;
+        body.Children.Add(Ui.Pair(count,Ui.Light("放大预览",()=>{
+            var d=EditorDialog("互动预览 · "+pack.FoodLabel(value),460,460);d.Compact=true;
             var content=PropStage(pack,mode,()=>value,300,out _);content.Margin=new Thickness(14);
             d.Content=content;d.ShowDialog();
-        });
-        body.Children.Add(Ui.Pair(selected,preview));
-        body.Children.Add(PropChoices(pack,pose,data["foodChoice"]?.ToString(),"使用形象默认",fallback,choice=>{
-            if(choice=="")data.Remove("foodChoice");else data["foodChoice"]=choice;
-            value=Current();Refresh();record();
-        }));
+        })));
+        var grid=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};body.Children.Add(grid);
+        var tiles=new Dictionary<string,Button>();
+        void Sync()
+        {
+            count.Text=$"已选 {selected.Count} 种";
+            foreach(var (id,b) in tiles)Ui.SelectTile(b,selected.Contains(id));
+        }
+        foreach(string art in FoodArtIds.Skip(1).Concat(pack.FoodPictures.Select(p=>p.Id)))
+        {
+            var image=new Image{Height=46,Source=PropImage(pack,pose,art)};
+            var tile=Ui.PreviewTile(image,pack.FoodLabel(art),91,()=>{
+                value=art;redraw();
+                if(selected.Contains(art)&&selected.Count==1){Notice.Toast("至少保留一种食物");return;}
+                if(!selected.Remove(art))selected.Add(art);
+                Sync();SaveList();
+            });
+            tiles[art]=tile;grid.Children.Add(tile);
+        }
+        Sync();
     }
 
-    internal static void ChooseRoleArt(RolePackage pack,CatPose pose,string? initial,Action<string> apply)
+    private JsonObject? ImportFood(string path,bool local)
     {
-        var d=Notice.Dialog("更换食物外观",450);
+        using var file=File.OpenRead(path);
+        var meta=BitmapDecoder.Create(file,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand).Frames[0];
+        if(meta.PixelWidth<=0||meta.PixelHeight<=0||(long)meta.PixelWidth*meta.PixelHeight>36000000)
+            throw new InvalidDataException("图片尺寸无效或过大");
+        using var pixels=File.OpenRead(path);
+        var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;
+        bitmap.StreamSource=pixels;
+        if(Math.Max(meta.PixelWidth,meta.PixelHeight)>512)
+        {
+            if(meta.PixelWidth>=meta.PixelHeight)bitmap.DecodePixelWidth=512;else bitmap.DecodePixelHeight=512;
+        }
+        bitmap.EndInit();bitmap.Freeze();
+        var dialog=EditorDialog("添加角色食物",394,490);
         var panel=new StackPanel{Margin=new Thickness(16)};
-        string choice=FoodArtIds[ArtIndex(initial)];
-        string fallback=DefaultArt(pack,pose);
-        panel.Children.Add(Ui.Text("仅对这个角色新生成的食物生效。素材包默认外观为「"+ArtName(fallback)+"」。",13,true));
-        panel.Children.Add(PropChoices(pack,pose,choice,"素材包默认",fallback,art=>choice=art));
-        DialogBody(d,panel,()=>{apply(choice);d.DialogResult=true;});
-        d.ShowDialog();
+        var name=new TextBox{Text=Path.GetFileNameWithoutExtension(path),MaxLength=32};
+        panel.Children.Add(Ui.Pair(Ui.Text("名称",13),name,215));
+        var angle=new RotateTransform();
+        var scale=new ScaleTransform();
+        var preview=new Image{Width=106,Height=106,Source=bitmap,RenderTransformOrigin=new Point(.5,.5),
+            RenderTransform=new TransformGroup{Children={scale,angle}}};
+        panel.Children.Add(new Grid{Height=212,ClipToBounds=true,Children={preview}});
+        Slider Control(string title,double min,double max,double initial)
+        {
+            var slider=new Slider{Minimum=min,Maximum=max,Value=initial,TickFrequency=1,IsSnapToTickEnabled=true};
+            var label=Ui.Text(title+" "+initial,12);
+            slider.ValueChanged+=(_,_)=>label.Text=title+" "+slider.Value;
+            panel.Children.Add(Ui.Pair(label,slider,206));return slider;
+        }
+        var size=Control("大小 %",40,150,100);var rotation=Control("旋转 °",-180,180,0);
+        size.ValueChanged+=(_,_)=>scale.ScaleX=scale.ScaleY=size.Value/100;
+        rotation.ValueChanged+=(_,_)=>angle.Angle=rotation.Value;
+        DialogBody(dialog,panel,()=>{if(string.IsNullOrWhiteSpace(name.Text)){name.Focus();return;}dialog.DialogResult=true;});
+        if(dialog.ShowDialog()!=true)return null;
+        EnsureFiles();
+        string res;
+        if(!local&&Path.GetExtension(path).Equals(".png",StringComparison.OrdinalIgnoreCase)&&Math.Max(meta.PixelWidth,meta.PixelHeight)<=512)
+            res=Path.GetRelativePath(editor.Root,path).Replace((char)92,'/');
+        else
+        {
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream=new MemoryStream();encoder.Save(stream);
+            var bytes=stream.ToArray();var key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            var temp=Directory.CreateTempSubdirectory("CakePet-Food-");
+            try
+            {
+                var source=Path.Combine(temp.FullName,key+".png");
+                File.WriteAllBytes(source,bytes);res=editor.CopyImageFile(source,"角色食物");
+            }
+            finally{temp.Delete(true);}
+        }
+        return new JsonObject{["id"]="custom-"+Guid.NewGuid().ToString("N"),["name"]=name.Text.Trim(),
+            ["res"]=res,["scale"]=size.Value/100,["angle"]=rotation.Value};
     }
 }

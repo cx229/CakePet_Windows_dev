@@ -65,14 +65,19 @@ internal static class WorkspaceTests
             var minimal=RolePackage.Load(slim);
             Check(minimal.Name=="自定义"+name&&minimal.HasSkeletalAppearance,name+" sparse preset unreadable");
             Check(minimal.FixedPreview("外出")&&!minimal.FixedPreview("走路"),"incorrect single frame detection");
-            Check(Directory.EnumerateFiles(slim,"*.png",SearchOption.AllDirectories).Count()==1&&
-                File.Exists(Path.Combine(slim,"外出",name+".png")),name+" copied unrelated artwork");
-            using var editCopy=new PackageDraft(slim);
+            Check(!Directory.EnumerateFiles(slim,"*.png",SearchOption.AllDirectories).Any()&&
+                RolePackage.IsSkeletal(minimal.Modes["外出"]),name+" copied unrelated artwork");
+            Check(minimal.Modes["生气"].Frames.All(frame=>minimal.CatAt(frame)?.Eyes is {Left:"angry",Right:"angry"})&&
+                minimal.Modes.ContainsKey("炸毛")&&!minimal.Modes.ContainsKey("炸毛-立毛"),name+" angry preset");
+            using var editCopy=new PackageDraft(slim,lazy:true);
             var presetEditor=new PackageEditor(editCopy.Root);
-            string alternate=name=="元咪"?"白酥":"元咪";
-            CatTemplates.SelectStill(presetEditor.Document,alternate,editCopy.Root);
-            Check(File.Exists(Path.Combine(editCopy.Root,"外出",alternate+".png"))&&
-                !File.Exists(Path.Combine(slim,"外出",alternate+".png")),"shared draft modified source");
+            CatTemplates.SelectStill(presetEditor.Document,"元咪",editCopy.Root);
+            Check(editCopy.InMemory&&!Directory.Exists(Path.Combine(slim,"外出")),"unnecessary resource copy");
+            presetEditor.Document["name"]="测试";
+            editCopy.PublishManifest(presetEditor.Document.ToJsonString());
+            Check(RolePackage.Load(slim).Name=="测试","manifest publish");
+            editCopy.Materialize();
+            Check(editCopy.Root!=slim&&RolePackage.Load(editCopy.Root).Name=="测试","lazy materialization");
         }
         using(var images=new PackageDraft(rigRoot))
         {
@@ -90,6 +95,8 @@ internal static class WorkspaceTests
                 preview.Advance(3000);
                 Check(ReferenceEquals(pose,transition.Sample(pack,preview.Cursor!,3000)),name+" portrait not cacheable");
             }
+            File.WriteAllText(Path.Combine(images.Root,"portrait.png"),"user");
+            editor.Modes["外出"]=JsonNode.Parse("""{"frames":[{"res":"portrait.png","delay":120}]}""");
             var frames=editor.Frames("外出");
             frames.Add(frames[0]!.DeepClone());
             Check(editor.Preview().Modes["外出"].Frames.Count==2,"custom sequence replaced");
@@ -118,12 +125,16 @@ internal static class WorkspaceTests
         var result=target.Save();
         Check(result.HasSkeletalAppearance&&target.Mode("静坐").ToJsonString()==oldStandby&&target.Functions.ToJsonString()==oldBindings,"adding appearance replaced animations or bindings");
         Check(result.IsPlayable("静坐-2")&&RolePackage.IsSkeletal(result.Modes["静坐-2"]),"imported pose not usable");
+        var outing=source.Mode("外出").DeepClone();
+        File.WriteAllText(Path.Combine(rig.Root,"portrait.png"),"user");
+        source.Modes["外出"]=JsonNode.Parse("""{"frames":[{"res":"portrait.png","delay":120}]}""");
         source.Document["appearance"]!["skeletonEnabled"]=false;
         var off=source.Save();
         Check(off.HasSkeletalAppearance&&!off.SkeletonEnabled&&off.PlayableModes.SequenceEqual(new[]{"外出"}),"disabled skeleton still playing");
         Check(off.Warnings.Count==0&&source.Functions.ToJsonString()==originalBindings&&off.Authored!=null,"disabled skeleton affected bindings");
         Check(new RoleRuntime(off).Animation.Mode.Id=="外出"&&new PreviewPlayer(off,"preview").Cursor?.Mode.Id=="外出","missing static fallback");
         source.Document["appearance"]!["skeletonEnabled"]=true;
+        source.Modes["外出"]=outing;
         var on=source.Save();
         Check(on.IsPlayable("静坐")&&source.Functions.ToJsonString()==originalBindings,"re-enable lost bindings");
         var keys=source.Mode("扒鱼")["keyframes"]!.AsArray();

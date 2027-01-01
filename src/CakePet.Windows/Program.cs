@@ -680,7 +680,7 @@ internal sealed partial class Launcher : IDisposable
     private void EditAt(RoleEntry entry,int section,string tab="设置")=>Safe(()=>{
         if(launcherLayers?.Children.Count>1)return;
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
-        ShowLauncher();
+        if(window?.IsVisible!=true||navigationHost==null||window.WindowState==WindowState.Minimized)ShowLauncher();
         var pack=FindPack(entry.PackId)??throw new InvalidDataException("找不到素材包。");
         var root=storage.Resolve(pack);
         PackageEditorPage? page=null;

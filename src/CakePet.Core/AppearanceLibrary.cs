@@ -69,7 +69,7 @@ public sealed class AppearanceLibrary
     private static JsonObject Comparable(JsonObject form)
     {
         var value=Snapshot(form);
-        foreach(string key in new[]{"preset","skinName","foodChoice"})value.Remove(key);
+        foreach(string key in new[]{"preset","skinName","foodChoice","foodChoices"})value.Remove(key);
         foreach(string key in new[]{"bow","earTag","visor","shades","scarf","fireflyClip","goldRibbon"})value[key]??=false;
         foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeSpacing","pawSize","tailLength"})
             value[key]??=1;
@@ -114,7 +114,8 @@ public sealed class AppearanceLibrary
         var current=editor.Document["appearance"]!.AsObject();
         if(current["skeletonEnabled"] is {} enabled)copy["skeletonEnabled"]=enabled.DeepClone();
         // Personal food selections survive full changes. Borrowing food is explicit.
-        if(current["foodChoice"] is {} meal)copy["foodChoice"]=meal.DeepClone();
+        foreach(var field in new[]{"foodChoice","foodChoices"})
+            if(current[field] is {} meal)copy[field]=meal.DeepClone();else copy.Remove(field);
         var still=copy["still"]?.ToString()??"白酥";
         CatTemplates.SelectStill(editor.Document,still,editor.Root);
         Recent[name]=DateTime.UtcNow.Ticks;if(persist)Save();

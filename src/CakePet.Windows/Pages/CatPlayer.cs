@@ -194,20 +194,20 @@ internal sealed partial class PackageEditorPage
                 throw new InvalidOperationException("表情帧与动作不匹配");
             editedTrack=pack;track=new();Markers();RefreshForm();
         }
-        private void Markers()
+        public Func<int,Badge>? FrameBadge;
+        public void Markers()
         {
             marks.Children.Clear();
             if(Keys is not JsonArray frames||marks.ActualWidth<=0)return;
-            void Mark(long ms,bool eye)
-            {
-                var dot=new Border{Width=eye?5:1,Height=5,CornerRadius=new CornerRadius(eye?3:0),Background=Ui.Brush(eye?"Accent":"Line")};
-                Canvas.SetLeft(dot,marks.ActualWidth*ms/Time.Total-(eye?2:0));marks.Children.Add(dot);
-            }
             for(int i=0;i<Math.Min(frames.Count,Time.Count);i++)
             {
-                Mark(Time.At(i),frames[i]?["eyes"]!=null);
-                if(frames[i]?["eyeCues"] is JsonArray points)
-                    foreach(var cue in points.OfType<JsonObject>())Mark(Time.At(i,ReadInt(cue["at"],0)),true);
+                var state=FrameBadge?.Invoke(i)??Badge.None;
+                bool mark=state!=Badge.None;
+                var ink=Ui.Brush(state==Badge.Pending?"ApricotInk":state==Badge.Saved?"SkyInk":"Line");
+                var dot=new Border{Width=mark?6:1,Height=6,CornerRadius=new CornerRadius(mark?3:0),
+                    BorderBrush=ink,BorderThickness=new Thickness(state==Badge.Saved?1.5:0),
+                    Background=state==Badge.Saved?Ui.Brush("Surface"):ink};
+                Canvas.SetLeft(dot,marks.ActualWidth*Time.At(i)/Time.Total);marks.Children.Add(dot);
             }
         }
         private void UpdateProgress()

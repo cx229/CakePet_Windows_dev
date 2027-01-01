@@ -47,7 +47,7 @@ public sealed partial class PackageEditor
         var saved=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));
         Scan(Modes);Scan(saved["modes"] as JsonObject??new JsonObject());
         foreach(var item in Wearables(Document).Concat(Wearables(saved)))
-            if(MatchesAttachment(item,relative))result.Add("形象 / 挂件 · "+item["mount"]);
+            if(MatchesAttachment(item,relative))result.Add(item["mount"]==null?"角色食物 · "+item["name"]:"形象 / 挂件 · "+item["mount"]);
         return result.ToArray();
     }
     public void ReplaceImageReferences(string old,string replacement)

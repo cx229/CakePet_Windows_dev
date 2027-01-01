@@ -105,16 +105,14 @@ internal sealed partial class PackageEditorPage
 
     private bool pickerFolded;
     private GridLength previewHeight=new(.94,GridUnitType.Star),pickerHeight=new(1,GridUnitType.Star);
-    private void BaiSuAppearance()
+    private void BaiSuAppearance()=>BaiSuAppearance(editor.Preview());
+    private void BaiSuAppearance(RolePackage pack)
     {
-        var pack=editor.Preview();
         var data=editor.Document["appearance"]!.AsObject();
         if(pack.Appearance.TryGetProperty("pattern",out var pattern)&&pattern.ValueEquals("mask")&&data["pattern"]?.ToString()=="tabby")
             CatTemplates.Apply(data,"芝麻酥");
         BeginAppearanceHistory();
-        var clips=pack.Modes.Values.Where(m=>m.Frames.FirstOrDefault(f=>SkeletalRigAsset.IsAsset(f.Resource)) is {} first &&
-            SkeletalRigAsset.Model(pack.ResolveAsset(first.Resource)).TryGetProperty("renderer",out var type)
-            && (type.ValueEquals("baisu/1")||type.ValueEquals(CatPose.Renderer))).ToDictionary(m=>m.Id);
+        var clips=pack.Modes.Values.Where(m=>m.Frames.Any(f=>pack.CatAt(f)!=null)).ToDictionary(m=>m.Id);
         var layout=new Grid{MaxWidth=1380};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(340)});
@@ -132,6 +130,7 @@ internal sealed partial class PackageEditorPage
         var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones,previewLengths){Scope=appearanceScope};
         expressionScope.Motions.RemoveWhere(id=>!clips.ContainsKey(id));
         player.ResolveMode=id=>editor.Mode(id);
+        player.FrameBadge=i=>MotionBadge(player.Id,i);
         player.FrameForm=i=>player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,i,true);
         HistoryControls(commands,layout,player);
         if(!Staged)commands.Children.Add(SkeletonSwitch(true));
@@ -238,7 +237,8 @@ internal sealed partial class PackageEditorPage
         }
         var palette=Section("外观",out var colors);
         var face=Section("五官",out var eyes);
-        tabs.Items.Add(new TabItem{Header="表情",Content=EyePanel(player,ChangedLook)});
+        var eyeSlot=new ContentControl();
+        tabs.Items.Add(new TabItem{Header="表情",Content=eyeSlot});
         var extras=Section("装扮",out var add);
         var sizes=Section("比例",out var reset);
         var props=Section("道具",out var propHeader);
@@ -285,6 +285,7 @@ internal sealed partial class PackageEditorPage
                 if(expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
                 player.Scope=desired;player.ScopeChanged?.Invoke();
             }
+            if(tabs.SelectedIndex==2)eyeSlot.Content??=EyePanel(player,ChangedLook);
             if(range.Parent is Panel oldPane)oldPane.Children.Remove(range);
             if(!isProp&&tabs.SelectedItem is TabItem {Content:DockPanel pane})
                 pane.Children.Insert(0,range);
@@ -449,7 +450,7 @@ internal sealed partial class PackageEditorPage
         var pack=editor.Preview();
         if(Staged)skeletonSlot.Content=pack.HasSkeletalAppearance?SkeletonSwitch(pack.SkeletonEnabled):null;
         if(!pack.HasSkeletalAppearance||!pack.SkeletonEnabled){AppearanceStart(pack);return;}
-        if(IsBaiSu){Safe(BaiSuAppearance);return;}
+        if(IsBaiSu){Safe(()=>BaiSuAppearance(pack));return;}
         var data = editor.Document["appearance"]?.DeepClone() as JsonObject ?? new JsonObject();
         var style = ReadStyle(data);
         var root = new Grid {MaxWidth=1120};

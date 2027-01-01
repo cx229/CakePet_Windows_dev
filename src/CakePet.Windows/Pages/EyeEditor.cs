@@ -169,7 +169,7 @@ internal sealed partial class PackageEditorPage
         tools.Children.Add(Ui.More(("清除本动作的单帧表情与表情点",()=>{
             if(frame<0||Notice.Show("清除本动作各帧的独立表情及表情点？","表情",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             player.SetPaused(true);
-            foreach(var key in Frames().OfType<JsonObject>()){key.Remove("eyes");key.Remove("eyeCues");}
+            foreach(var key in Frames().OfType<JsonObject>()){if(key["defaultEyes"] is {} preset)key["eyes"]=preset.DeepClone();else key.Remove("eyes");key.Remove("eyeCues");}
             point=0;Commit();Refresh(true);
         })));
         void RemovePoint()

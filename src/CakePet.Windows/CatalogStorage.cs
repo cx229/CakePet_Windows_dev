@@ -21,6 +21,10 @@ internal sealed partial class CatalogStorage
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
         if(remote)return;
         var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+        if(!remote&&File.Exists(Path.Combine(rig,"modes.jsonc")))
+            foreach(var entry in Catalog.Packs)
+                try{PresetUpgrade.Run(Resolve(entry));}
+                catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
@@ -39,7 +43,7 @@ internal sealed partial class CatalogStorage
     {
         try
         {
-            foreach(string file in new[]{"modes.jsonc","skeletal/baisu.cp3d.json","外出/白酥.png"})
+            foreach(string file in new[]{"modes.jsonc","skeletal/baisu.cp3d.json"})
             {
                 var original=new FileInfo(Path.Combine(rig,file));
                 var copy=new FileInfo(Path.Combine(Resolve(entry),file));

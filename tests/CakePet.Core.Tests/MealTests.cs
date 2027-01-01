@@ -48,6 +48,16 @@ internal static class MealTests
                 role.Advance(cursor.FrameDuration);
             }
         }
+        var multi=Pack("白酥",editor=>editor.Document["appearance"]!["foodChoices"]=new JsonArray("白酥","milk","milk"));
+        using(var pet=Pet(multi,1250))
+        {
+            var ids=multi.FoodOptions("f022","食物").Select(x=>x.Id).ToArray();
+            Check(ids.SequenceEqual(new[]{"f022@白酥","f022@milk"}),"multi choices");
+            Check(world.Spawn(pet,area,requestedFood:ids[1],disabledFoods:new HashSet<string>{ids[1]})==null,"disabled food");
+            var tea=world.Spawn(pet,area,weights:new Dictionary<string,int>{{ids[0],0}});
+            Check(tea?.Art=="milk"&&tea.DefinitionId=="f022","weighted choice lost lifecycle");
+            world.Remove(pet);
+        }
         // A consumed drink and a per-frame expression travel on the same pose.
         var shared=Pack("狼咪",editor=>{
             var first=editor.Mode("投食")["keyframes"]![0]!.AsObject();
