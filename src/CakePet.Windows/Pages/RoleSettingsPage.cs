@@ -31,6 +31,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         int selectedSection=0,lastContentSection=0;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
         void Select(int index)
         {
+            if(index!=SelectedSection)TeachingBar.Navigate(this,advanced?"高级":"设置");
             if(index!=8)lastContentSection=index;selectedSection=index;SelectedSection=index;host.Content=sections[index];
             for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==(index==8&&!advanced?lastContentSection:index)?"AccentSoft":"Surface");
             foreach(var refresh in summaries)refresh();

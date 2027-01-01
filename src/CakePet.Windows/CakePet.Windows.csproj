@@ -18,6 +18,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="CakePetCommit" Value="$(GITHUB_SHA)" Condition="'$(GITHUB_SHA)' != ''" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.6" />
     <EmbeddedResource Include="CursorRig/cat.hlsl" LogicalName="CakePet.CursorRig.cat.hlsl" />
   </ItemGroup>

@@ -59,7 +59,7 @@ internal static class Program
         Launcher? launcher=null;
         using var startupCancel=new CancellationTokenSource();
         var key=args.FirstOrDefault(a=>a.StartsWith("--session="));
-        using var session=Guid.TryParse(key?[10..],out var id)?new SettingsSession(id):null;
+        using var session=Guid.TryParse(key?[10..],out var channelId)?new SettingsSession(channelId):null;
         var wake=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
         Window? errorWindow=null;
         void Abort()
@@ -393,7 +393,15 @@ internal sealed partial class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        navigationHost=new ContentControl();launcherLayers=new Grid();launcherLayers.Children.Add(navigationHost);AppWindowFrame.Attach(window!,Notice.Attach(launcherLayers));
+        var surface=new DockPanel();
+        var tips=new TeachingBar(surface);DockPanel.SetDock(tips,Dock.Bottom);surface.Children.Add(tips);
+        navigationHost=new PageHost(next=>tips.Visit(next switch{
+            PackageEditorPage page=>page.TipTopic,RoleSettingsPage=>"设置",
+            FrameworkElement {Tag:string topic}=>topic,
+            _=>ReferenceEquals(next,homeShell)?"首页":"全局设置"}));
+        surface.Children.Add(navigationHost);
+        launcherLayers=new Grid();launcherLayers.Children.Add(surface);
+        AppWindowFrame.Attach(window!,Notice.Attach(launcherLayers));
         BuildHomePage();navigationHost.Content=homeShell;
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,14,true);t.Margin=new Thickness(4,global.Children.Count==0?0:18,0,6);global.Children.Add(t);}
@@ -402,6 +410,9 @@ internal sealed partial class Launcher : IDisposable
         GlobalGroup("个性化");
         var personal=GlobalCard();personal.Add(LinkRow("用户习惯","新角色的初始设置",EditDefaults));
         personal.Add(LinkRow("个性化设置","首页与角色预览",OpenPersonalizationPage));
+        var showTips=Ui.Switch(tips.Visibility==Visibility.Visible);
+        showTips.Click+=(_,_)=>tips.Enable(showTips.IsChecked==true);
+        personal.Add(Ui.Pair(Ui.Caption("软件碎碎念","在设置窗口底部显示操作小提示"),showTips));
         GlobalGroup("功能总开关");var gatesCard=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
         foreach(var feature in RoleMenus.Switches)
         {

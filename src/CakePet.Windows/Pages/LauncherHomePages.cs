@@ -39,7 +39,7 @@ internal sealed partial class Launcher
     }
     private static FrameworkElement LauncherSubPage(string title,FrameworkElement content,Action back)
     {
-        var page=new DockPanel{Margin=new Thickness(16,8,16,12)};
+        var page=new DockPanel{Tag=title,Margin=new Thickness(16,8,16,12)};
         var header=new DockPanel{Margin=new Thickness(0,0,0,12)};
         var arrow=Ui.BackButton(back);arrow.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(arrow,Dock.Left);header.Children.Add(arrow);
         var text=Ui.Text(title,20);text.FontWeight=FontWeights.SemiBold;text.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(text);DockPanel.SetDock(header,Dock.Top);page.Children.Add(header);page.Children.Add(content);return page;
@@ -100,13 +100,6 @@ internal sealed partial class Launcher
         if(storage.IsSoftwareBackup(picker.FileName)){ShowMessage("这是软件备份，请在全局设置的备份与恢复中导入。","导入素材包");return;}
         if(Notice.Show("导入后可编辑素材包或加入首页，不会修改原 ZIP 文件。","导入素材包",MessageBoxButton.OKCancel)==MessageBoxResult.OK)_=RunZipImportAsync(picker.FileName);
     });
-    private void OpenAboutPage()
-    {
-        var body=new StackPanel{MaxWidth=720};var name=Ui.Text("CakePet",36);name.FontWeight=FontWeights.Bold;name.TextAlignment=TextAlignment.Center;body.Children.Add(name);
-        var by=Ui.Text("初心丶CX",14,true);by.TextAlignment=TextAlignment.Center;body.Children.Add(by);
-        body.Children.Add(Ui.Card(Ui.Caption("软件版本",Version)));body.Children.Add(Ui.Card(Ui.Caption("源码版本",BundledSource())));
-        navigationHost.Content=LauncherSubPage("关于",body,BackHome);
-    }
     private (string Authors,string Name) MaterialIdentity(PackEntry entry)
     {
         var root=storage.Resolve(entry);var path=Path.Combine(root,"modes.jsonc");long stamp=File.GetLastWriteTimeUtc(path).Ticks;

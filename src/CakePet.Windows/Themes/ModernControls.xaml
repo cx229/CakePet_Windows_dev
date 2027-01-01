@@ -14,23 +14,84 @@
         </Setter>
     </Style>
     <Style TargetType="ContextMenu">
-        <Setter Property="Background" Value="{DynamicResource Sidebar}"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-        <Setter Property="Padding" Value="4"/>
+        <Setter Property="MinWidth" Value="152"/>
+        <Setter Property="Padding" Value="5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border CornerRadius="15" Margin="7,5,7,9" Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border.Effect><DropShadowEffect Color="#222139" Direction="270" Opacity=".2" BlurRadius="12" ShadowDepth="3"/></Border.Effect>
+                        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Margin="9,5" Background="{DynamicResource Line}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="MenuItem">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="Background" Value="{DynamicResource Sidebar}"/>
-        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="11,6"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="tile" CornerRadius="9" Padding="{TemplateBinding Padding}" Margin="1"
+                            Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Icons"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter x:Name="symbol" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Path x:Name="tick" Data="M1,7 L5,11 L13,2" Stroke="{DynamicResource Accent}" StrokeThickness="2" Margin="0,0,9,0" Visibility="Collapsed" VerticalAlignment="Center"/>
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="9,0,0,0"/>
+                                <Path x:Name="arrow" Visibility="Collapsed" Data="M0,0 L5,5 L0,10" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6"/>
+                            </StackPanel>
+                            <Popup x:Name="PART_Popup" Placement="Right" PlacementTarget="{Binding ElementName=tile}" HorizontalOffset="-3" VerticalOffset="-6"
+                                   Focusable="False" AllowsTransparency="True" IsOpen="{Binding IsSubmenuOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="14" Padding="5" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter Grid.IsSharedSizeScope="True" KeyboardNavigation.DirectionalNavigation="Cycle"/></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="symbol" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="IsCheckable" Value="True"><Setter TargetName="tick" Property="Visibility" Value="Hidden"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="symbol" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="HasItems" Value="True"><Setter TargetName="arrow" Property="Visibility" Value="Visible"/></Trigger>
+                        <Trigger Property="IsSubmenuOpen" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger>
+                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="tile" Property="Opacity" Value=".48"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Style.Triggers>
-            <Trigger Property="IsHighlighted" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
-                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-            </Trigger>
+            <Trigger Property="Header" Value="删除"><Setter Property="Foreground" Value="{DynamicResource Berry}"/></Trigger>
+            <Trigger Property="Header" Value="重置软件"><Setter Property="Foreground" Value="{DynamicResource Berry}"/></Trigger>
         </Style.Triggers>
     </Style>
     <Style TargetType="ComboBoxItem">
@@ -314,7 +375,7 @@
                         <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Margin="4,0,25,0"/>
                         <ContentPresenter x:Name="SelectedDisplay" IsHitTestVisible="False" Margin="9,4,25,4" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-                            <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="11" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                            <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Padding="4" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter/>
                                 </ScrollViewer>

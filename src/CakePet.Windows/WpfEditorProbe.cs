@@ -130,7 +130,9 @@ internal sealed partial class PackageEditorPage
                 Check(page.editingOutfit&&player.LookAt(0).GetProperty("attachments").GetArrayLength()>0,"live local draft");
             }
             string baseline=page.editor.Document.ToJsonString();
-            Add();Motion("翻滚");Scope("当前动作");Outfit("取消");
+            Check(page.QuitBarrier?.Contains("素材包")==true,"dirty editor failed to veto tray exit");
+            Add();Check(page.QuitBarrier?.Contains("装扮")==true,"local panel failed to veto tray exit");
+            Motion("翻滚");Scope("当前动作");Outfit("取消");
             Check(!page.editingOutfit&&baseline==page.editor.Document.ToJsonString(),"cancelled outfit changed manifest");
             Motion("静坐");Scope("帧编辑");Add();Outfit("保存装扮");
             Check(page.editor.Document["wardrobe"]?.AsArray().Count==1&&page.editor.Mode("静坐")["keyframes"]?[0]?["look"]?["wear"]!=null,"outfit was not saved");
@@ -147,6 +149,7 @@ internal sealed partial class PackageEditorPage
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]?["left"]?.ToString()=="round"),"batch redo");
             Check(Find<CatPlayer>(page.host).Single().View.Item1==2,"undo lost viewport");
             page.SelectTab("基本信息");window.UpdateLayout();
+            Check(page.QuitBarrier!=null,"unpublished material failed to veto tray exit");
             Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
             Launcher.ValidateHomeTheme(root,window);
         }
@@ -183,5 +186,21 @@ internal sealed partial class Launcher
                 throw new InvalidOperationException($"Home layout clipped at {width} ({role.Thumb.ActualWidth}, {role.Summon?.ActualWidth})");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();
+        app.OpenAboutPage();window.UpdateLayout();
+        if(app.navigationHost.Content is not FrameworkElement {Tag:"关于"})throw new InvalidOperationException("missing credits");
+        var surface=new DockPanel();
+        var tips=new TeachingBar(surface);
+        var recent=new Queue<string>();
+        for(int i=0;i<40;i++)
+        {
+            tips.Next();
+            if(string.IsNullOrWhiteSpace(tips.Current)||recent.Contains(tips.Current))throw new InvalidOperationException("repeated teaching tip");
+            recent.Enqueue(tips.Current);if(recent.Count>4)recent.Dequeue();
+        }
+        var demo=Ui.More(("应用",()=>{}),("删除",()=>{}));
+        surface.Children.Add(demo);window.Content=surface;window.UpdateLayout();
+        var popup=demo.ContextMenu!;popup.PlacementTarget=demo;popup.IsOpen=true;popup.UpdateLayout();
+        if(!popup.IsOpen||popup.ActualHeight<60)throw new InvalidOperationException("menu layout");
+        popup.IsOpen=false;
     }
 }

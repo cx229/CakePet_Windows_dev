@@ -154,6 +154,7 @@ internal sealed partial class PackageEditorPage
         finally { busy=false;IsEnabled=true;status.Text=""; }
     }
 
+    internal string TipTopic=>string.IsNullOrEmpty(activeTab)?"素材包":activeTab;
     private async void SelectTab(string label)
     {
         if(OutfitPending()||busy||label==activeTab||!FinishFunctionEdit()||!CommitChanges())return;
@@ -173,7 +174,7 @@ internal sealed partial class PackageEditorPage
                 tab.Button.Foreground=Ui.Brush(key==label?"OnPrimary":"Ink");
                 tab.Button.FontWeight=key==label?FontWeights.SemiBold:FontWeights.Normal;
             }
-            RefreshUsage();tabs[label].Open();
+            RefreshUsage();tabs[label].Open();TeachingBar.Navigate(this,label);
         }
         catch(Exception ex){Notice.Show(ex.Message,"打开编辑器");}
     }

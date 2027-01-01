@@ -263,6 +263,7 @@ internal sealed partial class PackageEditorPage
         ];
         for(int i=0;i<icons.Length;i++)((TabItem)tabs.Items[i]).Tag=Geometry.Parse(icons[new[]{0,1,4,3,2}[i]]);
         tabs.SelectedIndex=Math.Clamp(appearanceTab,0,4);
+        tabs.SelectionChanged+=(_,e)=>{if(e.OriginalSource==tabs)TeachingBar.Navigate(tabs,"形象");};
         string? previousMotion=null;
         long oldPosition=0;
         void PreviewProp(string next)
