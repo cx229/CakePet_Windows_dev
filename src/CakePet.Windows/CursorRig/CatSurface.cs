@@ -251,7 +251,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -925,7 +925,12 @@ internal sealed partial class CatSurface
         if(look.FireflyClip)FireflyClip();
         if(look.RubyDrop)RubyDrop();
         if(look.RangerHat)RangerHat();
-        if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
+        if(look.MoonHook)MoonHook();
+        if(look.NightFlower)NightFlower();
+        if(look.IceFlower)IceFlower();
+        if(look.Caramel)CaramelWhiskers(c.Points);
+        if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
+        else if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
         else if(pose.RestAmount<.62f&&look.StarCape)StarCape(c.Points);
         else if(pose.RestAmount<.62f&&look.StarCollar)StarCollar(c.Points);
         else if(pose.RestAmount<.62f&&look.TasselCollar)TasselCollar(c.Points);
@@ -942,7 +947,7 @@ internal sealed partial class CatSurface
         }
         for(int j=8;j<=9;j++)Eye(j);
         if(look.StarPatch)StarPatch(c.Points);
-        bool noRestingMouth=look.Robin||look.Ranger;
+        bool noRestingMouth=look.Robin||look.Ranger||look.Caramel||look.March;
         if(pose.Yawn>.02f){YawningMouth();return;}
         if(pose.Cry>.025f&&!pose.Has("feed")&&!pose.Has("catch"))
         {
@@ -1084,7 +1089,9 @@ internal sealed partial class CatSurface
                 g.TranslateTransform(0,lidY-8);
                 open=Math.Min(1,2.1f*open);
             }
-            if(look.EyeStyle=="ranger")RangerEye(j,open,style);
+            if(look.EyeStyle=="marchStar")MarchEye(j,open,style);
+            else if(look.EyeStyle=="crimson")CrimsonEye(j,open,style);
+            else if(look.EyeStyle=="ranger")RangerEye(j,open,style);
             else if(look.EyeStyle=="song")SongEye(j,open,style);
             else if(look.EyeStyle=="bicolor")BicolorEye(j,open,style);
             else if(look.EyeStyle=="firefly")FireflyEye(j,open,style);

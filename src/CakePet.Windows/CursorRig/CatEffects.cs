@@ -36,6 +36,9 @@ internal sealed partial class CatSurface
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
         if(look.RangerHat)RangerHat();
+        if(look.MoonHook)MoonHook();
+        if(look.NightFlower)NightFlower();
+        if(look.IceFlower)IceFlower();
         if(look.RubyDrop)RubyDrop();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
@@ -147,6 +150,12 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
         if(foodPicture!=null&&DrawPicture(foodPicture)){g.Restore(state);return;}
+        if(look.Food=="焦糖糕")
+        {
+            NightFish(degrees);
+            g.Restore(state);
+            return;
+        }
         if(look.Food=="不死途")
         {
             Banana();
@@ -307,7 +316,7 @@ internal sealed partial class CatSurface
                 if(look.Food=="谐乐小喵"){BerryCake(head,-8,1.48f);break;}
                 if(look.Food=="薄荷猫"){Potion(Offset(head,-47,-212),-12,2,1);break;}
                 if(look.Food=="萤绒绒"){OakRoll(head,-12,1.45f);break;}
-                if(look.Food=="狼咪"){Handheld(head,-12,1.35f);break;}
+                if(look.Food is "狼咪" or "冰糕"){Handheld(head,-12,1.35f);break;}
                 if(look.MilkTea){BubbleTea(new PointF(500,500-TeaHeight/2),1);break;}
                 if(look.FishArt is {} fishArt)Original(fishArt,false,true);
                 else DrawSolidFood(head,look.Food=="不死途"?8:42,1);
@@ -370,7 +379,7 @@ internal sealed partial class CatSurface
                 if(look.Food=="谐乐小喵"){FeedCake(head,t,true);break;}
                 if(look.Food=="薄荷猫"){DrinkPotion(head,t);break;}
                 if(look.Food=="萤绒绒"){FeedCake(head,t,false);break;}
-                if(look.Food=="狼咪"){FeedHandheld(head,t);break;}
+                if(look.Food is "狼咪" or "冰糕"){FeedHandheld(head,t);break;}
                 if(look.MilkTea){SipTea(head,t,false);break;}
                 // The cavity and upper rim are already painted. Bring the
                 // complete prop to the jaw, then draw only the near lip over it.
@@ -392,7 +401,7 @@ internal sealed partial class CatSurface
                 }
                 break;
             case "catch":
-                if(look.Food=="狼咪")
+                if(look.Food is "狼咪" or "冰糕")
                 {
                     Handheld(new PointF(head.X,Math.Min(head.Y+39,941)),-5+10*t,.56f);
                     break;
