@@ -173,7 +173,7 @@ internal sealed partial class PackageEditorPage
             if(!lengths.TryGetValue(signature,out var values))
                 lengths[signature]=values=frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))).ToArray();
             Time=new(values);
-            Time.Seek(Time.Count==1?0:position);elapsed=Time.Position;track=new();remainder=0;
+            Time.Seek(pack.FixedPreview(id)?0:position);elapsed=Time.Position;track=new();remainder=0;
             updating=true;progress.Maximum=Time.Total-1;updating=false;
             progress.ToolTip=id;Markers();RefreshForm();Sync();
         }

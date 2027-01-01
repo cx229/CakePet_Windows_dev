@@ -47,9 +47,10 @@ public sealed partial class CatPose
     {
         if(cue==null)return WithComic(null);
         static float Ease(float x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
-        var pose=TargetCopy();
+        bool move=HasBody&&(cue.Gesture!=""||cue.Tail!="");
+        var pose=move?TargetCopy():(CatPose)MemberwiseClone();
         pose.Comic=cue;pose.ComicTime=Math.Max(0,ms);
-        if(!HasBody)return pose;
+        if(!move)return pose;
         float t=ms%3200;
         float enter=Ease(t/310),hold=enter*(1-Ease((t-2750)/450));
         float beat=MathF.Sin(t*.044f);
@@ -57,7 +58,7 @@ public sealed partial class CatPose
         var head=cue.Gesture switch
         {
             "angry"=>new HeadGesture(.18f,-.42f,-4,.85f),
-            "rage"=>new HeadGesture(.09f,-.57f,2*beat/.9f,1),
+            "rage"=>new HeadGesture(.09f,-.57f,2.2f*beat,1),
             "tremble"=>new HeadGesture(.04f*beat,-.34f,2.3f*beat,.9f),
             "sulk"=>new HeadGesture(-.85f,.14f,-8,.38f),
             "blank"=>new HeadGesture(.31f,-.15f,8,.12f),

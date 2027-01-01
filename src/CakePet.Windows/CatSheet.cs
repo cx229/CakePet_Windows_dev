@@ -21,7 +21,7 @@ internal static class CatSheet
         encoder.Save(file);
     }
 
-    private static WriteableBitmap EmotionSheet(RolePackage pack)
+    private static BitmapSource EmotionSheet(RolePackage pack)
     {
         string[] names=["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
         const int side=200;
@@ -56,7 +56,30 @@ internal static class CatSheet
             Put(presets.Length+1,j,"拍尾",j*95,pack.Appearance,1);
             Put(presets.Length+2,j,"尖叫",j*210,pack.Appearance,-1);
         }
-        return canvas;
+        // Label the comparison sheet separately from the shipped assets.
+        const int gutter=170, header=100;
+        int width=canvas.PixelWidth+gutter,height=canvas.PixelHeight+header;
+        var visual=new DrawingVisual();
+        using(var dc=visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(242,244,250)),null,new System.Windows.Rect(0,0,width,height));
+            dc.DrawImage(canvas,new System.Windows.Rect(gutter,header,canvas.PixelWidth,canvas.PixelHeight));
+            var font=new Typeface("Microsoft YaHei UI");
+            void Label(string label,double x,double y)
+            {
+                var text=new FormattedText(label,System.Globalization.CultureInfo.InvariantCulture,System.Windows.FlowDirection.LeftToRight,
+                    font,24,new SolidColorBrush(Color.FromRgb(43,47,69)),1);
+                dc.DrawText(text,new System.Windows.Point(x-text.Width/2,y-text.Height/2));
+            }
+            Label("CakePet",gutter/2,header/2);
+            for(int j=0;j<names.Length;j++)Label(names[j],gutter+side*(j+.5),header/2);
+            for(int i=0;i<presets.Length;i++)Label(CatProfiles.Display(presets[i]),gutter/2,header+side*(i+.5));
+            string[] rows=["侧尾过程","拍尾过程","尖叫过程"];
+            for(int i=0;i<3;i++)Label(rows[i],gutter/2,header+side*(presets.Length+i+.5));
+        }
+        var sheet=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        sheet.Render(visual);
+        return sheet;
     }
 
     private static WriteableBitmap PreviewImage(RolePackage pack,string mode)

@@ -15,7 +15,9 @@ internal sealed partial class CatSurface
         int side=cue.Side*facing;
         Vector2 hip=bones[1].Translation;
         float room=side<0?hip.X-86:914-hip.X;
-        float reach=Math.Clamp(375+95*(length-1),300,Math.Max(300,room));
+        float segment=Math.Min(55*(.65f+.35f*length),Math.Max(33,(room-115)/5.55f));
+        var target=hip+new Vector2(side*115,0);
+        bones[23].Translation=Vector2.Lerp(bones[23].Translation,target,pose.SideCurl);
         float t=pose.ComicTime%3200;
         static float Tap(float t,float start)
         {
@@ -24,22 +26,20 @@ internal sealed partial class CatSurface
             if(u>1)return .105f*MathF.Sin((u-1)*MathF.PI/.33f);
             return MathF.Sin(MathF.PI*.5f*Math.Min(u/.67f,(1-u)/.33f));
         }
-        for(int j=0;j<7;j++)
+        for(int j=1;j<=6;j++)
         {
-            float u=j/6f,age=t-85*u;
-            float lift=cue.Tail switch
+            float age=t-85*(j-1)/5f;
+            float bend=cue.Tail switch
             {
-                "tap"=>83*Tap(age,790)+65*Tap(age,1530)+80*Tap(age,1950),
-                "lash"=>72+68*MathF.Sin(.018f*age),
-                "shake"=>45+15*MathF.Sin(.051f*age),
-                _=>7*MathF.Sin(age*.006f)
+                "tap"=>.43f*Tap(age,790)+.32f*Tap(age,1530)+.41f*Tap(age,1950),
+                "lash"=>.45f+.38f*MathF.Sin(.018f*age),
+                "shake"=>.31f+.074f*MathF.Sin(.051f*age),
+                _=>.51f+.046f*MathF.Sin(age*.006f)
             };
-            float arc=u*MathF.PI*.69f;
-            float dx=117+(reach-117)*MathF.Sin(arc)/1.02f;
-            float dy=3+88*u+39*MathF.Sin(u*MathF.PI);
-            // The outside bend turns gently back towards the paws.
-            var target=new Vector2(hip.X+side*dx,hip.Y+dy-68*u*u-lift*u*(.64f+.36f*u));
-            target.Y-=MathF.Max(0,target.Y-924);
+            // Integrate the link angles instead of pulling a fat tip back
+            // across its own spine. Keep a broad radius on the inside edge.
+            float angle=(42-13*(j-1)-bend*(13+12*(j-1)))*MathF.PI/180;
+            target+=segment*new Vector2(side*MathF.Cos(angle),MathF.Sin(angle));
             bones[23+j].Translation=Vector2.Lerp(bones[23+j].Translation,target,pose.SideCurl);
         }
     }
@@ -166,14 +166,15 @@ internal sealed partial class CatSurface
             }
             else if(cue.Bubble=="scribble")
             {
-                var points=new PointF[86];
+                var points=new PointF[56];
                 for(int j=0;j<points.Length;j++)
                 {
-                    float k=j*.43f+tick*3;
+                    float k=j*.39f+tick*2.4f;
                     points[j]=new(71*MathF.Sin(k)+20*MathF.Sin(1.63f*k+tick),34*MathF.Cos(1.38f*k)+11*MathF.Cos(2.3f*k));
                 }
                 if(cue.Frame=="none")g.DrawCurve(paper,points);
-                g.DrawCurve(dark,points);
+                using var scribble=Stroke(ink,9);
+                g.DrawCurve(scribble,points);
             }
             else if(cue.Bubble=="heart")
             {
@@ -188,7 +189,7 @@ internal sealed partial class CatSurface
                 string label=cue.Bubble switch{"question"=>"？","alert"=>"！",_=>cue.Text};
                 using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
                 using var font=new Font("Microsoft YaHei UI",cue.Bubble=="text"?Math.Min(55,(w-50)/Math.Max(2,Math.Min(6,label.Length))):76,FontStyle.Bold,GraphicsUnit.Pixel);
-                var box=new RectangleF(-a+18,-b+4,w-36,h-8);
+                var box=new RectangleF(-a+13,-b+3,w-26,h-6);
                 if(cue.Frame=="none")
                 {
                     using var outline=new GraphicsPath();
