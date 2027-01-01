@@ -53,6 +53,12 @@ internal sealed partial class PackageEditorPage
     }
     internal static void ValidateEyePanel(string root)
     {
+        // Fail a stalled modal probe instead of leaving a hidden CI window waiting for input.
+        string phase="bundle";
+        using var timeout=new System.Threading.Timer(_=>{
+            Console.Error.WriteLine("WPF probe timeout: "+phase);
+            Environment.Exit(1);
+        },null,TimeSpan.FromSeconds(95),System.Threading.Timeout.InfiniteTimeSpan);
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         Ui.EnsureTheme();
         var data=Directory.CreateTempSubdirectory("CakePet-catalog-check-");
@@ -155,6 +161,7 @@ internal sealed partial class PackageEditorPage
                 throw new InvalidDataException("Reset lost the skeletal starter");
         }
         finally{data.Delete(true);}
+        phase="editor";
         var manifest=Path.Combine(root,"modes.jsonc");
         var before=File.ReadAllText(manifest);
         bool published=false;
@@ -420,6 +427,8 @@ internal sealed partial class PackageEditorPage
             Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
             // Exercise both links in a real role workspace, isolated from the live catalog.
             var entry=new CakePet.Core.RoleEntry(Guid.NewGuid(),Guid.NewGuid(),"投食测试",new CakePet.Core.RoleSettings());
+            Notice.FailOnUnexpectedDialog=true;
+            phase="role food";
             PackageEditorPage linked=null!;
             var role=new RoleWorkspace(entry.Name,()=>2,()=>0,_=>Task.CompletedTask,
                 (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
@@ -456,22 +465,25 @@ internal sealed partial class PackageEditorPage
             Check(linked.activeTab=="形象","nested settings replaced appearance");
             Check(linked.editor.Preview().SelectedFoods().Contains("milk")&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
+            phase="advanced";
             linked.SelectTab("高级");window.UpdateLayout();
             var debug=linked.SettingsPage;
             Check(debug?.SelectedSection==9,"advanced page should start on debug");
             for(int pass=0;pass<2;pass++)
             {
+                phase="limits dialog "+pass;
                 var limits=window.Dispatcher.InvokeAsync(()=>{
                     var dialog=(InlineEditorDialog)((Grid)linked.DialogRoot.Children[1]).Tag;
                     try{Check(dialog.Title=="数值范围"&&Find<TextBox>(linked.DialogRoot).Any(x=>x.IsVisible),"missing editable limits");}
                     finally{dialog.DialogResult=false;}
-                },DispatcherPriority.Background);
+                },DispatcherPriority.Loaded);
                 Press(linked,"数值范围");limits.Task.GetAwaiter().GetResult();
                 Check(linked.DialogRoot.Children.Count==1&&linked.SettingsPage==debug&&debug!.SelectedSection==9,"debug was replaced");
             }
+            phase="launcher";
             Launcher.ValidateHomeTheme(root,window);
         }
-        finally{window.Close();page.draft?.Dispose();app.Shutdown();}
+        finally{Notice.FailOnUnexpectedDialog=false;window.Close();page.draft?.Dispose();app.Shutdown();}
     }
 }
 
@@ -528,7 +540,8 @@ internal sealed partial class Launcher
         app.roleCards.Children.Add(material.Card);
         app.navigationHost.Content=app.homeShell;
         app.launcherLayers=new Grid{Children={app.navigationHost}};
-        window.Content=app.launcherLayers;
+        app.window=window;
+        window.Content=Notice.Attach(app.launcherLayers);
         foreach(int width in new[]{800,1080})
         {
             SetRoleActions(role,false);
@@ -556,7 +569,7 @@ internal sealed partial class Launcher
                         throw new InvalidOperationException("missing user habits dialog");
                 }
                 finally{dialog.DialogResult=false;}
-            },DispatcherPriority.Background);
+            },DispatcherPriority.Loaded);
             links[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));check.Task.GetAwaiter().GetResult();
             window.UpdateLayout();
             if(app.launcherLayers.Children.Count!=1||app.globalShell.IsVisible!=true||app.navigationHost.Content!=shell)

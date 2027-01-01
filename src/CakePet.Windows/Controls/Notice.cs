@@ -7,6 +7,7 @@ namespace CakePet.Windows;
 
 internal static class Notice
 {
+    internal static bool FailOnUnexpectedDialog {get;set;}
     private static Grid? layers;
     private static Border? banner;
     private static readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(2)};
@@ -33,6 +34,7 @@ internal static class Notice
 
     public static MessageBoxResult Show(string text,string title="提示",MessageBoxButton buttons=MessageBoxButton.OK)
     {
+        if(FailOnUnexpectedDialog)throw new InvalidOperationException(title+" / "+text);
         if(layers?.IsLoaded!=true)
         {
             if(buttons==MessageBoxButton.OK)NativeMessage.Show(text,title);
