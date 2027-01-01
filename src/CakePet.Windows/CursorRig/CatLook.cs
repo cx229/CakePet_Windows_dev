@@ -32,13 +32,21 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool StarCape {get;init;}
     public bool LilacTail {get;init;}
     public bool Mint {get;init;}
+    public bool Xiao {get;init;}
+    public bool Wanderer {get;init;}
+    public bool Klein {get;init;}
+    public bool JadeBeads {get;init;}
+    public bool JadeStreak {get;init;}
+    public bool KnotCharm {get;init;}
+    public bool IndigoTail {get;init;}
+    public bool SilkHat {get;init;}
     public bool March {get;init;}
     public bool IceFlower {get;init;}
     public bool Caramel {get;init;}
     public bool NightFlower {get;init;}
     public bool MoonHook {get;init;}
     public bool PetalCollar {get;init;}
-    public bool TintedPaws=>Firefly||Mint||Ranger||Caramel||March;
+    public bool TintedPaws=>Firefly||Mint||Ranger||Caramel||March||Xiao||Wanderer;
     public bool StarPatch {get;init;}
     public bool RubyDrop {get;init;}
     public bool StarCollar {get;init;}
@@ -95,6 +103,9 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            Xiao=Text("faceStyle","")=="xiao",Wanderer=Text("faceStyle","")=="wanderer",Klein=Text("faceStyle","")=="klein",
+            JadeBeads=Flag("jadeBeads"),JadeStreak=Flag("jadeStreak"),KnotCharm=Flag("knotCharm"),
+            IndigoTail=Flag("indigoTail"),SilkHat=Flag("silkHat"),
             March=Text("faceStyle","")=="march",IceFlower=Flag("iceFlower"),
             Caramel=Text("faceStyle","")=="caramel",NightFlower=Flag("nightFlower"),
             MoonHook=Flag("moonHook"),PetalCollar=Flag("petalCollar"),
@@ -148,7 +159,7 @@ internal sealed partial class CatSurface
             g.SetClip(cheek,CombineMode.Intersect);
             if(look.Robin)RobinFace(skin);
             else if(look.Ranger)RangerFace(skin);
-            else if(look.TintedPaws)TintedFace(skin);
+            else if(look.TintedPaws&&!look.Xiao&&!look.Wanderer)TintedFace(skin);
             g.SetClip(skin,CombineMode.Intersect);
             using var mark=new SolidBrush(look.Mark);
             if(look.Pattern=="mask")g.FillEllipse(mark,Box(At(9),82,48));
@@ -164,7 +175,8 @@ internal sealed partial class CatSurface
         if(look.Robin&&joint==5)RobinFace(skin);
         if(look.TintedPaws||look.Robin&&joint==2)
         {
-            if(joint==5&&(look.Caramel||look.March))CaramelFace(skin);
+            if(joint==5&&(look.Xiao||look.Wanderer))TravelerFace(skin);
+            else if(joint==5&&(look.Caramel||look.March))CaramelFace(skin);
             else if(joint==5&&look.Ranger)RangerFace(skin);
             else if(joint==5)TintedFace(skin);
             else if(joint==2)TintedBody(skin);

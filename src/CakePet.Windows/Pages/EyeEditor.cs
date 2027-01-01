@@ -343,9 +343,9 @@ internal sealed partial class PackageEditorPage
                     bool visible=key switch{
                         "open"=>natural,
                         "curve"=>type is "closed" or "smile" or "sad" or "wink" or "auto",
-                        "pupil"=>natural&&style!="wolf",
-                        "x" or "y"=>natural,
-                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song" or "ranger" or "crimson" or "marchStar",
+                        "pupil"=>natural&&style is not ("wolf" or "ring"),
+                        "x" or "y"=>natural&&style!="ring",
+                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song" or "ranger" or "crimson" or "marchStar" or "amber" or "indigo",
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }

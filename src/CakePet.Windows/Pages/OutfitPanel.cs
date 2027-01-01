@@ -35,6 +35,9 @@ internal sealed partial class PackageEditorPage
             ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","白色尾尖","不死喵、冰糕"),
             ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
             ("尾巴","brushTail","蓬松尾型","通用"),
+            ("颈部","jadeBeads","降魔珠链","魈"),("颈部","knotCharm","红绳金坠","流浪者"),
+            ("头部","silkHat","黑色礼帽","克猫猫"),("尾巴","jadeStreak","青玉尾纹","魈"),
+            ("尾巴","indigoTail","靛紫渐变","流浪者"),
             ("耳部","iceFlower","冰花耳饰","冰糕"),
             ("头部","nightFlower","夜花","焦糖糕"),("耳部","moonHook","弯月耳坠","焦糖糕"),
             ("颈部","petalCollar","红花翻领","焦糖糕"),
@@ -54,7 +57,9 @@ internal sealed partial class PackageEditorPage
         static string Variant(string key)=>key switch
         {
             "lightEars" or "jadeEars" or "darkEars"=>"earTint",
-            "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
+            "jadeStreak" or "indigoTail" or "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
+            "rangerHat" or "silkHat"=>"hat",
+            "jadeBeads" or "knotCharm" or "petalCollar" or "crescentCollar" or "starCape" or "starCollar" or "tasselCollar" or "goldRibbon" or "bow" or "bell" or "scarf"=>"neck",
             "visor" or "shades" or "starPatch"=>"glasses",
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key
