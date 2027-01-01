@@ -2,10 +2,20 @@ name: Windows build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Lite 打包或仅渲染动作预览'
+        type: choice
+        default: lite
+        options:
+          - lite
+          - preview
 permissions:
   contents: read
 jobs:
   build:
+    name: Windows x64 Lite
+    if: github.event_name == 'push' || inputs.mode != 'preview'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,20 +28,12 @@ jobs:
         run: |
           $stamp = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yy.MM.dd.HH.mm', [Globalization.CultureInfo]::InvariantCulture)
           $version = "v1.$stamp"
-          "version=$version" >> $env:GITHUB_OUTPUT
           $channel = if ($env:GITHUB_REF_NAME -like 'dev/*') { 'dev' } elseif ($env:GITHUB_REF_NAME -eq 'main') { 'main' } else { 'gt' }
-          "artifact=CakePet_winx64-$version-$channel" >> $env:GITHUB_OUTPUT
+          "artifact=CakePet_winx64-$version-$channel-Lite" >> $env:GITHUB_OUTPUT
           "CAKEPET_BUILD_VERSION=$version" >> $env:GITHUB_ENV
       - name: Core tests
         shell: pwsh
         run: dotnet run --project tests/CakePet.Core.Tests -c Release -- "assets/default"
-      - name: Verify Windows image decoding
-        shell: pwsh
-        run: |
-          dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish Windows x64 Lite
         shell: pwsh
         run: |
@@ -39,9 +41,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o artifacts/CakePet/settings "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify Lite contents and decode packaged assets
+        shell: pwsh
+        run: |
           $folder = 'artifacts/CakePet'
-          git rev-parse HEAD:assets/baishu-rig | Set-Content -Encoding utf8 "$folder/assets/windows-source.txt"
-          foreach ($required in @('CakePet.exe','settings/CakePet.exe','assets/CakePet.ico','assets/baishu-rig/modes.jsonc')) {
+          $source = git rev-parse HEAD:assets/baishu-rig
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $source | Set-Content -Encoding utf8 "$folder/assets/windows-source.txt"
+          foreach ($required in @(
+            'CakePet.exe', 'settings/CakePet.exe', 'settings/CakePet.runtimeconfig.json',
+            'assets/CakePet.ico', 'assets/baishu-rig/modes.jsonc', 'assets/baishu-rig/skeletal/baisu.cp3d.json'
+          )) {
             if (!(Test-Path "$folder/$required")) { throw "Incomplete Lite build: $required" }
           }
           if ((Test-Path "$folder/assets/default") -or (Get-ChildItem $folder -Recurse -Filter coreclr.dll) -or
@@ -49,7 +59,8 @@ jobs:
           Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
           $files = Get-ChildItem $folder -Recurse -File
           Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"
-          $test = Start-Process -FilePath (Resolve-Path "$folder/settings/CakePet.exe") -ArgumentList @('--validate-assets',(Resolve-Path "$folder/assets/baishu-rig").Path) -Wait -PassThru
+          $rig = (Resolve-Path "$folder/assets/baishu-rig").Path
+          $test = Start-Process -FilePath (Resolve-Path "$folder/settings/CakePet.exe") -ArgumentList @('--validate-assets', ('"' + $rig + '"')) -Wait -PassThru
           if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
       - name: Verify package registration IPC
         shell: pwsh
@@ -61,6 +72,31 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Import IPC probe failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.version.outputs.artifact }}-Lite
+          name: ${{ steps.version.outputs.artifact }}
           path: artifacts/CakePet
-          compression-level: 9
+          if-no-files-found: error
+          compression-level: 6
+
+  preview:
+    name: Skeletal preview only
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify Windows image decoding
+        shell: pwsh
+        run: |
+          dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baisu-poses
+          path: baisu-poses.png
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
