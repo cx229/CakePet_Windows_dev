@@ -96,7 +96,7 @@ internal sealed partial class Launcher
         void Draggable(Button tile,string key)
         {
             keys[tile]=key;
-            Point start=default;long pressed=0;
+            System.Windows.Point start=default;long pressed=0;
             tile.PreviewMouseLeftButtonDown+=(_,e)=>{pressed=Environment.TickCount64;start=e.GetPosition(tile);};
             tile.PreviewMouseLeftButtonUp+=(_,_)=>pressed=0;
             tile.LostMouseCapture+=(_,_)=>pressed=0;

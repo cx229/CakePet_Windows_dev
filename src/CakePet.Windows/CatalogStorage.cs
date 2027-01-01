@@ -20,13 +20,35 @@ internal sealed partial class CatalogStorage
         Catalog=remote?RoleCatalog.Parse(initialCatalog??throw new ArgumentNullException(nameof(initialCatalog))):RoleCatalog.Load(FilePath);
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
         if(remote)return;
+        var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {
-            var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
             if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
             var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,RolePackage.Load(source).ShortName);Save();
         }
+        else if(Catalog.Packs.Count>0&&!Catalog.Packs.Any(p=>p.Builtin=="白酥"))
+        {
+            // Older installs have no origin tag. Recognize only an exact, unedited first pack.
+            var first=Catalog.Packs[0];
+            if(Catalog.Roles.FirstOrDefault()?.PackId==first.Id&&SameStock(first,rig))
+                Catalog.Packs[0]=first with{Builtin="白酥"};
+        }
+    }
+    private bool SameStock(PackEntry entry,string rig)
+    {
+        try
+        {
+            foreach(string file in new[]{"modes.jsonc","skeletal/baisu.cp3d.json","外出/白酥.png"})
+            {
+                var original=new FileInfo(Path.Combine(rig,file));
+                var copy=new FileInfo(Path.Combine(Resolve(entry),file));
+                if(!original.Exists||!copy.Exists||original.Length!=copy.Length||original.Length>2*1024*1024||
+                    !File.ReadAllBytes(original.FullName).AsSpan().SequenceEqual(File.ReadAllBytes(copy.FullName)))return false;
+            }
+            return true;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException){return false;}
     }
     public void Save()=>Commit(Catalog);
 #if !NATIVE_HOST

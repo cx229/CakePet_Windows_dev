@@ -25,6 +25,24 @@ internal sealed partial class PackageEditorPage
     {
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         Ui.EnsureTheme();
+        var data=Directory.CreateTempSubdirectory("CakePet-catalog-check-");
+        try
+        {
+            var bundled=Path.GetFullPath(Path.Combine(root,"..","default"));
+            var storage=new CatalogStorage(bundled,dataRoot:data.FullName);
+            var first=storage.Catalog.Packs.Single();
+            if(first.Builtin!="白酥")throw new InvalidDataException("Missing shared starter");
+            storage.Catalog.AddRole(first.Id,"共享验证","共享");
+            storage.Save();
+            if(Directory.GetDirectories(Path.Combine(data.FullName,"packs")).Length!=1)
+                throw new InvalidDataException("Shared role duplicated files");
+            storage.Reset(bundled);
+            var stock=storage.Catalog.Packs.Single();
+            if(stock.Builtin!="白酥"||storage.Catalog.Roles.Single().PackId!=stock.Id||
+                !CakePet.Core.RolePackage.Load(storage.Resolve(stock)).HasSkeletalAppearance)
+                throw new InvalidDataException("Reset lost the skeletal starter");
+        }
+        finally{data.Delete(true);}
         var manifest=Path.Combine(root,"modes.jsonc");
         var before=File.ReadAllText(manifest);
         bool published=false;
@@ -84,10 +102,13 @@ internal sealed partial class PackageEditorPage
             foreach(int theme in new[]{1,2})
             {
                 Ui.ApplyPalette(theme);
-                Ui.SetArea(Ui.Area.Home);var orange=accent.Color;
+                Ui.SetArea(Ui.Area.Home);var home=accent.Color;
+                Check(HomePalette.Pool.Any(p=>home==(Color)ColorConverter.ConvertFromString("#"+(theme==2?p.Night:p.Main))),"home color pool");
                 Ui.SetArea(Ui.Area.Settings);var green=accent.Color;
                 Ui.SetArea(Ui.Area.Material);
-                Check(orange.R>orange.G&&green.G>green.B&&accent.Color.R>accent.Color.G,"area palette");
+                Check(green.G>green.B&&accent.Color.R>accent.Color.G,"area palette");
+                Ui.SetArea(Ui.Area.Home);Check(home==accent.Color,"home theme changed on return");
+                Ui.SetArea(Ui.Area.Material);
             }
             foreach(int mode in new[]{2,1})
             {
