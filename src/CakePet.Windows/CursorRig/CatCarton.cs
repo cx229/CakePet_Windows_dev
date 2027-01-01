@@ -14,7 +14,8 @@ internal sealed partial class CatSurface
         float t=pose.ComicTime,u=CartonFlight;
         float move=Math.Clamp((t-600)/670,0,1);
         float center=212+288*move*(2-move);
-        float ground=t<700?990-36*move:t<1300?1090+32*u-320*4*u*(1-u):955;
+        if(t>=700&&t<1300)center+=38*(1-u);
+        float ground=t<700?990-36*move:t<1300?1030+92*u-290*4*u*(1-u):955;
         return (center-500*size,ground-990*size,size);
     }
 

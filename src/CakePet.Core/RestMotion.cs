@@ -69,7 +69,19 @@ public sealed partial class CatPose
         {
             // Use the ordinary jump key for flight, then settle behind the front flap.
             if(ms>=1650&&Drive=="rest")return FoldOnFloor("coil",ms-1650);
-            if(Reach>.3f)return Flight(1-S((ms-700)/190f),S((ms-1090)/210f));
+            if(Reach>.3f)
+            {
+                // Lift the tail in a curve at takeoff, then unfurl it over the rim.
+                float tuck=1-S((ms-700)/225f);
+                var flight=Flight(1-S((ms-700)/190f),S((ms-1090)/210f));
+                if(tuck>0)
+                {
+                    flight.local[23].Z+=25*tuck;
+                    flight.local[24].Z+=16*tuck;
+                    for(int j=25;j<=28;j++)flight.local[j].Z+=11*tuck;
+                }
+                return flight;
+            }
             float load=Pulse(ms,320,615,700);
             float land=Pulse(ms,1300,1380,1530);
             var p=TurnHead(new HeadGesture(.85f,-.32f+.5f*load,0,.2f*load));

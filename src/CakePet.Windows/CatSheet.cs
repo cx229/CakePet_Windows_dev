@@ -32,6 +32,10 @@ internal static class CatSheet
         void Save(string name,CatPose sample,bool overlay=false)
         {
             var pixels=CursorRig.CatSurface.Draw(sample,form,side,1,overlay,pack,useTrack:false);
+            if(sample.Comic?.Gesture=="boxNap")
+                for(int y=0;y<side;y++)
+                    if(pixels[y*side*4+3]!=0||pixels[(y+1)*side*4-1]!=0)
+                        throw new InvalidDataException($"Clipped carton scene in {name}");
             if(sample.LongStretch&&!overlay)
             {
                 // At this scale the exposed shoulder is left of the white
