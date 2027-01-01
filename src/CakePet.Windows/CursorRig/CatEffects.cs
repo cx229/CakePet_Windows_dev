@@ -263,7 +263,15 @@ internal sealed partial class CatSurface
                 for(int j=0;j<4;j++)
                 {
                     float a=.5f+j*MathF.PI/2+t*.58f;
-                    var c=Offset(head,316*MathF.Cos(a),240*MathF.Sin(a));
+                    // On the ledge the lower arc would pass through the paws
+                    // and below the canvas. Keep the two low accents at the sides.
+                    var c=pose.Peek>.99f ? j switch
+                    {
+                        0=>Offset(head,286-35*t,42+88*t),
+                        1=>Offset(head,-397+10*t,110-95*t),
+                        2=>Offset(head,-303+79*t,-148-92*t),
+                        _=>Offset(head,167+91*t,-247+60*t)
+                    } : Offset(head,316*MathF.Cos(a),240*MathF.Sin(a));
                     float r=32+9*MathF.Sin(7*t+j);
                     if(j%2==0)
                     {

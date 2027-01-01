@@ -25,8 +25,10 @@ public static class SkeletalRigAsset
             var bytes=File.ReadAllBytes(path);
             // Upgrade the two line-ending variants of the original bundled rig in memory.
             // User-edited rigs remain intact, including their original joint data.
-            if((bytes.Length is 70199 or 70200 or 70691 or 70692 or 74533 or 74534 or 71399 or 71400 || bytes.Length>=911248 && bytes.Length<970000) &&
+            if((bytes.Length is 71348 or 71349 or 70199 or 70200 or 70691 or 70692 or 74533 or 74534 or 71399 or 71400 || bytes.Length>=911248 && bytes.Length<970000) &&
                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) is
+                 "7FC1CC9E23030E52F9184A0A6844B6676F3B733F766839342420998069750BB5" or
+                 "0D50628CBE00FA4CF94A2967ED9F0131B8C8CC335C4C182EEB412E48DD1DE21C" or
                  "A3C71E850278990ADB19683AF6DB826B506B974911C4832250CA00CE42F9BC60" or
                  "25452A75A95517B44A0DA61336E5FF1B62F357027D4BDDDD186ED3DF1318A87C" or
                  "FC367296CBED97D053574B9AB14D79A79A3173603ECD384188AA8136865A5CC4" or

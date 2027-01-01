@@ -237,6 +237,7 @@ public sealed partial class CatPose
             result.shape[11]=Math.Clamp((1-result.Squash)*4,0,1)*result.Side;
             result.shape[13]=result.Side*.7f;
         }
+        result.TurningJoy=result.Drive=="rest"&&result.Yaw!=0&&result.Has("joy");
         if(result.Drive=="rest"&&result.Has("pat")&&result.Peek==0)
         {
             // Keep the seated support and tail drive. Limit pressure to the
@@ -320,7 +321,9 @@ public sealed class CatTransition
     private readonly CatPose.Dynamics motor=new();
     private CatPose? eyeKey;
     private EyeExpression? lastEyes,priorEyes;
-    public bool Moving=>eyeKey?.HasEyeCues==true||eyeKey?.Eyes!=null||BodyMoving;
+    private HeadGesture gesture,previousGesture;
+    public bool Moving=>gesture!=default||mode is "摸头低落" or "摸头低落-探头" or "高兴-探头" or "吸引落空" or "吸引落空-探头"
+        ||eyeKey?.HasEyeCues==true||eyeKey?.Eyes!=null||BodyMoving;
     private bool BodyMoving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
     private long lastTime=-1;
     private double lastX;
@@ -368,7 +371,7 @@ public sealed class CatTransition
     {
         var original=package.CatAt(cursor.Current);
         var key=ResolveFacing(package,original,cursor.Mode.Id,facing);
-        var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+        var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id),cursor.ModeElapsed);
         if(original!=null&&original!=key&&sample!=null)sample=original.SampleEyes(sample,cursor.FrameElapsed,cursor.FrameDuration);
         sample=Follow(sample,body,now,facing);
         if(cursor.Meal?.Art is {} art && sample!=null && key!=null && (key.Has("feed")||Math.Abs(key.Chew)>.01f))
@@ -379,9 +382,14 @@ public sealed class CatTransition
         float launch=Math.Clamp(1-(now-modeStart)/215f,0,1)*(1-land);
         return sample.Flight(launch,land);
     }
-    public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
+    public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false,long? modeAge=null)
     {
-        if(mode!=id||current==null)modeStart=now-frameAge;
+        if(mode!=id||current==null)
+        {
+            modeStart=now-frameAge;
+            previousGesture=gesture;
+            gesture=default;
+        }
         // A portrait is a single cacheable exposure, including any attached accessories.
         if(next?.Has("outing")==true)
         {
@@ -393,7 +401,9 @@ public sealed class CatTransition
         if(eyeKey!=next||mode!=id){priorEyes=lastEyes;eyeKey=next;}
         CatPose? Display(CatPose? pose)
         {
-            if(pose==null||next==null)return pose;
+            if(pose==null||next==null){gesture=default;return pose;}
+            gesture=HeadGesture.Sample(id,next,pose,modeAge??(now-modeStart),previousGesture);
+            pose=pose.TurnHead(gesture);
             if(timed||variant)pose=pose.Timed(id,timed?now-modeStart:0);
             var display=next.SampleEyes(pose,frameAge,duration,priorEyes);
             lastEyes=display.Eyes;

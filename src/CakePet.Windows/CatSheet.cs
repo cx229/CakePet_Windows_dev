@@ -54,7 +54,14 @@ internal static class CatSheet
         const int side=220,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows+1000*((CatTemplates.Names.Length+2)/3),96,96,PixelFormats.Pbgra32,null);
+        // Optional baseline for the diagnostic contact sheet only.
+        const int tile=344;
+        var baseline=Path.Combine("tests","CakePet.Core.Tests","Fixtures","joy-06dfefb.json");
+        using var reference=File.Exists(baseline)?JsonDocument.Parse(File.ReadAllText(baseline)):null;
+        int joyY=side*rows+1000*((CatTemplates.Names.Length+2)/3);
+        int moodY=joyY+(reference==null?0:3*tile*CatTemplates.Names.Length);
+        const int moodHeight=165;
+        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),moodY+16*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -444,12 +451,64 @@ internal static class CatSheet
                 throw new InvalidDataException("Portrait coat or box occlusion mismatch");
             Put(202,size<1?6:7,Key("外出"),sample.RootElement);
         }
+        // A two-second strip for the six reactions, followed by the extreme
+        // pitches on every preset. Crop only empty space above the ears.
+        void ReactionTile(int slot,CatPose pose,JsonElement form)
+        {
+            var data=CursorRig.CatSurface.Draw(pose,form,side,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(slot%16*side,moodY+slot/16*moodHeight,
+                side,moodHeight),data,side*4,(side-moodHeight)*side*4);
+        }
+        string[] reactions=["高兴","摸头低落","吸引落空","高兴-探头","摸头低落-探头","吸引落空-探头"];
+        for(int clip=0;clip<reactions.Length;clip++)
+        {
+            var player=new CatTransition();
+            string id=reactions[clip];
+            int duration=clip%3==0?100:65;
+            for(int ms=0;ms<2000;ms+=10)
+            {
+                int index=ms/duration%pack.Modes[id].Frames.Count;
+                var sample=player.Sample(Key(id,index),id,duration,ms%duration,ms)!;
+                if(ms%50==0)ReactionTile(ms/50*6+clip,sample,pack.Appearance);
+            }
+        }
+        // Old packages may specify only the left eye, with no strength.
+        using var tearSpec=JsonDocument.Parse("{\"left\":\"tears\"}");
+        var tears=EyeExpression.Read(tearSpec.RootElement)!;
+        var seatedEyes=Key("静坐");
+        byte[] EyesAt(EyeExpression eyes)=>CursorRig.CatSurface.Draw(
+            seatedEyes.WithEyes(eyes),pack.Appearance,1000,1,pack:pack);
+        var dry=EyesAt(tears with{Tears=0});
+        var damp=EyesAt(tears with{Tears=.5f});
+        var full=EyesAt(tears);
+        if(!dry.SequenceEqual(EyesAt(tears with{Left="round",Right="round"}))||
+           dry.SequenceEqual(damp)||damp.SequenceEqual(full))
+            throw new InvalidDataException("Tear strength must vary from round to a rippled rim");
+        // At native size the seated white cat's eye centres are (468,628)
+        // and (622,628). Check the clear centre and both outside corners.
+        foreach(int sign in new[]{-1,1})
+        {
+            int Pixel(int x,int y)=>4*((628+y)*1000+545+sign*(77+x));
+            for(int y=-30;y<=30;y++)
+            for(int x=-30;x<=30;x++)
+                if(x*x+y*y<=900&&full[Pixel(x,y)+2]<245)
+                    throw new InvalidDataException("Unexpected ink inside tearful eye");
+            if(full[Pixel(36,53)+2]>50||dry[Pixel(36,53)+2]<245)
+                throw new InvalidDataException("Missing outer eye bulge");
+        }
         var profiles=CatTemplates.Names;
         for(int profile=0;profile<profiles.Length;profile++)
         {
             var preset=new JsonObject();
             CatTemplates.Apply(preset,profiles[profile]);
             using var doc=JsonDocument.Parse(preset.ToJsonString());
+            for(int i=0;i<2;i++)
+            {
+                string id=reactions[1+i];
+                int ms=i==0?390:150;
+                var sample=new CatTransition().Sample(Key(id,ms/65%6),id,65,ms%65,ms,modeAge:ms)!;
+                ReactionTile(240+2*profile+i,sample,doc.RootElement);
+            }
             int index=0;
             foreach(var entry in pack.Modes)
             foreach(var frame in entry.Value.Frames)
@@ -521,8 +580,33 @@ internal static class CatSheet
                 if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
                     throw new InvalidDataException("Yuan tug prop must be independent of meals");
             }
+            if(reference!=null)
+            {
+                // Both tracks start on the same beat. Let the springs reach a
+                // periodic orbit and export a full cycle, including the seam.
+                var frames=pack.Modes["高兴"].Frames;
+                var oldKeys=frames.Select(f=>CatPose.Read(reference.RootElement.GetProperty(f.Pose!))).ToArray();
+                var tracks=new[]{new CatTransition(),new CatTransition()};
+                for(int tick=0;tick<75;tick++)
+                for(int version=0;version<2;version++)
+                {
+                    int k=tick/5%3;
+                    var target=version==0?oldKeys[k]:Key("高兴",k);
+                    var sample=tracks[version].Sample(target,"高兴",100,tick%5*20,tick*20)!;
+                    if(tick<60)continue;
+                    var portraitBytes=CursorRig.CatSurface.Draw(sample,doc.RootElement,tile,1,pack:pack);
+                    int pos=(tick-60)*2+version;
+                    sheet.WritePixels(new System.Windows.Int32Rect(pos%10*tile,joyY+(3*profile+pos/10)*tile,
+                        tile,tile),portraitBytes,tile*4,0);
+                }
+            }
             var home=Key("外出");
             Put(202,9+profile,home,doc.RootElement);
+            // Use the blank strip beside the three columns of portraits.
+            const int eyeTile=420;
+            var tearPreview=CursorRig.CatSurface.Draw(seatedEyes.WithEyes(tears),doc.RootElement,eyeTile,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(3000,rows*side+profile*eyeTile,
+                eyeTile,eyeTile),tearPreview,eyeTile*4,0);
             // Native-size transparent tiles double as the portable PNG fallbacks.
             var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);

@@ -18,6 +18,7 @@ public sealed partial class PackageEditor
         Root=Path.GetFullPath(root);
         Document=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));
         PackageMigration.MoveMealReactions(Document);
+        CatProfiles.UpgradeStock(Document);
     }
     private JsonObject Object(string key){if(Document[key] is not JsonObject o){o=new JsonObject();Document[key]=o;}return o;}
     public JsonObject Mode(string id)=>Modes[id] as JsonObject??throw new InvalidDataException("Unknown animation.");

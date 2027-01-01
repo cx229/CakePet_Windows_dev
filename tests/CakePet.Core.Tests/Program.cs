@@ -4,6 +4,18 @@ var root=Path.Combine(Path.GetTempPath(),"cakepet-"+Guid.NewGuid());
 Directory.CreateDirectory(root);
 try
 {
+ foreach(var preset in CatTemplates.Names)
+ {
+  var draft=new System.Text.Json.Nodes.JsonObject();
+  CatProfiles.Apply(draft,preset);
+  var author=preset is "白酥" or "芝麻酥" or "雪花酥" ? "兰源" : "初心丶CX";
+  Assert(draft["authors"]![0]!.ToString()==author,preset+" author");
+  Assert(draft["note"]!.ToString().EndsWith("角色体型源自“芝麻球促销（_半江离）”。"),preset+" credit");
+  Assert(draft["usage"]!.ToString().Contains("专属动作：暂无。"),preset+" usage");
+  draft["note"]="我的备注";
+  CatProfiles.UpgradeStock(draft);
+  Assert(draft["note"]!.ToString()=="我的备注",preset+" custom note");
+ }
  // The embedded skeleton is also the upgrade source for older packages.
  using(var rig=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.CatRig")!)
  using(var doc=System.Text.Json.JsonDocument.Parse(rig))
