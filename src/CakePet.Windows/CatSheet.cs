@@ -49,41 +49,10 @@ internal static class CatSheet
         return canvas;
     }
 
-    // Single-preset proof before installing the generated fallback in Core.
     public static void Write(RolePackage pack,string output)
     {
-        var form=JsonNode.Parse("""
-{"model":"baisu/2","preset":"冰糕",
-    "furColor": "FFC2DE", "outlineColor": "57314F", "irisColor": "99F1FA",
-    "pupilColor": "792C51", "markColor": "FFFEFD", "pattern": "plain",
-    "gradientEyes": true, "irisTop": "FF88CE", "wrapPaw": false, "wrapTail": false,
-    "wrapColor": "FFFFFF", "pads": true, "padColor": "F98EB7", "still": "冰糕",
-    "mouthColor": "FF91AA", "foodArt": "冰糕", "faceStyle": "march", "eyeStyle": "marchStar",
-    "iceFlower": true, "whiteTip": true
-  }
-""")!.AsObject();
-        var appearance=AppearanceLayers.Freeze(form);
-        var sheet=new WriteableBitmap(1200,2200,96,96,PixelFormats.Pbgra32,null);
-        var shots=new (string Mode,int Frame)[]{("静坐",0),("走路",1),("轻晃提起",0),
-            ("趴着",0),("高兴",0),("探头",0),("食物",0),("投食",1),("投食-探头",1),("外出",0)};
-        for(int i=0;i<shots.Length;i++)
-        {
-            var (mode,frame)=shots[i];
-            var pose=pack.CatAt(pack.Modes[mode].Frames[frame])!;
-            int size=i==9?1000:400;
-            var pixels=CursorRig.CatSurface.Draw(i==9?pose:pose.Timed(mode,0),appearance,size,1,pack:pack);
-            sheet.WritePixels(new System.Windows.Int32Rect(i%3*400,i/3*400,size,size),pixels,size*4,0);
-        }
-        var encoder=new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(sheet));
-        using var file=File.Create(output);
-        encoder.Save(file);
-    }
-
-    public static void WriteAll(RolePackage pack,string output)
-    {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -92,8 +61,11 @@ internal static class CatSheet
         // Preserve the 1000px fallback PNGs. Only the optional comparison
         // grid changes scale to fit the Windows PNG codec's height limit.
         int presetCount=CatTemplates.Names.Length;
-        int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*presetCount);
-        int moodRows=(240+2*presetCount+15)/16;
+        // Pack the eye samples in two columns and use the full reaction strip.
+        const int eyeColumns=2;
+        int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*((presetCount+eyeColumns-1)/eyeColumns));
+        int moodColumns=Math.Max(9,presetCount)+presetCount;
+        int moodRows=(240+2*presetCount+moodColumns-1)/moodColumns;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
         // Fit seven sets of poses and the accessory checks below the PNG height limit.
@@ -497,7 +469,7 @@ internal static class CatSheet
         void ReactionTile(int slot,CatPose pose,JsonElement form)
         {
             var data=CursorRig.CatSurface.Draw(pose,form,side,1,pack:pack);
-            sheet.WritePixels(new System.Windows.Int32Rect(slot%16*side,moodY+slot/16*moodHeight,
+            sheet.WritePixels(new System.Windows.Int32Rect(slot%moodColumns*side,moodY+slot/moodColumns*moodHeight,
                 side,moodHeight),data,side*4,(side-moodHeight)*side*4);
         }
         string[] reactions=["高兴","摸头低落","吸引落空","高兴-探头","摸头低落-探头","吸引落空-探头"];
@@ -645,7 +617,7 @@ internal static class CatSheet
             Put(202,firstPreset+profile,home,doc.RootElement);
             // Use the blank strip beside the three columns of portraits.
             var tearPreview=CursorRig.CatSurface.Draw(seatedEyes.WithEyes(tears),doc.RootElement,eyeTile,1,pack:pack);
-            sheet.WritePixels(new System.Windows.Int32Rect(3000,rows*side+profile*eyeTile,
+            sheet.WritePixels(new System.Windows.Int32Rect(3000+profile%eyeColumns*eyeTile,rows*side+profile/eyeColumns*eyeTile,
                 eyeTile,eyeTile),tearPreview,eyeTile*4,0);
             // Native-size transparent tiles double as the portable PNG fallbacks.
             var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
@@ -788,7 +760,7 @@ internal static class CatSheet
             var before=CursorRig.CatSurface.Draw(pose,round,proofSide,facing,pack:pack,useTrack:false);
             var after=CursorRig.CatSurface.Draw(pose,brush,proofSide,facing,pack:pack,useTrack:false);
             if(pairIndex<2&&before.SequenceEqual(after))throw new InvalidDataException("Tail profile switch had no effect");
-            int x=3000+eyeTile+pairIndex%3*proofSide*2,y=rows*side+pairIndex/3*proofSide;
+            int x=3000+eyeColumns*eyeTile+pairIndex%3*proofSide*2,y=rows*side+pairIndex/3*proofSide;
             foreach(var data in new[]{before,after})
             {
                 sheet.WritePixels(new System.Windows.Int32Rect(x,y,proofSide,proofSide),data,proofSide*4,0);

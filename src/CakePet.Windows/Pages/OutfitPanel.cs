@@ -29,6 +29,7 @@ internal sealed partial class PackageEditorPage
         var teng=CatProfiles.Display("腾咪");
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),
+            ("耳部","iceFlower","冰花耳饰","冰糕"),
             ("头部","nightFlower","夜花","焦糖糕"),("耳部","moonHook","弯月耳坠","焦糖糕"),
             ("颈部","petalCollar","红花翻领","焦糖糕"),
             ("头部","rangerHat","白色牛仔帽",CatProfiles.Display("不死途")),("颈部","crescentCollar","红月领饰",CatProfiles.Display("不死途")),

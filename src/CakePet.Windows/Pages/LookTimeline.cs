@@ -236,7 +236,7 @@ internal sealed partial class PackageEditorPage
         "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
         "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
         "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
-            or "nightFlower" or "moonHook" or "petalCollar" or "rangerHat" or "crescentCollar" or "songHalo" or "featherWings" or "starCape"
+            or "iceFlower" or "nightFlower" or "moonHook" or "petalCollar" or "rangerHat" or "crescentCollar" or "songHalo" or "featherWings" or "starCape"
             or "starPatch" or "rubyDrop" or "starCollar" or "brassRing"
             or "crownHorns" or "cloudEarring" or "tasselCollar" or "goldGuard" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",
         _=>"外观"
