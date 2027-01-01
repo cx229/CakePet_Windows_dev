@@ -16,7 +16,7 @@ public sealed partial class CatPose
     {
         "doze"=>1390,"startle"=>1470,"yawn"=>1370,"wake"=>740,"stretch"=>1590,
         "loaf" or "prone" or "coil" or "deepCoil" or "sideNap" or "cover" or "sprawl" or "flop"=>3180,
-        "sleepCycle"=>8370,_=>0
+        "boxNap"=>3600,"sleepCycle"=>8370,_=>0
     };
 
     private CatPose RestSample(string gesture,long ms)
@@ -63,6 +63,18 @@ public sealed partial class CatPose
             p.local[5].Y-=y*9;
             p.Yawn=y*(.97f+.03f*MathF.Sin(t*.016f));
             p.shape[3]=p.Yawn;
+            return p;
+        }
+        if(gesture=="boxNap")
+        {
+            // Use the ordinary jump key for flight, then settle behind the front flap.
+            if(ms>=1650&&Drive=="rest")return FoldOnFloor("coil",ms-1650);
+            if(Reach>.3f)return Flight(1-S((ms-700)/190f),S((ms-1090)/210f));
+            float load=Pulse(ms,320,615,700);
+            float land=Pulse(ms,1300,1380,1530);
+            var p=TurnHead(new HeadGesture(.85f,-.32f+.5f*load,0,.2f*load));
+            p.local[5].Y+=42*load+38*land;
+            p.shape[0]=Math.Max(Blink,Math.Max(land,S((ms-1400)/220f)));
             return p;
         }
         if(gesture=="prone"&&Flat>.99f)return ProneNap(ms);

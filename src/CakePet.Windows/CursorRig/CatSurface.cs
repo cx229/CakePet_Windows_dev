@@ -236,6 +236,15 @@ internal sealed partial class CatSurface
             if(drop>0)graphics.TranslateTransform(0,drop);
             var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur,facing){foodPicture=original.MealPicture??pack?.Picture(look.Food)};
             cat.geometry=geometry;
+            bool carton=pose.Comic?.Gesture=="boxNap"&&pose.HasBody;
+            var scene=carton?graphics.Save():null;
+            if(carton)
+            {
+                if(!tailOnly)cat.DrawCarton(false);
+                var (x,y,size)=cat.CartonPlacement();
+                graphics.TranslateTransform(x,y);
+                graphics.ScaleTransform(size,size);
+            }
             if(tailOnly)
             {
                 if(pose.HasBody)cat.Body(true);
@@ -258,8 +267,14 @@ internal sealed partial class CatSurface
             }
             cat.Layers(form,pack,1);
             if(pose.HasBody&&pose.Has("outing"))cat.OutingSign();
+            if(scene!=null)
+            {
+                if(overlay)cat.Overlay();
+                graphics.Restore(scene);
+                cat.DrawCarton(true);
+            }
             cat.Comics(original,scale,facing,drop);
-            if(overlay&&pose.HasBody)cat.Overlay();
+            if(!carton&&overlay&&pose.HasBody)cat.Overlay();
         }
         return buffer;
     }

@@ -13,7 +13,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         var editor=new PackageEditor(root);
         var doc=editor.Document;
         if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
@@ -21,7 +21,7 @@ public static class PresetUpgrade
         bool changed=false;
         // Add missing presets once. Preserve renamed, edited or deleted actions
         // on later launches and only expand an untouched stock menu.
-        if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
+        if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
            CatPose.IsCat(SkeletalRigAsset.Model(editor.ResourcePath(rig))))
         {
             var template=new PackageEditor(bundled);
@@ -33,7 +33,7 @@ public static class PresetUpgrade
                 bool added=false;
                 foreach(var (id,node) in template.Modes)
                 {
-                    if(node is not JsonObject mode||mode["defaultComic"]==null||!template.Membership(false,id).Contains(group))continue;
+                    if(id=="纸箱睡"||node is not JsonObject mode||mode["defaultComic"]==null||!template.Membership(false,id).Contains(group))continue;
                     if(installed){stock.Add(id);continue;}
                     if(modes.ContainsKey(id))continue;
                     modes[id]=mode.DeepClone();
@@ -41,6 +41,17 @@ public static class PresetUpgrade
                 }
                 if(added&&!editor.Groups(false).Contains(group))editor.AddGroup(false,group);
                 if(!installed)doc[edition]=1;
+            }
+            // The box is a standalone clip. Leave menu pools and custom bindings alone.
+            if(doc["boxNapEdition"]==null&&template.Modes["纸箱睡"] is JsonObject box&&
+                SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"跳起·1"))
+            {
+                if(!modes.ContainsKey("纸箱睡"))
+                {
+                    modes["纸箱睡"]=box.DeepClone();
+                    if(!editor.Groups(false).Contains("睡眠与休息"))editor.AddGroup(false,"睡眠与休息");
+                }
+                doc["boxNapEdition"]=1;
             }
             if(editor.Functions["f040"]?["actions"] is JsonArray {Count:>0} actions&&
                actions[0]?["type"]?.ToString()=="animation.set"&&actions[0]?["modes"] is JsonArray pool&&

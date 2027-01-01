@@ -53,6 +53,11 @@ internal sealed partial class CatSurface
         PointF Screen(int i)
         {
             var p=At(i);
+            if(pose.Comic?.Gesture=="boxNap")
+            {
+                var (x,y,size)=CartonPlacement();
+                p=new PointF(x+p.X*size,y+p.Y*size);
+            }
             return new(facing<0?1000-p.X:p.X,p.Y+drop);
         }
         var head=Screen(5);var lip=Screen(10);

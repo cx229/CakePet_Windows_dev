@@ -30,9 +30,9 @@ internal sealed partial class PackageEditorPage
             ComboBox Choice(string title,string field,string[] labels,string[] values,int fallback=0,bool numeric=false)
             {
                 // Keep legacy user-authored cues visible in their own mode.
-                if(field=="gesture"&&cue[field]?.ToString() is string saved&&saved is ("sideNap" or "cover" or "deepCoil"))
+                if(field=="gesture"&&cue[field]?.ToString() is string saved&&saved is ("sideNap" or "cover" or "deepCoil" or "boxNap"))
                 {
-                    labels=[..labels,saved=="deepCoil"?"盘成一团·埋脸":saved=="sideNap"?"侧躺睡":"遮脸睡"];
+                    labels=[..labels,saved=="boxNap"?"纸箱睡":saved=="deepCoil"?"盘成一团·埋脸":saved=="sideNap"?"侧躺睡":"遮脸睡"];
                     values=[..values,saved];
                 }
                 int index=Array.IndexOf(values,cue[field]?.ToString()??"");

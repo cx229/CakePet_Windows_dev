@@ -22,7 +22,7 @@ public sealed record ComicTrack(string Gesture,string Tail,int Side,string Bubbl
             if(breaks.Length>12)text=text[..breaks[12]];
         }
         var cue=new ComicTrack(Pick("gesture","sulk","angry","tremble","scream","blank","rage","stomp","cool",
-            "doze","startle","yawn","loaf","prone","coil","deepCoil","sideNap","cover","sprawl","flop","stretch","wake","sleepCycle"),
+            "doze","startle","yawn","loaf","prone","coil","boxNap","deepCoil","sideNap","cover","sprawl","flop","stretch","wake","sleepCycle"),
             Pick("tail","curl","tap","lash","shake"),Num("side")==1?1:-1,
             Pick("bubble","dots","scribble","text","question","alert","heart","empty"),
             Pick("frame","cloud","burst","none"),text,Math.Clamp(Num("dots",3),1,6),Math.Sign(Num("position")),

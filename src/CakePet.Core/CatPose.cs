@@ -432,6 +432,7 @@ public sealed class CatTransition
         // cross-fade here would drag a seated body through the ledge or
         // interpolate between an inverted limb and a grounded one.
         if(next==null||current==null||current.Has("outing")||next.HasBody!=current.HasBody||!next.HasBody||
+            (next.Comic?.Gesture=="boxNap"&&next.Reach>.3f)||
             (id=="探头中"&&mode!=id)||
             (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {

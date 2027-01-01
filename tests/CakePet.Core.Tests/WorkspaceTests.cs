@@ -37,6 +37,7 @@ internal static class WorkspaceTests
         Check(At("尖叫",1070).Comic==null&&At("无语",1200).Comic?.Text=="自定义","settings reverted");
         Check(At("很生气",1100).SideCurl>.99f&&At("静坐",1100).SideCurl==0,"lost side curl");
         Check(At("香箱睡",24080).Asleep,"infinite nap restarted");
+        Check(!At("纸箱睡",950).Asleep&&At("纸箱睡",3500) is {CurledUp:true,Asleep:true},"box nap timeline");
         Check(At("打哈欠",1300).Yawn>.75f&&At("打哈欠",2820).Yawn==0,"yawn did not close");
         Check(At("睡觉",4600).Yawn>.7f&&At("睡觉",9700).Asleep&&At("睡觉",24100).RestStyle=="stretch"&&
               At("睡觉",25999).RestAmount==0,"sleep sequence went out of phase");
@@ -102,11 +103,13 @@ internal static class WorkspaceTests
             var pool=v1.Functions["f040"]!["actions"]![0]!["modes"]!.AsArray();
             while(pool.Count>21)pool.RemoveAt(21);
             v1.Document.Remove("restEdition");
+            v1.Document.Remove("boxNapEdition");
             foreach(string n in v1.Grouped(false).Single(g=>g.Name=="睡眠与休息").Ids)v1.Modes.Remove(n);
             v1.Mode("无语").Remove("comic");v1.Save();
             PresetUpgrade.Run(preSleep.Root,rigRoot);
             var v2=new PackageEditor(preSleep.Root);
             Check(v2.Mode("无语")["comic"]==null&&v2.Preview().Candidates("menu/pool").Contains("睡觉"),"v1 menu or edits lost");
+            Check(v2.Modes.ContainsKey("纸箱睡")&&!v2.Preview().Candidates("menu/pool").Contains("纸箱睡"),"missing box or unwanted binding");
         }
         foreach(string name in CatTemplates.Names)
         {

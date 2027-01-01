@@ -48,6 +48,19 @@ internal static class CatSheet
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
             using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);
         }
+        if(pack.Modes.ContainsKey("纸箱睡"))
+        {
+            var scene=new AnimationCursor(pack,"纸箱睡",new Random(17));
+            var sequence=new CatTransition();
+            for(int i=0;i<fps*6;i++)
+            {
+                int ms=i*1000/fps;
+                scene.Advance(ms-scene.ModeElapsed);
+                var pose=sequence.Sample(pack,scene,ms)??throw new InvalidDataException("纸箱睡");
+                if(pose.Asleep!=(ms>=1650))throw new InvalidDataException($"Box nap phase at {ms}");
+                Save($"box-{i:D4}",pose);
+            }
+        }
         Save("reference",pack.CatAt(pack.Modes["趴着"].Frames[0])!);
         Save("walk",pack.CatAt(pack.Modes["走路"].Frames[0])!);
         Save("sit",pack.CatAt(pack.Modes["静坐"].Frames[0])!);
@@ -97,6 +110,7 @@ internal static class CatSheet
     private static void RestFrames(RolePackage pack,string directory)
     {
         const int side=320,fps=16;
+        ProneFrames(pack,Path.Combine(directory,"firefly"));
         Directory.CreateDirectory(directory);
         string[] names=["白酥","芝麻酥","糯米团"];
         var forms=names.Select(name=>{

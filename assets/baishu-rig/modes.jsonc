@@ -2511,6 +2511,7 @@
   },
   "comicEdition": 1,
   "restEdition": 1,
+  "boxNapEdition": 1,
   "modeGroups": [
     "睡眠与休息",
     "情绪",
@@ -4324,6 +4325,19 @@
       "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
       "comic": {"gesture": "coil", "zzz": true},
       "defaultComic": {"gesture": "coil", "zzz": true}
+    },
+    "纸箱睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["睡眠与休息"],
+      "keyframes": [
+        {"pose": "idle", "delay": 700, "verticalAlign": "top"},
+        {"pose": "跳起·1", "delay": 600, "verticalAlign": "top"},
+        {"pose": "idle", "delay": 10700, "verticalAlign": "top"}
+      ],
+      "comic": {"gesture": "boxNap", "zzz": true},
+      "defaultComic": {"gesture": "boxNap", "zzz": true}
     },
     "摊平睡": {
       "type": "skeletal",
