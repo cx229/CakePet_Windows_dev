@@ -211,8 +211,9 @@ internal sealed partial class PackageEditorPage
                 {
                     Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
                     var dialogTest=window.Dispatcher.InvokeAsync(()=>{
-                        try{Press(layers,"支鱼");Press(layers,"确定");}
-                        catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
+                        var popup=layers.Children[layers.Children.Count-1];
+                        try{Press(popup,"支鱼");Press(popup,"确定");}
+                        catch{if(layers.Children.Count>1)Press(popup,"关闭");throw;}
                     },DispatcherPriority.Background);
                     Press(linked,"更换外观");
                     dialogTest.Task.GetAwaiter().GetResult();
