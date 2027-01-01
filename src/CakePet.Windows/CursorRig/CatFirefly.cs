@@ -149,6 +149,7 @@ internal sealed partial class CatSurface
             using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
             g.FillEllipse(cream,Box(chest,64,97));
         }
+        if(look.Robin)return;
         // Only paint toes that are part of this silhouette. The far hock
         // in a stride is a separate layer behind the abdomen.
         if(pose.Side>.1f||pose.Flat>.1f||Air>.1f||pose.Landing>=0||pose.Has("catch")||pose.Has("pull"))

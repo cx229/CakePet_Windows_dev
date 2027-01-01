@@ -169,7 +169,7 @@ internal sealed partial class CatSurface
             if(pose.MealArt is {} art)look=look with { Food=art };
             // The tug prop for these presets is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
-            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫"||look.Food is "萤绒绒" or "薄荷猫")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
                 look=look with { Food="白酥" };
             CatPose? First(string id)=>pack!=null&&pack.Modes.TryGetValue(id,out var mode)&&mode.Frames.Count>0
                 ?pack.CatAt(mode.Frames[0]):null;
@@ -206,11 +206,13 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {
+                if(look.FeatherWings&&!pose.Has("outing"))cat.FeatherWings();
+                if(look.SongHalo)cat.SongHalo();
                 if(pose.Has("outing"))cat.Outing(form);else cat.Body();
                 if(look.Scarf)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
@@ -522,6 +524,7 @@ internal sealed partial class CatSurface
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
+        else if(look.LilacTail)LilacTail(edgeA,edgeB,cap.Points,begin,shell);
         else if(look.SeafoamTail)SeafoamTail(edgeA,edgeB,cap.Points,begin);
         else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
@@ -685,6 +688,7 @@ internal sealed partial class CatSurface
         {
             if(look.Wolf)ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
+            else if(look.Robin)ShapedCheeks(c.Points,[0,4,18,8,0,3,22,13,5,1,0,0]);
             else if(look.Mint)ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
         }
         Coat(c.Points,5);
@@ -757,7 +761,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(!look.Wolf&&!look.Coffee&&!look.TintedPaws&&(pose.Fur<.9f||pose.Mode=="炸毛"))
+        if(!look.Wolf&&!look.Coffee&&!look.TintedPaws&&!look.Robin&&(pose.Fur<.9f||pose.Mode=="炸毛"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
@@ -777,7 +781,8 @@ internal sealed partial class CatSurface
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
         if(look.RubyDrop)RubyDrop();
-        if(look.StarCollar)StarCollar(c.Points);
+        if(look.StarCape)StarCape(c.Points);
+        else if(look.StarCollar)StarCollar(c.Points);
         else if(look.TasselCollar)TasselCollar(c.Points);
         else if(look.Bow||look.GoldRibbon)
         {
@@ -814,7 +819,7 @@ internal sealed partial class CatSurface
             DrinkPotion(P(Mount("嘴巴").Translation),1,true);
             return;
         }
-        if(look.Mint&&pose.Mouth<=.01f&&!pose.Has("feed"))
+        if((look.Mint||look.Robin)&&pose.Mouth<=.01f&&!pose.Has("feed"))
         {
             g.DrawBezier(thin,At(10,-22,-3),At(10,-19,6),At(10,-8,6),At(10,0,-2));
             g.DrawBezier(thin,At(10,0,-2),At(10,8,6),At(10,19,6),At(10,22,-3));
@@ -913,7 +918,8 @@ internal sealed partial class CatSurface
         }
         if(PaintExpression(j,style,accent,ref open)){g.Restore(state);return;}
         {
-            if(look.EyeStyle=="bicolor")BicolorEye(j,open,style);
+            if(look.EyeStyle=="song")SongEye(j,open,style);
+            else if(look.EyeStyle=="bicolor")BicolorEye(j,open,style);
             else if(look.EyeStyle=="firefly")FireflyEye(j,open,style);
             else if(look.EyeStyle=="coffee")CoffeeEye(j,open,iris,pupilInk);
             else if(look.EyeStyle=="wolf")WolfEye(j,open);

@@ -1,0 +1,213 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Numerics;
+
+namespace CakePet.Windows.CursorRig;
+
+internal sealed partial class CatSurface
+{
+    private static readonly Color FeatherInk=Color.FromArgb(87,79,143);
+    private static readonly Color Pearl=Color.FromArgb(255,236,165);
+    private static readonly Color Honey=Color.FromArgb(170,99,51);
+
+    private void RobinFace(GraphicsPath skin)
+    {
+        var state=g.Save();
+        g.SetClip(skin,CombineMode.Intersect);
+        PointF M(float x,float y)=>At(10,x,y);
+        using var bib=new GraphicsPath();
+        bib.AddBezier(M(-232,-21),M(-70,58),M(-60,-55),M(0,-55));
+        bib.AddBezier(M(0,-55),M(60,-55),M(70,58),M(232,-21));
+        bib.AddLine(M(232,140),M(-232,140));bib.CloseFigure();
+        g.FillPath(Brushes.White,bib);
+        using var detail=Stroke(FeatherInk,5);
+        for(int j=6;j<=7;j++)
+        {
+            PointF E(float x,float y)=>At(j,j==6?x:-x,y);
+            using var inner=new GraphicsPath();
+            inner.AddBezier(E(-35,15),E(-30,-12),E(-20,-59),E(-7,-50));
+            inner.AddBezier(E(-7,-50),E(5,-42),E(21,-18),E(28,-2));
+            inner.AddBezier(E(28,-2),E(3,-6),E(-11,2),E(-35,15));
+            using var blush=new LinearGradientBrush(E(0,-55),E(0,19),Color.White,Color.FromArgb(249,211,229));
+            g.FillPath(blush,inner);
+            g.DrawBezier(detail,E(-7,-48),E(0,-42),E(16,-22),E(26,-5));
+            g.DrawLine(detail,E(5,-10),E(10,-4));
+            g.DrawLine(detail,E(-6,-6),E(-2,-1));
+        }
+        // The three stones stay on one cheek even when the lid is closed.
+        using var gold=new SolidBrush(Color.FromArgb(247,185,102));
+        using var pink=new SolidBrush(Color.FromArgb(255,207,217));
+        using var rose=new SolidBrush(Color.FromArgb(226,121,181));
+        using var rim=Stroke(Color.FromArgb(158,85,124),3);
+        void Stone(Brush fill,float x,float y)
+        {
+            var box=Box(At(9,x,y),6.5f,6.5f);
+            g.FillEllipse(fill,box);g.DrawEllipse(rim,box);
+        }
+        Stone(gold,83,25);Stone(pink,73,44);Stone(rose,58,60);
+        g.Restore(state);
+    }
+
+    private void SongEye(int j,float open,string style)
+    {
+        var state=g.Save();
+        g.ScaleTransform(1,open);
+        using var rim=new GraphicsPath();
+        rim.AddEllipse(-52,-60,104,120);
+        using var blue=new LinearGradientBrush(new PointF(0,-63),new PointF(0,63),
+            look.Gradient?look.IrisTop:look.Pupil,look.Iris);
+        g.FillPath(blue,rim);
+        var clip=g.Save();
+        g.SetClip(rim,CombineMode.Intersect);
+        var settings=pose.Eyes?.ForJoint(j);
+        var offset=OffsetEye(j,style);
+        float x=offset.X+15*pose.Gaze+(j==8?8:-8)*pose.Hang;
+        float y=offset.Y-11*pose.Gaze-7*pose.Hang;
+        float size=settings?.Pupil??1,shine=settings?.Shine??1;
+        using var center=new SolidBrush(look.Pupil);
+        using var green=new SolidBrush(look.Iris);
+        using var aqua=new SolidBrush(Color.FromArgb(112,212,255));
+        using var glint=new SolidBrush(Color.FromArgb(224,255,164));
+        g.FillEllipse(center,Box(new(x,y-9),24*size,32*size));
+        using var pool=new GraphicsPath();
+        pool.AddBezier(-57,48,-38,0,-11,38,7,26);
+        pool.AddBezier(7,26,28,21,40,0,56,32);
+        pool.AddLine(56,74,-57,74);pool.CloseFigure();
+        g.FillPath(green,pool);
+        if(shine>0)
+        {
+            g.FillEllipse(Brushes.White,Box(new(x-15,y-36),16*shine,14*shine));
+            g.FillEllipse(aqua,Box(new(x+14,y-34),6*shine,6*shine));
+            g.FillEllipse(glint,Box(new(x+9,y+44),10*shine,7*shine));
+        }
+        g.Restore(clip);
+        using var edge=Stroke(look.Line,7);
+        g.DrawPath(edge,rim);
+        if(j==8)g.ScaleTransform(-1,1);
+        using var lashes=new GraphicsPath();
+        lashes.AddBezier(-47,-21,-14,-97,39,-48,73,-54);
+        lashes.AddBezier(73,-54,68,-40,60,-36,49,-36);
+        lashes.AddLine(49,-36,64,-29);
+        lashes.AddBezier(64,-29,64,-20,54,-18,48,-19);
+        lashes.AddBezier(48,-19,26,-67,-20,-66,-47,-21);
+        using var ink=new SolidBrush(look.Line);
+        g.FillPath(ink,lashes);
+        g.Restore(state);
+    }
+
+    private void SongHalo()
+    {
+        // Keep the open end visible between the ears when held near the top edge.
+        var center=V(At(5,0,-208+19*pose.Hang));
+        var axis=Vector2.TransformNormal(new Vector2(1,-.17f),bones[5]);
+        var normal=new Vector2(-axis.Y,axis.X);
+        float spread=1-.17f*pose.Hang;
+        var bounds=Vector2.Abs(axis)*(81*spread)+Vector2.Abs(normal)*25+new Vector2(9);
+        center=Vector2.Clamp(center,bounds,new Vector2(1000)-bounds);
+        PointF Q(float x,float y)=>P(center+axis*x*spread+normal*y);
+        using var halo=new GraphicsPath();
+        halo.AddBezier(Q(-58,-14),Q(-108,2),Q(-66,24),Q(4,24));
+        halo.AddBezier(Q(4,24),Q(112,24),Q(100,-24),Q(22,-24));
+        using var edge=Stroke(Honey,15);
+        using var light=Stroke(Pearl,8);
+        g.DrawPath(edge,halo);g.DrawPath(light,halo);
+        using var trim=Stroke(Honey,4);
+        for(int i=2;i>=0;i--)
+        {
+            float x=17+i*6,y=-25+i*9;
+            var feather=new[]{Q(x-18+i*4,y),Q(x+7,y-8),Q(x+22,y-1),Q(x+3,y+6)};
+            using var fill=new SolidBrush(i switch {0=>Color.White,1=>Color.FromArgb(197,209,253),_=>Color.Pink});
+            g.FillPolygon(fill,feather);g.DrawPolygon(trim,feather);
+        }
+    }
+
+    private void FeatherWings()
+    {
+        // Fold in profile and when rolling. The back follows the spine, independent of head tilt.
+        float side=Math.Clamp(Math.Max(pose.Side,Math.Max(pose.Flat,Air)),0,1);
+        float fold=1-.52f*Math.Clamp(pose.Dizzy,0,1);
+        float show=1-Math.Clamp(pose.Peek,0,1);
+        if(show<=.01f)return;
+        using var white=new SolidBrush(Fade(Color.White,show));
+        using var border=Stroke(Fade(look.Line,show),9);
+        using var lilac=Stroke(Fade(Color.FromArgb(194,195,231),show),7);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            float span=fold*(1-(sign==1?.68f:.08f)*side);
+            PointF W(float x,float y)=>At(2,sign*x*span,y*fold-10-40*side+28*pose.Hang);
+            using var wing=new GraphicsPath();
+            wing.AddBezier(W(73,-26),W(182,-75),W(304,-228),W(303,-138));
+            wing.AddBezier(W(303,-138),W(302,-103),W(283,-70),W(258,-47));
+            wing.AddBezier(W(258,-47),W(302,-62),W(268,0),W(219,19));
+            wing.AddBezier(W(219,19),W(249,34),W(157,82),W(72,55));
+            wing.CloseFigure();
+            g.FillPath(white,wing);
+            g.DrawBezier(lilac,W(258,-47),W(245,-36),W(224,-23),W(207,-20));
+            g.DrawLine(lilac,W(219,19),W(189,26));
+            g.DrawPath(border,wing);
+        }
+    }
+
+    private void StarCape(List<PointF> rim)
+    {
+        float show=1-Math.Clamp(pose.Flat+pose.Peek+pose.Dizzy,0,1);
+        if(show<=.02f)return;
+        float side=pose.Has("outing")?0:Math.Clamp(pose.Side,0,1);
+        int mid=80+(int)MathF.Round(9*side);
+        var across=Unit(V(rim[mid-3])-V(rim[mid+3]));
+        var down=new Vector2(-across.Y,across.X);
+        var anchor=V(rim[mid]);
+        float width=1-.24f*pose.Hang-.26f*side;
+        float drop=Math.Min(1-.34f*pose.Hang-.47f*side,Math.Clamp((978-anchor.Y)/90,0,1));
+        if(drop<.1f)return;
+        var saved=ProtectPaws();
+        PointF Q(float x,float y)=>P(anchor+across*x*width+down*(y*drop-.0012f*x*x));
+        using var silk=new SolidBrush(Fade(Color.White,show));
+        using var edge=Stroke(Fade(FeatherInk,show),6);
+        using var seam=Stroke(Fade(Color.FromArgb(181,168,228),show),6);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            PointF R(float x,float y)=>Q(x*sign,y);
+            using var lapel=new GraphicsPath();
+            lapel.AddBezier(R(0,1),R(43,1),R(80,-2),R(104,2));
+            lapel.AddBezier(R(104,2),R(104,18),R(100,33),R(87,37));
+            lapel.AddBezier(R(87,37),R(87,51),R(74,58),R(63,56));
+            lapel.AddLine(R(63,56),R(34,87));
+            lapel.AddLine(R(34,87),R(0,10));lapel.CloseFigure();
+            g.FillPath(silk,lapel);g.DrawPath(edge,lapel);
+            g.DrawBezier(seam,R(91,11),R(90,35),R(72,43),R(58,44));
+            g.DrawLine(seam,R(58,44),R(34,69));
+        }
+        using var trim=Stroke(Fade(Honey,show),5);
+        using var gold=new SolidBrush(Fade(Pearl,show));
+        var star=new[]{Q(0,-10),Q(9,6),Q(25,4),Q(19,18),Q(27,27),Q(10,30),
+            Q(0,46),Q(-10,30),Q(-27,27),Q(-19,18),Q(-25,4),Q(-9,6)};
+        g.FillPolygon(gold,star);g.DrawPolygon(trim,star);
+        g.DrawLine(trim,Q(0,55),Q(0,72));
+        g.FillEllipse(gold,Box(Q(0,60),5,7));
+        g.Restore(saved);
+    }
+
+    private void LilacTail(List<PointF> a,List<PointF> b,List<PointF> cap,int begin,PointF[] shell)
+    {
+        var saved=g.Save();
+        using var clip=new GraphicsPath();
+        clip.AddPolygon(shell);
+        g.SetClip(clip,CombineMode.Intersect);
+        using var lilac=new SolidBrush(look.Mark);
+        g.FillPolygon(lilac,shell);
+        PointF S(int i,float t)=>Mix(a[i-begin],b[i-begin],t);
+        FadeTailRoot(begin,S);
+        // Tie the white undercoat and its two points to the moving ribbon cross-sections.
+        var stripe=new List<PointF>(148);
+        for(int i=begin;i<=60;i++)stripe.Add(S(i,0));
+        stripe.AddRange(cap.Take(11));
+        for(int i=60;i>=begin;i--)
+        {
+            float width=i switch {60=>.5f,59=>.56f,58=>.64f,57=>.4f,56=>.48f,55=>.56f,54=>.34f,_=>.25f};
+            stripe.Add(S(i,width*Math.Clamp((i-12)/19f,0,1)));
+        }
+        g.FillPolygon(Brushes.White,stripe.ToArray());
+        g.Restore(saved);
+    }
+}
