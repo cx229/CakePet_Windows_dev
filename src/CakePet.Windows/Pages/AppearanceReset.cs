@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage
         {
             var original=SessionLibrary().Original(AppearanceLibrary.Name(basis));
             var keys=AppearanceLibrary.Parts.SelectMany(part=>part.Keys.Split(' '))
-                .Where(key=>InSection(key)&&key!="faceStyle").Distinct().ToArray();
+                .Where(key=>InSection(key)).Distinct().ToArray();
             if(keys.Any(key=>!JsonNode.DeepEquals(basis[key],original[key])))
                 Option("恢复默认"+section,()=>{
                     if(Notice.Show($"恢复当前形象的默认{section}？各动作和帧的单独设置会保留。","恢复默认"+section,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;

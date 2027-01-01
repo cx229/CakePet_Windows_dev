@@ -84,7 +84,14 @@ try
  var noHorns=AppearanceLibrary.Borrow(yue,AppearanceLibrary.Builtin("白酥"),[7]);
  Assert(!AppearanceLibrary.Snapshot(noHorns)["dragonHorns"]!.GetValue<bool>()&&
         noHorns["jadeScales"]!.GetValue<bool>(),"removing horns preserves scales");
- Assert(CatProfiles.Short("黑酥")==CatProfiles.Short("白酥")&&CatProfiles.Prop("黑酥")==CatProfiles.Prop("白酥"),"Black inherits the white template");
+ var blackPreset=AppearanceLibrary.Builtin("黑酥");
+ Assert(CatProfiles.Display("黑酥")=="黑酥"&&blackPreset["still"]!.ToString()=="黑酥"&&
+        blackPreset["irisColor"]!.ToString()=="F6BD43"&&blackPreset["eyeLineColor"]!.ToString()=="F6BD43",
+        "independent black preset with gold eyes");
+ var blackEyes=AppearanceLibrary.Borrow(AppearanceLibrary.Builtin("白酥"),blackPreset,[2]);
+ Assert(blackEyes["eyeLineColor"]!.ToString()=="F6BD43"&&blackEyes["furColor"]!.ToString()=="FFFFFF","borrow only eye colors");
+ CatTemplates.Apply(blackPreset,"白酥");
+ Assert(blackPreset["eyeLineColor"]!.ToString()=="040507","eye line resets on preset change");
  foreach(var preset in CatTemplates.Names)
  {
   var draft=new System.Text.Json.Nodes.JsonObject();

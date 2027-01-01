@@ -8,11 +8,11 @@ public sealed class AppearanceLibrary
     public static readonly (string Name,string Keys)[] Parts=[
         ("毛色与描边","furColor outlineColor"),
         ("身体花纹","pattern markColor stripeStyle stripeTipColor jadeScales"),
-        ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor"),
+        ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor eyeLineColor eyeAccentColor"),
         ("眼型","eyeStyle"),
         ("脸型与嘴巴","faceStyle mouthColor"),
-        ("耳朵","earSize earTag fireflyClip jadeEars darkEars cloudEarring rubyDrop moonHook iceFlower"),
-        ("尾巴","tailLength tailWidths brushTail whiteTip stars wrapTail jadeTail cloudTail seafoamTail lilacTail brassRing"),
+        ("耳朵","earSize earTag fireflyClip jadeEars lightEars darkEars cloudEarring rubyDrop moonHook iceFlower"),
+        ("尾巴","tailLength tailWidths brushTail whiteTip stars wrapTail jadeTail glowTail cloudTail seafoamTail lilacTail brassRing"),
         ("装扮","bow bell iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
         ("肉垫","pads padColor"),
         ("食物","foodChoice foodArt"),
@@ -28,6 +28,8 @@ public sealed class AppearanceLibrary
         foreach(var (field,value) in source)copy[field]=value?.DeepClone();
         copy.Remove("skeletonEnabled");
         copy["eyeStyle"]??=copy["faceStyle"]?.ToString()??"";
+        copy["lightEars"]??=copy["faceStyle"]?.ToString()=="nuomi";
+        copy["glowTail"]??=copy["faceStyle"]?.ToString()=="firefly";
         // Keep omitted switches explicit when borrowing from other palettes.
         foreach(string key in new[]{"brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",

@@ -19,11 +19,19 @@ internal sealed partial class PackageEditorPage
         void Indent(){var inner=new StackPanel{Margin=new Thickness(18,0,0,0)};panel.Children.Add(inner);panel=inner;}
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
         string Fallback(string key)=>key switch{
+            "eyeLineColor"=>Read("outlineColor","040507").TrimStart('#'),
+            "eyeAccentColor"=>Read("markColor","C6CCD6").TrimStart('#'),
             "eyeRimColor"=>"8F80A3",
+            "highlightColor" when Read("eyeStyle",Read("faceStyle"))=="crimson"=>"FFF2E6",
             "highlightColor" when Read("eyeStyle",Read("faceStyle"))=="wolf"=>"72C7E1",
             _=>CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null)};
         void Set(string key,JsonNode value)
         {
+            if(key=="faceStyle"&&form["eyeStyle"]==null)
+            {
+                form["eyeStyle"]=Read("faceStyle");
+                update("eyeStyle");
+            }
             form[key]=value;update(key);rebuild();
         }
         void Row(string key,string label,FrameworkElement control)
@@ -63,12 +71,17 @@ internal sealed partial class PackageEditorPage
         }
         if(!facial)
         {
+            Group("脸型与皮套");
+            Options("faceStyle","皮套样式",
+                ["","yuan","nuomi","snow","wolf","coffee","firefly","yue","teng","mint","robin","ranger","caramel","march"],
+                ["基础","元咪","糯米团","雪花酥","游戏糕手","墨镜猫咪","萤绒绒","饮月咪","腾荒咪","薄荷猫","谐乐小喵","不死喵","焦糖糕","冰糕"],"");
             Group("毛色");
             Paint("furColor","毛色");Paint("outlineColor","描边颜色");
             Group("花纹");
             Options("pattern","花纹",["plain","tabby","spots","mask"],["纯色","条纹","斑点","面罩"],"plain");
             string pattern=Read("pattern","plain");
-            if(pattern!="plain")
+            if(pattern!="plain"||Read("faceStyle") is "yuan" or "coffee" or "firefly" or "mint" or "robin" or "ranger" or "caramel" or "march"||
+               Read("glowTail")=="true"||Read("lilacTail")=="true")
             {
                 Indent();
                 string kind=Read("stripeStyle",Read("faceStyle")=="wolf"?"fine":"wide");
@@ -106,14 +119,14 @@ internal sealed partial class PackageEditorPage
         }
         SelectEyes();
         string eye=Read("eyeStyle",Read("faceStyle"));
+        Paint("eyeLineColor","眼线颜色");
         if(eye=="wolf")
         {
             Paint("eyeRimColor","眼框颜色");Paint("pupilColor","主体颜色");Paint("irisColor","下部颜色");
         }
-        else if(eye=="yuan")Paint("pupilColor","眼线颜色");
-        else
+        else if(eye!="yuan")
         {
-            bool split=eye is not ("coffee" or "firefly");
+            bool split=eye is "" or "nuomi" or "yue" or "snow";
             string effect=Read("eyeFill",Read("gradientEyes")=="true"?Read("still")=="芝麻酥"?"split":"gradient":"solid");
             if(effect=="split"&&!split)effect="solid";
             Options("eyeFill","虹膜填充",split?["solid","gradient","split"]:["solid","gradient"],
@@ -122,9 +135,10 @@ internal sealed partial class PackageEditorPage
             if(effect!="solid")Paint("irisTop","上部颜色");
             Paint("irisColor",effect=="solid"?"虹膜颜色":"下部颜色");
             panel=container;
-            Paint("pupilColor","瞳孔颜色");
+            Paint("pupilColor",eye=="bicolor"?"上眼睑颜色":"瞳孔颜色");
+            if(eye is "nuomi" or "yue")Paint("eyeAccentColor","眼下缘颜色");
         }
-        if(eye is "nuomi" or "yue" or "coffee" or "firefly" or "snow" or "wolf")Paint("highlightColor","高光颜色");
+        if(eye is not ("" or "yuan"))Paint("highlightColor","高光颜色");
         Group("嘴巴");Paint("mouthColor","嘴内颜色");
         return eyePanel;
     }

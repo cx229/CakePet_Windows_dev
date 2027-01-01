@@ -28,7 +28,13 @@ internal sealed partial class PackageEditorPage
         var yue=CatProfiles.Display("月咪");
         var teng=CatProfiles.Display("腾咪");
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
-            ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),
+            ("头部","visor","反光护目镜","游戏糕手"),("头部","shades","圆墨镜","墨镜猫咪"),
+            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),
+            ("身体","jadeScales","龙鳞",yue),
+            ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
+            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","白色尾尖","不死喵、冰糕"),
+            ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
+            ("尾巴","brushTail","蓬松尾型","通用"),
             ("耳部","iceFlower","冰花耳饰","冰糕"),
             ("头部","nightFlower","夜花","焦糖糕"),("耳部","moonHook","弯月耳坠","焦糖糕"),
             ("颈部","petalCollar","红花翻领","焦糖糕"),
@@ -38,12 +44,21 @@ internal sealed partial class PackageEditorPage
             ("头部","dragonHorns","小龙角",yue),("头部","crownHorns","金色龙角",teng),
             ("耳部","earTag","红色耳饰","雪花酥"),("耳部","fireflyClip","青紫耳结","萤绒绒"),
             ("耳部","cloudEarring","青蓝耳饰",teng),("耳部","rubyDrop","红宝石耳坠","薄荷猫"),
-            ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","咖啡喵"),
+            ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","墨镜猫咪"),
             ("颈部","goldRibbon","金黄领结","萤绒绒"),("颈部","tasselCollar","金扣流苏项圈",teng),
             ("颈部","starCollar","蓝星领饰","薄荷猫"),("尾巴","brassRing","黄铜尾环","薄荷猫"),
             ("前爪","goldGuard","金色护手",teng),
             ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
 
+        // Only mutually exclusive variants replace each other. Tail rings and earrings are separate layers.
+        static string Variant(string key)=>key switch
+        {
+            "lightEars" or "jadeEars" or "darkEars"=>"earTint",
+            "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
+            "visor" or "shades" or "starPatch"=>"glasses",
+            "dragonHorns" or "crownHorns"=>"horns",
+            _=>key
+        };
         var search=new TextBox();
         pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
@@ -89,7 +104,8 @@ internal sealed partial class PackageEditorPage
             last=player.Index;lastClip=player.Id;
             var current=Current();
             bool Worn(string key)=>current[key] is {} val?val.ToString()=="true":
-                key=="bell"&&current["faceStyle"]?.ToString()=="yuan"||key=="stars"&&current["faceStyle"]?.ToString()=="nuomi";
+                key=="bell"&&current["faceStyle"]?.ToString()=="yuan"||(key=="stars"||key=="lightEars")&&current["faceStyle"]?.ToString()=="nuomi"||
+                key=="glowTail"&&current["faceStyle"]?.ToString()=="firefly";
             var equipped=current["attachments"] as JsonArray??new JsonArray();
             var catalog=(LibraryItems()??new JsonArray()).OfType<JsonObject>().ToList();
             foreach(var item in (form["attachments"] as JsonArray??new JsonArray()).OfType<JsonObject>())
@@ -119,7 +135,7 @@ internal sealed partial class PackageEditorPage
                 foreach(var item in builtins)
                 {
                     var trial=current.DeepClone().AsObject();trial.Remove("attachments");
-                    var siblings=outfits.Where(x=>x.Group==group).ToArray();
+                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)).ToArray();
                     foreach(var x in siblings)trial[x.Key]=x.Key==item.Key;
                     var card=Tile(trial,item.Name,Worn(item.Key),()=>{
                         if(player.FrameEditing)player.SetPaused(true);

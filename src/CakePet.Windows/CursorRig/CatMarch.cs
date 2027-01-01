@@ -8,6 +8,7 @@ internal sealed partial class CatSurface
 {
     private void MarchEye(int joint,float open,string style)
     {
+        using var eyeShine=new SolidBrush(look.Glint);
         var state=g.Save();
         g.ScaleTransform(1,open);
         using var ring=new GraphicsPath();
@@ -15,7 +16,7 @@ internal sealed partial class CatSurface
         using var sky=new LinearGradientBrush(new PointF(0,-55),new PointF(0,40),
             look.Gradient?look.IrisTop:look.Iris,look.Iris){WrapMode=WrapMode.TileFlipXY};
         using var plum=new SolidBrush(look.Pupil);
-        using var edge=Stroke(look.Pupil,6);
+        using var edge=Stroke(look.EyeLine,6);
         g.FillPath(sky,ring);
         var clip=g.Save();
         g.SetClip(ring,CombineMode.Intersect);
@@ -31,7 +32,7 @@ internal sealed partial class CatSurface
             mask.AddEllipse(pupil);
             g.SetClip(mask,CombineMode.Intersect);
             PointF S(float dx,float dy)=>new(x+shine*(dx-.15f*dy),y+shine*(dy+.15f*dx));
-            g.FillPolygon(Brushes.White,new[]{S(0,-30),S(10,-10),S(26,0),S(10,10),
+            g.FillPolygon(eyeShine,new[]{S(0,-30),S(10,-10),S(26,0),S(10,10),
                 S(0,30),S(-10,10),S(-26,0),S(-10,-10)});
         }
         g.Restore(clip);

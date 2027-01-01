@@ -53,9 +53,13 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool SplitIris {get;init;}
     public Color Glint {get;init;}
     public Color StripeTip {get;init;}
+    public Color EyeLine {get;init;}
+    public Color EyeAccentColor {get;init;}
+    public bool LightEars {get;init;}
+    public bool GlowTail {get;init;}
     public Color EyeRim {get;init;}
     public string EyeStyle {get;init;}="";
-    public string? FishArt=>Food switch {"芝麻酥"=>"Food.Sesame","雪花酥"=>"Food.Snow",_=>null};
+    public string? FishArt=>Food switch {"黑酥"=>"黑酥","芝麻酥"=>"Food.Sesame","雪花酥"=>"Food.Snow",_=>null};
     // Keep the original food key for existing packs and explicit overrides.
     public bool MilkTea=>Food=="milk";
     public Color WrapSeam(bool tail)=>Wrap.ToArgb()==Color.White.ToArgb()
@@ -80,7 +84,10 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             w.ValueKind==JsonValueKind.Number&&w.TryGetSingle(out float n)&&float.IsFinite(n)?Math.Clamp(n,.6f,1.6f):1;
         string eye=Text("eyeStyle",Text("faceStyle",""));
         string effect=Text("eyeFill",Flag("gradientEyes")?(Text("still","")=="芝麻酥"?"split":"gradient"):"solid");
-        return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
+        bool legacyBlack=preset=="黑酥"&&Text("eyeLineColor","")==""&&Text("furColor","")=="000000"
+            &&Text("irisColor","")=="FFFFFF"&&Text("pupilColor","")=="050506";
+        var gold=Color.FromArgb(246,189,67);
+        return new(Paint("furColor"),Paint("outlineColor"),legacyBlack?gold:Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             effect=="gradient",Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
             Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕",_=>"白酥"},Paint("mouthColor"),
@@ -104,11 +111,15 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             JadeTail=Flag("jadeTail"),JadeScales=Flag("jadeScales"),
             Firefly=Text("faceStyle","")=="firefly",FireflyClip=Flag("fireflyClip"),GoldRibbon=Flag("goldRibbon"),
             EyeStyle=eye,
+            EyeLine=legacyBlack?gold:Text("eyeLineColor","")!=""?Paint("eyeLineColor"):Paint("outlineColor"),
+            EyeAccentColor=Text("eyeAccentColor","")!=""?Paint("eyeAccentColor"):Paint("markColor"),
+            LightEars=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("lightEars",out _)?Flag("lightEars"):Text("faceStyle","")=="nuomi",
+            GlowTail=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("glowTail",out _)?Flag("glowTail"):Text("faceStyle","")=="firefly",
             FineStripes=Text("pattern","")=="tabby"&&Text("stripeStyle",Text("faceStyle","")=="wolf"?"fine":"wide")=="fine",
             SplitIris=effect=="split",
             StripeTip=Paint("stripeTipColor"),
             EyeRim=Text("eyeRimColor","")!=""?Paint("eyeRimColor"):Color.FromArgb(143,128,163),
-            Glint=Text("highlightColor","")!=""?Paint("highlightColor"):eye=="wolf"?Color.FromArgb(114,199,225):Color.White,
+            Glint=Text("highlightColor","")!=""?Paint("highlightColor"):eye=="wolf"?Color.FromArgb(114,199,225):eye=="crimson"?Color.FromArgb(255,242,230):Color.White,
             Bell=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("bell",out _)?Flag("bell"):Text("faceStyle","")=="yuan",
             Stars=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("stars",out _)?Flag("stars"):Text("faceStyle","")=="nuomi"
         };

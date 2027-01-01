@@ -264,9 +264,11 @@ internal sealed partial class PackageEditorPage
     private static string Category(string field)=>field switch
     {
         "foodChoices" or "foodChoice" or "foodArt"=>"道具",
-        "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
+        "eyeLineColor" or "eyeAccentColor" or "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
         "tailWidths" or "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
-        "attachments" or "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
+        "lightEars" or "darkEars" or "jadeEars" or "jadeScales" or "cloudTail" or "glowTail" or "jadeTail"
+            or "whiteTip" or "seafoamTail" or "lilacTail" or "brushTail"
+            or "attachments" or "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
             or "iceFlower" or "nightFlower" or "moonHook" or "petalCollar" or "rangerHat" or "crescentCollar" or "songHalo" or "featherWings" or "starCape"
             or "starPatch" or "rubyDrop" or "starCollar" or "brassRing"
             or "crownHorns" or "cloudEarring" or "tasselCollar" or "goldGuard" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",

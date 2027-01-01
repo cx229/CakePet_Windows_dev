@@ -9,13 +9,7 @@ public static class CatTemplates
     private static JsonObject Load()
     {
         using var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.CatTemplates")!;
-        var palettes=JsonNode.Parse(stream)!.AsObject();
-        // Derive the colour variant directly so all other defaults stay in sync.
-        var black=palettes["白酥"]!.DeepClone().AsObject();
-        black["furColor"]="000000";
-        black["still"]="黑酥";
-        palettes.Insert(1,"黑酥",black);
-        return palettes;
+        return JsonNode.Parse(stream)!.AsObject();
     }
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
     public static string Default(string field)=>Default(field,null);
@@ -59,7 +53,7 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
-        foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor"})form.Remove(key);
+        foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",

@@ -9,12 +9,7 @@ public static class CatProfiles
     private static JsonObject Load()
     {
         using var input = typeof(CatProfiles).Assembly.GetManifestResourceStream("CakePet.CatProfiles")!;
-        var profiles=JsonNode.Parse(input)!.AsObject();
-        var black=profiles["白酥"]!.DeepClone().AsObject();
-        black["displayName"]="黑酥";
-        black["note"]="黑酥是白酥的纯黑毛色版本。\n角色体型源自“芝麻球促销（_半江离）”。";
-        profiles["黑酥"]=black;
-        return profiles;
+        return JsonNode.Parse(input)!.AsObject();
     }
 
     // Preset keys are stable asset IDs, independent of the localized name.
