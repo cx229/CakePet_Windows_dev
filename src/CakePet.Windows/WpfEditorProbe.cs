@@ -57,33 +57,33 @@ internal sealed partial class PackageEditorPage
             }
             void Scope(string name)
             {
-                var button=Find<Button>(player.Filmstrip).Single(x=>Equals(x.Content,name));
+                var button=Find<Button>(page.host).Single(x=>Equals(x.Content,name)&&x.IsVisible);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
-            Tab("表情");Scope("帧编辑");
+            Tab("表情");Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
             var accent=(SolidColorBrush)Ui.Brush("Primary");
             foreach(int theme in new[]{1,2})
             {
                 Ui.ApplyPalette(theme);
-                Ui.SetArea(Ui.Area.Home);var blue=accent.Color;
+                Ui.SetArea(Ui.Area.Home);var orange=accent.Color;
                 Ui.SetArea(Ui.Area.Settings);var green=accent.Color;
                 Ui.SetArea(Ui.Area.Material);
-                Check(blue.B>blue.G&&green.G>green.B&&accent.Color.R>accent.Color.G,"area palette");
+                Check(orange.R>orange.G&&green.G>green.B&&accent.Color.R>accent.Color.G,"area palette");
             }
             foreach(int mode in new[]{2,1})
             {
                 Ui.ApplyPalette(mode);window.UpdateLayout();
                 Check((paper.Color.R<ink.Color.R)==(mode==2),"live palette");
-                Check(Find<TabItem>(tabs).Count()==5,"editor tab strip");
+                Check(Find<TabItem>(tabs).Count()==6,"editor tab strip");
                 var bar=Find<System.Windows.Controls.Primitives.ScrollBar>(player.Filmstrip).First(x=>x.Orientation==Orientation.Horizontal);
                 Check(double.IsNaN(bar.Width)&&bar.Height>0,"horizontal scrollbar has vertical metrics");
                 Check(ReferenceEquals(Ui.Brush("Canvas"),paper),"stale colors");
             }
-            Scope("当前动作");Click("微笑");
+            Scope("仅当前动作");Click("微笑");
             Check(player.Pose?.Eyes?.Left=="smile","action eye preview");
-            Scope("帧编辑");Click("疑惑");
+            Scope("指定帧");Click("疑惑");
             Check(player.Pose?.Eyes?.Left=="round","frame eye preview");
             var points=Find<Expander>(tabs).First(x=>x.Header?.ToString()?.StartsWith("帧内表情点")==true);
             points.IsExpanded=true;window.UpdateLayout();
@@ -94,11 +94,11 @@ internal sealed partial class PackageEditorPage
             Check(player.Paused&&player.Time.Position==position,"playhead reset after tab change");
             Click("移除表情点");
             Check(player.Pose?.HasEyeCues==false,"cue removal");
-            Click("跟随动作");
+            Click("恢复动作表情");
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
             Click("右眼");Click("疑惑");
             Check(player.Pose?.Eyes?.Left=="round"&&player.Pose.Eyes.Right=="smile","independent eye");
-            Click("跟随动作");Click("右眼");
+            Click("恢复动作表情");Click("右眼");
             long length=player.Time.Total;
             void Motion(string id)
             {
@@ -107,16 +107,27 @@ internal sealed partial class PackageEditorPage
             }
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
-            Tab("五官");Scope("当前动作");Click("元咪");
+            Tab("五官");Scope("仅当前动作");Click("元咪");
             Check(page.editor.Mode("静坐")["look"]?["eyeStyle"]?.ToString()=="yuan","action appearance");
-            Scope("帧编辑");Click("咖啡喵");
+            Scope("指定帧");Click("咖啡喵");
             Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
                 player.LookAt(1).GetProperty("eyeStyle").GetString()=="yuan","isolated frame appearance");
             Tab("比例");Scope("全选");
             var scale=Find<Slider>(tabs).First(s=>s.Maximum==1.1);
             scale.Value=1.07;
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["look"]?["headSize"]!=null),"batch proportions");
-            Scope("清空");Tab("装扮");
+            var beforeProps=(player.Id,player.Time.Position,player.Paused,player.View);
+            var selection=player.Scope.Selected.ToArray();
+            string clipBeforeProps=page.editor.Mode("静坐").ToJsonString();
+            Tab("道具");
+            Check(!player.Filmstrip.IsVisible&&selection.Length>1,"prop inspector leaked frame controls");
+            Click("珍珠奶茶");Click("普通投食");Click("探头投食");Click("道具展示");
+            Check(page.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk","missing package food choice");
+            Check(Find<Image>(tabs).Any(i=>i.Height==136&&i.Source!=null),"empty prop preview");
+            Tab("比例");
+            Check(beforeProps==(player.Id,player.Time.Position,player.Paused,player.View)&&player.Scope.Selected.SetEquals(selection)&&
+                player.FrameEditing&&player.Filmstrip.IsVisible&&clipBeforeProps==page.editor.Mode("静坐").ToJsonString(),"prop preview changed timeline or clip");
+            Scope("取消多选");Tab("装扮");
             void Outfit(string caption)
             {
                 var button=Find<Button>(page.host).Single(b=>Equals(b.Content,caption)&&b.IsVisible);
@@ -132,9 +143,9 @@ internal sealed partial class PackageEditorPage
             string baseline=page.editor.Document.ToJsonString();
             Check(page.QuitBarrier?.Contains("素材包")==true,"dirty editor failed to veto tray exit");
             Add();Check(page.QuitBarrier?.Contains("装扮")==true,"local panel failed to veto tray exit");
-            Motion("翻滚");Scope("当前动作");Outfit("取消");
+            Motion("翻滚");Scope("仅当前动作");Outfit("取消");
             Check(!page.editingOutfit&&baseline==page.editor.Document.ToJsonString(),"cancelled outfit changed manifest");
-            Motion("静坐");Scope("帧编辑");Add();Outfit("保存装扮");
+            Motion("静坐");Scope("指定帧");Add();Outfit("保存装扮");
             Check(page.editor.Document["wardrobe"]?.AsArray().Count==1&&page.editor.Mode("静坐")["keyframes"]?[0]?["look"]?["wear"]!=null,"outfit was not saved");
             Click("静坐 · 摘下");Click("静坐 · 佩戴");
             Check(page.editor.Document["wardrobe"]?.AsArray().Count==1,"reattaching duplicated the saved item");

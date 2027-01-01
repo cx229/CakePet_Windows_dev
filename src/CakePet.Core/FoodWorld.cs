@@ -9,15 +9,19 @@ public readonly record struct ConsumedFood(Guid Id,string? Art);
 
 public sealed class FoodInstance
 {
-    internal FoodInstance(PetEngine owner,AnimationCursor animation,Point center,FoodExtent extent,long? lifetime)
+    internal FoodInstance(PetEngine owner,AnimationCursor animation,Point center,FoodExtent extent,long? lifetime,string? artOverride)
     {
         Owner=owner;Animation=animation;Center=center;Extent=extent;RemainingMs=lifetime;
         var pack=owner.Role.Package;
         var frame=animation.Current;
         if(pack.CatAt(frame) is {} pose&&pose.Has("food"))
-            Art=CatTemplates.Food(pose.FrameLook.ValueKind==JsonValueKind.Object?pose.FrameLook:pack.Appearance);
+        {
+            ArtOverride=artOverride;
+            Art=artOverride??CatTemplates.Food(pose.FrameLook.ValueKind==JsonValueKind.Object?pose.FrameLook:pack.Appearance);
+        }
         else if(frame.Resource=="支鱼/fish-1.png"&&pack.Id=="baiasu")Art="白酥";
     }
+    public string? ArtOverride {get;}
     public string? Art {get;}
     internal ConsumedFood Snapshot=>new(Id,Art);
     public Guid Id { get; }=Guid.NewGuid();
@@ -216,7 +220,8 @@ public sealed class FoodWorld
         schedules.Remove(pet);owners.Remove(pet);foreach(var set in contacts.Values)set.Remove(pet);pet.ChooseForage=null;lures.Remove(pet);forage.Remove(pet);pet.EndLure(false);pet.StopForage();
         foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);foreach(var other in pets)other.Role.Functions?.ForgetObject(pet);foreach(var food in foods)food.Functions?.ForgetObject(pet);
     }
-    public FoodInstance? Spawn(PetEngine owner,Bounds area,double size=48,long? lifetimeMs=60000,bool edge=true,int maximum=10,Func<string,FoodExtent>? dimensions=null,double opacity=.7,IReadOnlyDictionary<string,int>? weights=null,string? requestedFood=null)
+    public FoodInstance? Spawn(PetEngine owner,Bounds area,double size=48,long? lifetimeMs=60000,bool edge=true,int maximum=10,Func<string,FoodExtent>? dimensions=null,double opacity=.7,IReadOnlyDictionary<string,int>? weights=null,string? requestedFood=null,
+        IReadOnlyDictionary<string,string>? appearances=null,Func<string,string?,FoodExtent>? measureFood=null)
     {
         if(!pets.Contains(owner)||!owner.FeedingEnabled||foods.Count(f=>SameOwner(f.Owner,owner))>=maximum)return null;
         var candidates=owner.Role.Package.Candidates("feed/food");
@@ -226,7 +231,11 @@ public sealed class FoodWorld
         var program=owner.Role.Package.Authored;
         if(program!=null){double SelectionWeight(string id)=>Math.Clamp(weights?.GetValueOrDefault(id,1)??1,0,100);
             var choices=program.Foods().Where(f=>f.Modes.Any(owner.Role.Package.IsPlayable)&&(requestedFood==null?SelectionWeight(f.Id)>0:f.Id==requestedFood)).ToArray();if(choices.Length==0)return null;var choice=Pick(choices,f=>requestedFood!=null?1:SelectionWeight(f.Id),random);definition=choice.Id;foodName=choice.Name;var modes=choice.Modes.Where(owner.Role.Package.IsPlayable).ToArray();selected=modes[random.Next(modes.Length)];}
-        var extent=dimensions?.Invoke(selected)??new FoodExtent(size,size);
+        // Apply a role preference only to a compatible skeletal food, never to bitmap foods.
+        var pack=owner.Role.Package;
+        var art=definition!=null?appearances?.GetValueOrDefault(definition):null;
+        if(!CatTemplates.IsFoodArt(art)||pack.CatAt(pack.Modes[selected].Frames[0])?.Has("food")!=true)art=null;
+        var extent=measureFood?.Invoke(selected,art)??dimensions?.Invoke(selected)??new FoodExtent(size,size);
         if(!double.IsFinite(extent.Width)||!double.IsFinite(extent.Height)||extent.Width<=0||extent.Height<=0||area.Right<=area.Left||area.Bottom<=area.Top)return null;
         var scale=Math.Min(1,Math.Min((area.Right-area.Left)/extent.Width,(area.Bottom-area.Top)/extent.Height));
         extent=new FoodExtent(extent.Width*scale,extent.Height*scale);
@@ -235,7 +244,7 @@ public sealed class FoodWorld
         var p=new Point(b.Left+random.NextDouble()*(b.Right-b.Left),b.Top+random.NextDouble()*(b.Bottom-b.Top));
         if(edge){if(owner.Space!=null){var position=owner.FindEdgeFoodPosition(extent.Width,extent.Height,random);if(position==null)return null;p=position.Value;}else {IReadOnlyList<Edge> sides=owner.HorizontalWrap?new[]{Edge.Bottom,Edge.Top}:SurfaceMotion.Sides; p=SurfaceMotion.OnEdge(p,b,sides[random.Next(sides.Count)]);}}
         var cursor=new AnimationCursor(owner.Role.Package,selected,new Random(random.Next()));
-        var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs){StartMode=cursor.Mode.Id,Opacity=opacity,Name=foodName,DefinitionId=definition};
+        var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs,art){StartMode=cursor.Mode.Id,Opacity=opacity,Name=foodName,DefinitionId=definition};
         foods.Add(food);
         if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self"=>FoodFacts(owner,food),"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,"@query.role"=>Query(owner,"role"),"@query.food"=>Query(owner,"food"),_=>null},LiveObject=raw=>Live(owner,raw)};food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
         Spawned?.Invoke(food);return food;

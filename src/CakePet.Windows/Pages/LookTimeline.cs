@@ -57,12 +57,21 @@ internal sealed partial class PackageEditorPage
         }
     }
 
-    private void Timeline(CatPlayer player,bool allowWhole)
+    private void Timeline(CatPlayer player,bool allowWhole,StackPanel? scopePanel=null)
     {
         var state=player.Scope;
         var strip=player.Filmstrip;strip.Visibility=Visibility.Visible;
         var bar=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
-        strip.Children.Add(bar);
+        var hint=Ui.Text("",12,true);
+        hint.Margin=new Thickness(5,3,4,7);
+        if(scopePanel!=null)
+        {
+            scopePanel.Children.Add(Ui.Pair(Ui.Text("编辑范围",13),bar));
+            scopePanel.Children.Add(hint);
+        }
+        else strip.Children.Add(bar);
+        var selection=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
+        strip.Children.Add(selection);
         var rail=player.Rail;var row=new StackPanel{Orientation=Orientation.Horizontal};
         rail.Content=row;strip.Children.Add(rail);
         var buttons=new Dictionary<RangeKind,Button>();
@@ -70,12 +79,12 @@ internal sealed partial class PackageEditorPage
         var count=Ui.Text("",11,true);count.VerticalAlignment=VerticalAlignment.Center;
         int last=-1;
         string lastId="";
-        Button Add(string name,Action run)
+        Button Add(string name,Action run,bool multi=false)
         {
-            var b=Ui.Light(name,run);b.Padding=new Thickness(8,4,8,4);b.Margin=new Thickness(2,1,2,1);bar.Children.Add(b);return b;
+            var b=Ui.Light(name,run);b.Padding=new Thickness(8,4,8,4);b.Margin=new Thickness(2,1,2,1);b.FontSize=12;(multi?selection:bar).Children.Add(b);return b;
         }
         Button all=null!,clear=null!;
-        foreach(var (kind,name) in new[]{(RangeKind.Whole,"整体形象"),(RangeKind.Action,"当前动作"),(RangeKind.Frames,"帧编辑")})
+        foreach(var (kind,name) in new[]{(RangeKind.Whole,"全部动作"),(RangeKind.Action,"仅当前动作"),(RangeKind.Frames,"指定帧")})
         {
             if(!allowWhole&&kind==RangeKind.Whole)continue;
             buttons[kind]=Add(name,()=>{
@@ -87,9 +96,9 @@ internal sealed partial class PackageEditorPage
         }
         all=Add("全选",()=>{
             player.SetPaused(true);state.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
-        });
-        clear=Add("清空",()=>{state.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();});
-        bar.Children.Add(count);
+        },true);
+        clear=Add("取消多选",()=>{state.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();},true);
+        selection.Children.Add(count);
         void Draw()
         {
             if(!rail.IsVisible||player.Id==""||frames.Count!=player.Time.Count)return;
@@ -145,7 +154,15 @@ internal sealed partial class PackageEditorPage
                 b.Foreground=Ui.Brush(state.Kind==key?"OnPrimary":"Ink");
             }
             bool visible=player.FrameEditing&&supported;
-            rail.Visibility=count.Visibility=all.Visibility=clear.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+            rail.Visibility=selection.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+            clear.IsEnabled=state.Selected.Count>1;
+            string target=state.Selected.Count>1?$"选中的 {state.Selected.Count} 帧":$"第 {index+1} 帧";
+            hint.Text=state.Kind switch
+            {
+                RangeKind.Whole=>"修改基础形象，保留动作和帧的单独设置。",
+                RangeKind.Action=>$"仅修改「{player.Id}」，保留各帧的单独设置。",
+                _=>$"仅修改「{player.Id}」的{target}。"
+            };
             if(changed||!supported||frames.Count!=player.Time.Count){frames.Clear();row.Children.Clear();}
             if(!visible)return;
             if(frames.Count==0)
@@ -188,6 +205,7 @@ internal sealed partial class PackageEditorPage
     }
     private static string Category(string field)=>field switch
     {
+        "foodChoice" or "foodArt"=>"道具",
         "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
         "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
         "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",

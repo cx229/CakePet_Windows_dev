@@ -217,6 +217,7 @@ internal sealed partial class PackageEditorPage
             await PrepareDraft();
             if(!editor.IsAuthored){SelectTab("素材包");return;}
             section=4;
+            if(command=="props"){appearanceTab=PropTab;SelectTab("形象");return;}
             if(command is "delete" or "toggle")
             {
                 if(id==null||editor.Functions[id]?["scope"]?.ToString()!="food")return;

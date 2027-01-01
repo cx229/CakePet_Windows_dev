@@ -40,6 +40,18 @@ internal static class CakeArt
         return art;
     }
 
+    internal static FrameworkElement HomeStars()
+    {
+        var group=new Canvas{Width=42,Height=30,IsHitTestVisible=false};
+        foreach(var (x,y,size,tint) in new[]{(3,7,19,"Primary"),(24,2,11,"Berry"),(28,18,7,"Cloud")})
+        {
+            var star=Shape("M12 0 Q13 10 24 12 Q13 13 12 24 Q11 13 0 12 Q11 10 12 0 Z",tint);
+            star.Width=star.Height=size;
+            Canvas.SetLeft(star,x);Canvas.SetTop(star,y);group.Children.Add(star);
+        }
+        return group;
+    }
+
     internal static FrameworkElement Sparkles()
     {
         var layer=new Grid{IsHitTestVisible=false};
@@ -61,7 +73,7 @@ internal static class CakeArt
     {
         string tint=material?"Sky":(id.ToByteArray()[0]%5) switch
         {
-            0=>"Peach",1=>"Sky",2=>"Apricot",3=>"Mint",_=>"AccentSoft"
+            0=>"Peach",1=>"Panel",2=>"Apricot",3=>"Control",_=>"AccentSoft"
         };
         var panel=new Grid{Width=image.Width,Height=image.Height};
         var star=Shape("M9 0 Q10 8 18 9 Q10 10 9 18 Q8 10 0 9 Q8 8 9 0 Z","Cloud");

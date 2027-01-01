@@ -140,7 +140,7 @@ public sealed partial class CatPose
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
     public string? MealArt {get;private set;}
-    internal CatPose WithMeal(string art)
+    public CatPose WithMeal(string art)
     {
         // The shared key and motor output stay pristine. This render-only
         // sample also bypasses the cache of poses shared by all instances.

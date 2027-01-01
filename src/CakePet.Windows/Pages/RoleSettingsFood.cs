@@ -60,7 +60,31 @@ internal sealed partial class RoleSettingsPage
                 foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString()=="删除"))item.Foreground=Ui.Brush("Berry");
                 trailing.Children.Add(more);
             }
-            var row=Ui.Pair(editButton,trailing);row.Margin=new Thickness(12,8,8,8);AddRow(row);
+            var row=Ui.Pair(editButton,trailing);row.Margin=new Thickness(12,8,8,8);
+            if(firstMode!=null&&pack.Modes.TryGetValue(firstMode,out var mode)&&mode.Frames.Count>0&&
+                pack.CatAt(mode.Frames[0]) is {} pose&&pose.Has("food"))
+            {
+                var stack=new StackPanel{Children={row}};
+                var value=Ui.Text("",12,true);
+                string? Choice()=>read().FoodAppearances?.GetValueOrDefault(id);
+                void UpdateArt()
+                {
+                    var choice=Choice();
+                    bool custom=CatTemplates.IsFoodArt(choice);
+                    string art=custom?choice!:PackageEditorPage.DefaultArt(pack,pose);
+                    value.Text=(custom?"角色专用 · ":"素材包默认 · ")+PackageEditorPage.ArtName(art);
+                    image.Source=PackageEditorPage.PropImage(pack,pose,art);
+                }
+                UpdateArt();
+                var choose=Ui.Light("更换外观",()=>PackageEditorPage.ChooseRoleArt(pack,pose,Choice(),art=>{
+                    write(r=>r.WithFoodAppearance(id,art));UpdateArt();
+                }));
+                var buttons=new WrapPanel{Children={choose}};
+                if(edit!=null)buttons.Children.Add(Ui.Light("编辑默认道具 ›",()=>edit("props",id)));
+                var options=new StackPanel{Margin=new Thickness(16,0,8,10),Children={value,buttons}};
+                stack.Children.Add(options);AddRow(stack);
+            }
+            else AddRow(row);
         }
     }
 }

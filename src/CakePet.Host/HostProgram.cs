@@ -95,7 +95,7 @@ internal sealed partial class ResidentHost:IDisposable
     private void OnFoodSpawned(FoodInstance food)
     {
         var owner=pets.FirstOrDefault(p=>p.Engine==food.Owner);if(owner==null){world.Remove(food);return;}
-        try{var window=new FoodWindow(world,food,owner.NativeImages,owner.NativeImages.GetFoodVisual(food.StartMode));foodWindows.Add(food,window);window.Show();}
+        try{var window=new FoodWindow(world,food,owner.NativeImages,owner.NativeImages.GetFoodVisual(food.StartMode,food.ArtOverride));foodWindows.Add(food,window);window.Show();}
         catch(Exception e){world.Remove(food);if(probe)throw;ReportError("无法显示食物",e);}
     }
     private void OnFoodRemoved(FoodInstance food){if(foodWindows.Remove(food,out var window))window.CloseFromWorld();}

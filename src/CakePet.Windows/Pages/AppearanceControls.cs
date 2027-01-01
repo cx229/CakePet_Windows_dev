@@ -114,7 +114,7 @@ internal sealed partial class PackageEditorPage
 
     private readonly List<string> recentClips=[];
     private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
-        System.Windows.Threading.DispatcherTimer? refreshTimer=null,Action<Action<string>>? register=null)
+        System.Windows.Threading.DispatcherTimer? refreshTimer=null)
     {
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
         var keys=clips.ToArray();
@@ -215,7 +215,6 @@ internal sealed partial class PackageEditorPage
         scroll.IsVisibleChanged+=(_,_)=>{if(scroll.IsVisible)scroll.Dispatcher.InvokeAsync(DrawVisible);};
         category.SelectionChanged+=(_,_)=>Refresh(true);
         search.TextChanged+=(_,_)=>Refresh(true);
-        register?.Invoke(Pick);
         Refresh(true);
         return new Border{Child=area,Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(18),
             Padding=new Thickness(9,1,9,6)};

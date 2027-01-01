@@ -149,7 +149,7 @@ internal sealed partial class PackageEditorPage
         }
         tools.Children.Add(Small("复制",()=>ClipboardAction(false)));
         tools.Children.Add(Small("粘贴",()=>ClipboardAction(true)));
-        inherit=Small("跟随动作",()=>Write((holder,_)=>{
+        inherit=Small("恢复动作表情",()=>Write((holder,_)=>{
             if(holder==Cue()&&targets.Left&&targets.Right){RemovePoint();return;}
             if(holder["eyes"] is not JsonObject current)return;
             AppearanceLayers.ClearEye(current,targets.Left,targets.Right);
@@ -231,15 +231,16 @@ internal sealed partial class PackageEditorPage
                 int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
                 int target=Single()?active:0;
-                string origin=active>0?"表情点 "+active+"%":Key(n)["eyes"]!=null?"当前帧":Mode()["eyes"]!=null?"跟随动作":BaseEyes()!=null?"整体形象":"原动画";
+                string origin=active>0?"表情点 "+active+"%":Key(n)["eyes"]!=null?"当前帧":Mode()["eyes"]!=null?"动作表情":BaseEyes()!=null?"整体形象":"原动画";
                 note.Text="画面 · "+origin;
                 if(!force&&frame==n&&point==target)return;
                 frame=n;point=target;
                 inherit.Content=targets.Kind switch
                 {
-                    RangeKind.Whole=>"恢复原动画",RangeKind.Action=>"跟随形象",
-                    _=>point>0&&targets.Left&&targets.Right?"移除表情点":"跟随动作"
+                    RangeKind.Whole=>"恢复原动画",RangeKind.Action=>"恢复基础表情",
+                    _=>point>0&&targets.Left&&targets.Right?"移除表情点":"恢复动作表情"
                 };
+                inherit.IsEnabled=point>0||player.Targets().Any(t=>t["eyes"]!=null);
                 points.Visibility=Single()?Visibility.Visible:Visibility.Collapsed;
                 points.Header=point==0?"帧内表情点":"帧内表情点 · "+point+"%";
                 remove.IsEnabled=point!=0;

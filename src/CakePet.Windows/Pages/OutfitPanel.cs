@@ -96,7 +96,8 @@ internal sealed partial class PackageEditorPage
             var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
             panel.Children.Clear();
             clear.Visibility=player.Scope.Kind==RangeKind.Whole?Visibility.Collapsed:Visibility.Visible;
-            clear.Content=player.FrameEditing?"跟随动作":"跟随形象";
+            clear.Content=player.FrameEditing?"恢复动作装扮":"恢复基础装扮";
+            clear.IsEnabled=player.Targets().Any(t=>AppearanceLayers.Layer(t)?.Any(x=>Category(x.Key)=="装扮")==true);
             string query=search.Text.Trim();
             bool Match(string text)=>text.Contains(query,StringComparison.OrdinalIgnoreCase);
             foreach(var (group,_) in bodySlots)

@@ -45,7 +45,7 @@ public static class SettingLimits
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
-            "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","Grow","FeedGrowth","MaxScale"},
+            "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","FoodAppearances","Grow","FeedGrowth","MaxScale"},
             "碎碎念"=>new[]{"Thinking","ThoughtStyle","ThoughtRestMin","ThoughtRestMax"},
             "屏幕适应"=>new[]{"MonitorId","ScreenConnect","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "随机模式"=>new[]{"RandomMode"},_=>Array.Empty<string>()};

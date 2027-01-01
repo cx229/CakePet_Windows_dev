@@ -176,7 +176,12 @@ internal sealed partial class PackageEditorPage
         left.Children.Add(Ui.Pair(name,commands));
         player.SetView(viewScale,viewX,viewY);
         if(key!="")player.LoadClip(pack,key,editor.Mode(key),appearancePosition);
-        Timeline(player,true);
+        var range=new StackPanel();
+        Timeline(player,true,range);
+        var overrideNote=Ui.Text("",12);
+        overrideNote.Foreground=Ui.Brush("Berry");
+        overrideNote.Margin=new Thickness(5,0,5,6);
+        range.Children.Add(overrideNote);
         var tabs=new TabControl{Background=Ui.Brush("Surface")};
         void Preserve()
         {
@@ -194,12 +199,11 @@ internal sealed partial class PackageEditorPage
         var saveLook=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))));
         saveLook.Background=Ui.Brush("Surface");player.Corner.Children.Add(saveLook);
         var refreshTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
-        Action<string> selectMotion=_=>{};
         var picker=MotionPicker(pack,clips.Keys,next=>{
             name.Text=key=next;name.ToolTip=key;
             if(tabs.SelectedIndex==2||player.FrameEditing)player.SetPaused(true);
             player.LoadClip(editor.Preview(),key,editor.Mode(key));
-        },key,refreshTimer,pick=>selectMotion=pick);
+        },key,refreshTimer);
         layout.Unloaded+=(_,_)=>refreshTimer.Stop();
         void Record()
         {
@@ -234,7 +238,10 @@ internal sealed partial class PackageEditorPage
         left.SizeChanged+=(_,_)=>FitPreview();
         player.Rail.IsVisibleChanged+=(_,_)=>FitPreview();
         Grid.SetRow(picker,3);left.Children.Add(picker);
-        right.Children.Add(tabs);
+        var inspector=new DockPanel();
+        DockPanel.SetDock(range,Dock.Top);inspector.Children.Add(range);
+        var tabHost=new Grid{Children={tabs}};
+        inspector.Children.Add(tabHost);right.Children.Add(inspector);
         StackPanel Section(string title,out StackPanel pinned)
         {
             var pane=new DockPanel{Margin=new Thickness(5,6,5,0)};
@@ -254,29 +261,52 @@ internal sealed partial class PackageEditorPage
         tabs.Items.Add(new TabItem{Header="表情",Content=EyePanel(player,ChangedLook)});
         var extras=Section("装扮",out var add);
         var sizes=Section("比例",out var reset);
+        var props=Section("道具",out var propHeader);
         string[] icons=[
             "M12 2 A10 10 0 1 0 12 22 C17 22 10 15 17 15 C25 15 22 2 12 2 Z M6 11 h.7 M10 6 h.7 M15 7 h.7",
             "M2 12 Q12 -2 22 12 Q12 26 2 12 Z M15.5 12 A3.5 3.5 0 1 0 8.5 12 A3.5 3.5 0 1 0 15.5 12",
             "M2 8 V2 H8 M16 2 H22 V8 M22 16 V22 H16 M8 22 H2 V16 M8 8 H16 V16 H8 Z",
             "M2 4 Q7 4 11 10 H13 Q18 4 22 4 V20 Q17 20 13 14 H11 Q7 20 2 20 Z M10 10 V14 H14 V10 Z",
-            "M2 11 C3 2 9 3 10 9 M14 9 C15 3 21 2 22 11 M6 15 Q12 23 18 15"
+            "M2 11 C3 2 9 3 10 9 M14 9 C15 3 21 2 22 11 M6 15 Q12 23 18 15",
+            "M3 9 L7 5 L12 10 L17 5 L21 9 M3 9 H21 V14 H3 Z M5 14 V21 H19 V14 M12 10 V21"
         ];
-        for(int i=0;i<icons.Length;i++)((TabItem)tabs.Items[i]).Tag=Geometry.Parse(icons[new[]{0,1,4,3,2}[i]]);
-        tabs.SelectedIndex=Math.Clamp(appearanceTab,0,4);
-        tabs.SelectionChanged+=(_,e)=>{if(e.OriginalSource==tabs)TeachingBar.Navigate(tabs,"形象");};
-        string? previousMotion=null;
-        long oldPosition=0;
-        void PreviewProp(string next)
+        for(int i=0;i<icons.Length;i++)((TabItem)tabs.Items[i]).Tag=Geometry.Parse(icons[new[]{0,1,4,3,2,5}[i]]);
+        void OverrideHint()
         {
-            if(next=="")
-            {
-                if(previousMotion!=null){selectMotion(previousMotion);player.Seek(oldPosition);previousMotion=null;}
-                return;
-            }
-            if(!clips.ContainsKey(next))return;
-            if(previousMotion==null){previousMotion=key;oldPosition=player.Time.Position;}
-            selectMotion(next);
+            if(player.Id==""||tabs.SelectedIndex==PropTab)return;
+            var group=(tabs.SelectedItem as TabItem)?.Header as string;
+            bool Has(JsonObject? owner)=>owner!=null&&(group=="表情"
+                ?owner["eyes"]!=null||owner["eyeCues"]!=null
+                :AppearanceLayers.Layer(owner)?.Any(x=>Category(x.Key)==group)==true);
+            string message="";
+            if(!player.FrameEditing&&player.Keys is {} frames&&player.Index<frames.Count&&Has(frames[player.Index] as JsonObject))
+                message=$"预览中的第 {player.Index+1} 帧单独设置了{group}";
+            else if(appearanceScope.Kind==RangeKind.Whole&&Has(player.ModeData))
+                message=$"「{player.Id}」单独设置了{group}";
+            if(overrideNote.Text!=message)overrideNote.Text=message;
+            overrideNote.Visibility=message==""?Visibility.Collapsed:Visibility.Visible;
         }
+        void Inspector()
+        {
+            bool isProp=tabs.SelectedIndex==PropTab;
+            range.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
+            player.Filmstrip.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
+            if(isProp)
+            {
+                props.Children.Clear();propHeader.Children.Clear();
+                PropPanel(props,propHeader,data,()=>{
+                    lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
+                    Record();
+                });
+            }
+            else OverrideHint();
+        }
+        tabs.SelectedIndex=Math.Clamp(appearanceTab,0,PropTab);
+        Inspector();
+        tabs.SelectionChanged+=(_,e)=>{
+            if(e.OriginalSource!=tabs)return;
+            Inspector();TeachingBar.Navigate(tabs,"形象");
+        };
         string lastClip="";int lastIndex=-1;
         void BindProperties()
         {
@@ -284,7 +314,13 @@ internal sealed partial class PackageEditorPage
             foreach(var pane in new[]{palette,face,sizes,reset,colors,eyes})pane.Children.Clear();
             var view=player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,player.Index);
             bool whole=appearanceScope.Kind==RangeKind.Whole;
-            string inherit=player.FrameEditing?"跟随动作":"跟随形象";
+            string Restore(string category)=>(player.FrameEditing?"恢复动作":"恢复基础")+category;
+            var resets=new Dictionary<string,Button>();
+            void ResetState()
+            {
+                foreach(var (category,button) in resets)
+                    button.IsEnabled=player.Targets().Any(t=>AppearanceLayers.Layer(t)?.Any(x=>Category(x.Key)==category)==true);
+            }
             void Clear(Func<string,bool> match)
             {
                 foreach(var target in player.Targets())
@@ -297,7 +333,10 @@ internal sealed partial class PackageEditorPage
             }
             if(!whole)
                 foreach(var (pane,title) in new[]{(colors,"外观"),(eyes,"五官")})
-                    pane.Children.Add(Ui.Pair(Ui.Caption(title),Ui.Light(inherit,()=>Clear(k=>Category(k)==title))));
+                {
+                    var button=Ui.Light(Restore(title),()=>Clear(k=>Category(k)==title));
+                    resets[title]=button;pane.Children.Add(Ui.Pair(Ui.Caption(title),button));
+                }
             void RefreshForm(params string[] fields)
             {
                 if(player.FrameEditing)player.SetPaused(true);
@@ -311,9 +350,9 @@ internal sealed partial class PackageEditorPage
                         else patch[field]=view[field]?.DeepClone();
                     }
                 }
-                ChangedLook();player.RefreshForm();
+                ChangedLook();player.RefreshForm();ResetState();
             }
-            CatPalette(palette,face,view,field=>RefreshForm(field),PreviewProp,pack,whole?null:field=>Clear(k=>k==field));
+            CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field));
             var sliders=new List<(Slider Slider,double Initial,string Field)>();
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
             bool batch=false;
@@ -377,8 +416,11 @@ internal sealed partial class PackageEditorPage
                 finally{batch=false;}
                 RefreshForm(sliders.Select(s=>s.Field).ToArray());
             }
+            var proportions=Ui.Light(whole?"恢复形象比例":Restore("比例"),()=>{if(whole)ResetSizes(false);else Clear(k=>Category(k)=="比例");});
+            if(!whole)resets["比例"]=proportions;
+            ResetState();
             reset.Children.Add(Ui.Pair(Ui.Caption("身体比例"),new StackPanel{Orientation=Orientation.Horizontal,Children={
-                Ui.Light(whole?"恢复形象比例":inherit,()=>{if(whole)ResetSizes(false);else Clear(k=>Category(k)=="比例");}),Ui.More(("统一设为 100%",()=>ResetSizes(true)))}}));
+                proportions,Ui.More(("统一设为 100%",()=>ResetSizes(true)))}}));
         }
         BindProperties();
         void Editing(bool open)
@@ -387,9 +429,10 @@ internal sealed partial class PackageEditorPage
             foreach(UIElement b in commands.Children)if(b!=fold)b.IsEnabled=!open;
             if(!open)updateHistoryTools?.Invoke();
         }
-        CatExtras(extras,add,right,data,ChangedLook,player,Editing);
-        player.ScopeChanged+=()=>{if(!editingOutfit)BindProperties();};
+        CatExtras(extras,add,tabHost,data,ChangedLook,player,Editing);
+        player.ScopeChanged+=()=>{OverrideHint();if(!editingOutfit)BindProperties();};
         player.PositionChanged+=()=>{
+            OverrideHint();
             if(!editingOutfit&&(lastClip!=player.Id||player.FrameEditing&&player.Paused&&lastIndex!=player.Index))BindProperties();
         };
         host.Content=layout;

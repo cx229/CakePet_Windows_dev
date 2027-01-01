@@ -35,32 +35,32 @@ internal static class Ui
         }
         if(area==Area.Material)
         {
-            ColorFor("Canvas","F2EBFF","211C33");ColorFor("StageStart","E1D2FF","554278");
-            ColorFor("StageEnd","F5DFFF","453350");ColorFor("Cloud","F9F5FF","372D4B");
-            ColorFor("Panel","EBE2FB","393051");
+            ColorFor("Canvas","FAF6FC","241F31");ColorFor("StageStart","FFE0AF","66402E");
+            ColorFor("StageEnd","E1D2FF","49386A");ColorFor("Cloud","FFFAF4","A18BB2");
+            ColorFor("Panel","F4EDFE","393051");
             return;
         }
         bool home=area==Area.Home;
-        void Tone(string key,string blue,string navy,string green,string pine)=>
-            ColorFor(key,home?blue:green,home?navy:pine);
+        void Tone(string key,string warm,string dusk,string neutral,string night)=>
+            ColorFor(key,home?warm:neutral,home?dusk:night);
         foreach(string key in new[]{"Accent","Primary","CheckFill"})
-            Tone(key,"235CBA","91C6FF","08704F","74E2B6");
-        Tone("Ink","233450","F1F6FF","153E34","EFFDF5");
-        Tone("Muted","536681","B7C7DD","48675D","BAD4CA");
-        Tone("Surface","FFFEFC","29354A","FCFFFE","233D36");
-        Tone("Canvas","FFF2E1","222A38","E6F8ED","152B27");
-        Tone("Sidebar","FFE4BF","493629","D9F2E4","1C342E");
-        Tone("Panel","FFECD6","3E342E","DDF4E6","25493D");
-        Tone("Tile","F0F7FF","34435B","ECF9F1","2B493E");
-        Tone("Input","F6FAFF","202C40","F4FFF9","18352F");
-        Tone("Control","DFEFFF","374F71","D3F1E3","31564A");
-        Tone("AccentSoft","CDE5FF","354F74","B9EBD5","265D48");
-        Tone("Line","D6DBE7","495C74","C3E3D3","3E6055");
-        Tone("Rail","CADDF3","455E7F","B4DCC8","416957");
-        Tone("Grip","799CCA","89A5CA","6FA58C","87BFA5");
-        Tone("StageStart","FFDB9E","65422D","CCF7DA","295345");
-        Tone("StageEnd","CFEAFF","264871","D3F3EE","224C49");
-        Tone("Cloud","FFF8ED","302D31","F5FFF8","1B3931");
+            Tone(key,"B74919","FFAE78","246E5D","8AD8C0");
+        Tone("Ink","503B40","FFF5EF","393643","F7F5FA");
+        Tone("Muted","795A60","E3C5BF","686571","C8C4CF");
+        Tone("Surface","FFFEFC","3C3035","FFFFFF","302F36");
+        Tone("Canvas","FFF7EF","2A2227","F8F8F6","212127");
+        Tone("Sidebar","FFE7DB","473139","F1F0F3","282830");
+        Tone("Panel","FFECD9","493336","F3F2F5","35353C");
+        Tone("Tile","FFF0E9","50353E","F8F7F9","37363E");
+        Tone("Input","FFF9F6","33262C","FCFCFB","25252A");
+        Tone("Control","FFE4EA","603646","EFEEF3","45434D");
+        Tone("AccentSoft","FFD4DF","6A3849","DDF3EA","304E48");
+        Tone("Line","EFD9D1","694E55","E7E5EC","504E5A");
+        Tone("Rail","EFD0C7","75535B","DAD8DF","66636F");
+        Tone("Grip","B58C82","CDA197","A6A2AF","A7A2B2");
+        Tone("StageStart","FFDBA5","68402C","F9F7F5","37343D");
+        Tone("StageEnd","FFD5E5","633649","E6F5EF","2F4843");
+        Tone("Cloud","FFFEF3","FFD6AE","FFFEFA","46424F");
         resources[SystemColors.WindowBrushKey]=resources["Surface"];
         resources[SystemColors.ControlBrushKey]=resources["Control"];
         resources[SystemColors.HighlightBrushKey]=resources["AccentSoft"];

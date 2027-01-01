@@ -30,20 +30,21 @@ internal sealed class NativeSpriteCache:IDisposable
         if (facing < 0) u = Math.Min(1 - u, 1 - 1e-9);
         return pixels[(Math.Min(side-1,(int)(v*side))*side+Math.Min(side-1,(int)(u*side)))*4+3]>8;
     }
-    private readonly Dictionary<string,FoodVisual> foodVisuals=new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Mode,string? Art),FoodVisual> foodVisuals=new();
     private readonly Dictionary<FoodKey,(byte[] Pixels,LinkedListNode<FoodKey> Node)> foodFrames=new();
     private readonly LinkedList<FoodKey> foodRecent=new();
     private long foodBytes;
-    private readonly record struct FoodKey(string Start,Frame Frame,int Width,int Height);
-    internal sealed record FoodVisual(string Start,int Canvas,int Left,int Top,int Width,int Height,double LogicalWidth,double LogicalHeight);
-    private unsafe void DrawFood(GdiSurface surface,Frame frame,int side,float x,float y,float width,float height)
+    private readonly record struct FoodKey(string Start,string? Art,Frame Frame,int Width,int Height);
+    internal sealed record FoodVisual(string Start,string? Art,int Canvas,int Left,int Top,int Width,int Height,double LogicalWidth,double LogicalHeight);
+    private unsafe void DrawFood(GdiSurface surface,Frame frame,string? art,int side,float x,float y,float width,float height)
     {
         if(!SkeletalRigAsset.IsAsset(frame.Resource))
         {
             surface.DrawRect(images.Get(frame).Handle,x,y,width,height);
             return;
         }
-        var raw=Get(frame,side,1,Edge.None,false);
+        var sample=art!=null&&pack.CatAt(frame) is {} pose&&pose.Has("food")?pose.WithMeal(art):null;
+        var raw=Get(frame,side,1,Edge.None,false,sample:sample);
         fixed(byte* data=raw)
         {
             Gdi.Check(Gdi.GdipCreateBitmapFromScan0(side,side,side*4,Gdi.Pargb32,(nint)data,out var image));
@@ -51,9 +52,9 @@ internal sealed class NativeSpriteCache:IDisposable
             finally{Gdi.GdipDisposeImage(image);}
         }
     }
-    public FoodVisual GetFoodVisual(string start)
+    public FoodVisual GetFoodVisual(string start,string? art=null)
     {
-        if(foodVisuals.TryGetValue(start,out var hit))return hit;
+        if(foodVisuals.TryGetValue((start,art),out var hit))return hit;
         int side=Math.Clamp(pack.DecodeTarget>0?pack.DecodeTarget:pack.AnchorRes,1,2048);
         var all=new HashSet<Frame>();var visited=new HashSet<string>();string? next=start;
         while(next!=null&&visited.Add(next)&&pack.Modes.TryGetValue(next,out var mode))
@@ -63,21 +64,21 @@ internal sealed class NativeSpriteCache:IDisposable
         using(var surface=new GdiSurface(side))foreach(var frame in all)
         {
             var g=Geometry(frame);float scale=(float)side/pack.AnchorRes;
-            DrawFood(surface,frame,side,g.Left*scale,g.Top*scale,g.Width*scale,g.Height*scale);
+            DrawFood(surface,frame,art,side,g.Left*scale,g.Top*scale,g.Width*scale,g.Height*scale);
             var pixels=surface.CopyPixels();
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)if(pixels[(y*side+x)*4+3]>8){left=Math.Min(left,x);top=Math.Min(top,y);right=Math.Max(right,x);bottom=Math.Max(bottom,y);}
         }
         if(right<left){left=top=0;right=bottom=side-1;}
         int w=right-left+1,h=bottom-top+1;
-        return foodVisuals[start]=new(start,side,left,top,w,h,w*(double)pack.AnchorRes/side,h*(double)pack.AnchorRes/side);
+        return foodVisuals[(start,art)]=new(start,art,side,left,top,w,h,w*(double)pack.AnchorRes/side,h*(double)pack.AnchorRes/side);
     }
     public byte[] GetFoodPixels(FoodVisual visual,Frame frame,int w,int h)
     {
-        var key=new FoodKey(visual.Start,frame,w,h);
+        var key=new FoodKey(visual.Start,visual.Art,frame,w,h);
         if(foodFrames.TryGetValue(key,out var hit)){foodRecent.Remove(hit.Node);foodRecent.AddLast(hit.Node);return hit.Pixels;}
         var g=Geometry(frame);float scale=(float)visual.Canvas/pack.AnchorRes;
         using var surface=new GdiSurface(w,h);float sx=(float)w/visual.Width,sy=(float)h/visual.Height;
-        DrawFood(surface,frame,visual.Canvas,(g.Left*scale-visual.Left)*sx,(g.Top*scale-visual.Top)*sy,g.Width*scale*sx,g.Height*scale*sy);
+        DrawFood(surface,frame,visual.Art,visual.Canvas,(g.Left*scale-visual.Left)*sx,(g.Top*scale-visual.Top)*sy,g.Width*scale*sx,g.Height*scale*sy);
         var pixels=surface.CopyPixels();foodFrames.Add(key,(pixels,foodRecent.AddLast(key)));foodBytes+=pixels.LongLength;
         while(foodBytes>8L*1024*1024&&foodFrames.Count>1&&foodRecent.First is {} oldest){foodBytes-=foodFrames[oldest.Value].Pixels.LongLength;foodFrames.Remove(oldest.Value);foodRecent.RemoveFirst();}
         return pixels;

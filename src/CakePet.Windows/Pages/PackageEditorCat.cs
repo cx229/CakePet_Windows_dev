@@ -11,7 +11,7 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
     private static readonly string[] FoodArtLabels=["跟随形象","白酥的鱼","芝麻酥的鱼","珍珠奶茶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"];
-    private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,Action<string> selectMotion,RolePackage pack,Action<string>? inherit)
+    private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,Action<string>? inherit)
     {
         panel.Children.Clear();
         var outer=panel;
@@ -92,41 +92,6 @@ internal sealed partial class PackageEditorPage
         Toggle("pads","露出肉垫");Paint("padColor","肉垫颜色");
         if(form["wrapPaw"]?.ToString()=="true"||form["wrapTail"]?.ToString()=="true")
             Paint("wrapColor","绷带颜色");
-        var preview=Ui.More(("查看道具",()=>selectMotion("食物")),("普通投食",()=>selectMotion("投食")),
-            ("探头投食",()=>selectMotion("投食-探头")),("返回原动作",()=>selectMotion("")));
-        preview.Content="预览 ▾";preview.Width=70;preview.ToolTip="预览互动道具";
-        panel=FoldGroup(root,"互动道具",preview);
-        var foodTiles=new WrapPanel();panel.Children.Add(foodTiles);
-        var foodCards=new List<Button>();
-        void FoodSelection()
-        {
-            int index=Math.Max(0,Array.IndexOf(FoodArtIds,form["foodChoice"]?.ToString()));
-            for(int n=0;n<foodCards.Count;n++)Ui.SelectTile(foodCards[n],n==index);
-        }
-        if(pack.Modes.TryGetValue("食物",out var food)&&pack.CatAt(food.Frames[0]) is {} prop)
-        {
-            for(int i=0;i<FoodArtIds.Length;i++)
-            {
-                int index=i;var trial=AppearanceLibrary.Snapshot(form);
-                trial["foodChoice"]=FoodArtIds[i];
-                var icon=new Image{Height=48,Source=DrawCat(prop,System.Text.Json.JsonSerializer.SerializeToElement(trial),pack,120)};
-                var b=Ui.PreviewTile(icon,FoodArtLabels[i],91,()=>{
-                    if(index==0)form.Remove("foodChoice");else form["foodChoice"]=FoodArtIds[index];
-                    FoodSelection();update("foodChoice");
-                });
-                foodCards.Add(b);foodTiles.Children.Add(b);
-            }
-            FoodSelection();
-        }
-        else
-        {
-            var foodChoice=new ComboBox{ItemsSource=FoodArtLabels,SelectedIndex=Math.Max(0,Array.IndexOf(FoodArtIds,form["foodChoice"]?.ToString()))};
-            foodChoice.SelectionChanged+=(_,_)=>{
-                if(foodChoice.SelectedIndex<=0)form.Remove("foodChoice");else form["foodChoice"]=FoodArtIds[foodChoice.SelectedIndex];
-                update("foodChoice");
-            };
-            panel.Children.Add(foodChoice);
-        }
     }
 
     private readonly Dictionary<string,bool> foldState=new();

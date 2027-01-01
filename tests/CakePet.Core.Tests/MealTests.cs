@@ -58,6 +58,16 @@ internal static class MealTests
         using var yuan=Pet(Pack("元咪"),600);
         using var white=Pet(RolePackage.Load(classic),850);
         Check(shared.Modes["投食"].Next==null&&shared.Modes["投食-探头"].Next==null,"forced reaction");
+        var own=new RoleSettings().WithFoodAppearance("f022","milk");
+        var restored=System.Text.Json.JsonSerializer.Deserialize(
+            System.Text.Json.JsonSerializer.Serialize(own,CoreJson.Default.RoleSettings),CoreJson.Default.RoleSettings)!;
+        string? measured=null;
+        var customDrop=world.Spawn(wolf,area,requestedFood:"f022",appearances:restored.FoodAppearances,
+            measureFood:(_,art)=>{measured=art;return new FoodExtent(40,40);})!;
+        var normalDrop=world.Spawn(second,area,requestedFood:"f022")!;
+        Check(customDrop.Art=="milk"&&measured=="milk"&&normalDrop.Art=="狼咪"&&normalDrop.ArtOverride==null,"shared package food isolation");
+        Check(restored.WithFoodAppearance("f022","").FoodAppearances.Count==0&&restored.FoodAppearances.Count==1,"reset food override");
+        world.Remove(customDrop);world.Remove(normalDrop);
         var tea=Feed(yuan,wolf);
         var sip=new CatTransition().Sample(shared,wolf.Role.Animation,0);
         Check(sip is {MealArt:"milk",Eyes:{Left:"smile",Right:"round"}},"drink erased edited eyes");

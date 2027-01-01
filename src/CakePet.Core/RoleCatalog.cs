@@ -56,6 +56,14 @@ public sealed record RoleSettings
     public double FoodOpacity {get;init;}=.7;
     public bool FoodAtEdge {get;init;}=true;
     public Dictionary<string,int> FoodWeights {get;init;}=new(StringComparer.Ordinal);
+    public Dictionary<string,string> FoodAppearances {get;init;}=new(StringComparer.Ordinal);
+    public RoleSettings WithFoodAppearance(string id,string? art)
+    {
+        var next=new Dictionary<string,string>(FoodAppearances??new(),StringComparer.Ordinal);
+        if(CatTemplates.IsFoodArt(art))next[id]=art!;
+        else next.Remove(id);
+        return this with{FoodAppearances=next};
+    }
     public double FeedGrowth {get;init;}=.03;
     public double MaxScale {get;init;}=3;
     public double OffsetLeft {get;init;}

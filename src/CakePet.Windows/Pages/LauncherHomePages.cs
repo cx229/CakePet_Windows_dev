@@ -62,8 +62,8 @@ internal sealed partial class Launcher
         var mark=CakeArt.Mark();mark.Margin=new Thickness(0,0,15,0);bar.Children.Add(mark);
         var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var logo=Ui.Text("CakePet",29);logo.FontWeight=FontWeights.Bold;
-        branding.Children.Add(logo);branding.Children.Add(Ui.Text("初心丶CX",12,true));bar.Children.Add(branding);
-        top.Children.Add(new Border{Background=CakeArt.Wash("Apricot","Sky"),CornerRadius=new CornerRadius(23),
+        branding.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={logo,CakeArt.HomeStars()}});branding.Children.Add(Ui.Text("初心丶CX",12,true));bar.Children.Add(branding);
+        top.Children.Add(new Border{Background=CakeArt.Wash("StageStart","StageEnd"),CornerRadius=new CornerRadius(23),
             Padding=new Thickness(20,15,15,15),Margin=new Thickness(0,6,10,16),Child=bar});
         status=Ui.Text("",11,true);status.Visibility=Visibility.Collapsed;DockPanel.SetDock(status,Dock.Bottom);shell.Children.Add(status);
         roleCards=new WrapPanel();homeScroll=CardScroll(roleCards);shell.Children.Add(homeScroll);
@@ -236,11 +236,11 @@ internal sealed partial class Launcher
             view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
             view.Note.Text=view.Author.Length==0?"未知作者":"by "+view.Author;view.Note.ToolTip=view.Note.Text;
             var badge=view.Activity!;var label=(TextBlock)badge.Child;
-            badge.Background=Ui.Brush(active?"Mint":"Panel");label.Foreground=Ui.Brush(active?"MintInk":"Muted");
-            label.Text=active?"● 已召唤":"○ 未召唤";
+            badge.Background=Ui.Brush(active?"Apricot":"Panel");label.Foreground=Ui.Brush(active?"ApricotInk":"Muted");
+            label.Text=active?"✦ 已召唤":"○ 未召唤";
             badge.ToolTip=active?pets.Count(p=>p.RoleId==role.Id)+" 个实例":"未召唤";
             view.Summon!.FontWeight=FontWeights.SemiBold;
-            view.Summon.Background=Ui.Brush(active?"Sky":"Control");view.Summon.Foreground=Ui.Brush(active?"SkyInk":"Accent");
+            view.Summon.Background=Ui.Brush(active?"Peach":"Control");view.Summon.Foreground=Ui.Brush("Berry");
             view.Recall!.Background=Ui.Brush("Apricot");view.Recall.Foreground=Ui.Brush("ApricotInk");
             view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[1].Width=active?new GridLength(1,GridUnitType.Star):new GridLength(0);view.Recall.Margin=active?new Thickness(6,0,0,0):new Thickness(0);
         });
