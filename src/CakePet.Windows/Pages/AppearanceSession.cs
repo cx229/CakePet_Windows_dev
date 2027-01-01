@@ -60,7 +60,7 @@ internal sealed partial class PackageEditorPage
     {
         var source=redo?redoLooks:undoLooks;
         var target=redo?undoLooks:redoLooks;
-        if(source.Count==0||lastState==null||busy||historyRevision!=editorRevision)return;
+        if(editingOutfit||source.Count==0||lastState==null||busy||historyRevision!=editorRevision)return;
         var step=source[^1];source.RemoveAt(source.Count-1);
         target.Add(step with {State=lastState});
         var doc=JsonNode.Parse(step.State.Document)!.AsObject();
@@ -90,7 +90,7 @@ internal sealed partial class PackageEditorPage
         layout.Unloaded+=(_,_)=>{if(updateHistoryTools==Update)updateHistoryTools=null;};
         void Keys(object sender,KeyEventArgs e)
         {
-            if(e.Handled||busy||editorLayers.Children.Count!=1||!ReferenceEquals(host.Content,layout)||
+            if(editingOutfit||e.Handled||busy||editorLayers.Children.Count!=1||!ReferenceEquals(host.Content,layout)||
                 Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox)return;
             if(Keyboard.Modifiers==ModifierKeys.Control)
             {

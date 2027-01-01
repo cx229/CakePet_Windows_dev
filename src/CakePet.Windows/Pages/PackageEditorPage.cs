@@ -39,7 +39,7 @@ internal sealed partial class PackageEditorPage:UserControl
     internal bool HasUnsavedChanges=>dirty||pending;
     internal bool ConfirmDiscard()
     {
-        if(busy||editorLayers.Children.Count>1)return false;
+        if(OutfitPending()||busy||editorLayers.Children.Count>1)return false;
         if(Staged)return !HasUnsavedChanges||Notice.Show("离开后，本次对素材包的修改将丢失。","还有未保存的修改",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
         if(!FinishFunctionEdit())return false;
         if(!dirty||CommitChanges(false))return true;

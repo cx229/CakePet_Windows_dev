@@ -81,7 +81,7 @@ internal sealed partial class CatSurface
                     // attaching the parent package's wearables to the child.
                     long length=0;
                     foreach(var frame in mode.Frames)length+=Math.Max(1,frame.Delay.Min);
-                    long pos=elapsed%length;
+                    long pos=(long)(elapsed*(double)Math.Clamp(Value("speed",100),10,300)/100)%length;
                     foreach(var frame in mode.Frames)
                     {
                         if((pos-=Math.Max(1,frame.Delay.Min))>=0)continue;

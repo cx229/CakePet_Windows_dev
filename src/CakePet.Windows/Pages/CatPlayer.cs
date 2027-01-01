@@ -130,7 +130,7 @@ internal sealed partial class PackageEditorPage
                 int old=Index;
                 if(!Time.Advance((long)delta,loop)){SetPaused(true);return;}
                 // Keep the scrubber moving without redrawing an idle 400px bitmap.
-                if(old!=Index||track.Moving||CatTemplates.NeedsClock(appearance,Id))Render();
+                if(old!=Index||track.Moving||CatTemplates.NeedsClock(LookAt(Index),Id))Render();
                 else UpdateProgress();
             };
             Loaded+=(_,_)=>{Render();Sync();};Unloaded+=(_,_)=>timer.Stop();
@@ -170,13 +170,16 @@ internal sealed partial class PackageEditorPage
             updating=true;progress.Maximum=Time.Total-1;updating=false;
             progress.ToolTip=id;Markers();RefreshForm();Sync();
         }
-        public void RefreshForm(){appearance=JsonSerializer.SerializeToElement(form());Render();}
+        public void RefreshForm()
+        {
+            effective.Clear();appearance=JsonSerializer.SerializeToElement(form());Render();InvalidateStrip?.Invoke();
+        }
         public void RefreshEyes(RolePackage pack)
         {
             // Keep the full package available for accessory clips and companion poses.
             if(!pack.Modes.TryGetValue(Id,out var mode)||mode.Frames.Count!=Time.Count)
                 throw new InvalidOperationException("表情帧与动作不匹配");
-            editedTrack=pack;track=new();Markers();Render();
+            editedTrack=pack;track=new();Markers();RefreshForm();
         }
         private void Markers()
         {
@@ -206,13 +209,13 @@ internal sealed partial class PackageEditorPage
             try
             {
                 var frame=Pack.Modes[Id].Frames[Index];
-                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(appearance,Id));
+                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id));
                 byte[] pixels;hits.Clear();
                 if(sample!=null)
                 {
                     if(Paused)sample=sample.WithEyes(sample.Eyes);
                     if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
-                    pixels=CatSurface.Draw(sample,appearance,400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry);
+                    pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null);
                 }
                 else
                 {

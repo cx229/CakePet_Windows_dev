@@ -115,11 +115,11 @@ internal sealed partial class PackageEditorPage
                 {
                     var chosen=hits.FirstOrDefault(h=>h.Index==selectedItem);
                     handle=chosen!=null&&(chosen.Handle-local).Length<=11;
-                    drag=handle?chosen:hits.LastOrDefault(h=>h.Index>=0&&h.Contains(local));
+                    drag=handle||chosen?.Contains(local)==true?chosen:null;
                     if(drag!=null)
                     {
                         SetPaused(true);
-                        var item=form()["attachments"]![drag.Index]!;
+                        var item=System.Text.Json.Nodes.JsonNode.Parse(LookAt(Index).GetRawText())!["attachments"]![drag.Index]!;
                         initialX=ReadInt(item["x"],0);initialY=ReadInt(item["y"],0);angle=ReadInt(item["angle"],0);
                         SelectAccessory(drag.Index);
                     }

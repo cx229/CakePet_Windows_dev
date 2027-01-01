@@ -28,6 +28,7 @@ internal sealed partial class PackageEditorPage
         }
         var doc=new JsonObject{["id"]="preview",["anchorRes"]=editor.Document["anchorRes"]?.DeepClone()??JsonValue.Create(128),["decodeTarget"]=Math.Max(512,ReadInt(editor.Document["decodeTarget"],256)),["modes"]=modes,["functions"]=new JsonObject()};
         doc["appearance"]=editor.Document["appearance"]?.DeepClone();
+        doc["wardrobe"]=editor.Document["wardrobe"]?.DeepClone();
         if((doc["appearance"] as JsonObject)?["attachments"] is JsonArray extras)
             foreach(var item in extras.OfType<JsonObject>())
                 if(item["clip"]?.ToString() is string clip && !modes.ContainsKey(clip) && editor.Modes[clip] is JsonObject child)
@@ -242,6 +243,8 @@ internal sealed partial class PackageEditorPage
         side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
         side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
         var player=new CatPlayer(()=>editor.Document["appearance"] as JsonObject??new JsonObject(),true){Margin=new Thickness(0,0,12,0)};
+        player.FrameForm=i=>player.View(editor.Document["appearance"] as JsonObject??new JsonObject(),editor.Document["wardrobe"] as JsonArray,i,true);
+        Timeline(player,false);
         eyes=new TabItem{Header="表情",Content=EyePanel(player,()=>{
             keys=draft["keyframes"]!.DeepClone().AsArray();
             thumbnailCache.Clear();

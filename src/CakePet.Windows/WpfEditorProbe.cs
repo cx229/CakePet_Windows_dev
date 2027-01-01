@@ -55,7 +55,12 @@ internal sealed partial class PackageEditorPage
                 var button=Find<Button>(tabs).Single(x=>Equals(x.ToolTip,name)||Equals(x.Content,name));
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
-            Tab("表情");
+            void Scope(string name)
+            {
+                var button=Find<Button>(player.Filmstrip).Single(x=>Equals(x.Content,name));
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            }
+            Tab("表情");Scope("帧编辑");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
             foreach(int mode in new[]{2,1})
@@ -67,10 +72,9 @@ internal sealed partial class PackageEditorPage
                 Check(double.IsNaN(bar.Width)&&bar.Height>0,"horizontal scrollbar has vertical metrics");
                 Check(ReferenceEquals(Ui.Brush("Canvas"),paper),"stale colors");
             }
-            var scope=Find<ComboBox>(tabs).Single(x=>x.Items.Contains("整个动作"));
-            scope.SelectedIndex=1;Click("微笑");
+            Scope("当前动作");Click("微笑");
             Check(player.Pose?.Eyes?.Left=="smile","action eye preview");
-            scope.SelectedIndex=0;Click("疑惑");
+            Scope("帧编辑");Click("疑惑");
             Check(player.Pose?.Eyes?.Left=="round","frame eye preview");
             var points=Find<Expander>(tabs).First(x=>x.Header?.ToString()?.StartsWith("帧内表情点")==true);
             points.IsExpanded=true;window.UpdateLayout();
@@ -83,6 +87,9 @@ internal sealed partial class PackageEditorPage
             Check(player.Pose?.HasEyeCues==false,"cue removal");
             Click("跟随动作");
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
+            Click("右眼");Click("疑惑");
+            Check(player.Pose?.Eyes?.Left=="round"&&player.Pose.Eyes.Right=="smile","independent eye");
+            Click("跟随动作");Click("右眼");
             long length=player.Time.Total;
             void Motion(string id)
             {
@@ -93,7 +100,7 @@ internal sealed partial class PackageEditorPage
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
             player.SetView(2,0,0);
             Check(player.View.Item1==2,"zoom");
-            scope.SelectedIndex=2;Click("全选");Click("疑惑");
+            Scope("全选");Click("疑惑");
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]?["left"]?.ToString()=="round"),"batch eyes");
             page.NavigateEdit(false);window.UpdateLayout();
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]==null),"batch undo");

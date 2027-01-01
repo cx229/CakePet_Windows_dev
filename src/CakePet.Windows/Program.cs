@@ -379,7 +379,7 @@ internal sealed partial class Launcher : IDisposable
         launch.Click+=(_,_)=>{catalog.AutoSummon=launch.IsChecked==true;QueueSave();};var background=GlobalCard();background.Add(Ui.Pair(Ui.Caption("启动时召唤角色","软件启动后自动召唤第一个角色"),launch));background.Add(LinkRow("托盘图标","在 Windows 设置中选择让 CakePet 始终显示在任务栏通知区域。",OpenTraySettings));
         GlobalGroup("系统与调试");global.Children.Add(performance);var diagnostic=GlobalCard();diagnostic.Add(LinkRow("调试","测试与排查软件运行问题",OpenDiagnostics));
         GlobalGroup("清理桌面");var cleanup=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=LauncherSubPage("全局设置",globalPage,BackHome);openGlobalPage=()=>navigationHost.Content=globalShell;RefreshCards();
+        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=LauncherSubPage("全局设置",globalPage,BackHome);openGlobalPage=()=>{Ui.SetArea(Ui.Area.Settings);navigationHost.Content=globalShell;};RefreshCards();
     }
     private void ReleaseLauncherUi()
     {
@@ -489,7 +489,7 @@ internal sealed partial class Launcher : IDisposable
     private void Safe(Action action){try{action();}catch(Exception e){ShowMessage(e.Message,"CakePet");}}
     private void ShowMessage(string message,string title){if(window?.IsVisible==true)Notice.Show(message,title);else NativeMessage.Show(message,title);}
     private void RestoreInput()=>_ = RunCommandAsync(new("restore-input"),RefreshCards);
-    private void BackHome(){navigationHost.Content=homeShell;RefreshCards();if(dirty)StartSave();}
+    private void BackHome(){Ui.SetArea(Ui.Area.Home);navigationHost.Content=homeShell;RefreshCards();if(dirty)StartSave();}
     private void ChangeThinkingPolicy(ThinkingDisplayPolicy value){if(value==catalog.ThinkingPolicy)return;catalog.ThinkingPolicy=value;QueueSave();}
     internal void OpenDiagnostics()=>Safe(()=>{
         if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard()){ShowLauncher();return;}
@@ -514,6 +514,7 @@ internal sealed partial class Launcher : IDisposable
     private void EditDefaults(){habitsFromGlobal=ReferenceEquals(navigationHost?.Content,globalShell);EditDefaultsAt(0);}
     private void BackFromHabits(){if(habitsFromGlobal)OpenGlobalSettings();else BackHome();}
     private void EditDefaultsAt(int section)=>Safe(()=>{
+        Ui.SetArea(Ui.Area.Settings);
         navigationHost.Content=new RoleSettingsPage(()=>new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults),null,patch=>{catalog.Defaults=SettingLimits.Clamp(patch(new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults)).Settings.Normalize());QueueSave();},BackFromHabits,true,true,ApplyHabits,ExportHabits,ImportHabits,ResetHabits,section,EditDefaultsAt);
     });
     private void ExportHabits()=>Safe(()=>{var path=ChooseSave("CakePet-user-habits.json","JSON 文件|*.json");if(path!=null)ArchiveIO.Write(path,new System.Text.Json.Nodes.JsonObject{["type"]="cakepet-user-habits",["platform"]="windows",["settings"]=System.Text.Json.JsonSerializer.SerializeToNode(catalog.Defaults,ArchiveIO.Options)}.ToJsonString(ArchiveIO.Options));});

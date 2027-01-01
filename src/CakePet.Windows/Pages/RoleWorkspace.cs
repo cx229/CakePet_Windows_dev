@@ -156,7 +156,7 @@ internal sealed partial class PackageEditorPage
 
     private async void SelectTab(string label)
     {
-        if(busy||label==activeTab||!FinishFunctionEdit()||!CommitChanges())return;
+        if(OutfitPending()||busy||label==activeTab||!FinishFunctionEdit()||!CommitChanges())return;
         try
         {
             if(SettingsPage is {} settings)
@@ -165,6 +165,7 @@ internal sealed partial class PackageEditorPage
                 else section=settings.SelectedSection;
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();
+            if(Staged)Ui.SetArea(label is "设置" or "高级"?Ui.Area.Settings:Ui.Area.Material);
             activeTab=label;
             foreach(var (key,tab) in tabs)
             {
@@ -179,7 +180,7 @@ internal sealed partial class PackageEditorPage
 
     private async void Publish(bool copy)
     {
-        if(busy||(copy&&role==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return;
+        if(OutfitPending()||busy||(copy&&role==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return;
         if(!copy&&!pending){Notice.Toast("没有待保存的修改");return;}
         var name=copy?AskName("另存为新素材包","素材包名称",editor.Document["name"]+" 副本"):null;
         if(copy&&string.IsNullOrWhiteSpace(name))return;

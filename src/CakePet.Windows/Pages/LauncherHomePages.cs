@@ -46,6 +46,7 @@ internal sealed partial class Launcher
     }
     private void BuildHomePage()
     {
+        Ui.SetArea(Ui.Area.Home);
         var shell=new DockPanel{Margin=new Thickness(16,8,16,12)};homeShell=shell;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shell.Children.Add(top);
         var bar=new DockPanel();
@@ -62,7 +63,7 @@ internal sealed partial class Launcher
         var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var logo=Ui.Text("CakePet",29);logo.FontWeight=FontWeights.Bold;
         branding.Children.Add(logo);branding.Children.Add(Ui.Text("初心丶CX",12,true));bar.Children.Add(branding);
-        top.Children.Add(new Border{Background=CakeArt.Wash("Apricot","Peach"),CornerRadius=new CornerRadius(23),
+        top.Children.Add(new Border{Background=CakeArt.Wash("Apricot","Sky"),CornerRadius=new CornerRadius(23),
             Padding=new Thickness(20,15,15,15),Margin=new Thickness(0,6,10,16),Child=bar});
         status=Ui.Text("",11,true);status.Visibility=Visibility.Collapsed;DockPanel.SetDock(status,Dock.Bottom);shell.Children.Add(status);
         roleCards=new WrapPanel();homeScroll=CardScroll(roleCards);shell.Children.Add(homeScroll);
@@ -76,11 +77,12 @@ internal sealed partial class Launcher
     private void OpenMaterialPage()
     {
         if(shuttingDown)return;
+        Ui.SetArea(Ui.Area.Material);
         if(materialShell==null)
         {
             var body=new DockPanel();
             var actions=new Grid{Margin=new Thickness(0,0,0,12)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            var hint=new Border{Background=Ui.Brush("Sky"),Padding=new Thickness(16,11,16,11),CornerRadius=new CornerRadius(14),
+            var hint=new Border{Background=Ui.Brush("AccentSoft"),Padding=new Thickness(16,11,16,11),CornerRadius=new CornerRadius(14),
                 Child=Ui.Text("修改素材包会影响所有使用它的角色。如需独立编辑，请先复制素材包。",13),Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(hint,Dock.Top);body.Children.Add(hint);
             var create=StretchButton("＋ 新建素材包",()=>Safe(()=>{if(PickSource(true) is {} pack)EditPack(pack);}));create.Margin=new Thickness(0,0,4,0);create.Height=44;create.Background=Ui.Brush("Primary");create.Foreground=Ui.Brush("OnPrimary");actions.Children.Add(create);
             var imports=new Grid();imports.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});imports.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});var importGroup=new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(14),Child=imports,Margin=new Thickness(4,0,0,0)};
@@ -273,6 +275,7 @@ internal sealed partial class Launcher
     }
     private void OpenPersonalizationPage()
     {
+        Ui.SetArea(Ui.Area.Settings);
         var content=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};
         SettingCard Module(string title)
         {
