@@ -47,6 +47,16 @@ public sealed class RolePackage
     public IReadOnlyList<string> Warnings { get; }
     private readonly Dictionary<Frame,CatPose> catFrames=new();
     public CatPose? CatAt(Frame frame)=>catFrames.GetValueOrDefault(frame);
+    private readonly string? stockPortrait;
+    public Stream OpenPreviewImage(Frame frame)
+    {
+        // Existing image-only packages may still carry the old baked caption.
+        // Read the new fallback in memory without rewriting the user's package.
+        if(stockPortrait!=null&&ReferenceEquals(frame,Modes["外出"].Frames[0])&&
+            typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+stockPortrait) is {} image)
+            return image;
+        return File.OpenRead(ResolveAsset(frame.Resource));
+    }
     private readonly Dictionary<string, bool> playable = new(StringComparer.Ordinal);
 
     private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true)
@@ -122,24 +132,21 @@ public sealed class RolePackage
         }
         // Keep the portable single-image mode in the document for image-only players.
         // Promote only the unmodified built-in portrait, never an authored sequence.
-        if(SkeletonEnabled && Appearance.ValueKind==JsonValueKind.Object &&
-            modes.TryGetValue("外出",out var away) && away is {Type:"frames",Frames.Count:1,Loop:LoopKind.Infinite} &&
+        if(modes.TryGetValue("外出",out var away) && away is {Type:"frames",Frames.Count:1,Loop:LoopKind.Infinite} &&
             away.Frames[0] is {Transform:"none",Pose:"idle"} still &&
-            catFrames.Keys.FirstOrDefault(f=>f.Resource=="skeletal/baisu.cp3d.json") is {} rigFrame &&
-            CatTemplates.StockPortrait(still.Resource,ResolveAsset(still.Resource)))
+            CatTemplates.StockPortrait(still.Resource,ResolveAsset(still.Resource)) is {} preset)
         {
-            var model=SkeletalRigAsset.Model(ResolveAsset(rigFrame.Resource));
-            if(model.GetProperty("poses").TryGetProperty("外出·1",out var portrait))
+            if(SkeletonEnabled && Appearance.ValueKind==JsonValueKind.Object &&
+                catFrames.Keys.FirstOrDefault(f=>f.Resource=="skeletal/baisu.cp3d.json") is {} rigFrame &&
+                SkeletalRigAsset.Model(ResolveAsset(rigFrame.Resource)).GetProperty("poses").TryGetProperty("外出·1",out var portrait) &&
+                CatPose.Read(portrait) is {HasBody:true} key && key.Has("outing"))
             {
-                var key=CatPose.Read(portrait);
-                if(key.HasBody&&key.Has("outing"))
-                {
-                    var frame=still with {Resource=rigFrame.Resource,Pose="外出·1",LayerMode=away.Id};
-                    catFrames[frame]=key.Timed(away.Id,0);
-                    modes[away.Id]=away with {Frames=[frame],Type="skeletal"};
-                    timedModes.Remove(away.Id);
-                }
+                var frame=still with {Resource=rigFrame.Resource,Pose="外出·1",LayerMode=away.Id};
+                catFrames[frame]=key.Timed(away.Id,0);
+                modes[away.Id]=away with {Frames=[frame],Type="skeletal"};
+                timedModes.Remove(away.Id);
             }
+            else stockPortrait=preset;
         }
         void Walk(JsonElement node,string path)
         {

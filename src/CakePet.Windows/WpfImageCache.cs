@@ -130,7 +130,7 @@ internal sealed class WpfImageCache(RolePackage pack)
             return generated;
         }
         var (w,h)=SourceSize(frame.Resource);
-        using var stream=File.OpenRead(path);
+        using var stream=pack.OpenPreviewImage(frame);
         var image=new BitmapImage();
         image.BeginInit();
         image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=stream;

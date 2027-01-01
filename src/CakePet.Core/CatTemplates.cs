@@ -50,24 +50,16 @@ public static class CatTemplates
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     // Old copies live in user packages. Compare the bytes, never just a familiar filename.
-    internal static bool StockPortrait(string resource,string path)
+    internal static string? StockPortrait(string resource,string path)
     {
-        var name=Names.FirstOrDefault(n=>resource=="外出/"+n+".png");
-        if(name==null)return false;
+        var name=resource=="外出/out-1.png"?"白酥":Names.FirstOrDefault(n=>resource=="外出/"+n+".png");
+        if(name==null)return null;
         try
         {
             using var file=File.OpenRead(path);
-            using var original=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name);
-            if(original!=null&&file.Length==original.Length)
-            {
-                var pixels=new byte[file.Length];
-                file.ReadExactly(pixels);
-                var stock=new byte[pixels.Length];
-                original.ReadExactly(stock);
-                if(pixels.AsSpan().SequenceEqual(stock))return true;
-                file.Position=0;
-            }
-            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file))==(name switch
+            if(file.Length>1024*1024)return null;
+            var digest=System.Security.Cryptography.SHA256.HashData(file);
+            var legacy=name switch
             {
                 "元咪"=>"D19F9B9F3C02D8C03EA152B619924791B1FB4267089B4EE9212CB8144360910C",
                 "咖啡喵"=>"703610B365DF946B7A0500789FE7A9721369A2DE8899C3D31C937AA008600E09",
@@ -77,9 +69,13 @@ public static class CatTemplates
                 "芝麻酥"=>"F0024EF7C056366F3431BA9ADA2E7F197C65CE5E34D8ADA07565795D1448153F",
                 "雪花酥"=>"170221FE9713B6E5BF925A3C696FAFE18F32798FA9746A81EC1C43965F272515",
                 _=>""
-            });
+            };
+            if(Convert.ToHexString(digest)==legacy)return name;
+            using var original=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name);
+            return original!=null&&file.Length==original.Length&&
+                digest.AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(original))?name:null;
         }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){return null;}
     }
     public static void SelectStill(JsonObject doc,string name,string root)
     {
