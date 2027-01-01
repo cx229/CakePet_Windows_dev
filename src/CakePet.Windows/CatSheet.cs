@@ -61,7 +61,8 @@ internal static class CatSheet
         int joyY=side*rows+1000*((CatTemplates.Names.Length+2)/3);
         int moodY=joyY+(reference==null?0:3*tile*CatTemplates.Names.Length);
         const int moodHeight=165;
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),moodY+16*moodHeight+2000,96,96,PixelFormats.Pbgra32,null);
+        int proofX=side*(9+CatTemplates.Names.Length);
+        var sheet=new WriteableBitmap(proofX+1000,moodY+16*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -622,9 +623,9 @@ internal static class CatSheet
             var (mode,frame)=shots[i];
             int size=i==12?1000:500;
             var pixels2=CursorRig.CatSurface.Draw(Key(mode,frame).Timed(mode,0),candidate.RootElement,size,1,pack:pack);
-            int x=i==12?0:i>12?(i-11)*500:i%6*500;
-            int y=i<12?i/6*500:1000;
-            sheet.WritePixels(new System.Windows.Int32Rect(x,moodY+16*moodHeight+y,size,size),pixels2,size*4,0);
+            int x=i==12?0:i%2*500;
+            int y=i<12?i/2*500:i==12?3000:4000+(i-13)/2*500;
+            sheet.WritePixels(new System.Windows.Int32Rect(proofX+x,y,size,size),pixels2,size*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
