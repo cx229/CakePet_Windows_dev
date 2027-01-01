@@ -181,7 +181,19 @@ internal sealed partial class PackageEditorPage
         var overrideNote=Ui.Text("",12);
         overrideNote.Foreground=Ui.Brush("Berry");
         overrideNote.Margin=new Thickness(5,0,5,6);
-        range.Children.Add(overrideNote);
+        var compare=Ui.Light("查看基础形象",()=>{
+            if(player.Pose is not {} pose)return;
+            var d=EditorDialog("基础形象 · "+player.Id,400,430);d.Compact=true;
+            var form=AppearanceLayers.Freeze(data);
+            var basicEyes=form.TryGetProperty("eyes",out var e)?EyeExpression.Read(e):null;
+            var image=new Image{Height=306,Source=DrawCat(pose.WithEyes(basicEyes).Timed(player.Id,player.Time.Position),form,pack,460)};
+            d.Content=new Border{Background=CakeArt.Wash("StageStart","StageEnd"),CornerRadius=new CornerRadius(16),
+                Margin=new Thickness(14),Child=image};
+            d.ShowDialog();
+        });
+        compare.FontSize=12;compare.Padding=new Thickness(7,3,7,3);
+        var overrideRow=Ui.Pair(overrideNote,compare);overrideRow.MinHeight=28;
+        range.Children.Add(overrideRow);
         var tabs=new TabControl{Background=Ui.Brush("Surface")};
         void Preserve()
         {
@@ -284,13 +296,21 @@ internal sealed partial class PackageEditorPage
             else if(appearanceScope.Kind==RangeKind.Whole&&Has(player.ModeData))
                 message=$"「{player.Id}」单独设置了{group}";
             if(overrideNote.Text!=message)overrideNote.Text=message;
-            overrideNote.Visibility=message==""?Visibility.Collapsed:Visibility.Visible;
+            // Do not move the controls under the pointer when a playing clip changes frames.
+            compare.Visibility=appearanceScope.Kind==RangeKind.Whole&&player.Pose!=null?Visibility.Visible:Visibility.Collapsed;
+            overrideRow.Visibility=message!=""?Visibility.Visible:
+                !player.Paused&&!player.FrameEditing?Visibility.Hidden:Visibility.Collapsed;
         }
         void Inspector()
         {
             bool isProp=tabs.SelectedIndex==PropTab;
             range.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
-            player.Filmstrip.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
+            // Leave the filmstrip, zoom and playhead exactly where the player put them.
+            if(!isProp&&props.Children.Count>0)
+            {
+                props.Children.Clear();propHeader.Children.Clear();
+                player.RefreshForm();
+            }
             if(isProp)
             {
                 props.Children.Clear();propHeader.Children.Clear();

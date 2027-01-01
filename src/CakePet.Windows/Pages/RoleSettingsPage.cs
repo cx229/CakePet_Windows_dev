@@ -248,7 +248,18 @@ internal sealed partial class RoleSettingsPage:UserControl
                 var button=buttons[index];var caption=Ui.Caption(title,note);var trailing=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
                 if(button.Content is Grid oldRow&&oldRow.Children[1] is FrameworkElement value){oldRow.Children.Remove(value);trailing.Children.Add(value);}
                 var arrow=Ui.Glyph("M7,4 L13,10 L7,16");arrow.Margin=new Thickness(8,0,0,0);trailing.Children.Add(arrow);
-                button.Content=Ui.Pair(caption,trailing);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new Thickness(14,8,12,8);button.Margin=new Thickness(0);rows.Children.Add(button);
+                var (path,tint,ink)=index switch
+                {
+                    1 or 3=>("M3 7 H17 L13 3 M17 13 H3 L7 17","Sky","SkyInk"),
+                    2 or 4=>("M2 9 H18 Q16 17 10 17 Q4 17 2 9 Z M6 6 L7 3 M11 6 L12 3","Apricot","ApricotInk"),
+                    5=>("M3 3 H17 V14 H10 L6 18 V14 H3 Z M7 8 H13","Peach","Berry"),
+                    7=>("M10 2 Q11 9 18 10 Q11 11 10 18 Q9 11 2 10 Q9 9 10 2 Z","Peach","Berry"),
+                    _=>("M2 3 H18 V15 H2 Z M10 15 V18 M6 18 H14","Mint","MintInk")
+                };
+                var symbol=(System.Windows.Shapes.Path)Ui.Glyph(path,14);symbol.Stroke=Ui.Brush(ink);
+                var icon=new Border{Child=symbol,Background=Ui.Brush(tint),Width=26,Height=26,CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,8,0)};
+                var label=new DockPanel{Children={icon,caption}};
+                button.Content=Ui.Pair(label,trailing);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new Thickness(14,8,12,8);button.Margin=new Thickness(0);rows.Children.Add(button);
             }
             nav.Children.Add(card);
         }

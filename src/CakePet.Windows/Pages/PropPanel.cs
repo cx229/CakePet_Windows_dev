@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
     }
 
     // A local cursor owns all preview state. It never selects a clip in the main timeline.
-    private static FrameworkElement PropStage(RolePackage pack,string foodMode,Func<string> art,int size)
+    private static FrameworkElement PropStage(RolePackage pack,string foodMode,Func<string> art,int size,out Action refresh)
     {
         var body=new StackPanel();
         var image=new Image{Height=size,Stretch=Stretch.Uniform};
@@ -89,6 +89,7 @@ internal sealed partial class PackageEditorPage
             var b=Ui.Light(label,()=>Select(id));b.Padding=new Thickness(9,4,9,4);b.Margin=new Thickness(2);b.FontSize=12;
             choices.Children.Add(b);buttons[id]=b;
         }
+        refresh=()=>Render(true);
         timer.Tick+=(_,_)=>Render(false);
         body.IsVisibleChanged+=(_,_)=>{if(body.IsVisible)Select(mode);else timer.Stop();};
         body.Unloaded+=(_,_)=>timer.Stop();
@@ -113,16 +114,16 @@ internal sealed partial class PackageEditorPage
         string Current()=>CatTemplates.Food(AppearanceLayers.Freeze(data));
         string value=Current();
         var selected=Ui.Text(ArtName(value),13);
-        var host=new ContentControl();
+        var stage=PropStage(pack,mode,()=>value,136,out var redraw);
         void Refresh()
         {
             selected.Text=ArtName(value);
-            host.Content=PropStage(pack,mode,()=>value,136);
+            redraw();
         }
-        body.Children.Add(host);
+        body.Children.Add(stage);
         var preview=Ui.Light("放大预览",()=>{
             var d=EditorDialog("互动预览 · "+ArtName(value),460,460);d.Compact=true;
-            var content=PropStage(pack,mode,()=>value,300);content.Margin=new Thickness(14);
+            var content=PropStage(pack,mode,()=>value,300,out _);content.Margin=new Thickness(14);
             d.Content=content;d.ShowDialog();
         });
         body.Children.Add(Ui.Pair(selected,preview));
@@ -130,7 +131,6 @@ internal sealed partial class PackageEditorPage
             if(choice=="")data.Remove("foodChoice");else data["foodChoice"]=choice;
             value=Current();Refresh();record();
         }));
-        Refresh();
     }
 
     internal static void ChooseRoleArt(RolePackage pack,CatPose pose,string? initial,Action<string> apply)

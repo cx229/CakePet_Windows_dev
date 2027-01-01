@@ -116,11 +116,13 @@ internal sealed partial class PackageEditorPage
             var scale=Find<Slider>(tabs).First(s=>s.Maximum==1.1);
             scale.Value=1.07;
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["look"]?["headSize"]!=null),"batch proportions");
+            player.SetView(1.6,15,-10);
             var beforeProps=(player.Id,player.Time.Position,player.Paused,player.View);
             var selection=player.Scope.Selected.ToArray();
             string clipBeforeProps=page.editor.Mode("静坐").ToJsonString();
             Tab("道具");
-            Check(!player.Filmstrip.IsVisible&&selection.Length>1,"prop inspector leaked frame controls");
+            Check(player.Filmstrip.IsVisible&&selection.Length>1&&
+                !Find<Button>(page.host).Any(b=>b.IsVisible&&Equals(b.Content,"指定帧")),"prop inspector leaked edit scope");
             Click("珍珠奶茶");Click("普通投食");Click("探头投食");Click("道具展示");
             Check(page.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk","missing package food choice");
             Check(Find<Image>(tabs).Any(i=>i.Height==136&&i.Source!=null),"empty prop preview");
@@ -163,6 +165,39 @@ internal sealed partial class PackageEditorPage
             Check(page.QuitBarrier!=null,"unpublished material failed to veto tray exit");
             Launcher.ValidateBlockedQuit(root,window,page);
             Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
+            // Exercise both links in a real role workspace, isolated from the live catalog.
+            var entry=new CakePet.Core.RoleEntry(Guid.NewGuid(),Guid.NewGuid(),"投食测试",new CakePet.Core.RoleSettings());
+            PackageEditorPage linked=null!;
+            var role=new RoleWorkspace(entry.Name,()=>2,()=>0,_=>Task.CompletedTask,
+                (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
+                    initialSection:section,editFood:(command,id)=>linked.EditFood(command,id),embedded:true),
+                (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
+            linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
+            var layers=new Grid{Children={linked}};
+            window.Content=Notice.Attach(layers);window.UpdateLayout();
+            void Press(DependencyObject parent,string name)
+            {
+                var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);
+                b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            }
+            var frame=new DispatcherFrame();
+            var prepared=linked.Dispatcher.InvokeAsync(async ()=>{
+                try{await linked.PrepareDraft();}
+                finally{frame.Continue=false;}
+            }).Task.Unwrap();
+            Dispatcher.PushFrame(frame);prepared.GetAwaiter().GetResult();
+            Press(linked,"编辑默认道具 ›");
+            Check(linked.activeTab=="形象"&&Find<TabControl>(linked.host).First().SelectedIndex==PropTab,"missing feed to props link");
+            Press(linked,"珍珠奶茶");Press(linked,"投食设置 ›");
+            Check(linked.SettingsPage?.SelectedSection==4&&Find<TextBlock>(linked.host).Any(t=>t.Text=="素材包默认 · 珍珠奶茶"),"feed preview lost draft");
+            var dialogTest=window.Dispatcher.InvokeAsync(()=>{
+                try{Press(layers,"芝麻酥的鱼");Press(layers,"确定");}
+                catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
+            },DispatcherPriority.Background);
+            Press(linked,"更换外观");
+            dialogTest.Task.GetAwaiter().GetResult();
+            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="芝麻酥"&&
+                linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             Launcher.ValidateHomeTheme(root,window);
         }
         finally{window.Close();page.draft?.Dispose();app.Shutdown();}
