@@ -87,5 +87,13 @@
     "wrapColor": "FFFFFF", "pads": true, "padColor": "BE2053", "still": "薄荷猫",
     "mouthColor": "EB8C99", "foodArt": "薄荷猫", "faceStyle": "mint", "eyeStyle": "bicolor",
     "starPatch": true, "rubyDrop": true, "starCollar": true, "brassRing": true, "seafoamTail": true
+  },
+  "谐乐小喵": {
+    "furColor": "D5E4FA", "outlineColor": "292647", "irisColor": "39C99E",
+    "pupilColor": "3857A1", "markColor": "B8B6EF", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "252253", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "A2E3D5", "still": "谐乐小喵",
+    "mouthColor": "FA9BB0", "foodArt": "谐乐小喵", "faceStyle": "robin", "eyeStyle": "song",
+    "songHalo": true, "featherWings": true, "starCape": true, "lilacTail": true
   }
 }

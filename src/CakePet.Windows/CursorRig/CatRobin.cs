@@ -98,7 +98,8 @@ internal sealed partial class CatSurface
     private void SongHalo()
     {
         // Keep the open end visible between the ears when held near the top edge.
-        var center=V(At(5,0,-208+19*pose.Hang));
+        float clearance=pose.Has("outing")?0:16*(1-Math.Clamp(pose.Hang+pose.Dizzy,0,1));
+        var center=V(At(5,0,-208+19*pose.Hang-clearance));
         var axis=Vector2.TransformNormal(new Vector2(1,-.17f),bones[5]);
         var normal=new Vector2(-axis.Y,axis.X);
         float spread=1-.17f*pose.Hang;

@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -576,7 +576,7 @@ internal static class CatSheet
                 Put(patRow+i,firstPreset+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
-            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫")
+            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵")
             {
                 var tug=Key("扒鱼",3).Timed("扒鱼",0);
                 byte[] PullWith(string meal)
@@ -625,7 +625,7 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫"})
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵"})
         {
             var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
@@ -669,27 +669,35 @@ internal static class CatSheet
             var sip=CursorRig.CatSurface.Draw(key,withPatch,sampleSize,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),sip,sampleSize*4,0);
         }
-        var candidate=JsonNode.Parse("""
+        const int biteSize=sampleSize/2;
+        var robin=AppearanceLibrary.Builtin("谐乐小喵");
+        var clothed=AppearanceLayers.Freeze(robin);
+        foreach(int facing in new[]{1,-1})
         {
-    "furColor": "D5E4FA", "outlineColor": "292647", "irisColor": "39C99E",
-    "pupilColor": "3857A1", "markColor": "B8B6EF", "pattern": "plain",
-    "gradientEyes": true, "irisTop": "252253", "wrapPaw": false, "wrapTail": false,
-    "wrapColor": "FFFFFF", "pads": true, "padColor": "A2E3D5", "still": "谐乐小喵",
-    "mouthColor": "FA9BB0", "foodArt": "谐乐小喵", "faceStyle": "robin", "eyeStyle": "song",
-    "songHalo": true, "featherWings": true, "starCape": true, "lilacTail": true
-        }
-    """)!.AsObject();
-        var robin=AppearanceLayers.Freeze(candidate);
-        var fallback=CursorRig.CatSurface.Draw(Key("外出"),robin,1000,1,pack:pack);
-        sheet.WritePixels(new System.Windows.Int32Rect(2000,rows*side+3000,1000,1000),fallback,4000,0);
-        foreach(var (mode,frame) in shots.Concat(new[]{("投食",0),("投食",2),("投食",3),("翻滚",0),("翻滚",3),("翻滚",5)}))
-        {
-            var key=Key(mode,frame).Timed(mode,0);
-            var rendered=CursorRig.CatSurface.Draw(key,robin,sampleSize,1,pack:pack);
-            if(mode=="静坐"&&!Enumerable.Range(0,sampleSize*sampleSize).Any(i=>
-                rendered[4*i+3]>200&&rendered[4*i+1]>145&&rendered[4*i]<205&&rendered[4*i+2]<95))
-                throw new InvalidDataException("Robin eye colour missing in upright pose");
-            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),rendered,sampleSize*4,0);
+            var seat=Key("静坐");
+            var dressedRobin=CursorRig.CatSurface.Draw(seat,clothed,sampleSize,facing,pack:pack);
+            // A leaked belly clip can leave a visible body but cut away the entire forehead.
+            // Check the skull centre in both orientations independently of palette colours.
+            int foreheadX=(facing==1?545:455)*sampleSize/1000;
+            int foreheadY=525*sampleSize/1000;
+            if(dressedRobin[(foreheadY*sampleSize+foreheadX)*4+3]<240)
+                throw new InvalidDataException($"Missing forehead in seated pose {facing}");
+            foreach(string item in new[]{"songHalo","featherWings","starCape","lilacTail"})
+            {
+                robin[item]=false;
+                var removed=CursorRig.CatSurface.Draw(seat,AppearanceLayers.Freeze(robin),sampleSize,facing,pack:pack);
+                if(dressedRobin.SequenceEqual(removed))throw new InvalidDataException($"Missing {item} {facing}");
+                robin[item]=true;
+            }
+            int cakeRow=0;
+            int cakeX=sampleX+(facing==1?0:biteSize);
+            foreach(string mode in new[]{"投食","投食-探头"})
+            for(int k=0;k<4;k++)
+            {
+                var key=Key(mode,k).Timed(mode,0);
+                var bite=CursorRig.CatSurface.Draw(key,clothed,biteSize,facing,pack:pack);
+                sheet.WritePixels(new System.Windows.Int32Rect(cakeX,sampleRow*sampleSize+cakeRow++*biteSize,biteSize,biteSize),bite,biteSize*4,0);
+            }
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

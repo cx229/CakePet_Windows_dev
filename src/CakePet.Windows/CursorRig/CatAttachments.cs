@@ -16,7 +16,7 @@ internal sealed partial class CatSurface
         "头顶"=>Matrix3x2.CreateTranslation(0,-153)*bones[5],
         "头"=>bones[5],"左耳"=>bones[6],"右耳"=>bones[7],
         "嘴巴"=>bones[10],"脖子"=>Collar(),"左前爪"=>bones[13],
-        "右前爪"=>bones[16],"尾尖"=>bones[29],"重心"=>bones[0],
+        "右前爪"=>bones[16],"尾尖"=>bones[29],"重心"=>bones[0],"背部"=>bones[2],
         _=>Matrix3x2.CreateTranslation(500,500)
     };
 
@@ -52,13 +52,12 @@ internal sealed partial class CatSurface
                 field.ValueKind==JsonValueKind.String?field.GetString()!:fallback;
             float Value(string key,float fallback=0)=>item.TryGetProperty(key,out var field)&&
                 field.ValueKind==JsonValueKind.Number&&field.TryGetSingle(out float n)&&float.IsFinite(n)?n:fallback;
-            int depth=Math.Sign(Value("z",1));
-            // Default collars pass under the cheek. An explicit layer wins.
-            if(!item.TryGetProperty("z",out _)&&Text("mount")=="脖子")depth=0;
+            // Leave explicit depths alone, including legacy attachments.
+            string mount=Text("mount","头顶");
+            int depth=Math.Sign(Value("z",mount switch {"背部"=>-1,"脖子"=>0,_=>1}));
             if(depth!=plane)continue;
             var scope=Text("mode");
             if(scope!=""&&scope!=pose.Mode)continue;
-            string mount=Text("mount","头顶");
             if(!pose.HasBody&&(mount!="场景"||scope==""))continue;
             long elapsed=pose.Elapsed-(long)Math.Clamp(Value("start"),0,3600000);
             if(elapsed<0||Value("duration")>0&&elapsed>=Value("duration"))continue;

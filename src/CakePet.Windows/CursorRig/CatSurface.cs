@@ -212,10 +212,12 @@ internal sealed partial class CatSurface
             if(pose.HasBody)
             {
                 if(look.FeatherWings&&!pose.Has("outing"))cat.FeatherWings();
+                // Tuck the halo behind the curled tail, but keep it in front of the outing box.
+                if(look.SongHalo&&!pose.Has("outing"))cat.SongHalo();
                 if(pose.Has("outing"))cat.Outing(form);else cat.Body();
+                if(look.SongHalo&&pose.Has("outing"))cat.SongHalo();
                 if(look.Scarf)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
-                if(look.SongHalo)cat.SongHalo();
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);

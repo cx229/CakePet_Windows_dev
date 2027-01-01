@@ -17,7 +17,7 @@ internal sealed partial class PackageEditorPage
     }
     private static readonly (string Name,string[] Mounts)[] bodySlots=[
         ("头部",["头顶","头"]),("耳部",["左耳","右耳"]),("颈部",["脖子"]),("嘴部",["嘴巴"]),
-        ("前爪",["左前爪","右前爪"]),("身体",["重心"]),("尾巴",["尾尖"]),("特效",["场景"])];
+        ("前爪",["左前爪","右前爪"]),("身体",["重心"]),("背部",["背部"]),("尾巴",["尾尖"]),("特效",["场景"])];
     private static string Slot(JsonObject item)=>bodySlots.FirstOrDefault(x=>x.Mounts.Contains(item["mount"]?.ToString())).Name??"头部";
     private static string TitleOf(JsonObject item)=>item["name"]?.ToString()??item["clip"]?.ToString()??
         Path.GetFileNameWithoutExtension(item["res"]?.ToString())??"铃铛";
@@ -29,7 +29,8 @@ internal sealed partial class PackageEditorPage
         var teng=CatProfiles.Display("腾咪");
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),
-            ("头部","starPatch","星纹眼罩","薄荷猫"),
+            ("头部","songHalo","金色天环","谐乐小喵"),("背部","featherWings","白羽双翼","谐乐小喵"),
+            ("颈部","starCape","星羽披肩","谐乐小喵"),("头部","starPatch","星纹眼罩","薄荷猫"),
             ("头部","dragonHorns","小龙角",yue),("头部","crownHorns","金色龙角",teng),
             ("耳部","earTag","红色耳饰","雪花酥"),("耳部","fireflyClip","青紫耳结","萤绒绒"),
             ("耳部","cloudEarring","青蓝耳饰",teng),("耳部","rubyDrop","红宝石耳坠","薄荷猫"),
@@ -192,7 +193,7 @@ internal sealed partial class PackageEditorPage
         var item=ById(wardrobe,id);
         if(item==null)
         {
-            item=original?.DeepClone().AsObject()??new JsonObject{["mount"]=bodySlots.First(x=>x.Name==group).Mounts[0],["width"]=128,["z"]=group=="颈部"?0:1,["y"]=group=="头部"?-28:0};
+            item=original?.DeepClone().AsObject()??new JsonObject{["mount"]=bodySlots.First(x=>x.Name==group).Mounts[0],["width"]=128,["z"]=group=="背部"?-1:group=="颈部"?0:1,["y"]=group=="头部"?-28:0};
             item["uid"]=id;wardrobe.Add(item);
         }
         var drafts=new Dictionary<JsonObject,JsonObject>();
