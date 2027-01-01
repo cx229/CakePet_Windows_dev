@@ -29,7 +29,7 @@ internal sealed partial class CatSurface
     private static RectangleF Box(PointF point,float rx,float ry)=>new(point.X-rx,point.Y-ry,rx*2,ry*2);
     private static PointF Offset(PointF p,float x,float y)=>new(p.X+x,p.Y+y);
 
-    private CatSurface(Graphics g,Pen line,CatPose pose,JsonElement form,CatLook look,SolidBrush fur)
+    private CatSurface(Graphics g,Pen line,CatPose pose,JsonElement form,CatLook look,SolidBrush fur,int facing)
     {
         this.g=g;this.line=line;this.pose=pose;this.look=look;this.fur=fur;
         float Size(string name)=>form.ValueKind==JsonValueKind.Object && form.TryGetProperty(name,out var value)
@@ -122,6 +122,7 @@ internal sealed partial class CatSurface
             }
         }
         FitTailMotion();
+        SideTail(Size("tailLength"),facing);
     }
 
     private void FitTailMotion()
@@ -221,7 +222,7 @@ internal sealed partial class CatSurface
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
-            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur){foodPicture=original.MealPicture??pack?.Picture(look.Food)};
+            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur,facing){foodPicture=original.MealPicture??pack?.Picture(look.Food)};
             cat.geometry=geometry;
             if(tailOnly)
             {
@@ -243,6 +244,7 @@ internal sealed partial class CatSurface
             }
             cat.Layers(form,pack,1);
             if(pose.HasBody&&pose.Has("outing"))cat.OutingSign();
+            cat.Comics(original,scale,facing,drop);
             if(overlay&&pose.HasBody)cat.Overlay();
         }
         return buffer;
@@ -805,6 +807,17 @@ internal sealed partial class CatSurface
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);
         }
         for(int j=8;j<=9;j++)Eye(j);
+        if(pose.Cry>.025f&&!pose.Has("feed")&&!pose.Has("catch"))
+        {
+            var center=At(10,0,-10);
+            var oval=Box(center,28+13*pose.Cry,5+43*pose.Cry);
+            using var throat=new SolidBrush(Color.FromArgb(99,45,61));
+            using var tongue=new SolidBrush(Color.FromArgb(255,143,150));
+            g.FillEllipse(throat,oval);
+            g.FillEllipse(tongue,Box(Offset(center,0,oval.Height*.23f),oval.Width*.32f,oval.Height*.17f));
+            g.DrawEllipse(fine,oval);
+            return;
+        }
         if(pose.Has("outing")&&!look.Coffee&&!look.Yuan)
         {
             if(look.Nuomi)

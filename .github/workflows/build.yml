@@ -32,6 +32,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --no-build --project src/CakePet.Windows -c Release -- --cat-preview "assets/baishu-rig" "@emotions" "CakePet-emotions.png"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CakePet-emotions
+          path: CakePet-emotions.png
       - name: Publish Windows x64 Lite
         shell: pwsh
         run: |

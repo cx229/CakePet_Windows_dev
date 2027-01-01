@@ -14,11 +14,49 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
-        var canvas=PreviewImage(pack,mode);
+        var canvas=mode=="@emotions"?EmotionSheet(pack):PreviewImage(pack,mode);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
+    }
+
+    private static WriteableBitmap EmotionSheet(RolePackage pack)
+    {
+        string[] names=["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
+        const int side=200;
+        var presets=CatTemplates.Names;
+        var canvas=new WriteableBitmap(side*names.Length,side*(presets.Length+3),96,96,PixelFormats.Pbgra32,null);
+        void Put(int row,int col,string id,int age,JsonElement form,int facing)
+        {
+            var cursor=new AnimationCursor(pack,id,new Random(1));
+            cursor.Advance(age);
+            var sample=new CatTransition().Sample(pack,cursor,age,null,facing)??throw new InvalidDataException(id);
+            var pixels=CursorRig.CatSurface.Draw(sample,form,side,facing,false,pack,useTrack:false);
+            if(!pixels.Any(b=>b!=0))throw new InvalidDataException(id);
+            for(int offset=0;offset<pixels.Length;offset+=4)
+            {
+                int gap=255-pixels[offset+3];
+                pixels[offset]+=(byte)(gap*227/255);
+                pixels[offset+1]+=(byte)(gap*218/255);
+                pixels[offset+2]+=(byte)(gap*213/255);
+                pixels[offset+3]=255;
+            }
+            canvas.WritePixels(new System.Windows.Int32Rect(col*side,row*side,side,side),pixels,4*side,0);
+        }
+        for(int i=0;i<presets.Length;i++)
+        {
+            var data=new JsonObject();CatTemplates.Apply(data,presets[i]);
+            using var form=JsonDocument.Parse(data.ToJsonString());
+            for(int j=0;j<names.Length;j++)Put(i,j,names[j],j==11?1520:1090,form.RootElement,i%2==0?1:-1);
+        }
+        for(int j=0;j<12;j++)
+        {
+            Put(presets.Length,j,"很生气",j*95,pack.Appearance,1);
+            Put(presets.Length+1,j,"拍尾",j*95,pack.Appearance,1);
+            Put(presets.Length+2,j,"尖叫",j*210,pack.Appearance,-1);
+        }
+        return canvas;
     }
 
     private static WriteableBitmap PreviewImage(RolePackage pack,string mode)

@@ -184,6 +184,10 @@ internal sealed partial class PackageEditorPage
             Preserve();RememberEdit();thumbnailCache.Clear();
             refreshTimer.Stop();refreshTimer.Start();
         }
+        var comicButton=Ui.Light("漫画特效",()=>Safe(()=>EditComics(player,Record)));
+        comicButton.Padding=new Thickness(9,5,9,5);comicButton.Margin=new Thickness(2);
+        comicButton.Background=Ui.Brush("Surface");
+        player.ActionTools.Children.Add(comicButton);
         var split=new GridSplitter{Height=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line"),
             ResizeDirection=GridResizeDirection.Rows,ResizeBehavior=GridResizeBehavior.PreviousAndNext};
         Grid.SetRow(player,1);left.Children.Add(player);

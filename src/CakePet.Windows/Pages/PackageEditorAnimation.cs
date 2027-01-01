@@ -207,6 +207,7 @@ internal sealed partial class PackageEditorPage
         var xBox=new TextBox{Width=70};var yBox=new TextBox{Width=70};var zBox=new TextBox{Width=70};
         var keysPanel=new StackPanel();
         var status=Ui.Text("",11,true);
+        var comics=new TabItem{Header="漫画特效",Content=ComicControls(draft,preview.Reload)};
         TabItem eyes=null!;
         var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
             var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
@@ -216,7 +217,7 @@ internal sealed partial class PackageEditorPage
         void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
         void RefreshKeyframes()
         {
-            eyes.IsEnabled=keys.Count>0&&rigDoc["renderer"]?.ToString()==CatPose.Renderer;
+            comics.IsEnabled=eyes.IsEnabled=keys.Count>0&&rigDoc["renderer"]?.ToString()==CatPose.Renderer;
             int previous=keyIndex.SelectedIndex;keyIndex.ItemsSource=null;keyIndex.ItemsSource=Enumerable.Range(1,keys.Count).Select(n=>"关键姿态 "+n).ToArray();
             if(keys.Count>0)keyIndex.SelectedIndex=Math.Clamp(previous,0,keys.Count-1);
             keysPanel.Children.Clear();for(int i=0;i<keys.Count;i++){var ix=i;var k=(JsonObject)keys[i]!;keysPanel.Children.Add(Ui.Pair(Ui.Text((i+1)+". "+(k["pose"]?.ToString()??"idle")+" · "+(k["delay"]?.ToString()??"120")+" ms",12),Ui.Light("移除",()=>{keys.RemoveAt(ix);RefreshKeyframes();WriteTemp();})));}
@@ -251,7 +252,7 @@ internal sealed partial class PackageEditorPage
             keys=draft["keyframes"]!.DeepClone().AsArray();
             thumbnailCache.Clear();
         })};
-        sections.Items.Add(eyes);
+        sections.Items.Add(eyes);sections.Items.Add(comics);
         sections.SelectionChanged+=(_,e)=>{
             if(e.Source!=sections)return;
             if(sections.SelectedItem==eyes)

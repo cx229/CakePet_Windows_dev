@@ -2088,7 +2088,19 @@
             "走路",
             "蠕动",
             "翻滚",
-            "高兴"
+            "高兴",
+            "侧尾",
+            "拍尾",
+            "不满",
+            "闹脾气",
+            "很生气",
+            "暴怒",
+            "气得发抖",
+            "气急败坏",
+            "尖叫",
+            "赌气",
+            "气消了",
+            "无语"
           ],
           "interrupt": true
         },
@@ -2486,7 +2498,9 @@
       ]
     }
   },
+  "comicEdition": 1,
   "modeGroups": [
+    "情绪",
     "待机",
     "移动",
     "拖动与抛掷",
@@ -4106,6 +4120,134 @@
       ],
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json"
+    },
+    "侧尾": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "comic": {"tail": "curl"},
+      "defaultComic": {"tail": "curl"}
+    },
+    "拍尾": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "comic": {"tail": "tap", "side": 1},
+      "defaultComic": {"tail": "tap", "side": 1}
+    },
+    "不满": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
+      "eyes": {"left": "half", "right": "half", "transition": "cut"},
+      "comic": {"gesture": "sulk", "tail": "curl", "bubble": "dots", "dots": 3, "delay": 380},
+      "defaultComic": {"gesture": "sulk", "tail": "curl", "bubble": "dots", "dots": 3, "delay": 380}
+    },
+    "闹脾气": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "comic": {"gesture": "sulk", "tail": "tap", "side": 1},
+      "defaultComic": {"gesture": "sulk", "tail": "tap", "side": 1}
+    },
+    "很生气": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "comic": {"gesture": "angry", "tail": "tap", "bubble": "scribble", "anger": true, "delay": 390},
+      "defaultComic": {"gesture": "angry", "tail": "tap", "bubble": "scribble", "anger": true, "delay": 390}
+    },
+    "暴怒": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "comic": {"gesture": "rage", "tail": "lash", "side": 1, "anger": true, "smoke": true, "delay": 220},
+      "defaultComic": {"gesture": "rage", "tail": "lash", "side": 1, "anger": true, "smoke": true, "delay": 220}
+    },
+    "气得发抖": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "comic": {"gesture": "tremble", "tail": "shake", "bubble": "scribble", "frame": "burst", "delay": 320},
+      "defaultComic": {"gesture": "tremble", "tail": "shake", "bubble": "scribble", "frame": "burst", "delay": 320}
+    },
+    "气急败坏": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
+      "comic": {"gesture": "stomp", "tail": "lash", "anger": true, "smoke": true, "delay": 250},
+      "defaultComic": {"gesture": "stomp", "tail": "lash", "anger": true, "smoke": true, "delay": 250}
+    },
+    "尖叫": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "squeeze", "right": "squeeze", "transition": "cut"},
+      "eyes": {"left": "squeeze", "right": "squeeze", "transition": "cut"},
+      "comic": {"gesture": "scream", "waves": true, "delay": 340},
+      "defaultComic": {"gesture": "scream", "waves": true, "delay": 340}
+    },
+    "赌气": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "closed", "right": "closed", "transition": "cut"},
+      "eyes": {"left": "closed", "right": "closed", "transition": "cut"},
+      "comic": {"gesture": "sulk", "bubble": "dots", "frame": "cloud", "dots": 4, "delay": 420},
+      "defaultComic": {"gesture": "sulk", "bubble": "dots", "frame": "cloud", "dots": 4, "delay": 420}
+    },
+    "气消了": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
+      "eyes": {"left": "half", "right": "half", "transition": "cut"},
+      "comic": {"gesture": "cool", "tail": "curl", "smoke": true, "delay": 580},
+      "defaultComic": {"gesture": "cool", "tail": "curl", "smoke": true, "delay": 580}
+    },
+    "无语": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": ["情绪"],
+      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
+      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
+      "eyes": {"left": "half", "right": "half", "transition": "cut"},
+      "comic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240},
+      "defaultComic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240}
     }
   },
   "thinkingGroups": [

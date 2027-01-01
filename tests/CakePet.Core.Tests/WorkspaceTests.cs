@@ -8,6 +8,36 @@ internal static class WorkspaceTests
         if(!condition)throw new Exception(message);
     }
 
+    private static void TestComics(string temp,string rigRoot)
+    {
+        var folder=Path.Combine(temp,"comic-upgrade");
+        CatTemplates.CopyPreset(rigRoot,folder,"白酥");
+        var old=new PackageEditor(folder);
+        old.Document.Remove("comicEdition");
+        var pool=old.Functions["f040"]!["actions"]![0]!["modes"]!.AsArray();
+        while(pool.Count>9)pool.RemoveAt(9);
+        old.Modes.Remove("很生气");
+        old.Mode("无语")["comic"]=new JsonObject{["text"]="自定义",["bubble"]="text"};
+        old.Save();
+        PresetUpgrade.Run(folder,rigRoot);
+        var edit=new PackageEditor(folder);
+        Check(edit.Mode("无语")["comic"]?["text"]?.ToString()=="自定义","custom comic lost");
+        Check(edit.Mode("很生气")["comic"]?["bubble"]?.ToString()=="scribble","missing upgraded pose");
+        edit.Mode("走路")["comic"]=new JsonObject{["bubble"]="dots",["dots"]=4,["waves"]=true};
+        edit.Mode("尖叫").Remove("comic");
+        edit.Save();PresetUpgrade.Run(folder,rigRoot);
+        var pack=RolePackage.Load(folder);
+        CatPose At(string id,int age)
+        {
+            var cursor=new AnimationCursor(pack,id,new Random(1));cursor.Advance(age);
+            return new CatTransition().Sample(pack,cursor,age)!;
+        }
+        Check(At("走路",75).Comic is {Dots:4,Waves:true}&&At("行走",75).Comic==null,"shared keys leaked");
+        Check(At("尖叫",1070).Comic==null&&At("无语",1200).Comic?.Text=="自定义","settings reverted");
+        Check(At("很生气",1100).SideCurl>.99f&&At("静坐",1100).SideCurl==0,"lost side curl");
+        Check(!pack.FixedPreview("拍尾")&&pack.HasTimedLayers("拍尾"),"single frame lost clock");
+    }
+
     public static void Run(string temp,string bundled)
     {
         var catalog=new RoleCatalog();
@@ -58,6 +88,7 @@ internal static class WorkspaceTests
         var rigRoot=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!Directory.Exists(rigRoot))return;
         MealTests.Run(rigRoot,bundled);
+        TestComics(temp,rigRoot);
         foreach(string name in CatTemplates.Names)
         {
             var slim=Path.Combine(temp,"preset-"+name);

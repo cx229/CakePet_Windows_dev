@@ -94,6 +94,7 @@ public sealed partial class RolePackage
             {
                 if(CatTemplates.NeedsClock(Appearance,entry.Name))timedModes.Add(entry.Name);
                 var m = entry.Value;
+                var comic=ComicTrack.Read(m);
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
@@ -131,6 +132,12 @@ public sealed partial class RolePackage
                                 key=key.Timed(entry.Name,0);
                             }
                             key=key.SetTrack(m,f,Appearance,wardrobe);
+                            if(comic!=null&&key.HasBody&&!key.Has("outing"))
+                            {
+                                key=key.WithComic(comic);
+                                frame=frame with {LayerMode=entry.Name,EyeKey=++eyeKey};
+                                timedModes.Add(entry.Name);
+                            }
                             if(key.FrameLook.ValueKind==JsonValueKind.Object)
                             {
                                 key=key.Timed(entry.Name,0);

@@ -323,7 +323,7 @@ public sealed class CatTransition
     private CatPose? eyeKey;
     private EyeExpression? lastEyes,priorEyes;
     private HeadGesture gesture,previousGesture;
-    public bool Moving=>gesture!=default||mode is "摸头低落" or "摸头低落-探头" or "高兴-探头" or "吸引落空" or "吸引落空-探头"
+    public bool Moving=>eyeKey?.Comic!=null||gesture!=default||mode is "摸头低落" or "摸头低落-探头" or "高兴-探头" or "吸引落空" or "吸引落空-探头"
         ||eyeKey?.HasEyeCues==true||eyeKey?.Eyes!=null||BodyMoving;
     private bool BodyMoving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
     private long lastTime=-1;
@@ -408,7 +408,7 @@ public sealed class CatTransition
             if(timed||variant)pose=pose.Timed(id,timed?now-modeStart:0);
             var display=next.SampleEyes(pose,frameAge,duration,priorEyes);
             lastEyes=display.Eyes;
-            return display;
+            return display.Perform(next.Comic,modeAge??(now-modeStart));
         }
         if(next is {Driven:true})
         {

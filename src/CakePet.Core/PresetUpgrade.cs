@@ -5,19 +5,42 @@ namespace CakePet.Core;
 // Only touch known experimental templates. A custom sequence or replacement PNG is user data.
 public static class PresetUpgrade
 {
-    public static void Run(string root)
+    public static void Run(string root,string? bundled=null)
     {
         const string rig="skeletal/baisu.cp3d.json";
         if(!File.Exists(Path.Combine(root,rig)))return;
         var outside=Path.Combine(root,"外出");
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
-        if(!Directory.Exists(outside)&&!Directory.Exists(fish)&&!File.ReadAllText(file).Contains("\"炸毛-立毛\""))return;
+        var raw=File.ReadAllText(file);
+        if((bundled==null||raw.Contains("\"comicEdition\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         var editor=new PackageEditor(root);
         var doc=editor.Document;
         if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
         var modes=editor.Modes;
         bool changed=false;
+        // Add missing presets once. Preserve renamed, edited or deleted actions
+        // on later launches and only expand an untouched stock menu.
+        if(bundled!=null&&doc["comicEdition"]==null&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
+           CatPose.IsCat(SkeletalRigAsset.Model(editor.ResourcePath(rig))))
+        {
+            var template=new PackageEditor(bundled);
+            var additions=new List<string>();
+            foreach(var (id,node) in template.Modes)
+                if(node is JsonObject mode&&mode["comic"]!=null&&!modes.ContainsKey(id))
+                {
+                    modes[id]=mode.DeepClone();
+                    additions.Add(id);
+                }
+            if(additions.Count>0&&!editor.Groups(false).Contains("情绪"))editor.AddGroup(false,"情绪");
+            string[] stock=["静坐","宕机","摇头","趴着","扒鱼","走路","蠕动","翻滚","高兴"];
+            if(editor.Functions["f040"]?["actions"] is JsonArray {Count:>0} actions&&
+               actions[0]?["type"]?.ToString()=="animation.set"&&actions[0]?["modes"] is JsonArray pool&&
+               pool.Select(n=>n?.ToString()).SequenceEqual(stock))
+                foreach(string id in additions)pool.Add(id);
+            doc["comicEdition"]=1;
+            changed=true;
+        }
         if(modes["炸毛"]?["keyframes"] is JsonArray {Count:4} keys&&keys[2]?["pose"]?.ToString()=="炸毛·3"&&
            modes["炸毛-立毛"]?["keyframes"]?[0]?["pose"]?.ToString()=="炸毛-立毛·1"&&modes["生气"]==null)
         {
