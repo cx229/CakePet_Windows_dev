@@ -33,9 +33,12 @@ internal sealed partial class CatSurface
             g.FillPath(j==7?lining:shade,ear);
         }
         // Paint the brow marks in head space, independent of blink and eye size.
+        // The eyes rise 42 units when tracking a meal. Let the brow follow
+        // only partway so it clears the tilted brim.
+        float browY=-83+24*Math.Clamp(pose.Gaze,0,1);
         for(int s=-1;s<=1;s+=2)
         {
-            PointF B(float x,float y)=>M(s*(60+x),-83+y-.36f*x);
+            PointF B(float x,float y)=>M(s*(60+x),browY+y-.36f*x);
             using var brow=new GraphicsPath();
             brow.AddBezier(B(-14,0),B(-14,-16),B(14,-16),B(14,0));
             brow.AddBezier(B(14,0),B(14,16),B(-14,16),B(-14,0));
