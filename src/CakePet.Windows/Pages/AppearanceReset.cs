@@ -19,10 +19,12 @@ internal sealed partial class PackageEditorPage
 
     private void AddClearOptions(ContextMenu menu,CatPlayer player,IEnumerable<string> ids,string section,string? field,Action completed)
     {
+        string? wearable=field?.StartsWith("wear:")==true?field[5..]:null;
         bool Match(string key)=>field!=null?field==key:Category(key)==section;
         bool expression=section=="表情";
         bool Has(JsonObject owner)=>expression
             ?owner["eyeCues"]!=null||!JsonNode.DeepEquals(owner["eyes"],owner["defaultEyes"])
+            :wearable!=null?AppearanceLayers.Layer(owner)?["wear"]?[wearable]!=null
             :AppearanceLayers.Layer(owner)?.Any(pair=>Match(pair.Key))==true;
         IEnumerable<JsonObject> Family(JsonObject mode)
         {
@@ -47,7 +49,12 @@ internal sealed partial class PackageEditorPage
                     }
                     else if(AppearanceLayers.Layer(owner) is {} patch)
                     {
-                        foreach(string key in patch.Select(p=>p.Key).Where(Match).ToArray())patch.Remove(key);
+                        if(wearable!=null&&patch["wear"] is JsonObject changes)
+                        {
+                            changes.Remove(wearable);
+                            if(changes.Count==0)patch.Remove("wear");
+                        }
+                        else foreach(string key in patch.Select(p=>p.Key).Where(Match).ToArray())patch.Remove(key);
                         if(patch.Count==0)owner.Remove("look");
                     }
                 }

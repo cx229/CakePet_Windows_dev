@@ -73,10 +73,10 @@ internal sealed partial class CatSurface
             if(i is 8 or 9)
             {
                 // Space the eyes around the moving muzzle, not the skull origin.
-                float centre=pose.TurningFace?(pose.Joint(8).X+pose.Joint(9).X)*.5f:0;
+                float centre=pose.TurningFace||pose.Yaw!=0?(pose.Joint(8).X+pose.Joint(9).X)*.5f:0;
                 v.X=centre+(v.X-centre)*Size("eyeSpacing")*(look.Gradient&&!SplitIris?1.045f:1);
                 if(look.EyeStyle=="wolf")v.Y+=12;
-                if(pose.TurningFace)
+                if(pose.TurningFace||pose.Yaw!=0)
                 {
                     float mid=(pose.Joint(8).Y+pose.Joint(9).Y)*.5f;
                     v.Y=mid+Math.Clamp(v.Y-(look.EyeStyle=="wolf"?12:0)-mid,-1f,1f)+(look.EyeStyle=="wolf"?12:0);
@@ -102,6 +102,24 @@ internal sealed partial class CatSurface
             if(i==0)m=Matrix3x2.CreateScale(outing?1:Size("bodyWidth"),1)*m;
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
             if(i>=24)ConstrainTail(i);
+        }
+        // A rotated, non-uniformly scaled ancestor can shear the eye basis.
+        // Keep projected centres and head roll, but use one orthogonal basis
+        // for the two lids. Manual eye tilt is applied later in Eye().
+        if(pose.TurningFace||pose.Yaw!=0||gaze>0||look.EyeStyle=="yuan")
+        {
+            var axis=bones[9].Translation-bones[8].Translation;
+            if(axis.LengthSquared()>.001f)
+            {
+                axis=Vector2.Normalize(axis);
+                for(int i=8;i<=9;i++)
+                {
+                    ref var eye=ref bones[i];
+                    float size=MathF.Sqrt(MathF.Abs(eye.GetDeterminant()));
+                    eye.M11=eye.M22=axis.X*size;
+                    eye.M12=axis.Y*size;eye.M21=-eye.M12;
+                }
+            }
         }
         FitTailMotion();
     }
@@ -857,7 +875,7 @@ internal sealed partial class CatSurface
     private void LowerLip(GraphicsPath path)=>path.AddBezier(MouthPoint(-43,-10),
         MouthPoint(-29,49*pose.Mouth),MouthPoint(18,59*pose.Mouth),MouthPoint(46,-12));
 
-    private bool SplitIris=>look.SplitIris;
+    private bool SplitIris=>look.SplitIris&&look.EyeStyle is not ("coffee" or "firefly");
 
     private void Eye(int j)
     {
@@ -889,7 +907,7 @@ internal sealed partial class CatSurface
         }
         if(PaintExpression(j,style,accent,ref open)){g.Restore(state);return;}
         float far=pose.TurningFace?Math.Max(0,(j==8?-1:1)*pose.Yaw):0;
-        g.ScaleTransform(1-(look.EyeStyle is "wolf" or "snow"?.03f:.04f)*far,1);
+        g.ScaleTransform(1-(look.EyeStyle is "wolf" or "snow" ? .03f : .04f)*far,1);
         using var glint=new SolidBrush(look.Glint);
         {
             if(look.EyeStyle=="firefly")FireflyEye(j,open,style);

@@ -140,7 +140,10 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
                     card.IsEnabled=item.Key!="bell"||Worn("bell")||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
-                    cards.Children.Add(card);
+                    var reset=FieldMenu(player,item.Key);
+                    reset.HorizontalAlignment=HorizontalAlignment.Right;reset.VerticalAlignment=VerticalAlignment.Top;
+                    reset.Height=24;reset.ToolTip="清除"+item.Name+"的动作设置";
+                    cards.Children.Add(new Grid{Children={card,reset}});
                 }
                 foreach(var item in custom)
                 {
@@ -156,6 +159,11 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=TitleOf(item)+(worn!=null?" · 摘下":" · 佩戴");
                     var menu=Ui.More(("编辑装扮",()=>Open(group,item)),("删除装扮",()=>Delete(item)));
+                    if(id!=null)menu.ContextMenu!.Opened+=(_,_)=>{
+                        var context=menu.ContextMenu;
+                        while(context.Items.Count>2)context.Items.RemoveAt(2);
+                        player.FillMenu?.Invoke(context,"wear:"+id);
+                    };
                     menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Top;
                     menu.Width=24;menu.Height=24;menu.ToolTip="管理"+TitleOf(item);
                     cards.Children.Add(new Grid{Children={card,menu}});

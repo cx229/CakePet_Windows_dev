@@ -106,6 +106,35 @@ internal sealed partial class PackageEditorPage
             Check(page.draft?.InMemory==true&&page.usage.Text.Contains("3 个角色"),"material draft or usage missing");
             var player=Find<CatPlayer>(page.host).Single();
             player.Seek(0);
+            // Exercise the rendered eye bases on real gesture samples, including
+            // the closed-eye preset. Projection may move the eyes but cannot shear them.
+            var reaction=player.Pack.Modes["吸引落空"];
+            var startKey=reaction.Frames.Select(player.Pack.CatAt).First(p=>p?.Has("wait")==true)!;
+            var motion=new CakePet.Core.CatTransition();
+            var turns=new[]{150,365,810}.Select(ms=>motion.Sample(startKey,"吸引落空",120,60,ms,modeAge:ms)!).ToArray();
+            Check(turns.Max(p=>p.Yaw)-turns.Min(p=>p.Yaw)>.5f,"lost head turn");
+            foreach(var template in CakePet.Core.CatTemplates.Names)
+            {
+                var look=CakePet.Core.AppearanceLayers.Freeze(CakePet.Core.AppearanceLibrary.Builtin(template));
+                foreach(var turning in turns)
+                {
+                    var axes=new Dictionary<int,float[]>();
+                    CursorRig.CatSurface.Draw(turning,look,180,1,pack:player.Pack,useTrack:false,
+                        geometry:(id,m,_,_)=>{if(id is -2 or -1)axes[id]=m;});
+                    var a=axes[-2];var b=axes[-1];
+                    Check(Math.Abs(a[0]-b[0])+Math.Abs(a[1]-b[1])<.001f&&
+                        Math.Abs(a[0]*a[2]+a[1]*a[3])<.0001f&&Math.Abs(a[0]*(b[5]-a[5])-a[1]*(b[4]-a[4]))<.01f,
+                        "skewed eyes "+template);
+                }
+            }
+            var striped=CakePet.Core.AppearanceLibrary.Builtin("白酥");
+            striped["pattern"]="tabby";
+            byte[] Stripe(string kind)
+            {
+                striped["stripeStyle"]=kind;
+                return CursorRig.CatSurface.Draw(player.Pose!,CakePet.Core.AppearanceLayers.Freeze(striped),144,1,useTrack:false);
+            }
+            Check(!Stripe("wide").SequenceEqual(Stripe("fine")),"stripe style depends on character");
             var tabs=Find<TabControl>(page.host).First();
             void Tab(string name)
             {
