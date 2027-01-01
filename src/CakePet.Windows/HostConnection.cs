@@ -189,6 +189,7 @@ internal sealed class SettingsSession(Guid token):IDisposable
     private static EventWaitHandle Signal(Guid id,string action)=>new(false,EventResetMode.AutoReset,
         @"Local\CakePet.Settings."+id.ToString("N")+"."+action);
     public readonly EventWaitHandle Ready=Signal(token,"ready"),Quit=Signal(token,"quit"),
+        Deciding=new(false,EventResetMode.ManualReset,@"Local\CakePet.Settings."+token.ToString("N")+".deciding"),
         Blocked=Signal(token,"blocked"),CancelStartup=Signal(token,"cancel");
-    public void Dispose(){Ready.Dispose();Quit.Dispose();Blocked.Dispose();CancelStartup.Dispose();}
+    public void Dispose(){Ready.Dispose();Quit.Dispose();Deciding.Dispose();Blocked.Dispose();CancelStartup.Dispose();}
 }

@@ -113,6 +113,8 @@ internal sealed partial class PackageEditorPage
     }
 
     private readonly List<string> recentClips=[];
+    private static bool CustomEyes(JsonNode? owner)=>owner?["eyeCues"] is JsonArray {Count:>0}||
+        owner?["eyes"] is JsonObject eyes&&!JsonNode.DeepEquals(eyes,owner["defaultEyes"]);
     private FrameworkElement MotionPicker(CatPlayer player,RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
         System.Windows.Threading.DispatcherTimer? refreshTimer=null)
     {
@@ -134,8 +136,8 @@ internal sealed partial class PackageEditorPage
         area.Children.Add(scroll);
         var cards=new Dictionary<string,(Button Button,Image Image,TextBlock Mark)>();
         var cache=new WpfImageCache(pack);
-        bool Edited(string key)=>editor.Mode(key)["eyes"]!=null||
-            (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray frames&&frames.Any(x=>x?["eyes"]!=null||x?["eyeCues"]!=null);
+        bool Edited(string key)=>CustomEyes(editor.Mode(key))||
+            (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray frames&&frames.Any(CustomEyes);
         bool Styled(string key)=>editor.Mode(key)["look"]!=null||
             (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray list&&list.Any(x=>x?["look"]!=null);
         void Mark(string key,TextBlock badge)

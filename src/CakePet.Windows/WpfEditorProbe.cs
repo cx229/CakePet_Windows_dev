@@ -194,7 +194,7 @@ internal sealed partial class PackageEditorPage
             window.Content=Notice.Attach(layers);window.UpdateLayout();
             void Press(DependencyObject parent,string name)
             {
-                var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);
+                var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&x.IsEnabled&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);
                 b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
             var frame=new DispatcherFrame();
@@ -211,7 +211,7 @@ internal sealed partial class PackageEditorPage
                 {
                     Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
                     var dialogTest=window.Dispatcher.InvokeAsync(()=>{
-                        try{Press(layers,"支鱼");Press(layers,"确定");}
+                        try{Press(layers.Children[layers.Children.Count-1],"支鱼");Press(layers.Children[layers.Children.Count-1],"确定");}
                         catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
                     },DispatcherPriority.Background);
                     Press(linked,"更换外观");

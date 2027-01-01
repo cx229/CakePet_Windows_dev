@@ -154,7 +154,16 @@ internal sealed partial class PackageEditorPage
             if(Single()&&holder==Cue()&&player.Scope.Left&&player.Scope.Right){RemovePoint();return;}
             if(holder["eyes"] is not JsonObject current)return;
             AppearanceLayers.ClearEye(current,player.Scope.Left,player.Scope.Right);
-            if(current.Count==0)holder.Remove("eyes");
+            if(holder["defaultEyes"] is JsonObject original)
+            {
+                if(player.Scope.Left&&player.Scope.Right||current.Count==0){holder["eyes"]=original.DeepClone();return;}
+                var fallback=AppearanceLayers.Eyes(original);
+                var side=player.Scope.Left?"left":"right";
+                current[side]=fallback[side]!.DeepClone();
+                if(fallback[side+"Values"]!=null)current[side+"Values"]=fallback[side+"Values"]!.DeepClone();
+                if(JsonNode.DeepEquals(AppearanceLayers.Eyes(current),fallback))holder["eyes"]=original.DeepClone();
+            }
+            else if(current.Count==0)holder.Remove("eyes");
         }));
         tools.Children.Add(inherit);
         tools.Children.Add(Ui.More(("清除本动作的单帧表情与表情点",()=>{
@@ -232,19 +241,19 @@ internal sealed partial class PackageEditorPage
                 int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
                 int target=Single()?active:0;
-                string origin=active>0?"表情点 "+active+"%":Key(n)["eyes"]!=null?"当前帧":Mode()["eyes"]!=null?"动作表情":BaseEyes()!=null?"整体形象":"自动";
+
+                if(!force&&frame==n&&point==target)return;
                 bool bulk=player.Scope.Kind==RangeKind.Multiple;
                 bool empty=bulk&&player.Scope.Motions.Count==0;
                 tools.IsEnabled=transition.IsEnabled=pair.IsEnabled=scroll.IsEnabled=!empty;
                 note.Text=empty?"请勾选左侧动作":bulk?$"已选 {player.Scope.Motions.Count} 个动作":player.Scope.Kind==RangeKind.Whole?"全部动作":player.FrameEditing?$"第 {n+1} 帧":"当前动作";
-                if(!force&&frame==n&&point==target)return;
                 frame=n;point=target;
                 inherit.Content=player.Scope.Kind switch
                 {
                     RangeKind.Whole or RangeKind.Action or RangeKind.Multiple=>"恢复默认",
                     _=>point>0&&player.Scope.Left&&player.Scope.Right?"移除表情点":"恢复默认"
                 };
-                inherit.IsEnabled=point>0||player.Targets().Any(t=>t["eyes"]!=null);
+                inherit.IsEnabled=point>0||player.Targets().Any(t=>t["eyes"]!=null&&!JsonNode.DeepEquals(t["eyes"],t["defaultEyes"]));
                 points.Visibility=Single()?Visibility.Visible:Visibility.Collapsed;
                 points.Header=point==0?"帧内表情点":"帧内表情点 · "+point+"%";
                 remove.IsEnabled=point!=0;

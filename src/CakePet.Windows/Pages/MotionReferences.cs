@@ -8,7 +8,7 @@ internal sealed partial class PackageEditorPage
 {
     private FrameworkElement MotionReferences(CatPlayer player,Action preserve)
     {
-        var links=editor.MotionLinks(player.Pack);
+        var links=editor.MotionLinks(player.Pack??editor.Preview());
         var bar=Ui.Light("",()=>Safe(Open));
         bar.HorizontalAlignment=HorizontalAlignment.Stretch;
         bar.Background=Ui.Brush("AccentSoft");bar.Margin=new Thickness(0,6,0,0);
@@ -16,7 +16,7 @@ internal sealed partial class PackageEditorPage
         IEnumerable<string> Selection()=>player.Scope.Kind switch
         {
             RangeKind.Multiple=>player.Scope.Motions,
-            RangeKind.Whole when player.Scope.Expressions=>player.Pack.Modes.Keys,
+            RangeKind.Whole when player.Scope.Expressions=>editor.Modes.Select(m=>m.Key),
             _=>new[]{player.Id}
         };
         string Title(string id)=>editor.IsAuthored?editor.Function(id)["name"]?.ToString()??id:FunctionTitle(id);

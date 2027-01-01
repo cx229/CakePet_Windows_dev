@@ -75,9 +75,10 @@ internal static class Program
             if(launcher==null){Abort();return;}
             wake.Stop();
             bool closed=false;
+            session.Deciding.Set();
             try{closed=await launcher.TryQuitAsync();}
             catch(Exception e){IpcLog.Write("settings",null,"quit",0,e);}
-            finally{if(!closed){session.Blocked.Set();wake.Start();}}
+            finally{if(!closed){session.Blocked.Set();wake.Start();}session.Deciding.Reset();}
         };
         if(session!=null)wake.Start();
         async Task Connect()

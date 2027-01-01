@@ -397,6 +397,10 @@ internal sealed partial class PackageEditorPage:UserControl
         string Parent(string folder)=>folder.Contains('/')?folder[..folder.LastIndexOf('/') ]:"";
         string Join(string folder,string name)=>folder.Length==0?name:folder+"/"+name;
         string[] imagePaths=editor.Images().ToArray();
+        // Skeleton-only directories contain models rather than editable bitmaps.
+        string[] PictureFolders(string folder)=>editor.Folders(folder).Where(name=>
+            folder.Length!=0||!name.Equals("skeletal",StringComparison.OrdinalIgnoreCase)||
+            imagePaths.Any(path=>path.StartsWith(name+"/",StringComparison.OrdinalIgnoreCase))).ToArray();
         var query=new TextBox();var rootLabel=Ui.Text("图片目录",16);rootLabel.FontWeight=FontWeights.SemiBold;
         var treeScroll=new ScrollViewer{Content=tree,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         var header=Ui.Pair(rootLabel,Ui.More(("新建文件夹",()=>CreateFolder()),("导入图片",()=>Import()),("从其他素材包导入",()=>ImportExternal())));header.Margin=new Thickness(0,0,0,8);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);
@@ -412,7 +416,7 @@ internal sealed partial class PackageEditorPage:UserControl
             var offset=treeScroll.VerticalOffset;tree.Children.Clear();
             void AddFolder(StackPanel parent,string folder,string label,int depth)
             {
-                if(depth>64)return;var names=editor.Folders(folder).ToArray();var children=new StackPanel();var key="image-tree:"+folder;
+                if(depth>64)return;var names=PictureFolders(folder);var children=new StackPanel();var key="image-tree:"+folder;
                 var row=new DockPanel{LastChildFill=true};var fold=Ui.Fold(()=>{if(!expandedFolders.Add(key))expandedFolders.Remove(key);DrawTree();});fold.Visibility=names.Length==0?Visibility.Hidden:Visibility.Visible;fold.Content=Ui.Glyph(expandedFolders.Contains(key)?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);DockPanel.SetDock(fold,Dock.Left);row.Children.Add(fold);
                 if(folder.Length>0){var name=Path.GetFileName(folder);var more=Ui.More(("上移",()=>{editor.MoveFolderOrder(Parent(folder),name,-1);Changed();DrawTree();}),("下移",()=>{editor.MoveFolderOrder(Parent(folder),name,1);Changed();DrawTree();}));more.Width=24;DockPanel.SetDock(more,Dock.Right);row.Children.Add(more);}
                 var count=imagePaths.Count(x=>Parent(x)==folder);var caption=new DockPanel();var glyph=Ui.Glyph("M2,5 L8,5 L10,7 L18,7 L18,16 L2,16 Z",15);glyph.Margin=new Thickness(0,0,6,0);DockPanel.SetDock(glyph,Dock.Left);caption.Children.Add(glyph);var text=Ui.Text(label+(count>0?" ("+count+")":""),13);text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;caption.Children.Add(text);var select=Ui.Nav("",()=>Select(folder));select.Content=caption;select.Tag=folder;select.Padding=new Thickness(5,3,5,3);select.MinHeight=30;select.Background=Ui.Brush(folder==selectedFolder?"AccentSoft":"Surface");row.Children.Add(select);parent.Children.Add(row);
@@ -427,7 +431,7 @@ internal sealed partial class PackageEditorPage:UserControl
         void RenderContent()
         {
             var folder=selectedFolder;var page=new DockPanel();var title=Ui.Text(folder.Length==0?"全部图片":"全部图片 / "+folder,16);title.FontWeight=FontWeights.SemiBold;var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(Ui.Light("＋ 导入",Import));actions.Children.Add(Ui.More(("新建文件夹",CreateFolder),("从其他素材包导入",ImportExternal)));var toolbar=Ui.Pair(title,actions);toolbar.Margin=new Thickness(0,0,0,8);DockPanel.SetDock(toolbar,Dock.Top);page.Children.Add(toolbar);
-            var body=new StackPanel();var folders=query.Text.Length==0?editor.Folders(folder).ToArray():Array.Empty<string>();if(folders.Length>0){var folderGrid=new WrapPanel();foreach(var name in folders){var child=Join(folder,name);var button=Ui.Nav("",()=>Select(child));button.Content=Ui.Pair(Ui.Caption(name),Ui.Glyph("M7,4 L13,10 L7,16",11));button.Width=145;button.Margin=new Thickness(3);button.Background=Ui.Brush("Control");folderGrid.Children.Add(button);}body.Children.Add(folderGrid);}
+            var body=new StackPanel();var folders=query.Text.Length==0?PictureFolders(folder):Array.Empty<string>();if(folders.Length>0){var folderGrid=new WrapPanel();foreach(var name in folders){var child=Join(folder,name);var button=Ui.Nav("",()=>Select(child));button.Content=Ui.Pair(Ui.Caption(name),Ui.Glyph("M7,4 L13,10 L7,16",11));button.Width=145;button.Margin=new Thickness(3);button.Background=Ui.Brush("Control");folderGrid.Children.Add(button);}body.Children.Add(folderGrid);}
             var items=imagePaths.Where(x=>query.Text.Length>0?x.Contains(query.Text,StringComparison.OrdinalIgnoreCase):string.Equals(Parent(x),folder,StringComparison.OrdinalIgnoreCase)).ToArray();var grid=new WrapPanel{Margin=new Thickness(0,6,0,0)};body.Children.Add(grid);
             foreach(var res in items)
             {

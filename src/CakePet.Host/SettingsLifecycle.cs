@@ -45,6 +45,7 @@ internal sealed partial class ResidentHost
             if(exitRequested)loop.Stop();
             return;
         }
+        if(exitRequested&&session.Deciding.WaitOne(0))exitDeadline=now+18000;
         if(exitRequested&&now>=exitDeadline)
         {
             session.Quit.Reset();exitRequested=false;

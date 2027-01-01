@@ -2494,15 +2494,15 @@
     "投喂",
     "探头",
     "角色展示",
-    "骨骼动画"
+    "基础姿势"
   ],
   "modes": {
-    "骨骼待机": {
+    "待机": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2511,12 +2511,12 @@
         }
       ]
     },
-    "骨骼趴卧": {
+    "趴卧": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2525,12 +2525,12 @@
         }
       ]
     },
-    "骨骼吸附探头": {
+    "吸附探头": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2545,12 +2545,12 @@
         }
       ]
     },
-    "骨骼提起": {
+    "提起": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2563,12 +2563,12 @@
         }
       ]
     },
-    "骨骼行走": {
+    "行走": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2581,12 +2581,12 @@
         }
       ]
     },
-    "骨骼坐下": {
+    "坐下": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2595,12 +2595,12 @@
         }
       ]
     },
-    "骨骼小跳": {
+    "小跳": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
       "groups": [
-        "骨骼动画"
+        "基础姿势"
       ],
       "keyframes": [
         {
@@ -2717,6 +2717,7 @@
           ],
           "verticalAlign": "top",
           "pose": "炸毛·3",
+          "defaultEyes": { "left": "angry", "transition": "cut" },
           "eyes": { "left": "angry", "transition": "cut" }
         },
         {
@@ -2866,6 +2867,7 @@
           "anchorY": -234,
           "verticalAlign": "top",
           "pose": "落地·1",
+          "defaultEyes": { "left": "squeeze", "transition": "cut" },
           "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
@@ -2876,6 +2878,7 @@
           "anchorY": -117,
           "verticalAlign": "top",
           "pose": "落地·2",
+          "defaultEyes": { "left": "squeeze", "transition": "cut" },
           "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
@@ -3523,12 +3526,14 @@
           ],
           "verticalAlign": "top",
           "pose": "扒鱼·4",
+          "defaultEyes": { "left": "squeeze", "transition": "cut" },
           "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
           "delay": 70,
           "verticalAlign": "top",
           "pose": "扒鱼·5",
+          "defaultEyes": { "left": "squeeze", "transition": "cut" },
           "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
@@ -3742,6 +3747,7 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空": {
+      "defaultEyes": { "left": "round", "transition": "cut" },
       "eyes": { "left": "round", "transition": "cut" },
       "loopMode": "timed",
       "duration": {
@@ -3800,6 +3806,7 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空-探头": {
+      "defaultEyes": { "left": "round", "transition": "cut" },
       "eyes": { "left": "round", "transition": "cut" },
       "loopMode": "timed",
       "duration": {

@@ -212,7 +212,7 @@ internal sealed partial class PackageEditorPage
                 if(i==index)b.BorderBrush=Ui.Brush("Accent");
                 if(!force&&!changed&&b.ToolTip is string t&&t.Contains(" ms"))continue;
                 var key=keys![i];var labels=new HashSet<string>();
-                if(key?["eyes"]!=null||key?["eyeCues"]!=null)labels.Add("表情");
+                if(CustomEyes(key))labels.Add("表情");
                 if(key?["look"] is JsonObject look)
                     foreach(var (field,_) in look)labels.Add(Category(field));
                 mark.Text=key?["eyeCues"]!=null?"◆":labels.Count==0?"":labels.Count>1?"●●":"●";
