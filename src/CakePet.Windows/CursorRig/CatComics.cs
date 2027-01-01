@@ -41,21 +41,26 @@ internal sealed partial class CatSurface
             // so the links never all point straight at the camera together.
             var step=bones[23+j].Translation-last;
             last=bones[23+j].Translation;
-            float phase=Math.Clamp((pose.SideCurl-.056f*(j-1))/.72f,0,1);
+            float phase=Math.Clamp((pose.SideCurl-.05f*(j-1))/.75f,0,1);
             float u=phase*phase*(3-2*phase);
             float arc=MathF.Sin(MathF.PI*u);
             float angle=(29-9*(j-1)-bend*(12+10*(j-1)))*MathF.PI/180;
             float radius=step.Length()+(segment-step.Length())*u;
             float dy=step.Y*(1-u)+segment*MathF.Sin(angle)*u;
             // Lift the free end over the toes and keep the proximal arc low.
-            dy+=radius*arc*(.64f-.2f*j);
-            dy=Math.Clamp(Math.Clamp(target.Y+dy,70,Math.Max(924,root.Y))-target.Y,-radius,radius);
+            // At quarter-turn the projected horizontal span vanishes. Keep
+            // a vertical tangent here so the ribbon cannot fold through itself.
+            float lift=j switch {1=>.22f,2=>.84f,3=>.87f,_=>1.2f-.11f*j};
+            dy-=radius*arc*lift;
+            dy=Math.Clamp(Math.Clamp(target.Y+dy,60,940)-target.Y,-radius,radius);
             float horizontal=MathF.Sqrt(Math.Max(0,radius*radius-dy*dy));
             float start=step.X<0?MathF.PI:0;
             float yaw=start+((cue.Side<0?MathF.PI:0)-start)*u;
             float dx=Math.Clamp(horizontal*MathF.Cos(yaw),60-target.X,940-target.X);
             target+=new Vector3(dx,dy,MathF.Sqrt(Math.Max(0,horizontal*horizontal-dx*dx)));
-            bones[23+j].Translation=new(target.X,target.Y);
+            // Oblique projection: a link moving toward the viewer rises in
+            // the image. All layers and the tip mount use the same projection.
+            bones[23+j].Translation=new(target.X,target.Y-.08f*target.Z);
         }
     }
 

@@ -24,11 +24,11 @@ internal sealed partial class PackageEditorPage
         string? active=null;JsonObject? snapshot=null;HashSet<string>? images=null;bool pendingNew=false;
         Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)> scopeDrafts=new();
         bool conditionsOpen=true,actionsOpen=true;var collapsedConditions=new HashSet<JsonObject>();
+        bool mouseEditor=linkedCommand=="mouse";
         FrameworkElement Welcome()=>StartPane("功能","选择功能查看触发条件和行为，或创建一个新功能。","新建功能",()=>Create(null));
         var query=new TextBox();detail.Content=Welcome();var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(Ui.Light("＋",()=>Create(null)));
-        tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
-        bool mouseEditor=linkedCommand=="mouse";
+        if(!mouseEditor)tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
         bool MouseBinding(string id)=>(editor.Function(id)["groups"] as JsonArray)?.Any(g=>g?.ToString()=="鼠标交互")==true||
             editor.Function(id)["conditions"]?.ToJsonString().Contains("mouse.",StringComparison.Ordinal)==true;
         if(mouseEditor)expandedFolders.Add("authored:鼠标交互");
@@ -41,6 +41,7 @@ internal sealed partial class PackageEditorPage
             if(!FinishFunctionEdit()||!CommitChanges())return;
             snapshot=editor.Document.DeepClone().AsObject();images=SnapshotImages();pendingNew=true;
             var id=Guid.NewGuid().ToString("N");
+            if(mouseEditor)group??="鼠标交互";
             var node=copyFrom!=null?editor.Function(copyFrom).DeepClone().AsObject():new JsonObject{["name"]=linkedScope=="food"?"新食物":"新功能",["conditions"]=new JsonObject{["all"]=new JsonArray()},["actions"]=new JsonArray(),["groups"]=StringNodes(group==null?Array.Empty<string>():new[]{group})};
             if(copyFrom!=null)node["name"]=(node["name"]?.ToString()??copyFrom)+" 副本";
             if(linkedScope!=null){node["scope"]=linkedScope;if(linkedScope=="food"&&copyFrom==null)FoodLifecycle.Prepare(node,false);}

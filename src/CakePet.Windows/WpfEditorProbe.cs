@@ -193,6 +193,7 @@ internal sealed partial class PackageEditorPage
             var player=Find<CatPlayer>(page.host).Single();
             player.Seek(0);
             Check(Find<Button>(player).Any(b=>Equals(b.Content,"漫画特效")),"missing comic editor");
+            CursorRig.CatSurface.ValidateContacts(player.Pack);
             var comicDraft=page.editor.Mode("很生气").DeepClone().AsObject();
             int updates=0;
             var controls=ComicControls(comicDraft,()=>updates++);

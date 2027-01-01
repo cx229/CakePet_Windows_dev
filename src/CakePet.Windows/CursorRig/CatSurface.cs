@@ -628,7 +628,7 @@ internal sealed partial class CatSurface
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.WhiteTip)PaleTailMark(edgeA,edgeB,cap.Points,begin);
-        else if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
+        else if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front||sweep);
         else if(look.LilacTail)LilacTail(edgeA,edgeB,cap.Points,begin,shell);
         else if(look.SeafoamTail)SeafoamTail(edgeA,edgeB,cap.Points,begin);
         else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
@@ -661,7 +661,7 @@ internal sealed partial class CatSurface
             Trace(edgeA,stroke,5,edgeA.Count-1);
             Trace(edgeB,ink,7,edgeB.Count-1);
         }
-        else if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
+        else if(front && (sweep||pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
         {
             var root=B(23,-26,8-16*seat);
             // Join the actual haunch, carrying its tangent into the ribbon.
