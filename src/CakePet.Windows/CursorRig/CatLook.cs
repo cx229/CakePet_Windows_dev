@@ -21,6 +21,13 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool JadeEars {get;init;}
     public bool JadeScales {get;init;}
     public bool JadeTail {get;init;}
+    public bool Mint {get;init;}
+    public bool TintedPaws=>Firefly||Mint;
+    public bool StarPatch {get;init;}
+    public bool RubyDrop {get;init;}
+    public bool StarCollar {get;init;}
+    public bool BrassRing {get;init;}
+    public bool SeafoamTail {get;init;}
     public bool Firefly {get;init;}
     public bool FireflyClip {get;init;}
     public bool GoldRibbon {get;init;}
@@ -53,11 +60,13 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             Flag("gradientEyes"),Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪",_=>"白酥"},Paint("mouthColor"),
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫",_=>"白酥"},Paint("mouthColor"),
             food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue" or "teng",Flag("bow"),
             Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            Mint=Text("faceStyle","")=="mint",StarPatch=Flag("starPatch"),RubyDrop=Flag("rubyDrop"),
+            StarCollar=Flag("starCollar"),BrassRing=Flag("brassRing"),SeafoamTail=Flag("seafoamTail"),
             CrownHorns=Flag("crownHorns"),CloudEarring=Flag("cloudEarring"),
             TasselCollar=Flag("tasselCollar"),GoldGuard=Flag("goldGuard"),
             DarkEars=Flag("darkEars"),CloudTail=Flag("cloudTail"),
@@ -80,9 +89,9 @@ internal sealed partial class CatSurface
         using var skin=new GraphicsPath();
         skin.AddPolygon(points.ToArray());
         g.FillPath(fur,skin);
-        if(look.Firefly)
+        if(look.TintedPaws)
         {
-            if(joint==5)FireflyFace(skin);else if(joint==2)FireflyBody(skin);
+            if(joint==5)TintedFace(skin);else if(joint==2)TintedBody(skin);
         }
         if(look.JadeEars&&joint==5)JadeEars(skin);
         if(look.JadeScales&&joint==2)JadeScales(skin);

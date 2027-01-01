@@ -649,6 +649,25 @@ internal static class CatSheet
             if(guarded.SequenceEqual(plain))throw new InvalidDataException($"Missing paw guard in roll {facing}/{k}");
             sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),guarded,sampleSize*4,0);
         }
+        var candidate=JsonNode.Parse("""
+        {
+    "furColor": "DFEDDC", "outlineColor": "294E50", "irisColor": "ACE5F5",
+    "pupilColor": "122D39", "markColor": "A6CECA", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "C41359", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "BE2053", "still": "薄荷猫",
+    "mouthColor": "EB8C99", "foodArt": "薄荷猫", "faceStyle": "mint", "eyeStyle": "bicolor",
+    "starPatch": true, "rubyDrop": true, "starCollar": true, "brassRing": true, "seafoamTail": true
+        }
+    """)!.AsObject();
+        var mint=AppearanceLayers.Freeze(candidate);
+        var fallback=CursorRig.CatSurface.Draw(Key("外出"),mint,1000,1,pack:pack);
+        sheet.WritePixels(new System.Windows.Int32Rect(1000,rows*side+3000,1000,1000),fallback,4000,0);
+        foreach(var (mode,frame) in shots.Concat(new[]{("投食",0),("投食",2),("投食",3)}))
+        {
+            var key=Key(mode,frame).Timed(mode,0);
+            var rendered=CursorRig.CatSurface.Draw(key,mint,sampleSize,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),rendered,sampleSize*4,0);
+        }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];
         preview.CopyPixels(new System.Windows.Int32Rect(0,0,320,1280),pixels,320*4,0);

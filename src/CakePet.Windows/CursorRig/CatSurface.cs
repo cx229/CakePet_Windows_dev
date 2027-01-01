@@ -167,9 +167,9 @@ internal sealed partial class CatSurface
             var look=CatLook.Read(form);
             var original=pose;
             if(pose.MealArt is {} art)look=look with { Food=art };
-            // The tug prop for Yuan and Firefly is always the white fish. Leave the saved
+            // The tug prop for these presets is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
-            if((look.Still is "元咪" or "萤绒绒"||look.Food=="萤绒绒")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫"||look.Food is "萤绒绒" or "薄荷猫")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
                 look=look with { Food="白酥" };
             CatPose? First(string id)=>pack!=null&&pack.Modes.TryGetValue(id,out var mode)&&mode.Frames.Count>0
                 ?pack.CatAt(mode.Frames[0]):null;
@@ -206,7 +206,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -327,7 +327,7 @@ internal sealed partial class CatSurface
             using var border=Stroke(look.Line,look.Stroke*1.85f);
             g.DrawPath(border,limbs);
             g.FillPath(fur,limbs);
-            if(look.Firefly)MintTip(limbs,B(22,0,14*paw));
+            if(look.TintedPaws)MintTip(limbs,B(22,0,14*paw));
         }
         Coat(c.Points,2);
         var contourState=g.Save();
@@ -522,6 +522,7 @@ internal sealed partial class CatSurface
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
         if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
+        else if(look.SeafoamTail)SeafoamTail(edgeA,edgeB,cap.Points,begin);
         else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
         else if(look.Wolf&&look.Pattern=="tabby"&&!look.Stars)WolfTail(edgeA,edgeB,begin,shell);
@@ -537,6 +538,7 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
+        if(look.BrassRing)BrassRing(edgeA,edgeB,begin);
         if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
         {
             var root=B(23,-26,8-16*seat);
@@ -750,7 +752,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(!look.Wolf&&!look.Coffee&&!look.Firefly&&(pose.Fur<.9f||pose.Mode=="炸毛"))
+        if(!look.Wolf&&!look.Coffee&&!look.TintedPaws&&(pose.Fur<.9f||pose.Mode=="炸毛"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
@@ -769,7 +771,9 @@ internal sealed partial class CatSurface
         else if(look.DragonHorns)DragonHorns();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
-        if(look.TasselCollar)TasselCollar(c.Points);
+        if(look.RubyDrop)RubyDrop();
+        if(look.StarCollar)StarCollar(c.Points);
+        else if(look.TasselCollar)TasselCollar(c.Points);
         else if(look.Bow||look.GoldRibbon)
         {
             var state=ProtectPaws();
@@ -782,6 +786,7 @@ internal sealed partial class CatSurface
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);
         }
         for(int j=8;j<=9;j++)Eye(j);
+        if(look.StarPatch)StarPatch(c.Points);
         if(pose.Has("outing")&&!look.Coffee&&!look.Yuan)
         {
             if(look.Nuomi)
@@ -798,6 +803,17 @@ internal sealed partial class CatSurface
                 g.DrawBezier(fine,At(10,0,-3),At(10,4,12),At(10,26,12),At(10,29,-6));
             }
             return;
+        }
+        if(look.Food=="薄荷猫"&&!pose.Has("feed")&&!pose.Has("joy")&&
+            (pose.MealArt!=null||Math.Abs(pose.Chew)>.01f))
+        {
+            DrinkPotion(P(Mount("嘴巴").Translation),1,true);
+            return;
+        }
+        if(look.Mint&&pose.Mouth<=.01f&&!pose.Has("feed"))
+        {
+            g.DrawBezier(thin,At(10,-22,-3),At(10,-19,6),At(10,-8,6),At(10,0,-2));
+            g.DrawBezier(thin,At(10,0,-2),At(10,8,6),At(10,19,6),At(10,22,-3));
         }
         if(look.MilkTea)
         {
@@ -881,6 +897,8 @@ internal sealed partial class CatSurface
             using var eyeTransform=g.Transform;
             geometry(j-10,eyeTransform.Elements,126,144);
         }
+        // Keep the eye's editor handle but hide even oversized expressions under the patch.
+        if(j==9&&look.StarPatch){g.Restore(state);return;}
         var settings=pose.Eyes?.ForJoint(j);
         var style=Expression(j,settings);
         float open=OpenAmount(style,settings);
@@ -891,7 +909,8 @@ internal sealed partial class CatSurface
         }
         if(PaintExpression(j,style,accent,ref open)){g.Restore(state);return;}
         {
-            if(look.EyeStyle=="firefly")FireflyEye(j,open,style);
+            if(look.EyeStyle=="bicolor")BicolorEye(j,open,style);
+            else if(look.EyeStyle=="firefly")FireflyEye(j,open,style);
             else if(look.EyeStyle=="coffee")CoffeeEye(j,open,iris,pupilInk);
             else if(look.EyeStyle=="wolf")WolfEye(j,open);
             else

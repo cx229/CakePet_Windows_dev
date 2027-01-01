@@ -35,6 +35,7 @@ internal sealed partial class CatSurface
         if(look.Coffee||look.Shades)CoffeeAccessories();
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
+        if(look.RubyDrop)RubyDrop();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
         if(look.EarTag)
@@ -245,6 +246,7 @@ internal sealed partial class CatSurface
         {
             case "still": Original("Still."+look.Still,false);break;
             case "food":
+                if(look.Food=="薄荷猫"){Potion(Offset(head,-47,-212),-12,2,1);break;}
                 if(look.Food=="萤绒绒"){OakRoll(head,-12,1.45f);break;}
                 if(look.Food=="狼咪"){Handheld(head,-12,1.35f);break;}
                 if(look.MilkTea){BubbleTea(new PointF(500,500-TeaHeight/2),1);break;}
@@ -306,6 +308,7 @@ internal sealed partial class CatSurface
                 ShakeHead(head,t);
                 break;
             case "feed":
+                if(look.Food=="薄荷猫"){DrinkPotion(head,t);break;}
                 if(look.Food=="萤绒绒"){FeedOakRoll(head,t);break;}
                 if(look.Food=="狼咪"){FeedHandheld(head,t);break;}
                 if(look.MilkTea){SipTea(head,t,false);break;}

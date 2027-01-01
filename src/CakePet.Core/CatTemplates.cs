@@ -16,7 +16,7 @@ public static class CatTemplates
     public static string Default(string field,string? preset)=>
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒";
+    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫";
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)
@@ -26,6 +26,7 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice))return choice;
         string art=Field("foodArt");
+        if(art=="薄荷猫"||art==""&&(Field("preset")=="薄荷猫"||Field("faceStyle")=="mint"))return "薄荷猫";
         if(art=="萤绒绒"||art==""&&(Field("preset")=="萤绒绒"||Field("faceStyle")=="firefly"))return "萤绒绒";
         if(art=="咖啡喵"||art==""&&(Field("preset")=="咖啡喵"||Field("faceStyle")=="coffee"))return "咖啡喵";
         if(art=="狼咪"||art==""&&(Field("preset")=="狼咪"||Field("faceStyle")=="wolf"))return "狼咪";
@@ -46,7 +47,8 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","dragonHorns","jadeScales","jadeEars","jadeTail",
-            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail"})form.Remove(field);
+            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
+            "starPatch","rubyDrop","starCollar","brassRing","seafoamTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");
