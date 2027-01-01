@@ -804,8 +804,7 @@ internal sealed partial class CatSurface
             }
             return;
         }
-        if(look.Food=="薄荷猫"&&!pose.Has("feed")&&!pose.Has("joy")&&
-            (pose.MealArt!=null||Math.Abs(pose.Chew)>.01f))
+        if(look.Food=="薄荷猫"&&pose.SwallowStep is >=1 and <=3&&!pose.Has("feed")&&!pose.Has("joy"))
         {
             DrinkPotion(P(Mount("嘴巴").Translation),1,true);
             return;

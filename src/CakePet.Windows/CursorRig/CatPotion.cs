@@ -11,16 +11,15 @@ internal sealed partial class CatSurface
     {
         float approach=Math.Clamp(phase/.75f,0,1);
         float lift=Math.Clamp((phase-.55f)/.45f,0,1);
-        var lip=Offset(jaw,Math.Min(193,731-jaw.X)*(1-approach),(-295-174*pose.Peek)*(1-approach));
-        float angle=-12-79*lift;
+        var lip=Offset(jaw,Math.Min(264,839-jaw.X)*(1-approach),(-371-177*pose.Peek)*(1-approach));
+        float angle=-12-77*lift;
         float fill=1-.25f*lift;
         if(swallow)
         {
-            float progress=Math.Clamp((1-pose.Chew)*.5f,0,1);
-            angle=-106-17*progress;
-            fill=.36f*(1-progress);
+            angle=-94-6*pose.SwallowStep;
+            fill=pose.SwallowStep switch {1=>.52f,2=>.29f,_=>0};
         }
-        Potion(lip,angle,.89f,fill);
+        Potion(lip,angle,.86f,fill);
     }
 
     private void Potion(PointF lip,float degrees,float scale,float fill)

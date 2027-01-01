@@ -56,7 +56,7 @@ internal sealed partial class CatSurface
         using var seam=Stroke(Color.FromArgb(221,212,184),3);
         foreach(var pen in new[]{strap,seam})
         {
-            g.DrawBezier(pen,Q(-47,-47),Q(-91,-97),Q(-131,-139),Q(-182,-237));
+            g.DrawBezier(pen,Q(-47,-47),Q(-81,-98),Q(-104,-138),Q(-132,-215));
             g.DrawLine(pen,Q(53,-41),Q(185,-98));
             g.DrawLine(pen,Q(41,28),Q(161,104));
         }
@@ -78,8 +78,8 @@ internal sealed partial class CatSurface
 
     private void RubyDrop()
     {
-        var hook=At(7,31,-14);
-        var axis=Vector2.TransformNormal(new Vector2(.51f,1),bones[7]);
+        var hook=At(7,32,-15);
+        var axis=Vector2.TransformNormal(new Vector2(.82f,1),bones[7]);
         var down=Unit(Vector2.Lerp(axis,Vector2.UnitY,.23f));
         down=Vector2.TransformNormal(down,Matrix3x2.CreateRotation(.009f*pose.CollarSwing));
         var across=new Vector2(down.Y,-down.X);
@@ -90,7 +90,7 @@ internal sealed partial class CatSurface
         using var facet=new SolidBrush(Color.FromArgb(255,101,141));
         g.DrawLine(metal,hook,Q(0,16));
         g.FillEllipse(Brushes.Cornsilk,Box(hook,5,5));
-        var stone=new[]{Q(0,10),Q(16,30),Q(0,55),Q(-16,30)};
+        var stone=new[]{Q(0,10),Q(16,30),Q(0,61),Q(-16,30)};
         g.FillPolygon(ruby,stone);g.DrawPolygon(rim,stone);
         g.FillPolygon(facet,new[]{Q(0,18),Q(0,36),Q(-9,30)});
     }

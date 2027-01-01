@@ -139,6 +139,14 @@ public sealed partial class CatPose
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
+    // A clip may reuse the same mouth key at different stages of a drink.
+    public int SwallowStep {get;private set;}
+    internal CatPose WithSwallow(int step)
+    {
+        var sample=(CatPose)MemberwiseClone();
+        sample.SwallowStep=step;
+        return sample;
+    }
     public string? MealArt {get;private set;}
     public CatPose WithMeal(string art)
     {
@@ -291,6 +299,7 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
+        pose.SwallowStep=b.SwallowStep;
         pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
         {

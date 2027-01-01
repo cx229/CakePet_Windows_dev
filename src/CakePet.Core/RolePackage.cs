@@ -102,6 +102,7 @@ public sealed class RolePackage
                 var sourceFrames = type == "skeletal" ? Prop(m,"keyframes") : Prop(m,"frames");
                 if (type is not ("frames" or "skeletal") || sourceFrames.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Unknown animation type or missing keyframes.");
                 var rig = type == "skeletal" ? Str(m,"rig","") : "";
+                int swallowStep=0;
                 var frames = sourceFrames.EnumerateArray().Select(f => {
                     var res = type == "skeletal" ? rig : Str(f,"res","");
                     var path = ResolveAsset(res);
@@ -128,7 +129,10 @@ public sealed class RolePackage
                                 frame=frame with{LayerMode=entry.Name,EyeKey=++eyeKey};
                                 if(CatTemplates.NeedsClock(key.FrameLook,entry.Name))timedModes.Add(entry.Name);
                             }
-                            if(key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
+                            // Give repeated swallow frames distinct cache keys without changing the shared rig.
+                            if(Math.Abs(key.Chew)>.01f)key=key.WithSwallow(++swallowStep);
+                            else swallowStep=0;
+                            if(key.SwallowStep>0||key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
                             catFrames[frame]=key;
                         }
                     }
