@@ -198,7 +198,7 @@ internal sealed partial class CatSurface
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
-            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur){foodPicture=pose.MealPicture??pack?.Picture(look.Food)};
+            var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur){foodPicture=original.MealPicture??pack?.Picture(look.Food)};
             cat.geometry=geometry;
             if(tailOnly)
             {

@@ -172,7 +172,12 @@ internal sealed partial class PackageEditorPage
         try
         {
             var source=editor.Root;
-            draft=await Task.Run(()=>new PackageDraft(source,lazy:true));
+            var currentEditor=editor;
+            draft=await Task.Run(()=>{
+                var session=new PackageDraft(source,lazy:true);
+                currentEditor.Preview();
+                return session;
+            });
         }
         finally { busy=false;IsEnabled=true;status.Text=""; }
     }
@@ -231,7 +236,7 @@ internal sealed partial class PackageEditorPage
             {
                 if(draft.InMemory)
                 {
-                    editor.Document["version"]=RolePackage.ContractVersion;
+                    if(editor.IsAuthored)editor.Document["version"]=RolePackage.ContractVersion;
                     var json=editor.Document.ToJsonString(ArchiveIO.Options);
                     await Task.Run(()=>draft.PublishManifest(json));
                 }

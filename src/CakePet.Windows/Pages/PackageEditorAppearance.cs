@@ -309,11 +309,12 @@ internal sealed partial class PackageEditorPage
         Inspector();
         tabs.SelectionChanged+=(_,e)=>{
             if(e.OriginalSource!=tabs)return;
-            Inspector();TeachingBar.Navigate(tabs,"形象");
+            Inspector();if(tabs.SelectedIndex is 0 or 1 or 4)BindProperties();TeachingBar.Navigate(tabs,"形象");
         };
         string lastClip="";int lastIndex=-1;
         void BindProperties()
         {
+            if(tabs.SelectedIndex is not (0 or 1 or 4))return;
             lastClip=player.Id;lastIndex=player.Index;
             foreach(var pane in new[]{palette,face,sizes,reset,colors,eyes})pane.Children.Clear();
             var view=player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,player.Index);
@@ -356,7 +357,11 @@ internal sealed partial class PackageEditorPage
                 }
                 ChangedLook();player.RefreshForm();ResetState();
             }
-            CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field));
+            if(tabs.SelectedIndex!=4)
+            {
+                CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field));
+                ResetState();return;
+            }
             var sliders=new List<(Slider Slider,double Initial,string Field)>();
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
             bool batch=false;

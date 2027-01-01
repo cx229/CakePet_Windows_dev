@@ -54,8 +54,8 @@ internal static class MealTests
             var ids=multi.FoodOptions("f022","食物").Select(x=>x.Id).ToArray();
             Check(ids.SequenceEqual(new[]{"f022@白酥","f022@milk"}),"multi choices");
             Check(world.Spawn(pet,area,requestedFood:ids[1],disabledFoods:new HashSet<string>{ids[1]})==null,"disabled food");
-            var tea=world.Spawn(pet,area,weights:new Dictionary<string,int>{{ids[0],0}});
-            Check(tea?.Art=="milk"&&tea.DefinitionId=="f022","weighted choice lost lifecycle");
+            var weightedDrop=world.Spawn(pet,area,weights:new Dictionary<string,int>{{ids[0],0}});
+            Check(weightedDrop?.Art=="milk"&&weightedDrop.Name==multi.FoodLabel("milk"),"weighted choice lost lifecycle");
             world.Remove(pet);
         }
         // A consumed drink and a per-frame expression travel on the same pose.
