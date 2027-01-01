@@ -32,7 +32,7 @@ internal sealed partial class CatSurface
             g.DrawLine(rose,E(-15,-20),E(-10,-7));
             g.DrawLine(rose,E(-4,-25),E(3,-11));
         }
-        for(int s=-1;s<=1;s+=2)g.DrawLine(rose,M(7*s,-43),M(5*s,-31));
+        if(!look.March)for(int s=-1;s<=1;s+=2)g.DrawLine(rose,M(7*s,-43),M(5*s,-31));
         g.Restore(state);
     }
 

@@ -49,7 +49,38 @@ internal static class CatSheet
         return canvas;
     }
 
+    // Single-preset proof before installing the generated fallback in Core.
     public static void Write(RolePackage pack,string output)
+    {
+        var form=JsonNode.Parse("""
+{"model":"baisu/2","preset":"冰糕",
+    "furColor": "FFC2DE", "outlineColor": "57314F", "irisColor": "99F1FA",
+    "pupilColor": "792C51", "markColor": "FFFEFD", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "FF88CE", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "F98EB7", "still": "冰糕",
+    "mouthColor": "FF91AA", "foodArt": "冰糕", "faceStyle": "march", "eyeStyle": "marchStar",
+    "iceFlower": true, "whiteTip": true
+  }
+""")!.AsObject();
+        var appearance=AppearanceLayers.Freeze(form);
+        var sheet=new WriteableBitmap(1200,2200,96,96,PixelFormats.Pbgra32,null);
+        var shots=new (string Mode,int Frame)[]{("静坐",0),("走路",1),("轻晃提起",0),
+            ("趴着",0),("高兴",0),("探头",0),("食物",0),("投食",1),("投食-探头",1),("外出",0)};
+        for(int i=0;i<shots.Length;i++)
+        {
+            var (mode,frame)=shots[i];
+            var pose=pack.CatAt(pack.Modes[mode].Frames[frame])!;
+            int size=i==9?1000:400;
+            var pixels=CursorRig.CatSurface.Draw(i==9?pose:pose.Timed(mode,0),appearance,size,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(i%3*400,i/3*400,size,size),pixels,size*4,0);
+        }
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(sheet));
+        using var file=File.Create(output);
+        encoder.Save(file);
+    }
+
+    public static void WriteAll(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕"];

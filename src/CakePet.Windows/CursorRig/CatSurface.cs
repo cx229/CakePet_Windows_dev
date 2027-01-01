@@ -799,6 +799,7 @@ internal sealed partial class CatSurface
         if(look.RangerHat)RangerHat();
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
+        if(look.IceFlower)IceFlower();
         if(look.Caramel)CaramelWhiskers(c.Points);
         if(look.PetalCollar)PetalCollar(c.Points);
         else if(look.CrescentCollar)CrescentCollar(c.Points);
@@ -818,7 +819,7 @@ internal sealed partial class CatSurface
         }
         for(int j=8;j<=9;j++)Eye(j);
         if(look.StarPatch)StarPatch(c.Points);
-        bool noRestingMouth=look.Robin||look.Ranger||look.Caramel;
+        bool noRestingMouth=look.Robin||look.Ranger||look.Caramel||look.March;
         if(pose.Has("outing")&&!look.Coffee&&!look.Yuan&&!noRestingMouth)
         {
             if(look.Nuomi)
@@ -941,7 +942,8 @@ internal sealed partial class CatSurface
         }
         if(PaintExpression(j,style,accent,ref open)){g.Restore(state);return;}
         {
-            if(look.EyeStyle=="crimson")CrimsonEye(j,open,style);
+            if(look.EyeStyle=="marchStar")MarchEye(j,open,style);
+            else if(look.EyeStyle=="crimson")CrimsonEye(j,open,style);
             else if(look.EyeStyle=="ranger")RangerEye(j,open,style);
             else if(look.EyeStyle=="song")SongEye(j,open,style);
             else if(look.EyeStyle=="bicolor")BicolorEye(j,open,style);

@@ -45,7 +45,7 @@ internal sealed partial class CatSurface
         patch.Add(Across(50,.72f));
         patch.Add(Across(39,.53f));
         patch.Add(Across(48,.30f));
-        using var cream=new SolidBrush(Color.FromArgb(239,237,246));
+        using var cream=new SolidBrush(look.March?look.Mark:Color.FromArgb(239,237,246));
         g.FillPolygon(cream,patch.ToArray());
     }
 }
