@@ -84,11 +84,19 @@ internal sealed partial class CatSurface
                 g.DrawLines(halo,stroke);g.DrawLines(letter,stroke);
             }
         }
-        if(cue.Puff&&sleepFX)
+        if(cue.Puff&&sleepFX&&(pose.RestStyle!="proneNap"||pose.Blink>.96f))
         {
             float f=tick%3.54f/3.54f;
             float r=10+52*MathF.Sin(f*MathF.PI);
             var c=Offset(lip,side*(r+4),-r*.4f);
+            if(pose.RestStyle=="proneNap")
+            {
+                // Keep the sleeping bubble below the lids. Grow and deflate
+                // only while asleep, including long loops and custom delays.
+                float amplitude=Math.Clamp((pose.Blink-.95f)*20,0,1)*Math.Clamp((pose.RestAmount-.78f)/.22f,0,1);
+                r=(17-11*pose.Breath)*amplitude;
+                c=Offset(lip,(cue.Position==0?facing:side)*(r+2),-r*.27f);
+            }
             c.Y=Math.Min(987-r,c.Y);
             using var rim=Stroke(Color.FromArgb(213,81,119,158),6);
             using var soap=new SolidBrush(Color.FromArgb(171,192,232,255));

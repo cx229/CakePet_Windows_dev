@@ -29,7 +29,7 @@ public sealed partial class CatPose
         float settle=Hold(460,1790,10420,11490);
         float chin=Hold(670,2030,10090,11280);
         float asleep=Hold(1560,2160,9910,10440);
-        float eyes=Hold(610,1630,9750,10380);
+        float eyes=Hold(990,1390,9910,10260);
         if(turn+sweep+settle+chin<=0)return this;
         var p=TargetCopy();
         p.RestStyle="proneNap";
@@ -52,7 +52,8 @@ public sealed partial class CatPose
         // the floor and uncouple the first waking head lift from the chest.
         p.local[2].Y-=10*inhale;
         p.local[3].Y+=10*inhale;
-        p.local[5].Y-=4*asleep+24*lift;
+        p.local[5].Y-=4*asleep+18*lift;
+        p.local[5].X-=65*chin*(1-chin)+28*lift;
         p.local[5].Z+=2.5f*(turn-chin)-2*lift;
         p.local[6].Z-=7*asleep+12*flick;
         p.local[7].Z+=6*asleep+2*inhale;
@@ -81,7 +82,7 @@ public sealed partial class CatPose
             rest+=down.local[j].Z;
             float f=Math.Clamp(sweep*1.45f-.45f*u,0,1);
             f=f*f*(3-2*f);
-            float angle=float.Lerp(bend,rest+8,f)+asleep*u*u*(12*tap+2*Breath);
+            float angle=float.Lerp(bend,rest+1.8f,f)+asleep*u*u*(11*tap+1.5f*Breath);
             local[j].Z=angle-last;
             last=angle;
             float length=float.Lerp(sit.local[j+1].X,down.local[j+1].X,sweep)*(1-.25f*mid);
@@ -89,7 +90,13 @@ public sealed partial class CatPose
             drop+=length*MathF.Sin(angle*MathF.PI/180);
             maxDrop=Math.Max(maxDrop,drop);
         }
-        local[23].Y-=Math.Max(0,local[0].Y+local[1].Y+local[23].Y+maxDrop-940)*Math.Min(1,sweep*9);
-        shape[5]=1-sweep;
+        // Clear the hip before changing depth. Leave room for the fur cap
+        // on the downward arc, and let the tuft rest on the floor.
+        float arc=MathF.Sin(MathF.PI*sweep);
+        local[23].X-=46*arc*arc;
+        local[23].Y+=14*sweep;
+        float floor=939-15*arc;
+        local[23].Y-=Math.Max(0,local[0].Y+local[1].Y+local[23].Y+maxDrop-floor)*Math.Min(1,sweep*9);
+        shape[5]=1-Math.Clamp((sweep-.46f)/.38f,0,1);
     }
 }

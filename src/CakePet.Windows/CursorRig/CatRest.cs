@@ -158,6 +158,59 @@ internal sealed partial class CatSurface
         }
     }
 
+    private void NapPaws()
+    {
+        float w=pose.Flat;
+        if(w<=0){RestingPaws(1);return;}
+        float tuck=Math.Clamp(w*1.35f,0,1);
+        PointF L(float x,float y)=>B(13,x*paw,y);
+        PointF R(float x,float y)=>B(16,x*paw,y);
+        PointF M(float x,float y)=>Mix(L(x,y),R(x,y),.5f);
+        var join=M(0,15);
+        // The far wrist is progressively hidden by the near shoulder.
+        float far=1-tuck*tuck;
+        using var pen=Stroke(Fade(Detail,far),9);
+        using var sleeve=new GraphicsPath();
+        sleeve.AddBezier(join,M(9,26),R(-19,29),R(0,29));
+        sleeve.AddBezier(R(0,29),R(20,29),R(34,24),R(38,7));
+        sleeve.AddBezier(R(38,7),R(45,-24),R(40,-84),R(53,-120));
+        if(look.Firefly)
+        {
+            using var mask=(GraphicsPath)sleeve.Clone();
+            mask.AddLine(R(53,-120),M(-3,-132));
+            MintTip(mask,R(0,-16),far);
+        }
+        g.DrawPath(pen,sleeve);
+        g.DrawBezier(pen,M(-2,-132),M(0,-100),M(-2,-23),join);
+        g.DrawBezier(pen,L(0,29),L(19,29),M(-9,26),join);
+        if(w<=.99f)NapWrist();
+    }
+
+    // One contour changes from the straight planted wrist to the inward
+    // curl on the first crawl frame. Its uninked edge meets the chest.
+    private void NapWrist()
+    {
+        float w=pose.Flat;
+        PointF L(float x,float y)=>B(13,x*paw,y);
+        PointF Q(float x,float y,float u,float v)=>Mix(L(x,y),L(u,v),w);
+        var start=Q(-54,-125,48,-57);
+        var end=Q(0,29,12,28);
+        var toe=Q(-38,7,-11,0);
+        using var edge=new GraphicsPath();
+        edge.AddBezier(start,Q(-40,-84,20,-46),Q(-45,-24,-11,-23),toe);
+        edge.AddBezier(toe,Q(-38,24,-12,13),Q(-20,29,-4,22),end);
+        using var area=(GraphicsPath)edge.Clone();
+        area.AddBezier(end,Q(30,29,53,28),Q(47,-12,55,-23),Q(47,-126,48,-57));
+        using var paint=new SolidBrush(Fade(look.Fur,w));
+        g.FillPath(paint,area);
+        if(look.Firefly)MintTip(area,Q(0,-16,12,28));
+        else if(look.Wolf||look.FineStripes)WolfSock(area,L,1,true);
+        if(look.GoldGuard)GoldGuard(area,L,1,-78+64*w);
+        else if(look.WrapPaw)Wrap(area,(x,y)=>L(x+30*w,y-62+53*w),1);
+        using var ink=Stroke(Detail,10-2*w);
+        g.DrawPath(ink,edge);
+    }
+
     private void YawningMouth()
     {
         float y=pose.Yawn;

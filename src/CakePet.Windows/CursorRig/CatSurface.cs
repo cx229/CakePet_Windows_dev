@@ -409,7 +409,8 @@ internal sealed partial class CatSurface
             bodyClip.AddPolygon(c.Points.ToArray());
             g.SetClip(bodyClip,CombineMode.Intersect);
         }
-        Paws(pose.RestStyle=="proneNap"?upright:upright*(1-pose.RestAmount),hang,curl);
+        if(pose.RestStyle=="proneNap")NapPaws();
+        else Paws(upright*(1-pose.RestAmount),hang,curl);
         g.Restore(pawState);
         SleepingPaws();
         if((pose.RestStyle!="coil"||pose.RestAmount<=.76f)&&peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
@@ -468,6 +469,7 @@ internal sealed partial class CatSurface
         float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
         float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
         float plush=Math.Clamp(stride+seat+prone+(pose.Procedural?pose.Hang:0),0,1);
+        if(pose.RestStyle=="proneNap")plush=1;
         if(!front)
         {
             // Sink the open cross-section into the pelvis, including authored
@@ -742,7 +744,13 @@ internal sealed partial class CatSurface
         else if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
-            if(pose.RestAmount>.9f&&pose.RestStyle!="proneNap")Trace(c.Points,fine,99,111);
+            if(pose.RestStyle=="proneNap")
+            {
+                float jaw=Math.Clamp((At(13).Y-At(5).Y-110)/28,0,1);
+                using var edge=Stroke(Fade(Detail,jaw),7.3f);
+                Trace(c.Points,edge,99,111);
+            }
+            else if(pose.RestAmount>.9f)Trace(c.Points,fine,99,111);
             Trace(c.Points,fine,111,117);
         }
         else if(fit<=0)
