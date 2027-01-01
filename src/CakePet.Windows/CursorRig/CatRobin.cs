@@ -122,33 +122,77 @@ internal sealed partial class CatSurface
         }
     }
 
-    private void FeatherWings()
+    // Use the thorax rather than the midpoint of the back. Paint the far wing
+    // behind the silhouette and bring the near one over the shoulder in profile.
+    private void FeatherWings(bool foreground)
     {
-        // Fold in profile and when rolling. The back follows the spine, independent of head tilt.
-        float side=Math.Clamp(Math.Max(pose.Side,Math.Max(pose.Flat,Air)),0,1);
-        float fold=1-.52f*Math.Clamp(pose.Dizzy,0,1);
-        float show=1-Math.Clamp(pose.Peek,0,1);
-        if(show<=.01f)return;
-        using var white=new SolidBrush(Fade(Color.White,show));
-        using var border=Stroke(Fade(look.Line,show),9);
-        using var lilac=Stroke(Fade(Color.FromArgb(194,195,231),show),7);
+        if(pose.Has("outing"))
+        {
+            // The near shoulder has cleared the torn flap. The far one is still in the box.
+            if(foreground)Feather(B(3,69,-38),new(132,-163),.84f,1,1);
+            return;
+        }
+
+        float side=Math.Clamp(Math.Max(pose.Side,Math.Max(Air,pose.Flat)),0,1);
+        float peek=Math.Clamp(pose.Peek,0,1),roll=Math.Clamp(pose.Dizzy,0,1);
+        float turn=Math.Max(side,roll);
+        float nearOpacity=foreground?Math.Clamp((turn-.18f)/.57f,0,1):1;
+        if(foreground&&nearOpacity<=0)return;
         for(int sign=-1;sign<=1;sign+=2)
         {
-            // In profile the far wing tucks behind the shoulder.
-            float span=fold*(1-(sign==1?.72f:.08f)*side);
-            float lift=sign==1?1-.93f*side:1;
-            PointF W(float x,float y)=>At(2,sign*x*span,y*fold*lift-10-40*side+28*pose.Hang);
-            using var wing=new GraphicsPath();
-            wing.AddBezier(W(73,-26),W(182,-75),W(304,-228),W(303,-138));
-            wing.AddBezier(W(303,-138),W(302,-103),W(283,-70),W(258,-47));
-            wing.AddBezier(W(258,-47),W(302,-62),W(268,0),W(219,19));
-            wing.AddBezier(W(219,19),W(249,34),W(157,82),W(72,55));
-            wing.CloseFigure();
-            g.FillPath(white,wing);
-            g.DrawBezier(lilac,W(258,-47),W(245,-36),W(224,-23),W(207,-20));
-            g.DrawLine(lilac,W(219,19),W(189,26));
-            g.DrawPath(border,wing);
+            bool near=sign<0;
+            if(!near&&(foreground||roll>=1))continue;
+            if(near&&!foreground&&turn>=.75f)continue;
+
+            // B uses the root rotation, including the full roll, but not the
+            // independent rotation of the head or the swing of either foreleg.
+            var shoulder=B(3,sign*113,-20+31*pose.Hang);
+            var reach=new Vector2(sign*193,-138);
+            float width=1;
+            if(peek>0)
+            {
+                shoulder=Mix(shoulder,B(3,near?-101:154,-6),peek);
+                reach=Vector2.Lerp(reach,new(sign*140,-146),peek);
+                width-=.19f*peek;
+            }
+            if(side>0)
+            {
+                // A shorter, more upright far wing clears the back on low strides.
+                float lift=Math.Clamp(pose.Flat,0,1);
+                shoulder=Mix(shoulder,B(3,near?-39:-22,near?-70:-113),side);
+                reach=Vector2.Lerp(reach,near?new(-151,-161+42*lift):new(-63,-183+44*lift),side);
+                width-=(near?.06f:.26f)*side;
+            }
+            if(roll>0)
+            {
+                // Fold along the outside of the coiled torso, inside the roll arc.
+                shoulder=Mix(shoulder,B(3,53,-28),roll);
+                reach=Vector2.Lerp(reach,new(-65,176),roll);
+                width-=.19f*roll;
+            }
+            Feather(shoulder,reach,width,near?nearOpacity:1-roll,sign);
         }
+    }
+
+    private void Feather(PointF root,Vector2 reach,float width,float opacity,int sign)
+    {
+        // The rounded root and all three lobes use the same moving local axes.
+        var along=reach/210;
+        var across=Unit(new Vector2(-reach.Y,reach.X))*(sign*width);
+        PointF W(float x,float y)=>OffsetRoot(root,x*along.X+y*across.X,x*along.Y+y*across.Y);
+        using var white=new SolidBrush(Fade(Color.White,opacity));
+        using var border=Stroke(Fade(look.Line,opacity),8);
+        using var lilac=Stroke(Fade(Color.FromArgb(182,181,222),opacity),6);
+        using var wing=new GraphicsPath();
+        wing.AddBezier(W(2,-30),W(43,-49),W(210,-76),W(210,-21));
+        wing.AddBezier(W(210,-21),W(210,-3),W(186,16),W(155,22));
+        wing.AddBezier(W(155,22),W(178,46),W(126,66),W(85,54));
+        wing.AddBezier(W(85,54),W(90,78),W(29,71),W(0,34));
+        wing.AddBezier(W(0,34),W(-15,13),W(-18,-16),W(2,-30));
+        g.FillPath(white,wing);
+        g.DrawBezier(lilac,W(155,22),W(136,26),W(120,26),W(103,24));
+        g.DrawBezier(lilac,W(85,54),W(74,51),W(60,45),W(50,37));
+        g.DrawPath(border,wing);
     }
 
     private void StarCape(List<PointF> rim)

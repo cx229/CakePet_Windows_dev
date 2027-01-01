@@ -672,6 +672,26 @@ internal static class CatSheet
         const int biteSize=sampleSize/2;
         var robin=AppearanceLibrary.Builtin("谐乐小喵");
         var clothed=AppearanceLayers.Freeze(robin);
+        robin["featherWings"]=false;
+        var wingless=AppearanceLayers.Freeze(robin);
+        robin["featherWings"]=true;
+        // Compare the final composited pixels. A wing drawn completely under
+        // the torso or the box must fail even when its bone moves correctly.
+        foreach(var mode in pack.Modes.Values)
+        foreach(var frame in mode.Frames)
+        {
+            if(pack.CatAt(frame) is not {HasBody:true} body)continue;
+            var key=body.Timed(mode.Id,0);
+            foreach(int direction in new[]{1,-1})
+            {
+                var on=CursorRig.CatSurface.Draw(key,clothed,side,direction,pack:pack);
+                var off=CursorRig.CatSurface.Draw(key,wingless,side,direction,pack:pack);
+                int changed=0;
+                for(int i=0;i<on.Length;i+=4)
+                    if(Math.Abs(on[i+2]-off[i+2])>16||Math.Abs(on[i+3]-off[i+3])>32)changed++;
+                if(changed<80)throw new InvalidDataException($"Wings occluded in {mode.Id}/{frame.Pose}/{direction}: {changed}");
+            }
+        }
         foreach(int facing in new[]{1,-1})
         {
             var seat=Key("静坐");
