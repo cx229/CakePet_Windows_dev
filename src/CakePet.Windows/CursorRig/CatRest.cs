@@ -27,7 +27,6 @@ internal sealed partial class CatSurface
             target.X+=(target.X-guide[0].X)*(length-1)*.42f;
             target.Y+=u*u*(flick*14+pose.Breath*4);
 
-
             target.X=Math.Clamp(target.X,79,922);
             target.Y=Math.Clamp(target.Y,75,933);
             ref var bone=ref bones[23+i];

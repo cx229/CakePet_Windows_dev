@@ -82,18 +82,19 @@ public sealed partial class CatPose
         q.shape[0]=1;q.shape[5]=0;q.shape[6]=.93f;
         var hip=new Vector2(390,843);
         var chest=new Vector2(539,808-3*b);
-        var head=cover?new Vector2(715-4*nuzzle,777):new Vector2(735,777);
-        q.RestChain(hip,new(451,779-9*b),chest,head,cover?37+2*nuzzle:61+1.4f*nuzzle);
+        var head=cover?new Vector2(711-7*nuzzle,782):new Vector2(727-5*nuzzle,781);
+        q.RestChain(hip,new(451,779-9*b),chest,head,cover?32+4*nuzzle:65+2.5f*nuzzle);
         q.local[6].Z-=10*ear;
         q.local[7].Z+=2*b;
         // One foreleg supports the cheek. The other lies on top of it or
         // folds back across the brow while its upper arm stays on the ribs.
         q.RestLimb(14,chest,new(570,843),new(613,924),new(710,949));
-        if(cover)q.RestLimb(11,chest,new(510,820),new(562,806-6*nuzzle),new(658+10*nuzzle,746-13*nuzzle));
-        else q.RestLimb(11,chest,new(509,827),new(548,894+3*b),new(632+8*nuzzle,925));
+        if(cover)q.RestLimb(11,chest,new(510,820),new(562,806-6*nuzzle),new(649+16*nuzzle,765-24*nuzzle));
+        else q.RestLimb(11,chest,new(509,827),new(548,894+3*b),new(633+11*nuzzle,925-5*nuzzle));
         q.RestLimb(17,hip,new(367,825),new(433,861-3*b),new(478,948));
         q.RestLimb(20,hip,new(365,883),new(412,943),new(509,952));
-        q.RestPlume(new(-65,12),[139,142,155,174,195,211],43,16*tail+2*b);
+        if(cover)q.RestPlume(new(-65,13),[143,150,168,173,182,192],43,23*tail+2*b);
+        else q.RestPlume(new(-65,7),[139,142,155,174,195,211],43,16*tail+2*b);
         return q;
     }
 
@@ -106,18 +107,18 @@ public sealed partial class CatPose
         float deep=Pulse(t,1070,2000,2830);
         float lift=68*load+43*reach;
         float dip=91*reach+16*deep;
-        var q=TurnHead(new HeadGesture(.76f,-.18f-.24f*reach,0,.24f));
+        var q=TurnHead(new HeadGesture(.89f,-.18f-.24f*reach,0,.24f));
         q.RestAmount=1;q.RestStyle="stretch";
         q.shape[5]=0;q.shape[6]=.98f-.065f*reach;
         q.shape[0]=Math.Max(Blink,Math.Clamp(1.75f*reach,0,1));
         var hip=new Vector2(341-24*load,795-lift);
         var chest=new Vector2(592+39*reach,744+dip);
-        var head=new Vector2(675+22*reach,646+dip);
-        q.RestChain(hip,new(464,727-.47f*lift+.25f*dip),chest,head,3+4*reach);
+        var head=new Vector2(671+17*reach,660+dip);
+        q.RestChain(hip,new(464,737-.47f*lift+.25f*dip),chest,head,3+4*reach);
         q.RestLimb(11,chest,chest+new Vector2(5,10),new(693,898+19*reach),new(807,951));
         q.RestLimb(14,chest,chest+new Vector2(72,-14),new(765,861+18*reach),new(872,915));
         q.RestLimb(17,hip,hip+new Vector2(-30,11),new(261+24*load,865-.75f*lift),new(283,948));
-        q.RestLimb(20,hip,hip+new Vector2(29,10),new(355+22*load,859-.65f*lift),new(388,938));
+        q.RestLimb(20,hip,hip+new Vector2(29,10),new(365+16*load,859-.65f*lift),new(388,938));
         q.RestPlume(new(-63,-47),[214,237,257,279,310,348],56,-30*load+18*deep);
         return q;
     }

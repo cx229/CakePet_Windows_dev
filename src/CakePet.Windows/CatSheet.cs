@@ -42,6 +42,7 @@ internal static class CatSheet
             var cursor=new AnimationCursor(pack,id,new Random(17));
             var track=new CatTransition();
             int frames=id=="伸懒腰"?96:192;
+            var contacts=new Dictionary<int,System.Numerics.Vector2>();
             for(int i=0;i<frames;i++)
             {
                 int ms=i*1000/fps;
@@ -51,6 +52,20 @@ internal static class CatSheet
                     throw new InvalidDataException($"Missing prone contact at {ms}");
                 if(id=="伸懒腰"?!sample.LongStretch:!sample.Asleep)
                     throw new InvalidDataException($"Unexpected pose {id} at {ms}");
+                // Test the actual sampled chain, including the respiratory
+                // offsets. Supporting feet may flex but must not slide.
+                int[] feet=sample.Reclining?[16,19,22]:[13,16,19,22];
+                foreach(var foot in feet)
+                {
+                    var at=System.Numerics.Vector2.Zero;
+                    for(int j=foot;j>=0;j=CatPose.Parent(j))
+                    {
+                        var bone=sample.Joint(j);
+                        at+=new System.Numerics.Vector2(bone.X,bone.Y);
+                    }
+                    if(!contacts.TryAdd(foot,at)&&(at-contacts[foot]).Length()>.25f)
+                        throw new InvalidDataException($"Foot {foot} slid in {id} at {ms}");
+                }
                 Save($"{file}-{i:D4}",sample);
                 if(i%45==0)Save($"{file}-bones-{i:D4}",sample,true);
             }

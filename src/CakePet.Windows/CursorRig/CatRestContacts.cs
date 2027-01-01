@@ -7,7 +7,9 @@ internal sealed partial class CatSurface
 {
     private void RestCoat(Contour edge,params int[] tips)
     {
-        Coat(edge.Points,2);
+        // The white chest patch rotates out of sight under the upper arm.
+        if(look.Firefly&&pose.Reclining)g.FillPolygon(fur,edge.Points.ToArray());
+        else Coat(edge.Points,2);
         if(look.Firefly)
         {
             using var mask=new GraphicsPath();
@@ -29,13 +31,13 @@ internal sealed partial class CatSurface
         c.To(B(16,-54,36),B(22,42,27),B(22,-14,28));
         c.To(B(19,-117,41),B(1,-124,141),B(1,-145,39));
         c.To(B(1,-170,-74),B(2,-133,-129),back);
-        RestCoat(c,16,19);
+        RestCoat(c,16);
         using var leg=new GraphicsPath();
-        leg.AddBezier(B(18,-109,4),B(18,-103,-69),B(18,-12,-86),B(18,8,-14));
-        leg.AddBezier(B(18,8,-14),B(18,25,25),B(19,52,-29),B(19,38,14));
+        leg.AddBezier(B(18,-128,7),B(18,-122,-62),B(18,-29,-77),B(18,-7,-10));
+        leg.AddBezier(B(18,-7,-10),B(18,7,27),B(19,52,-29),B(19,38,14));
         leg.AddBezier(B(19,38,14),B(19,34,32),B(19,13,34),B(19,-6,33));
         g.FillPath(fur,leg);
-        if(look.Firefly)MintTip(leg,B(19,10,9));
+        if(look.Firefly)MintTip(leg,B(19,3,14));
         using var crease=Stroke(Detail,8);
         g.DrawPath(crease,leg);
     }
@@ -51,16 +53,16 @@ internal sealed partial class CatSurface
         using var arm=new GraphicsPath();
         if(cover)
         {
-            arm.AddBezier(S(-28,-34),E(-39,-57),F(-65,-23),F(-20,-40));
+            arm.AddBezier(S(-40,-22),E(-73,-68),F(-69,-19),F(-20,-40));
             arm.AddBezier(F(-20,-40),F(23,-58),F(62,3),F(21,32));
-            arm.AddBezier(F(21,32),F(-20,64),E(42,41),E(-19,64));
-            arm.AddBezier(E(-19,64),E(-42,72),S(-26,59),S(-37,38));
+            arm.AddBezier(F(21,32),F(-23,68),E(47,43),E(-14,67));
+            arm.AddBezier(E(-14,67),E(-33,74),S(-19,64),S(-32,52));
         }
         else
         {
-            arm.AddBezier(S(4,-20),E(11,-31),F(-66,-56),F(-7,-43));
+            arm.AddBezier(S(-17,-37),E(7,-31),F(-76,-51),F(-7,-43));
             arm.AddBezier(F(-7,-43),F(49,-34),F(50,38),F(-6,40));
-            arm.AddBezier(F(-6,40),E(20,78),E(-47,44),S(-27,31));
+            arm.AddBezier(F(-6,40),E(24,76),E(-39,46),S(-36,30));
         }
         g.FillPath(fur,arm);
         if(look.Firefly)MintTip(arm,F(1,0));
@@ -77,7 +79,7 @@ internal sealed partial class CatSurface
         // The far forefoot and far hock stay behind the load-bearing side.
         var back=B(1,-12,-126);
         var heel=new Contour(B(20,-27,3));
-        heel.To(B(21,46,-43),B(22,13,-58),B(22,39,-19));
+        heel.To(B(21,34,-32),B(22,15,-64),B(22,39,-19));
         heel.To(B(22,70,32),B(22,15,44),B(22,-36,26));
         heel.To(B(21,-57,11),B(20,-44,74),B(20,-27,3));
         RestCoat(heel,22);
@@ -90,11 +92,11 @@ internal sealed partial class CatSurface
         c.To(B(2,13,-135),B(3,-76,-91),B(3,36,-66));
         c.To(B(3,111,-43),B(12,24,-24),B(13,-2,-43));
         c.To(B(13,50,-39),B(13,62,29),B(13,4,31));
-        c.To(B(13,-104,38),B(12,-75,57),B(3,-67,81));
-        c.To(B(3,-152,30),B(1,95,73),B(1,67,89));
-        c.To(B(18,43,47),B(19,47,-34),B(19,58,-9));
+        c.To(B(13,-104,38),B(12,-60,63),B(3,-61,81));
+        c.To(B(3,-123,34),B(1,98,62),B(1,62,94));
+        c.To(B(1,17,134),B(19,46,-35),B(19,58,-9));
         c.To(B(19,80,43),B(19,-48,46),B(19,-53,9));
-        c.To(B(18,-50,15),B(1,-185,-117),back);
+        c.To(B(18,-58,7),B(1,-183,-130),back);
         RestCoat(c,13,19);
         using var pawShape=new GraphicsPath();
         pawShape.AddPolygon(c.Points.ToArray());
