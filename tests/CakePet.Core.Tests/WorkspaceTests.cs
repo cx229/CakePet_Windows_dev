@@ -25,6 +25,7 @@ internal static class WorkspaceTests
         Check(edit.Mode("很生气")["comic"]?["bubble"]?.ToString()=="scribble","missing upgraded pose");
         edit.Mode("走路")["comic"]=new JsonObject{["bubble"]="dots",["dots"]=4,["waves"]=true};
         edit.Mode("尖叫").Remove("comic");
+        edit.Mode("香箱睡")["loopMode"]="infinite";
         edit.Save();PresetUpgrade.Run(folder,rigRoot);
         var pack=RolePackage.Load(folder);
         CatPose At(string id,int age)
@@ -35,6 +36,7 @@ internal static class WorkspaceTests
         Check(At("走路",75).Comic is {Dots:4,Waves:true}&&At("行走",75).Comic==null,"shared keys leaked");
         Check(At("尖叫",1070).Comic==null&&At("无语",1200).Comic?.Text=="自定义","settings reverted");
         Check(At("很生气",1100).SideCurl>.99f&&At("静坐",1100).SideCurl==0,"lost side curl");
+        Check(At("香箱睡",24080).Asleep,"infinite nap restarted");
         Check(At("打哈欠",1300).Yawn>.75f&&At("打哈欠",2820).Yawn==0,"yawn did not close");
         Check(At("睡觉",4600).Yawn>.7f&&At("睡觉",9700).Asleep&&At("睡觉",24100).RestStyle=="stretch"&&
               At("睡觉",25999).RestAmount==0,"sleep sequence went out of phase");

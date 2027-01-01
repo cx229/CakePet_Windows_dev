@@ -368,11 +368,14 @@ internal sealed class PetWindow
             "走路" or "行走" or "走动短距离" => 33,
             _ => 0
         };
+        // Keep reactions live. Slow breathing needs fewer redraws than entry and wake-up.
+        bool resting=displayedCat?.Asleep==true&&displayedCat.RestAmount>=.999f;
+        if(resting)spacing=50;
         bool reuse=spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
             ReferenceEquals(rendered,frame)&&renderedFacing==facing&&renderedSize==size&&
             renderedEdge==edge&&now-lastPoseTime<spacing&&
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
-            !role.Package.HasTimedLayers(mode)&&role.Package.CatAt(frame)?.HasEyeCues!=true;
+            (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
         var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
         if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
         // Align the painted canvas across changes of anchor (e.g. pickup).

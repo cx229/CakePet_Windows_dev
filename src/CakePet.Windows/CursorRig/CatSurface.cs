@@ -695,7 +695,7 @@ internal sealed partial class CatSurface
             jaw.To(H(102,150),H(58,150),H(0,150));
             jaw.To(H(-61,150),H(-110,150),H(-153,150));
             jaw.To(H(-205,110),H(-209,-3),edgeL);
-            float contact=roundCheeks?.55f*prone:prone;
+            float contact=(roundCheeks?.55f:1)*prone*(1-.66f*pose.RestAmount);
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],contact);
         }
         // Carry the chin with the muzzle on every cheek profile, including
@@ -742,6 +742,7 @@ internal sealed partial class CatSurface
         else if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
+            if(pose.RestAmount>.9f)Trace(c.Points,fine,99,111);
             Trace(c.Points,fine,111,117);
         }
         else if(fit<=0)

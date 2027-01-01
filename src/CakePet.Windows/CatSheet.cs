@@ -14,11 +14,71 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        if(mode=="@rest-frames"){RestFrames(pack,output);return;}
         var canvas=mode is "@emotions" or "@rest"?EmotionSheet(pack,mode=="@rest"):PreviewImage(pack,mode);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
+    }
+
+    // Render real cursor samples for side-by-side motion review. Kept out of Lite assets.
+    private static void RestFrames(RolePackage pack,string directory)
+    {
+        const int side=320,fps=16;
+        Directory.CreateDirectory(directory);
+        string[] names=["白酥","芝麻酥","糯米团"];
+        var forms=names.Select(name=>{
+            var data=new JsonObject();CatTemplates.Apply(data,name);
+            return AppearanceLayers.Freeze(data);
+        }).ToArray();
+        (string Id,int Start) Scene(int col,int ms)=>col switch
+        {
+            0=>("睡觉",0),
+            1 when ms<12000=>("趴着睡",0),
+            1 when ms<17000=>("瘫了",12000),
+            1 when ms<20200=>("气急败坏",17000),
+            1 when ms<23000=>("点头惊醒",20200),
+            1=>("打哈欠",23000),
+            _ when ms<12000=>("遮脸睡",0),
+            _ when ms<24000=>("侧躺睡",12000),
+            _=>("醒来",24000)
+        };
+        var font=new Typeface("Microsoft YaHei UI");
+        var bg=new SolidColorBrush(Color.FromRgb(242,242,248));
+        var fg=new SolidColorBrush(Color.FromRgb(58,51,86));
+        var cursors=new AnimationCursor?[3];var tracks=new CatTransition[3];
+        for(int i=0;i<26*fps;i++)
+        {
+            int ms=i*1000/fps;
+            var scene=new DrawingVisual();
+            using(var dc=scene.RenderOpen())
+            {
+                dc.DrawRectangle(bg,null,new System.Windows.Rect(0,0,side*3,side+62));
+                for(int col=0;col<3;col++)
+                {
+                    var (id,start)=Scene(col,ms);
+                    if(cursors[col]?.StartMode!=id)
+                    {
+                        cursors[col]=new AnimationCursor(pack,id,new Random(17));
+                        tracks[col]=new CatTransition();
+                    }
+                    var cursor=cursors[col]!;
+                    cursor.Advance(Math.Max(0,ms-start-cursor.ModeElapsed));
+                    var sample=tracks[col].Sample(pack,cursor,ms)??throw new InvalidDataException(id);
+                    var data=CursorRig.CatSurface.Draw(sample,forms[col],side,1,pack:pack,useTrack:false);
+                    var image=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,data,side*4);
+                    dc.DrawImage(image,new System.Windows.Rect(col*side,0,side,side));
+                    var text=new FormattedText(names[col]+"  ·  "+id,System.Globalization.CultureInfo.InvariantCulture,
+                        System.Windows.FlowDirection.LeftToRight,font,18,fg,1);
+                    dc.DrawText(text,new System.Windows.Point(col*side+(side-text.Width)/2,side+14));
+                }
+            }
+            var bmp=new RenderTargetBitmap(side*3,side+62,96,96,PixelFormats.Pbgra32);
+            bmp.Render(scene);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using var file=File.Create(Path.Combine(directory,$"rest-{i:D4}.png"));png.Save(file);
+        }
     }
 
     private static BitmapSource EmotionSheet(RolePackage pack,bool rest)

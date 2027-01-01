@@ -98,6 +98,7 @@ public sealed partial class RolePackage
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
+                if(comic!=null&&loop!=LoopKind.Off)comic=comic with {SustainSleep=true};
                 Interval? duration = loop == LoopKind.Timed ? Range(Prop(m,"duration")) : null;
                 var type = Str(m,"type","frames");
                 if (type == "skeletal" && Prop(m,"motion").ValueKind == JsonValueKind.String)

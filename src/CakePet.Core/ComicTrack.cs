@@ -7,6 +7,7 @@ namespace CakePet.Core;
 public sealed record ComicTrack(string Gesture,string Tail,int Side,string Bubble,string Frame,
     string Text,int Dots,int Position,bool Waves,bool Anger,bool Sweat,bool Smoke,int Delay,bool Zzz,bool Puff,bool Sigh)
 {
+    public bool SustainSleep {get;init;}
     public static ComicTrack? Read(JsonElement mode)
     {
         if(!mode.TryGetProperty("comic",out var data)||data.ValueKind!=JsonValueKind.Object)return null;

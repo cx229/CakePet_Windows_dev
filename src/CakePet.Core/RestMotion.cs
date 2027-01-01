@@ -25,13 +25,21 @@ public sealed partial class CatPose
         {
             x=Math.Clamp(x,0,1);return x*x*(3-2*x);
         }
-        float t=ms;
+        // Infinite/timed editor loops reuse the gesture clock, but never
+        // re-enter a sleeping pose on each repeat of the underlying idle key.
+        int period=gesture switch
+        {
+            "doze" or "stretch"=>3200,"startle"=>2800,"yawn"=>2900,"wake"=>2450,
+            "sleepCycle"=>26000,"flop"=>5000,_=>12000
+        };
+        bool sustain=Comic?.SustainSleep==true&&gesture is "loaf" or "prone" or "coil" or "sideNap" or "cover" or "sprawl";
+        float t=sustain?ms:ms>0&&ms%period==0?period:ms%period;
         bool cycle=gesture=="sleepCycle";
         if(cycle)
         {
-            if(ms<3200)gesture="doze";
-            else if(ms<6100){gesture="yawn";t-=3200;}
-            else if(ms<22800){gesture="coil";t-=6100;}
+            if(t<3200)gesture="doze";
+            else if(t<6100){gesture="yawn";t-=3200;}
+            else if(t<22800){gesture="coil";t-=6100;}
             else {gesture="stretch";t-=22800;}
         }
         if(gesture is "doze" or "startle")
@@ -60,7 +68,7 @@ public sealed partial class CatPose
         if(Drive!="rest"||Peek>.01f||Side>.12f||Hang>.12f||Dizzy>.1f)return this;
         bool stretch=gesture=="stretch",flop=gesture=="flop",wake=gesture=="wake";
         float w=stretch?S(t/960)*(1-S((t-2100)/920)):
-            wake?1-S((t-810)/1320):S(t/(flop?530:1140))*(1-S((t-(cycle?14900:flop?3890:10300))/(flop?830:1420)));
+            wake?1-S((t-810)/1320):sustain?S(t/1140):S(t/(flop?530:1140))*(1-S((t-(cycle?14900:flop?3890:10300))/(flop?830:1420)));
         if(w<=0)return this;
         string style=wake?"loaf":gesture;
         float breath=MathF.Sin(MathF.Tau*(t%3540)/3540);
@@ -79,14 +87,14 @@ public sealed partial class CatPose
         float roll=0;
         switch(style)
         {
-            case "coil": hip=new(402,788);head=new(594,756);roll=-23;fore=new(505,914);far=new(626,913);break;
-            case "stretch": hip=new(332,669-16*breath);head=new(645,788);fore=new(840,951);far=new(751,945);break;
+            case "coil": hip=new(402,788);head=new(559,752);roll=-29;fore=new(505,914);far=new(626,913);break;
+            case "stretch": hip=new(332,669-16*breath);head=new(644,741);fore=new(839,947);far=new(866,912);break;
             case "prone": hip=new(407,855);head=new(634,793);fore=new(546,953);far=new(687,953);break;
-            case "sideNap": hip=new(383,861);head=new(659,778);roll=58;fore=new(523,937);far=new(629,945);break;
-            case "cover": hip=new(421,857);head=new(590,790);roll=-9;fore=new(593,806);far=new(650,950);break;
-            case "sprawl": hip=new(396,880);head=new(625,835);fore=new(884,949);far=new(807,921);break;
-            case "flop": hip=new(485,869);head=new(512,842+6*sigh);roll=6;fore=new(296,948);far=new(735,948);break;
-            default: hip=new(462,849);head=new(530,752);fore=new(474,913);far=new(564,913);break;
+            case "sideNap": hip=new(383,861);head=new(652,739);roll=51;fore=new(523,937);far=new(629,945);break;
+            case "cover": hip=new(421,857);head=new(590,790);roll=-9;fore=new(582,815);far=new(650,950);break;
+            case "sprawl": hip=new(396,880);head=new(625,819);fore=new(884,949);far=new(807,921);break;
+            case "flop": hip=new(485,869);head=new(512,820+5*sigh);roll=6;fore=new(296,948);far=new(735,948);break;
+            default: hip=new(462,849);head=new(509,736);fore=new(474,913);far=new(564,913);break;
         }
         hip.Y-=breath*7;
         head.Y-=breath*(flop?1:3);
@@ -105,7 +113,7 @@ public sealed partial class CatPose
         Leg(11,chest,fore,-1);Leg(14,chest,far,1);
         Leg(17,hip,new(stretch?270:hip.X-80,952),-1);
         Leg(20,hip,new(stretch?382:hip.X+40,947),1);
-        if(style is not ("loaf" or "coil"))q.shape[5]*=1-w;
+        if(style is not ("loaf" or "coil"))q.shape[5]*=1-S(w*2.45f);
         return q;
     }
 }
