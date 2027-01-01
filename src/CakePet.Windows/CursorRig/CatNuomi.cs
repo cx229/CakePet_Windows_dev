@@ -27,8 +27,13 @@ internal sealed partial class CatSurface
 
     // Paint behind the lower outer lid in eye space. The inner edge shares
     // its curve with the lid, so even a closed eye has no gap above the mark.
-    private void EyeAccent(PointF start,PointF a,PointF b,PointF end,float width,float depth)
+    private void EyeAccent(int joint,PointF start,PointF a,PointF b,PointF end,float width,float depth)
     {
+        // Only reflect the outer-lid marking. Pupil movement and highlights stay aligned.
+        if(joint==8)
+        {
+            start.X=-start.X;a.X=-a.X;b.X=-b.X;end.X=-end.X;width=-width;
+        }
         using var mark=new GraphicsPath();
         mark.AddBezier(start,a,b,end);
         mark.AddBezier(end,Offset(b,width*.25f,depth),Offset(a,width,depth*.65f),start);

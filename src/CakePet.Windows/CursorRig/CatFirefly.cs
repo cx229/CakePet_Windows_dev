@@ -169,12 +169,19 @@ internal sealed partial class CatSurface
         path.AddPolygon(shell);
         g.SetClip(path,CombineMode.Intersect);
         var tip=Mix(a[^1],b[^1],.5f);
-        var start=Mix(a[Math.Max(0,a.Count-15)],b[Math.Max(0,b.Count-15)],.5f);
+        int length=look.JadeTail?Math.Min(34,a.Count):Math.Min(15,a.Count);
+        var start=Mix(a[^length],b[^length],.5f);
+        if(look.JadeTail)tip=shell[shell.Length/2];
         if(Vector2.DistanceSquared(V(tip),V(start))>4)
         {
-            using var tint=new LinearGradientBrush(start,tip,look.Fur,look.Mark){WrapMode=WrapMode.TileFlipXY};
-            var end=a.TakeLast(15).Concat(shell.Skip(a.Count).Take(shell.Length-2*a.Count))
-                .Concat(b.TakeLast(15).Reverse()).ToArray();
+            using var tint=new LinearGradientBrush(start,tip,look.Fur,look.JadeTail?JadeTip:look.Mark){WrapMode=WrapMode.TileFlipXY};
+            if(look.JadeTail)tint.InterpolationColors=new ColorBlend
+            {
+                Positions=[0,.32f,.72f,1],
+                Colors=[look.Fur,Color.FromArgb(69,111,118),Color.FromArgb(103,204,195),JadeTip]
+            };
+            var end=a.TakeLast(length).Concat(shell.Skip(a.Count).Take(shell.Length-2*a.Count))
+                .Concat(b.TakeLast(length).Reverse()).ToArray();
             g.FillPolygon(tint,end);
         }
         g.Restore(saved);

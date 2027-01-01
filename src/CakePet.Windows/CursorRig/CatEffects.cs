@@ -33,6 +33,7 @@ internal sealed partial class CatSurface
         }
         if(look.Wolf||look.Visor)WolfAccessories();
         if(look.Coffee||look.Shades)CoffeeAccessories();
+        if(look.DragonHorns)DragonHorns();
         if(look.FireflyClip)FireflyClip();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
