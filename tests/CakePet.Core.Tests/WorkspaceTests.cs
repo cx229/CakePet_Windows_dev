@@ -146,6 +146,43 @@ internal static class WorkspaceTests
             Check(edited.Modes[id].Frames.All(f=>edited.CatAt(f)?.TurningJoy==false),id+" inherited joy turn");
         Check(Key("摇头",0).Has("shake")&&Key("摇头",1).Joint(5).Z==0,"original shake lost");
 
+        foreach(string suffix in new[]{"","-探头"})
+        {
+            var lowTrack=new CatTransition();
+            var missedTrack=new CatTransition();
+            var dips=new List<CatPose>();
+            var search=new List<CatPose>();
+            for(int ms=0;ms<=1800;ms+=20)
+            {
+                int k=ms/65%6;
+                string lowId="摸头低落"+suffix,missId="吸引落空"+suffix;
+                var lowKey=Key(lowId,k);
+                var bow=lowTrack.Sample(lowKey,lowId,65,ms%65,ms)!;
+                var lift=missedTrack.Sample(Key(missId,k),missId,65,ms%65,ms)!;
+                dips.Add(bow);search.Add(lift);
+                Check(lowKey.HeadPitch==0&&lowKey.Yaw==0,"mutated wait key");
+                foreach(int j in new[]{0,1,2,3,13,16})
+                    Check(bow.Joint(j)==lift.Joint(j),"reaction displaced support");
+            }
+            Check(dips[20].HeadPitch<-.9f&&dips[20].Joint(8).Y>70&&dips[20].Joint(10).Y>120,"missing bow");
+            Check(dips.Skip(20).All(p=>p.HeadPitch<-.45f)&&dips[60].HeadPitch>-.55f,"bow restarted with wait loop");
+            Check(search[8].HeadPitch>.85f&&search[8].Joint(8).Y<0&&search[8].Joint(10).Y<65,"missing upward gaze");
+            Check(search[20].Yaw>.6f&&search[42].Yaw<-.55f,"missed search pauses");
+            Check(search[20].Eyes?.Left=="round"&&dips[20].Eyes==null,"reaction changed expression");
+            string restId=suffix==""?"静坐":"探头";
+            Check(lowTrack.Sample(Key(restId,0),restId,500,0,1820)!.HeadPitch==dips[^1].HeadPitch,"bow snapped on exit");
+            Check(lowTrack.Sample(Key(restId,0),restId,500,200,2020)!.HeadPitch==0,"bow persisted at rest");
+            string waitId="宕机"+suffix;
+            Check(missedTrack.Sample(Key(waitId,0),waitId,65,0,1820)!.HeadPitch==0,"gesture leaked to wait");
+        }
+        var ledgeTrack=new CatTransition();
+        var ledgeTurns=new List<CatPose>();
+        for(int ms=0;ms<700;ms+=20)
+            ledgeTurns.Add(ledgeTrack.Sample(Key("高兴-探头",ms/100%3),"高兴-探头",100,ms%100,ms)!);
+        Check(ledgeTurns.Min(p=>p.Yaw)<-.75f&&ledgeTurns.Max(p=>p.Yaw)>.75f,"ledge joy face turn");
+        Check(ledgeTurns[10].HeadPitch>ledgeTurns[15].HeadPitch,"ledge joy arc");
+        Check(ledgeTrack.Sample(Key("摇头",0),"摇头",65,0,710)!.HeadPitch==0,"shake inherited pitch");
+
         var dir=Path.Combine(temp,"looks");
         var clock=new PreviewTimeline([100,300,120]);
         Check(clock.At(1,50)==250&&clock.Total==520,"cue time");

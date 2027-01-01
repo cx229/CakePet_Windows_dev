@@ -59,7 +59,9 @@ internal static class CatSheet
         var baseline=Path.Combine("tests","CakePet.Core.Tests","Fixtures","joy-06dfefb.json");
         using var reference=File.Exists(baseline)?JsonDocument.Parse(File.ReadAllText(baseline)):null;
         int joyY=side*rows+1000*((CatTemplates.Names.Length+2)/3);
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),joyY+(reference==null?0:3*tile*CatTemplates.Names.Length),96,96,PixelFormats.Pbgra32,null);
+        int moodY=joyY+(reference==null?0:3*tile*CatTemplates.Names.Length);
+        const int moodHeight=165;
+        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),moodY+16*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -449,12 +451,40 @@ internal static class CatSheet
                 throw new InvalidDataException("Portrait coat or box occlusion mismatch");
             Put(202,size<1?6:7,Key("外出"),sample.RootElement);
         }
+        // A two-second strip for the six reactions, followed by the extreme
+        // pitches on every preset. Crop only empty space above the ears.
+        void ReactionTile(int slot,CatPose pose,JsonElement form)
+        {
+            var data=CursorRig.CatSurface.Draw(pose,form,side,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(slot%16*side,moodY+slot/16*moodHeight,
+                side,moodHeight),data,side*4,(side-moodHeight)*side*4);
+        }
+        string[] reactions=["高兴","摸头低落","吸引落空","高兴-探头","摸头低落-探头","吸引落空-探头"];
+        for(int clip=0;clip<reactions.Length;clip++)
+        {
+            var player=new CatTransition();
+            string id=reactions[clip];
+            int duration=clip%3==0?100:65;
+            for(int ms=0;ms<2000;ms+=10)
+            {
+                int index=ms/duration%pack.Modes[id].Frames.Count;
+                var sample=player.Sample(Key(id,index),id,duration,ms%duration,ms)!;
+                if(ms%50==0)ReactionTile(ms/50*6+clip,sample,pack.Appearance);
+            }
+        }
         var profiles=CatTemplates.Names;
         for(int profile=0;profile<profiles.Length;profile++)
         {
             var preset=new JsonObject();
             CatTemplates.Apply(preset,profiles[profile]);
             using var doc=JsonDocument.Parse(preset.ToJsonString());
+            for(int i=0;i<2;i++)
+            {
+                string id=reactions[1+i];
+                int ms=i==0?390:150;
+                var sample=new CatTransition().Sample(Key(id,ms/65%6),id,65,ms%65,ms,modeAge:ms)!;
+                ReactionTile(240+2*profile+i,sample,doc.RootElement);
+            }
             int index=0;
             foreach(var entry in pack.Modes)
             foreach(var frame in entry.Value.Frames)

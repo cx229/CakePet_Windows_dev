@@ -71,7 +71,7 @@ internal sealed partial class CatSurface
             if(i is 8 or 9)
             {
                 // Space the eyes around the moving muzzle, not the skull origin.
-                float centre=pose.TurningJoy?(pose.Joint(8).X+pose.Joint(9).X)*.5f:0;
+                float centre=pose.TurningFace?(pose.Joint(8).X+pose.Joint(9).X)*.5f:0;
                 v.X=centre+(v.X-centre)*Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
                 if(look.Wolf)v.Y+=12;
                 v.Y-=42*gaze;
@@ -601,7 +601,7 @@ internal sealed partial class CatSurface
         var chinR=H(148+9*side,116+12*down);
         var chinL=H(-152,114-12*side+9*down);
         var c=new Contour(l);
-        c.To(H(-10,-132),H(10,-131),r);
+        c.To(H(-10,-132+10*pose.HeadPitch),H(10,-131+10*pose.HeadPitch),r);
         c.To(E(7,-28,-81,1),E(7,11,-102,1),edgeR);
         c.To(H(213,3),H(229+9*yaw,80),chinR);
         c.To(H(111,143+down*3),H(65,148),H(0,148));
@@ -650,6 +650,18 @@ internal sealed partial class CatSurface
             jaw.To(H(-205,110),H(-209,-3),edgeL);
             float contact=roundCheeks?.55f*prone:prone;
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],contact);
+        }
+        // Carry the chin with the muzzle on every cheek profile, including
+        // ledge poses. Ease the offset to zero at both ear roots.
+        if(pose.HeadPitch!=0)
+        {
+            for(int k=41;k<120;k++)
+            {
+                float u=(k-80)/40f;
+                float weight=(1-u*u)*(1-u*u);
+                var delta=new Vector2(26*yaw,-11*pose.HeadPitch)*weight;
+                c.Points[k]=P(V(c.Points[k])+Vector2.TransformNormal(delta,bones[5]));
+            }
         }
         if(look.Wolf&&pose.Fur<=.25f)WolfCheeks(c.Points);
         Coat(c.Points,5);
@@ -838,9 +850,9 @@ internal sealed partial class CatSurface
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
-        // Only the far eyelid foreshortens during the seated turn.
-        float far=pose.TurningJoy?Math.Max(0,(j==8?-1:1)*pose.Yaw):0;
-        g.ScaleTransform(1-.16f*far,1+.105f*pose.Flat);
+        // Foreshorten the far eyelid and both eyes on the vertical arc.
+        float far=pose.TurningFace?Math.Max(0,(j==8?-1:1)*pose.Yaw):0;
+        g.ScaleTransform(1-.16f*far,1+.105f*pose.Flat-.14f*pose.HeadPitch*pose.HeadPitch);
         g.RotateTransform(-14*pose.Gaze);
         var style=Expression(j,pose.Eyes);
         float open=OpenAmount(style,pose.Eyes);

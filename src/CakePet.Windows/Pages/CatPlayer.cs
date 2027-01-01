@@ -177,7 +177,7 @@ internal sealed partial class PackageEditorPage
             try
             {
                 var frame=Pack.Modes[Id].Frames[Index];
-                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(appearance,Id));
+                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(appearance,Id),elapsed);
                 byte[] pixels;
                 if(sample!=null)
                 {

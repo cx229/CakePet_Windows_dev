@@ -69,7 +69,7 @@ internal sealed partial class CatSurface
         using var skull=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
         g.MultiplyTransform(skull,MatrixOrder.Prepend);
         // The bridge sits between the ears. Leave space for the raised lids.
-        g.TranslateTransform(0,-92-30*pose.Gaze);
+        g.TranslateTransform(0,-92-30*pose.Gaze-36*pose.HeadPitch);
         using var frame=Stroke(Color.FromArgb(39,20,42),8);
         using var lens=new SolidBrush(Color.FromArgb(64,48,68));
         using var glint=new SolidBrush(Color.FromArgb(160,91,120));

@@ -83,7 +83,7 @@ internal sealed partial class CatSurface
             g.DrawBezier(whisker,H(176*s,44),H(193*s,43),H(210*s,46),H(229*s,54));
 
         // Leave extra room above both eyelids on upward gaze.
-        float lift=pose.Gaze*49-6;
+        float lift=pose.Gaze*49+38*pose.HeadPitch-6;
         if(look.Visor)
         {
             var state=g.Save();
