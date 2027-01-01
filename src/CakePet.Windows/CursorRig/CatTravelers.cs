@@ -39,6 +39,10 @@ internal sealed partial class CatSurface
         }
         else
         {
+            using var whisker=Stroke(look.Mark,4);
+            for(int side=-1;side<=1;side+=2)
+                for(int k=-1;k<=1;k++)
+                    g.DrawLine(whisker,M(135*side,60+9*k),M(171*side,57+13*k));
             using var edge=Stroke(look.Line,6);
             g.DrawLines(edge,new[]{M(-40,-117),M(-50,-61),M(0,-94),M(50,-61),M(40,-117)});
         }
@@ -56,57 +60,58 @@ internal sealed partial class CatSurface
         g.DrawPath(edge,tuft);
     }
 
-    private void TravelerEye(int joint,float open,string style)
+    private void TravelerEye(int joint,float open,string style,Brush iris,Brush pupilInk)
     {
-        bool amber=look.EyeStyle=="amber";
+        bool amber=look.EyeStyle=="amber",round=look.EyeStyle=="storybook";
         int sign=joint==8?-1:1;
         var settings=pose.Eyes?.ForJoint(joint);
         var offset=OffsetEye(joint,style);
-        float pupil=settings?.Pupil??1,shine=settings?.Shine??1;
-        float x=sign*(offset.X+13*pose.Gaze)-4,y=offset.Y-8*pose.Gaze;
+        float pupil=settings?.Pupil??1;
+        float x=sign*(offset.X+13*pose.Gaze),y=offset.Y-8*pose.Gaze;
         var state=g.Save();
         g.ScaleTransform(sign,open);
         using var accent=new SolidBrush(look.EyeAccentColor);
         using var shape=new GraphicsPath();
-        if(amber)
+        if(round)
         {
-            shape.AddBezier(-54,-35,-34,-46,28,-47,54,-39);
-            shape.AddBezier(54,-39,65,13,37,56,0,56);
-            shape.AddBezier(0,56,-39,56,-57,14,-54,-35);
+            g.FillEllipse(accent,16,-57,48,41);
+            shape.AddEllipse(-53,-52,106,106);
+        }
+        else if(amber)
+        {
+            shape.AddBezier(-54,-31,-53,-41,31,-42,48,-41);
+            shape.AddBezier(48,-41,66,-39,54,53,0,53);
+            shape.AddBezier(0,53,-40,53,-59,10,-54,-31);
             using var flush=new GraphicsPath();
-            flush.AddBezier(36,45,57,48,73,14,58,-24);
-            flush.AddLine(58,-24,22,25);
+            flush.AddBezier(4,-39,42,-48,66,-48,66,-33);
+            flush.AddBezier(66,-33,67,-6,58,24,34,40);
             g.FillPath(accent,flush);
         }
         else
         {
-            g.FillEllipse(accent,36,-38,37,32);
-            shape.AddBezier(-56,-3,-15,-9,19,-17,57,-28);
-            shape.AddBezier(57,-28,58,18,39,47,2,47);
-            shape.AddBezier(2,47,-32,47,-50,21,-56,-3);
+            g.FillEllipse(accent,22,-48,43,39);
+            shape.AddLine(-53,-15,51,-39);
+            shape.AddBezier(51,-39,65,10,42,49,0,49);
+            shape.AddBezier(0,49,-36,49,-57,20,-53,-15);
         }
-        g.FillPath(Brushes.White,shape);
+        g.FillPath(iris,shape);
         var mask=g.Save();
         g.SetClip(shape,CombineMode.Intersect);
-        using var iris=new LinearGradientBrush(new PointF(0,y-30),new PointF(0,y+45),
-            look.Gradient?look.IrisTop:look.Iris,look.Iris){WrapMode=WrapMode.TileFlipXY};
-        g.FillEllipse(iris,Box(new(x,y-6),44,59));
-        using var dark=new SolidBrush(look.Pupil);
-        g.FillEllipse(dark,Box(new(x,y-10),pupil*(amber?23:27),pupil*(amber?40:36)));
-        if(shine>0)
+        float rx=amber?38:round?39:43,ry=amber?60:round?39:48;
+        y-=amber?13:round?4:8;
+        g.FillEllipse(pupilInk,Box(new(x,y),rx*pupil,ry*pupil));
+        if(amber&&(settings?.Shine??1)>0)
         {
             using var light=new SolidBrush(look.Glint);
-            g.FillEllipse(light,Box(new(x+17*sign,y+(amber?-18:6)),shine*(amber?11:7),shine*(amber?12:6)));
-            using var reflection=Stroke(look.Glint,4*shine);
-            g.DrawBezier(reflection,x-18,y+32,x-9,y+42,x+9,y+42,x+18,y+32);
+            float r=8*(settings?.Shine??1);
+            g.FillEllipse(light,Box(new(x-20*sign,y-9),r,r));
         }
         g.Restore(mask);
-        using var edge=Stroke(look.EyeLine,6);
-        g.DrawPath(edge,shape);
-        if(!amber)
+        if(!round)
         {
-            using var lash=Stroke(look.EyeLine,14);
-            g.DrawBezier(lash,-56,-3,-21,-5,30,-18,63,-28);
+            using var edge=Stroke(look.EyeLine,amber?4:5);
+            if(amber)g.DrawPath(edge,shape);
+            else g.DrawLine(edge,-53,-15,51,-39);
         }
         g.Restore(state);
     }
@@ -155,11 +160,34 @@ internal sealed partial class CatSurface
         using var outline=Stroke(Fade(look.Line,show),5);
         using var pearl=new SolidBrush(Fade(Color.FromArgb(255,248,233),show));
         using var rose=new SolidBrush(Fade(Color.FromArgb(255,187,189),show));
-        using var gold=new SolidBrush(Fade(Color.FromArgb(255,201,87),show));
-        using var cord=Stroke(Fade(Color.FromArgb(162,28,49),show),9);
-        for(int s=-1;s<=1;s+=2)
+        using var gold=new SolidBrush(Fade(Color.FromArgb(241,198,122),show));
+        if(look.WindCharm)
         {
-            if(look.JadeBeads)
+            using var band=Stroke(Fade(Color.FromArgb(93,214,202),show),20);
+            using var trim=Stroke(gold.Color,10);
+            g.DrawBezier(band,Q(-104,9),Q(-55,18),Q(55,18),Q(104,9));
+            for(int s=-1;s<=1;s+=2)g.DrawLine(trim,Q(57*s,9),Q(45*s,21));
+            g.DrawPolygon(trim,new[]{Q(0,21),Q(21,42),Q(16,59),Q(-16,59),Q(-21,42)});
+            g.FillPolygon(gold,new[]{Q(-22,58),Q(22,58),Q(0,81)});
+            var bar=new[]{Q(-32,54),Q(32,54),Q(32,66),Q(-32,66)};
+            g.FillPolygon(gold,bar);g.DrawPolygon(outline,bar);
+        }
+        else if(look.KnotCharm)
+        {
+            using var cord=Stroke(Fade(Color.FromArgb(166,42,61),show),8);
+            for(int s=-1;s<=1;s+=2)
+            {
+                g.DrawLine(cord,Q(68*s,1),Q(0,23));
+                g.DrawBezier(cord,Q(0,19),Q(68*s,8),Q(52*s,74),Q(0,32));
+            }
+            var feather=new[]{Q(0,30),Q(15,51),Q(8,55),Q(14,60),Q(0,86),Q(-14,59),Q(-8,56),Q(-14,52)};
+            g.FillPolygon(gold,feather);g.DrawPolygon(outline,feather);
+            var bead=Box(Q(0,23),20,20*drop);
+            g.FillEllipse(pearl,bead);g.DrawEllipse(outline,bead);
+        }
+        else
+        {
+            for(int s=-1;s<=1;s+=2)
             {
                 for(int k=1;k<=4;k++)
                 {
@@ -170,16 +198,11 @@ internal sealed partial class CatSurface
                 var pendant=new[]{Q(43*s,37),Q(62*s,75),Q(34*s,80)};
                 g.FillPolygon(rose,pendant);g.DrawPolygon(outline,pendant);
             }
-            else
-            {
-                g.DrawBezier(cord,Q(0,11),Q(88*s,-28),Q(82*s,66),Q(0,15));
-                g.DrawLine(cord,Q(5*s,16),Q(52*s,71));
-            }
+            var stone=new[]{Q(0,4),Q(21,33),Q(0,82),Q(-21,33)};
+            g.FillPolygon(pearl,stone);
+            g.DrawPolygon(outline,stone);
+            g.FillPolygon(rose,new[]{Q(0,16),Q(13,33),Q(0,62)});
         }
-        var stone=new[]{Q(0,4),Q(21,33),Q(0,82),Q(-21,33)};
-        g.FillPolygon(look.JadeBeads?pearl:gold,stone);
-        g.DrawPolygon(outline,stone);
-        g.FillPolygon(look.JadeBeads?rose:pearl,new[]{Q(0,16),Q(13,33),Q(0,62)});
         g.Restore(state);
     }
 

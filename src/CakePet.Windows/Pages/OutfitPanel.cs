@@ -32,10 +32,11 @@ internal sealed partial class PackageEditorPage
             ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),
             ("身体","jadeScales","龙鳞",yue),
             ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
-            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","白色尾尖","不死喵、冰糕"),
+            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫"),
             ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
             ("尾巴","brushTail","蓬松尾型","通用"),
-            ("颈部","jadeBeads","降魔珠链","魈"),("颈部","knotCharm","红绳金坠","流浪者"),
+            ("颈部","jadeBeads","降魔珠链","魈"),("颈部","windCharm","青绿金扣","流浪者"),
+            ("颈部","knotCharm","白珠金羽","童话猫"),
             ("头部","silkHat","黑色礼帽","克猫猫"),("尾巴","jadeStreak","青玉尾纹","魈"),
             ("尾巴","indigoTail","靛紫渐变","流浪者"),
             ("耳部","iceFlower","冰花耳饰","冰糕"),
@@ -63,8 +64,8 @@ internal sealed partial class PackageEditorPage
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key
         };
-        // Keep existing layered outfits intact. The two new pendants share the chin anchor.
-        static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm";
+        // Keep existing layered outfits intact. These pendants share the chin anchor.
+        static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm" or "windCharm";
         var search=new TextBox();
         pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;

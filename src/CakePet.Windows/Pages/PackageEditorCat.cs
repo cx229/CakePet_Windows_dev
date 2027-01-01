@@ -74,7 +74,7 @@ internal sealed partial class PackageEditorPage
             Group("脸型与皮套");
             Options("faceStyle","皮套样式",
                 ["","yuan","nuomi","snow","wolf","coffee","firefly","yue","teng","mint","robin","ranger","caramel","march","xiao","wanderer","klein"],
-                ["基础","元咪","糯米团","雪花酥","游戏糕手","墨镜猫咪","萤绒绒","饮月咪","腾荒咪","薄荷猫","谐乐小喵","不死喵","焦糖糕","冰糕","魈","流浪者","克猫猫"],"");
+                ["基础","元咪","糯米团","雪花酥","游戏糕手","墨镜猫咪","萤绒绒","饮月咪","腾荒咪","薄荷猫","谐乐小喵","不死喵","焦糖糕","冰糕","魈","流浪者、童话猫","克猫猫"],"");
             Group("毛色");
             Paint("furColor","毛色");Paint("outlineColor","描边颜色");
             Group("花纹");
@@ -110,7 +110,7 @@ internal sealed partial class PackageEditorPage
             foreach(var (id,b) in styles)Ui.SelectTile(b,id==style);
         }
         if(idle!=null)
-        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫眼"),("ring","圆环眼")})
+        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫斜眼"),("storybook","童话圆眼"),("ring","圆环眼")})
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;trial.Remove("attachments");
@@ -138,9 +138,9 @@ internal sealed partial class PackageEditorPage
             Paint("irisColor",effect=="solid"?"虹膜颜色":"下部颜色");
             panel=container;
             Paint("pupilColor",eye=="bicolor"?"上眼睑颜色":"瞳孔颜色");
-            if(eye is "nuomi" or "yue" or "amber" or "indigo")Paint("eyeAccentColor",eye=="indigo"?"眼角颜色":"眼下缘颜色");
+            if(eye is "nuomi" or "yue" or "amber" or "indigo" or "storybook")Paint("eyeAccentColor",eye is "nuomi" or "yue"?"眼下缘颜色":"眼角颜色");
         }
-        if(eye is not ("" or "yuan" or "ring"))Paint("highlightColor","高光颜色");
+        if(eye is not ("" or "yuan" or "ring" or "indigo" or "storybook"))Paint("highlightColor","高光颜色");
         Group("嘴巴");Paint("mouthColor","嘴内颜色");
         return eyePanel;
     }

@@ -84,21 +84,24 @@ try
  var noHorns=AppearanceLibrary.Borrow(yue,AppearanceLibrary.Builtin("白酥"),[7]);
  Assert(!AppearanceLibrary.Snapshot(noHorns)["dragonHorns"]!.GetValue<bool>()&&
         noHorns["jadeScales"]!.GetValue<bool>(),"removing horns preserves scales");
- var trioForm=AppearanceLibrary.Builtin("冰糕");
+ var presetForm=AppearanceLibrary.Builtin("冰糕");
  foreach(var (name,face,eye,accessory) in new[]{
-     ("魈","xiao","amber","jadeBeads"),("流浪者","wanderer","indigo","knotCharm"),("克猫猫","klein","ring","silkHat")})
+     ("魈","xiao","amber","jadeBeads"),("流浪者","wanderer","indigo","windCharm"),
+     ("童话猫","wanderer","storybook","knotCharm"),("克猫猫","klein","ring","silkHat")})
  {
-  CatTemplates.Apply(trioForm,name);
-  Assert(CatProfiles.Display(name)==name&&trioForm["faceStyle"]!.ToString()==face&&
-         trioForm["eyeStyle"]!.ToString()==eye&&trioForm["iceFlower"]==null,name+" appearance");
-  Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(trioForm))=="白酥",name+" template meal");
-  Assert(trioForm[accessory]!.GetValue<bool>()&&!AppearanceLibrary.Borrow(trioForm,
+  CatTemplates.Apply(presetForm,name);
+  Assert(CatProfiles.Display(name)==name&&presetForm["faceStyle"]!.ToString()==face&&
+         presetForm["eyeStyle"]!.ToString()==eye&&presetForm["iceFlower"]==null,name+" appearance");
+  Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(presetForm))=="白酥",name+" template meal");
+  Assert(presetForm[accessory]!.GetValue<bool>()&&!AppearanceLibrary.Borrow(presetForm,
          AppearanceLibrary.Builtin("白酥"),[7])[accessory]!.GetValue<bool>(),name+" remove accessory");
-  Assert((trioForm["jadeStreak"]!=null)==(name=="魈")&&(trioForm["indigoTail"]!=null)==(name=="流浪者")&&
-         (trioForm["brushTail"]!=null)==(name=="流浪者"),name+" tail isolation");
+  Assert((presetForm["whiteTip"]?.GetValue<bool>()==true)==(name!="克猫猫")&&
+         presetForm["jadeStreak"]==null&&presetForm["indigoTail"]==null,name+" tail isolation");
+  Assert((presetForm["windCharm"]!=null)==(name=="流浪者")&&(presetForm["knotCharm"]!=null)==(name=="童话猫")&&
+         !presetForm["gradientEyes"]!.GetValue<bool>(),name+" independent pendant and flat eyes");
  }
- CatTemplates.Apply(trioForm,"白酥");
- Assert(trioForm["silkHat"]==null&&trioForm["jadeBeads"]==null&&trioForm["knotCharm"]==null,"clear trio outfits");
+ CatTemplates.Apply(presetForm,"白酥");
+ Assert(presetForm["silkHat"]==null&&presetForm["jadeBeads"]==null&&presetForm["windCharm"]==null&&presetForm["knotCharm"]==null,"clear trio outfits");
  var blackPreset=AppearanceLibrary.Builtin("黑酥");
  Assert(CatProfiles.Display("黑酥")=="黑酥"&&blackPreset["still"]!.ToString()=="黑酥"&&
         blackPreset["irisColor"]!.ToString()=="F6BD43"&&blackPreset["eyeLineColor"]!.ToString()=="F6BD43",

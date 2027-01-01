@@ -251,7 +251,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.JadeBeads||look.KnotCharm||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.TravelerPendant||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -932,7 +932,7 @@ internal sealed partial class CatSurface
         if(look.IceFlower)IceFlower();
         if(look.Xiao&&!look.SilkHat&&!look.RangerHat)JadeCurl();
         if(look.Caramel)CaramelWhiskers(c.Points);
-        if(pose.RestAmount<.62f&&(look.JadeBeads||look.KnotCharm))TravelerCharm(c.Points);
+        if(pose.RestAmount<.62f&&look.TravelerPendant)TravelerCharm(c.Points);
         else if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
         else if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
         else if(pose.RestAmount<.62f&&look.StarCape)StarCape(c.Points);
@@ -1094,7 +1094,7 @@ internal sealed partial class CatSurface
                 open=Math.Min(1,2.1f*open);
             }
             if(look.EyeStyle=="ring")RingEye(open);
-            else if(look.EyeStyle is "amber" or "indigo")TravelerEye(j,open,style);
+            else if(look.EyeStyle is "amber" or "indigo" or "storybook")TravelerEye(j,open,style,iris,pupilInk);
             else if(look.EyeStyle=="marchStar")MarchEye(j,open,style);
             else if(look.EyeStyle=="crimson")CrimsonEye(j,open,style);
             else if(look.EyeStyle=="ranger")RangerEye(j,open,style);
