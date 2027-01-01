@@ -57,7 +57,7 @@ public static class CatTemplates
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
+            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

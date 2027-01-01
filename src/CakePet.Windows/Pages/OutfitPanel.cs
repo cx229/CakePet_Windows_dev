@@ -32,9 +32,14 @@ internal sealed partial class PackageEditorPage
             ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),
             ("身体","jadeScales","龙鳞",yue),
             ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
-            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","白色尾尖","不死喵、冰糕"),
+            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫"),
             ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
             ("尾巴","brushTail","蓬松尾型","通用"),
+            ("颈部","trailScarf","开拓者围巾","星、穹"),
+            ("颈部","jadeBeads","降魔珠链","魈"),("颈部","windCharm","青绿金扣","流浪者"),
+            ("颈部","knotCharm","白珠金羽","童话猫"),
+            ("头部","silkHat","黑色礼帽","克猫猫"),("尾巴","jadeStreak","青玉尾纹","魈"),
+            ("尾巴","indigoTail","靛紫渐变","流浪者"),
             ("耳部","iceFlower","冰花耳饰","冰糕"),
             ("头部","nightFlower","夜花","焦糖糕"),("耳部","moonHook","弯月耳坠","焦糖糕"),
             ("颈部","petalCollar","红花翻领","焦糖糕"),
@@ -54,11 +59,15 @@ internal sealed partial class PackageEditorPage
         static string Variant(string key)=>key switch
         {
             "lightEars" or "jadeEars" or "darkEars"=>"earTint",
-            "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
+            "jadeStreak" or "indigoTail" or "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
+            "rangerHat" or "silkHat"=>"hat",
+            "trailScarf" or "scarf"=>"scarf",
             "visor" or "shades" or "starPatch"=>"glasses",
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key
         };
+        // Keep existing layered outfits intact. These pendants share the chin anchor.
+        static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm" or "windCharm";
         var search=new TextBox();
         pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
@@ -135,7 +144,8 @@ internal sealed partial class PackageEditorPage
                 foreach(var item in builtins)
                 {
                     var trial=current.DeepClone().AsObject();trial.Remove("attachments");
-                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)).ToArray();
+                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)||
+                        item.Group=="颈部"&&x.Group=="颈部"&&(Pendant(item.Key)||Pendant(x.Key))).ToArray();
                     foreach(var x in siblings)trial[x.Key]=x.Key==item.Key;
                     var card=Tile(trial,item.Name,Worn(item.Key),()=>{
                         if(player.FrameEditing)player.SetPaused(true);

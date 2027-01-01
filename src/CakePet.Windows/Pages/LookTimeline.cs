@@ -269,6 +269,7 @@ internal sealed partial class PackageEditorPage
         "lightEars" or "darkEars" or "jadeEars" or "jadeScales" or "cloudTail" or "glowTail" or "jadeTail"
             or "whiteTip" or "seafoamTail" or "lilacTail" or "brushTail"
             or "attachments" or "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
+            or "trailScarf" or "jadeBeads" or "knotCharm" or "windCharm" or "silkHat" or "jadeStreak" or "indigoTail"
             or "iceFlower" or "nightFlower" or "moonHook" or "petalCollar" or "rangerHat" or "crescentCollar" or "songHalo" or "featherWings" or "starCape"
             or "starPatch" or "rubyDrop" or "starCollar" or "brassRing"
             or "crownHorns" or "cloudEarring" or "tasselCollar" or "goldGuard" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",

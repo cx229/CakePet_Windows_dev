@@ -19,7 +19,13 @@ dotnet build src/CakePet.Host -c Release
 dotnet build src/CakePet.Windows -c Release
 ```
 
-GitHub Actions 仅依赖本仓库源码与素材，发布自包含 Windows x64 完整包。解压后运行根目录 CakePet.exe，无需额外安装 .NET。开发包名为 CakePet_winx64-v1.YY.MM.DD.hh.mm-gt（北京时间）。
+## Windows 打包
+
+普通推送和手动运行默认只生成 Windows x64 Lite。压缩包采用北京时间命名，例如 `CakePet_winx64-v1.YY.MM.DD.hh.mm-gt-Lite.zip`。解压后运行根目录的 `CakePet.exe`。常驻宿主使用 Native AOT，设置和形象编辑需要 .NET 10 Desktop Runtime x64。
+
+Lite 包只随附骨骼模板的 `modes.jsonc` 和 `skeletal/baisu.cp3d.json`，不复制经典动画目录或 .NET 运行时。默认流程保留核心测试、发布包内容与图片解码检查、素材包注册 IPC 检查。
+
+需要全角色渲染与编辑器检查时，在 Actions → Windows build → Run workflow 中选择 `preview`。这个选项只生成 `baisu-poses` 预览，保留 3 天，不发布程序包。
 
 ## 使用
 
@@ -29,4 +35,4 @@ GitHub Actions 仅依赖本仓库源码与素材，发布自包含 Windows x64 �
 
 ## 性能测试
 
-`tests/CakePet.NativeProbe` 为开发实验；正式宿主为 Native AOT。CI 使用同一份本地素材比较 JIT 与 Native AOT 的内存和调度频率。
+`tests/CakePet.NativeProbe` 为开发实验；正式宿主为 Native AOT。日常打包不运行 JIT 与 Native AOT 性能对比。

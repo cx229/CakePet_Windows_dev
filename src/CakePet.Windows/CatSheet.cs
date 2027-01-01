@@ -14,6 +14,11 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        if(mode.StartsWith("@presets=",StringComparison.Ordinal))
+        {
+            PresetFrames(pack,mode[9..].Split(',',StringSplitOptions.TrimEntries),output);
+            return;
+        }
         if(mode=="@prone-frames"){ProneFrames(pack,output);return;}
         if(mode=="@rest-frames"){RestFrames(pack,output);return;}
         var canvas=mode is "@emotions" or "@rest"?EmotionSheet(pack,mode=="@rest"):PreviewImage(pack,mode);
@@ -21,6 +26,29 @@ internal static class CatSheet
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
+    }
+
+    // --cat-preview assets/baishu-rig "@presets=魈,流浪者,克猫猫" output
+    private static void PresetFrames(RolePackage pack,string[] names,string directory)
+    {
+        var shots=new (string Id,int Frame)[]{("静坐",0),("走路",1),("轻晃提起",0),("趴着",0),
+            ("高兴",0),("探头",0),("翻滚",2),("外出",0)};
+        foreach(var name in names.Distinct())
+        {
+            var look=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
+            var folder=Directory.CreateDirectory(Path.Combine(directory,name));
+            foreach(var (id,index) in shots)
+            {
+                var key=pack.CatAt(pack.Modes[id].Frames[index])!;
+                int size=id=="外出"?1000:480;
+                var pixels=CursorRig.CatSurface.Draw(key.Timed(id,0),look,size,1,pack:pack);
+                var bitmap=BitmapSource.Create(size,size,96,96,PixelFormats.Pbgra32,null,pixels,4*size);
+                var encoder=new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file=File.Open(Path.Combine(folder.FullName,id+".png"),FileMode.CreateNew);
+                encoder.Save(file);
+            }
+        }
     }
 
     private static void ProneFrames(RolePackage pack,string directory)
@@ -276,7 +304,8 @@ internal static class CatSheet
 
     public static void Write(RolePackage pack,string output)
     {
-        const int side=220,columns=6,mealRow=203;
+        // Keep the full-size portraits independent of the diagnostic grid.
+        const int side=200,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
@@ -291,15 +320,18 @@ internal static class CatSheet
         int joyY=side*rows+Math.Max(1000*((presetCount+2)/3),eyeTile*((presetCount+eyeColumns-1)/eyeColumns));
         int moodColumns=Math.Max(9,presetCount)+presetCount;
         int moodRows=(240+2*presetCount+moodColumns-1)/moodColumns;
-        int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
+        // Both PNG height and the WPF 32-bit pixel buffer limit the sheet.
+        const int sampleSize=396;
+        int sheetWidth=side*moodColumns+sampleSize;
+        int maxHeight=Math.Min(65535,int.MaxValue/4/sheetWidth);
+        int tile=Math.Min(344,(maxHeight-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
         // Fit seven sets of poses and the accessory checks below the PNG height limit.
-        const int sampleSize=396;
         // Landing and mirrored rolls use one column per cat on the left.
         // Keep feeding samples to the right even after the ninth preset.
         int firstPreset=Math.Max(9,presetCount);
         int sampleX=side*(firstPreset+presetCount);
-        var sheet=new WriteableBitmap(sampleX+sampleSize,moodY+moodRows*moodHeight,96,96,PixelFormats.Pbgra32,null);
+        var sheet=new WriteableBitmap(sheetWidth,moodY+moodRows*moodHeight,96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -673,14 +705,15 @@ internal static class CatSheet
             var custom=new JsonObject{["furColor"]="38BF75",["bodyWidth"]=size,["headSize"]=size,
                 ["headWidth"]=size,["tailLength"]=size,["tailWidths"]=new JsonArray(size,size,size,size,size,size,size)};
             using var sample=JsonDocument.Parse(custom.ToJsonString());
-            var pixelsOut=CursorRig.CatSurface.Draw(Key("外出"),sample.RootElement,side,1,pack:pack);
+            const int probeSize=220;
+            var pixelsOut=CursorRig.CatSurface.Draw(Key("外出"),sample.RootElement,probeSize,1,pack:pack);
             int CountFur(int left,int top,int right,int bottom)
             {
                 int total=0;
                 for(int y=top;y<bottom;y++)
                 for(int x=left;x<right;x++)
                 {
-                    int i=(y*side+x)*4;
+                    int i=(y*probeSize+x)*4;
                     if(pixelsOut[i]==117&&pixelsOut[i+1]==191&&pixelsOut[i+2]==56)total++;
                 }
                 return total;

@@ -45,7 +45,7 @@ internal sealed partial class Launcher
                 source.DecodePixelWidth=144;source.StreamSource=stream;source.EndInit();source.Freeze();image.Source=source;
             }
             card.Children.Add(image);
-            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕" or "冰糕"=>"初心丶CX",_=>""};
+            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕" or "冰糕" or "魈" or "流浪者" or "童话猫" or "克猫猫" or "星" or "穹"=>"初心丶CX",_=>""};
             var title=Ui.CompactText(CatProfiles.Display(skin),14);title.TextAlignment=TextAlignment.Center;card.Children.Add(title);
             var by=Ui.CompactText(creator,12,true);by.TextAlignment=TextAlignment.Center;card.Children.Add(by);
             strip.Children.Add(new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(16),
