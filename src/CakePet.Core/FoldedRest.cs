@@ -26,7 +26,7 @@ public sealed partial class CatPose
         var q=TurnHead(face);
         q.RestAmount=1;q.RestStyle=style;q.Breath=breath;
         q.shape[0]=flop?.58f+.1f*nod+.42f*Pulse(phase,2520,2810,3230):1;
-        q.shape[5]=coil?1:0;
+        q.shape[5]=flop?0:1;
         q.shape[6]=flop?.9f-.035f*nod:.97f;
         q.local[6].Z-=ear*11+2*breath;
         q.local[7].Z+=3*breath+5*nod;
@@ -47,7 +47,10 @@ public sealed partial class CatPose
                 q.RestLimb(14,chest,new(627,822),new(678,918),new(608,943));
                 q.RestLimb(17,hip,new(330,842),new(300,911),new(386,942));
                 q.RestLimb(20,hip,new(420,849),new(443,909),new(474,930));
-                q.RestPlume(new(-10,-20),[174,163,148,130,118,102],35,13*tip);
+                // Full-length lap curl. Plant the lower arc and flick only the tuft.
+                q.RestPlume(new(-104,-16),[115,39,8,0,-2,-2],74,0);
+                q.local[27].Z-=2*tip;
+                q.local[28].Z-=4*tip;
                 break;
             }
             case "coil":
@@ -68,7 +71,7 @@ public sealed partial class CatPose
                 q.local[10]=deep?new(-114,75,0):new(-141,74,-19);
                 q.RestLimb(11,chest,new(521,763),new(504,864),new(434,894));
                 q.RestLimb(14,chest,new(631,769),new(675,873),new(595,914));
-                q.RestLimb(17,hip,new(303,764),new(deep?424:400,749),new(deep?455:418,885));
+                q.RestLimb(17,hip,new(303,764),new(deep?424:386,749),new(deep?455:416,885));
                 q.RestLimb(20,hip,new(411,787),new(421,868),new(502,909));
                 q.RestPlume(new(-103,-12),[94,58,28,5,deep?-16:-5,deep?-33:-8],79,0);
                 // The lower arc stays planted while the tuft nuzzles the cheek.

@@ -304,7 +304,7 @@ internal sealed partial class CatSurface
         if(pose.FoldedRest)
         {
             if(!tailOnly)FoldedSkin();
-            else if(pose.CurledUp)Tail(true);
+            if(pose.RestStyle=="loaf"||tailOnly&&pose.CurledUp)Tail(true);
             return;
         }
         if(pose.Reclining||pose.LongStretch)
@@ -589,10 +589,10 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
-        if(front&&pose.CurledUp)
+        if(front&&(pose.CurledUp||pose.RestStyle=="loaf"))
         {
             // Continue the outside of the haunch down into the tail.
-            var start=B(1,-149,-32);
+            var start=pose.CurledUp?B(1,-149,-32):B(1,-151,1);
             var tangent=Unit(V(edgeA[6])-V(edgeA[4]));
             var handle=P(V(edgeA[5])-tangent*31);
             using var join=new GraphicsPath();

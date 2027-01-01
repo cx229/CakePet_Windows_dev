@@ -92,9 +92,9 @@ internal sealed partial class CatSurface
             if(deep)return;
             // The raised knee separates flank and chest, then rounds into
             // the hollow under the cheek. The paws fold below that curve.
-            var knee=B(18,-45,-94-3*pose.Breath);
-            g.DrawBezier(crease,B(18,-119,-18),B(18,-110,-62),B(18,-88,-91),knee);
-            g.DrawBezier(crease,knee,B(18,34,-99),B(18,21,2),B(19,-44,-59));
+            var knee=B(18,-30,-76-3*pose.Breath);
+            g.DrawBezier(crease,B(18,-121,25),B(18,-121,-32),B(18,-83,-76),knee);
+            g.DrawBezier(crease,knee,B(18,55,-76),B(18,68,34),B(19,-21,-6));
         }
         else
         {

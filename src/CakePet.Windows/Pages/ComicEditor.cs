@@ -30,9 +30,9 @@ internal sealed partial class PackageEditorPage
             ComboBox Choice(string title,string field,string[] labels,string[] values,int fallback=0,bool numeric=false)
             {
                 // Keep legacy user-authored cues visible in their own mode.
-                if(field=="gesture"&&cue[field]?.ToString() is string saved&&saved is ("sideNap" or "cover"))
+                if(field=="gesture"&&cue[field]?.ToString() is string saved&&saved is ("sideNap" or "cover" or "deepCoil"))
                 {
-                    labels=[..labels,saved=="sideNap"?"侧躺睡":"遮脸睡"];
+                    labels=[..labels,saved=="deepCoil"?"盘成一团·埋脸":saved=="sideNap"?"侧躺睡":"遮脸睡"];
                     values=[..values,saved];
                 }
                 int index=Array.IndexOf(values,cue[field]?.ToString()??"");
@@ -46,8 +46,8 @@ internal sealed partial class PackageEditorPage
                 return box;
             }
             panel.Children.Add(Ui.Caption("动作","只修改当前动画，可和已有的表情、装扮叠加。"));
-            var body=Choice("身体","gesture",["沿用原动作","扭头","生气","发抖","仰头尖叫","无语","暴怒","跺爪","放松","打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","盘成一团·埋脸","摊平睡","瘫了","伸懒腰","醒来","睡觉全过程"],
-                ["","sulk","angry","tremble","scream","blank","rage","stomp","cool","doze","startle","yawn","loaf","prone","coil","deepCoil","sprawl","flop","stretch","wake","sleepCycle"]);
+            var body=Choice("身体","gesture",["沿用原动作","扭头","生气","发抖","仰头尖叫","无语","暴怒","跺爪","放松","打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","摊平睡","瘫了","伸懒腰","醒来","睡觉全过程"],
+                ["","sulk","angry","tremble","scream","blank","rage","stomp","cool","doze","startle","yawn","loaf","prone","coil","sprawl","flop","stretch","wake","sleepCycle"]);
             var tail=Choice("坐姿尾巴","tail",["沿用原动作","侧卷","拍地","甩尾","抖动"],["","curl","tap","lash","shake"]);
             var side=Choice("尾巴位置","side",["左侧","右侧"],["-1","1"],0,true);
             panel.Children.Add(Ui.Caption("漫画气泡","气泡与下方的特效可以同时播放。"));
