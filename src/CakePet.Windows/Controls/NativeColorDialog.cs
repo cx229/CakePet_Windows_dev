@@ -37,7 +37,9 @@ internal static class NativeColorDialog
         foreach(var label in new[]{"红","绿","蓝"})
         {
             var slider=new Slider{Minimum=0,Maximum=255,IsSnapToTickEnabled=true,Width=288};
-            sliders.Add(slider);panel.Children.Add(Ui.Pair(Ui.Text(label),slider));
+            slider.Width=255;
+            var channel=(initial>>(16-sliders.Count*8))&255;
+            sliders.Add(slider);panel.Children.Add(Ui.Pair(Ui.Text(label),Ui.ResetSlider(slider,channel)));
             slider.ValueChanged+=(_,_)=>{if(!syncing)Set((uint)sliders[0].Value<<16|(uint)sliders[1].Value<<8|(uint)sliders[2].Value);};
         }
         hex.TextChanged+=(_,_)=>{
