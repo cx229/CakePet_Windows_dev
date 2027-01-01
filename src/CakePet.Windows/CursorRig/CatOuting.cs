@@ -46,7 +46,7 @@ internal sealed partial class CatSurface
         OutingPaw(16);
         var saved=g.Save();
         using var opening=new GraphicsPath();
-        opening.AddPolygon(tear[10..22].Concat(new PointF[]{new(540,800),new(0,800),new(0,0),new(658,0)}).ToArray());
+        opening.AddPolygon(tear[10..20].Concat(new PointF[]{new(646,800),new(0,800),new(0,0),new(658,0)}).ToArray());
         g.SetClip(opening,CombineMode.Intersect);
         float depth=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("bodyWidth",out var w)&&w.ValueKind==JsonValueKind.Number&&w.TryGetSingle(out var size)
             ?Math.Clamp(size,.8f,1.2f):1;
@@ -58,17 +58,17 @@ internal sealed partial class CatSurface
         Coat(back.Points,2);
         g.DrawLines(line,back.Points.ToArray());
         g.Restore(saved);
-        g.DrawLines(ink,tear[10..22]);
+        g.DrawLines(ink,tear[10..20]);
         OutingPaw(13);
 
         PaperPiece(tape,new(156,260),new(27,153),new(60,129));
         PaperPiece(tape,new(243,315),new(202,331),new(161,295));
         PaperPiece(tape,new(482,213),new(433,105),new(487,120));
         PaperPiece(tape,new(563,115),new(589,27),new(633,39),new(591,123));
-        PaperPiece(tape,new(839,132),new(918,64),new(945,103));
+        PaperPiece(tape,new(862,114),new(925,53),new(949,91));
         PaperPiece(tape,new(832,364),new(879,301),new(906,322));
         PaperPiece(tape,new(862,430),new(976,409),new(953,456));
-        PaperPiece(tape,new(108,656),new(58,711),new(117,697));
+        PaperPiece(tape,new(83,678),new(39,735),new(107,715));
     }
 
     private void OutingPaw(int joint)
@@ -76,7 +76,7 @@ internal sealed partial class CatSurface
         PointF Q(float x,float y)=>At(joint,x*paw,y*paw);
         using var arm=new GraphicsPath();
         arm.AddBezier(Q(-53,-158),Q(-51,-77),Q(-62,38),Q(-4,44));
-        arm.AddBezier(Q(-4,44),Q(50,48),Q(51,-35),Q(55,-143));
+        arm.AddBezier(Q(-4,44),Q(50,48),Q(49,-34),Q(48,-149));
         g.FillPath(fur,arm);
         if(look.Wolf)WolfSock(arm,Q,1);
         if(joint==13&&look.WrapPaw)Wrap(arm,(x,y)=>Q(x,y-41),1);
@@ -111,14 +111,14 @@ internal sealed partial class CatSurface
         g.DrawLine(pen,494,884,494,940);
         g.DrawLine(pen,461,941,529,941);
         // 家
-        pen.Width=12;
+        pen.Width=11;
         g.DrawLine(pen,605,844,609,851);
         g.DrawLines(pen,new Point[]{new(559,877),new(559,864),new(654,864),new(654,877)});
-        g.DrawLine(pen,578,882,634,882);
+        g.DrawLine(pen,578,881,634,881);
         g.DrawBezier(pen,604,883,593,892,579,898,561,901);
-        g.DrawBezier(pen,597,890,620,914,616,957,590,943);
+        g.DrawBezier(pen,597,890,616,908,620,959,592,944);
         g.DrawBezier(pen,599,904,590,913,578,917,563,920);
-        g.DrawBezier(pen,606,919,594,932,579,936,560,941);
+        g.DrawBezier(pen,606,917,594,930,579,935,560,940);
         g.DrawLine(pen,643,894,622,911);
         g.DrawBezier(pen,617,898,624,918,637,931,656,939);
         // ！

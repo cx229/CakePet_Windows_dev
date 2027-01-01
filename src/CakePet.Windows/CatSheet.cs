@@ -403,6 +403,34 @@ internal static class CatSheet
             }
         }
         // Same clock and keys across the profiles, one row per key.
+        var homeFrame=new PreviewPlayer(pack,"summoned").Cursor!.Current;
+        var homeCache=new WpfImageCache(pack);
+        var thumbnail=homeCache.Get(homeFrame);
+        if(!thumbnail.IsFrozen||!ReferenceEquals(thumbnail,homeCache.Get(homeFrame,pack.CatAt(homeFrame))))
+            throw new InvalidDataException("The summoned portrait must reuse its frozen thumbnail");
+        // Exercise both ends of the appearance sliders. The exposed tail
+        // and the chest must share the custom fur, even across the lid.
+        foreach(double size in new[]{.65,1.35})
+        {
+            var custom=new JsonObject{["furColor"]="38BF75",["bodyWidth"]=size,["headSize"]=size,
+                ["headWidth"]=size,["tailLength"]=size,["tailWidths"]=new JsonArray(size,size,size,size,size,size,size)};
+            using var sample=JsonDocument.Parse(custom.ToJsonString());
+            var pixelsOut=CursorRig.CatSurface.Draw(Key("外出"),sample.RootElement,side,1,pack:pack);
+            int CountFur(int left,int top,int right,int bottom)
+            {
+                int total=0;
+                for(int y=top;y<bottom;y++)
+                for(int x=left;x<right;x++)
+                {
+                    int i=(y*side+x)*4;
+                    if(pixelsOut[i]==117&&pixelsOut[i+1]==191&&pixelsOut[i+2]==56)total++;
+                }
+                return total;
+            }
+            if(CountFur(136,0,191,41)<100||CountFur(100,80,155,125)<200||CountFur(150,44,188,51)>0)
+                throw new InvalidDataException("Portrait coat or box occlusion mismatch");
+            Put(202,size<1?6:7,Key("外出"),sample.RootElement);
+        }
         var profiles=CatTemplates.Names;
         for(int profile=0;profile<profiles.Length;profile++)
         {

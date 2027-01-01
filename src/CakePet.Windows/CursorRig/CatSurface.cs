@@ -735,6 +735,23 @@ internal sealed partial class CatSurface
         }
         if(look.Yuan)YuanFace(c.Points);
         else for(int j=8;j<=9;j++)Eye(j);
+        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan)
+        {
+            if(look.Nuomi)
+                g.DrawLines(fine,new[]{At(10,-12,0),At(10,0,-15),At(10,12,0)});
+            else if(look.Wolf)
+            {
+                using var smile=new SolidBrush(look.Mouth);
+                var mouth=new[]{At(10,-22,-10),At(10,22,-10),At(10,0,21)};
+                g.FillPolygon(smile,mouth);g.DrawPolygon(fine,mouth);
+            }
+            else
+            {
+                g.DrawBezier(fine,At(10,-29,-6),At(10,-27,14),At(10,-3,12),At(10,0,-3));
+                g.DrawBezier(fine,At(10,0,-3),At(10,4,12),At(10,26,12),At(10,29,-6));
+            }
+            return;
+        }
         if(look.MilkTea)
         {
             // Keep the straw at the jaw through the two alternating swallow
@@ -860,8 +877,19 @@ internal sealed partial class CatSurface
             {
                 float h=67*open;
                 using var ring=new GraphicsPath();
-                ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
-                ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
+                if(pose.Has("outing")&&!look.Nuomi)
+                {
+                    // The sloping lid travels with each eye in the diving pose.
+                    int sign=j==8?1:-1;
+                    ring.AddBezier(-54,1,-54,-18,-53,-32-17*sign,-47,-32-17*sign);
+                    ring.AddBezier(-47,-32-17*sign,-11,-27,15,-22,47,-32+17*sign);
+                    ring.AddBezier(47,-32+17*sign,53,-32+17*sign,54,-18,54,0);
+                }
+                else
+                {
+                    ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
+                    ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
+                }
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
                 if(accent)EyeAccent(new(54,0),new(54,h*.58f),new(31,h+1),new(0,h),
