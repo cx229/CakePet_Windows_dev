@@ -26,7 +26,7 @@ internal sealed partial class PackageEditorPage:UserControl
     {
         this.packageUsage=packageUsage;this.saveCopy=saveCopy;
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
-        var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
+        var layout=new DockPanel{Margin=new Thickness(20,12,20,6)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;
         if(Staged)CaptureSaved();
         if(linkedScope!=null&&editor.IsAuthored)

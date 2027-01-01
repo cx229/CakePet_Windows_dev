@@ -79,6 +79,39 @@ internal sealed partial class PackageEditorPage
                 var dest=Path.Combine(data.FullName,"builtin",key);
                 CakePet.Core.CatTemplates.CopyPreset(storage.Resolve(first),dest,key,display,WpfImageCache.IsReadable);
                 var loaded=CakePet.Core.RolePackage.Load(dest,WpfImageCache.IsReadable);
+                if(key=="黑酥")
+                {
+                    var sourcePack=CakePet.Core.RolePackage.Load(storage.Resolve(first),WpfImageCache.IsReadable);
+                    var home=new CakePet.Core.PreviewPlayer(loaded,"summoned");
+                    if(home.Cursor?.Mode.Id!="外出")throw new InvalidDataException("Black summoned selection failed");
+                    var images=new WpfImageCache(loaded);
+                    try
+                    {
+                        var sample=new CakePet.Core.CatTransition().Sample(loaded,home.Cursor,0);
+                        var card=images.Get(home.Cursor.Current,sample);
+                        var bytes=new byte[card.PixelWidth*card.PixelHeight*4];
+                        card.CopyPixels(bytes,card.PixelWidth*4,0);
+                        int fur=0,board=0;
+                        for(int n=0;n<bytes.Length;n+=4)
+                        {
+                            if(bytes[n+3]<230)continue;
+                            if(bytes[n]+bytes[n+1]+bytes[n+2]==0)fur++;
+                            if(bytes[n+2]==218&&bytes[n+1]==174&&bytes[n]==129)board++;
+                        }
+                        if(fur<50||board<50)throw new InvalidDataException($"Black summoned pixels missing: fur {fur}, box {board}");
+                        foreach(var (mode,original) in sourcePack.Modes)
+                        {
+                            if(!loaded.Modes.TryGetValue(mode,out var copy)||copy.Frames.Count!=original.Frames.Count)
+                                throw new InvalidDataException("Black mode missing: "+mode);
+                            foreach(var frame in copy.Frames)
+                            {
+                                var rendered=images.Get(frame);
+                                if(rendered.PixelHeight<1)throw new InvalidDataException("Black frame failed: "+mode);
+                            }
+                        }
+                    }
+                    finally{images.Clear();}
+                }
                 if(loaded.Name!=display||loaded.ShortName!=CakePet.Core.CatProfiles.Short(key)||
                     !loaded.HasSkeletalAppearance||CakePet.Core.CatTemplates.Food(loaded.Appearance)!=food||
                     loaded.Modes["外出"].Type!="skeletal"||Directory.GetFiles(dest,"*.png",SearchOption.AllDirectories).Length!=0)

@@ -263,9 +263,9 @@ internal sealed partial class PackageEditorPage
         right.Children.Add(tabHost);
         StackPanel Section(string title,out StackPanel pinned)
         {
-            var pane=new DockPanel{Margin=new Thickness(5,6,5,0)};
+            var pane=new DockPanel{Margin=new Thickness(5,0,5,0)};
             pinned=new StackPanel();DockPanel.SetDock(pinned,Dock.Top);pane.Children.Add(pinned);
-            var panel=new StackPanel{Margin=new Thickness(0,4,0,0)};
+            var panel=new StackPanel();
             pane.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             tabs.Items.Add(new TabItem{Header=title,Content=pane});
             return panel;
@@ -300,7 +300,7 @@ internal sealed partial class PackageEditorPage
         void OverrideHint()
         {
             if(player.Id==""||tabs.SelectedIndex==PropTab)return;
-            if(player.Scope.Expressions){overrideRow.Visibility=Visibility.Collapsed;return;}
+            if(player.Scope.Expressions){overrideRow.Visibility=Visibility.Collapsed;range.ToolTip=null;return;}
             var group=(tabs.SelectedItem as TabItem)?.Header as string;
             bool Has(JsonObject? owner)=>owner!=null&&(group=="表情"
                 ?owner["eyes"]!=null||owner["eyeCues"]!=null
@@ -311,10 +311,11 @@ internal sealed partial class PackageEditorPage
             else if(appearanceScope.Kind==RangeKind.Whole&&Has(player.ModeData))
                 message=$"「{player.Id}」单独设置了{group}";
             if(overrideNote.Text!=message)overrideNote.Text=message;
-            // Do not move the controls under the pointer when a playing clip changes frames.
+            // While playing use the range tooltip so frame overrides don't push controls around.
+            var inline=player.Paused||player.FrameEditing;
+            range.ToolTip=!inline&&message!=""?message:null;
             compare.Visibility=appearanceScope.Kind==RangeKind.Whole&&player.Pose!=null?Visibility.Visible:Visibility.Collapsed;
-            overrideRow.Visibility=message!=""?Visibility.Visible:
-                !player.Paused&&!player.FrameEditing?Visibility.Hidden:Visibility.Collapsed;
+            overrideRow.Visibility=inline&&message!=""?Visibility.Visible:Visibility.Collapsed;
         }
         player.FillMenu=menu=>{
             string section=(tabs.SelectedItem as TabItem)?.Header?.ToString()??"";

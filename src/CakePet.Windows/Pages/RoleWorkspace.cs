@@ -141,7 +141,12 @@ internal sealed partial class PackageEditorPage
         Tab("形象",AppearancePage);Tab("功能",Functions);Tab("动画",Animations);
         Tab("图片",Images);Tab("碎碎念",Thinking);
         if(role!=null)Tab("高级",ShowSettings);
-        status.Margin=new Thickness(0,6,0,0);DockPanel.SetDock(status,Dock.Bottom);
+        // Empty text still measures a line in WPF. Reserve space only for a real status.
+        var statusStyle=new Style(typeof(TextBlock));
+        var empty=new Trigger{Property=TextBlock.TextProperty,Value=string.Empty};
+        empty.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed));
+        statusStyle.Triggers.Add(empty);status.Style=statusStyle;
+        status.Margin=new Thickness(0,3,0,0);DockPanel.SetDock(status,Dock.Bottom);
         layout.Children.Add(status);layout.Children.Add(host);
         SelectTab(initial);
     }
