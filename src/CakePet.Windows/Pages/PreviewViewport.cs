@@ -38,7 +38,7 @@ internal sealed partial class PackageEditorPage
             =>hits.Add(new(index,new Matrix(m[0],m[1],m[2],m[3],m[4],m[5]),width,height));
         public bool TransportKey(Key key)
         {
-            if(Id==""||portrait)return false;
+            if(Id==""||fixedPreview||(Time.Count==1&&key!=Key.Space))return false;
             if(key==Key.Space)SetPaused(!Paused);
             else if(key==Key.Left)Seek(Time.At((Index+Time.Count-1)%Time.Count));
             else if(key==Key.Right)Seek(Time.At((Index+1)%Time.Count));

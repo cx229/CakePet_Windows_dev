@@ -86,8 +86,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem $lite -Recurse -File -Filter '*.pdb' | Remove-Item
           if (!(Test-Path "$lite/settings/CakePet.exe") -or !(Test-Path "$lite/assets/baishu-rig/modes.jsonc")) { throw "Incomplete Lite build" }
-          & "$lite/settings/CakePet.exe" --validate-assets "$lite/assets/baishu-rig"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $test = Start-Process -FilePath (Resolve-Path "$lite/settings/CakePet.exe") -ArgumentList @('--validate-assets',(Resolve-Path "$lite/assets/baishu-rig").Path) -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.version.outputs.artifact }}-Lite
