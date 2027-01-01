@@ -27,11 +27,12 @@ try
  var noHorns=AppearanceLibrary.Borrow(yue,AppearanceLibrary.Builtin("白酥"),[7]);
  Assert(!AppearanceLibrary.Snapshot(noHorns)["dragonHorns"]!.GetValue<bool>()&&
         noHorns["jadeScales"]!.GetValue<bool>(),"removing horns preserves scales");
+ Assert(CatProfiles.Short("黑酥")==CatProfiles.Short("白酥")&&CatProfiles.Prop("黑酥")==CatProfiles.Prop("白酥"),"Black inherits the white template");
  foreach(var preset in CatTemplates.Names)
  {
   var draft=new System.Text.Json.Nodes.JsonObject();
   CatProfiles.Apply(draft,preset);
-  var author=preset is "白酥" or "芝麻酥" or "雪花酥" ? "兰源" : "初心丶CX";
+  var author=preset is "白酥" or "黑酥" or "芝麻酥" or "雪花酥" ? "兰源" : "初心丶CX";
   Assert(draft["authors"]![0]!.ToString()==author,preset+" author");
   Assert(draft["note"]!.ToString().EndsWith("角色体型源自“芝麻球促销（_半江离）”。"),preset+" credit");
   Assert(draft["usage"]!.ToString().Contains("专属动作：暂无。"),preset+" usage");
