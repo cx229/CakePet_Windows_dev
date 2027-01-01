@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 
 namespace CakePet.Windows;
@@ -20,6 +21,23 @@ internal sealed partial class PackageEditorPage
         var pixels=CatSurface.Draw(pose,form,side,1,false,pack);
         var image=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
         image.Freeze();return image;
+    }
+
+    private static BitmapSource EyeCloseup(CatPose pose,JsonElement look,RolePackage pack)
+    {
+        const int side=256;
+        var centers=new List<(double X,double Y)>();
+        var pixels=CatSurface.Draw(pose,look,side,1,pack:pack,geometry:(index,m,_,_)=>{
+            if(index<0)centers.Add((m[4],m[5]));
+        });
+        var bitmap=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
+        bitmap.Freeze();
+        if(centers.Count!=2)return bitmap;
+        int width=Math.Clamp((int)Math.Abs(centers[1].X-centers[0].X)+52,82,side);
+        int height=width*2/3;
+        int x=Math.Clamp((int)centers.Average(v=>v.X)-width/2,0,side-width);
+        int y=Math.Clamp((int)centers.Average(v=>v.Y)-height/2,0,side-height);
+        var crop=new CroppedBitmap(bitmap,new Int32Rect(x,y,width,height));crop.Freeze();return crop;
     }
 
     // Keep the controls parented for the lifetime of the tab. Only values and
@@ -44,9 +62,17 @@ internal sealed partial class PackageEditorPage
         var tools=new WrapPanel();top.Children.Add(tools);
         Button remove=null!;
         var selected=new HashSet<int>();
-        var chosen=new WrapPanel();
-        var selection=new ScrollViewer{MaxHeight=78,Content=chosen,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var chosen=new StackPanel{Orientation=Orientation.Horizontal};
+        var rail=new ScrollViewer{Content=chosen,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        player.Filmstrip.Children.Add(rail);
+        int anchor=0;
+        var frameButtons=new List<Button>();
+        var badges=new List<TextBlock>();
+        var shots=new List<Image>();
+        var selection=new WrapPanel();
         top.Children.Add(selection);
+        var count=Ui.Text("",12,true);count.VerticalAlignment=VerticalAlignment.Center;
+        Button inherit=null!;
         var note=Ui.Text("",12,true);top.Children.Add(note);
         var cues=new WrapPanel();
         var points=new Expander{Header="帧内表情点",Margin=new Thickness(0,5,0,5)};
@@ -70,8 +96,10 @@ internal sealed partial class PackageEditorPage
         }
         void Commit()
         {
-            changed();
             player.RefreshEyes(AnimationPreviewPack(player.Id,Mode()));
+            changed();
+            foreach(var shot in shots)shot.Source=null;
+            DrawFrames();
         }
         void Write(Action<JsonObject,JsonObject?> put,bool refresh=true)
         {
@@ -83,6 +111,10 @@ internal sealed partial class PackageEditorPage
                 if(scope.SelectedIndex==2)
                 {
                     if(selected.Count==0){Notice.Toast("请先选择帧");return;}
+                    if(!selected.Contains(frame))
+                    {
+                        frame=selected.Min();player.Seek(player.Time.At(frame));
+                    }
                     foreach(int n in selected)put(Key(n),Effective(n));
                 }
                 else put(scope.SelectedIndex==1?Mode():Cue()??Key(frame),Effective(frame));
@@ -104,11 +136,30 @@ internal sealed partial class PackageEditorPage
             var button=Ui.Light(text,click);button.Padding=new Thickness(7,4,7,4);button.Margin=new Thickness(2);
             button.Background=Ui.Brush("Sidebar");return button;
         }
-        tools.Children.Add(Small("复制",()=>{eyeClipboard=Effective(frame)?.DeepClone().AsObject()??new JsonObject();Notice.Toast("已复制表情");}));
-        tools.Children.Add(Small("粘贴",()=>{if(eyeClipboard!=null)Write((holder,_)=>holder["eyes"]=eyeClipboard.DeepClone());else Notice.Toast("请先复制表情");}));
-        tools.Children.Add(Small("恢复继承",()=>Write((holder,_)=>{
+        void ClipboardAction(bool paste)
+        {
+            if(frame<0)return;
+            if(!paste){eyeClipboard=Effective(frame)?.DeepClone().AsObject()??new JsonObject();Notice.Toast("已复制表情");}
+            else if(eyeClipboard!=null)Write((holder,_)=>holder["eyes"]=eyeClipboard.DeepClone());
+            else Notice.Toast("请先复制表情");
+        }
+        tools.Children.Add(Small("复制",()=>ClipboardAction(false)));
+        tools.Children.Add(Small("粘贴",()=>ClipboardAction(true)));
+        inherit=Small("跟随动作",()=>Write((holder,_)=>{
             if(holder==Cue())RemovePoint();else holder.Remove("eyes");
+        }));
+        tools.Children.Add(inherit);
+        tools.Children.Add(Ui.More(("清除本动作的单帧表情与表情点",()=>{
+            if(frame<0||Notice.Show("清除本动作各帧的独立表情及表情点？","表情",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            player.SetPaused(true);
+            foreach(var key in Frames().OfType<JsonObject>()){key.Remove("eyes");key.Remove("eyeCues");}
+            point=0;Commit();Refresh(true);
         })));
+        selection.Children.Add(count);
+        selection.Children.Add(Small("全选",()=>{
+            selected.UnionWith(Enumerable.Range(0,Frames().Count));Refresh(true);
+        }));
+        selection.Children.Add(Small("清空",()=>{selected.Clear();Refresh(true);}));
         void RemovePoint()
         {
             if(point<1||Cue() is not {} cue)return;
@@ -142,7 +193,7 @@ internal sealed partial class PackageEditorPage
             for(int i=start;i<end;i++)
             {
                 string type=EyeExpression.Types[i];
-                var image=new Image{Height=53};previews[type]=image;
+                var image=new Image{Height=42};previews[type]=image;
                 var tile=Ui.PreviewTile(image,eyeNames[i],66,()=>Change(split.IsChecked==true&&side.SelectedIndex==1?"right":"left",type));
                 tiles[type]=tile;grid.Children.Add(tile);
             }
@@ -161,6 +212,57 @@ internal sealed partial class PackageEditorPage
         SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
         SliderRow("tears","泪水",0,100,100);
         list.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
+        void DrawFrames()
+        {
+            if(!rail.IsVisible||player.Id==""||shots.Count!=player.Time.Count)return;
+            int first=Math.Max(0,(int)(rail.HorizontalOffset/66)-1);
+            int end=Math.Min(shots.Count,first+(int)Math.Ceiling(rail.ViewportWidth/66)+3);
+            var pack=player.TrackSource;
+            var look=JsonSerializer.SerializeToElement(editor.Document["appearance"]);
+            for(int i=first;i<end;i++)
+            {
+                if(shots[i].Source!=null)continue;
+                var pose=pack.CatAt(pack.Modes[player.Id].Frames[i]);
+                if(pose!=null)shots[i].Source=DrawCat(pose.Timed(player.Id,player.Time.At(i)),look,player.Pack,108);
+            }
+        }
+        rail.ScrollChanged+=(_,_)=>DrawFrames();
+        rail.Loaded+=(_,_)=>DrawFrames();
+        void BuildFrames()
+        {
+            frameButtons.Clear();badges.Clear();shots.Clear();chosen.Children.Clear();
+            for(int i=0;i<Frames().Count;i++)
+            {
+                int k=i;
+                var shot=new Image{Height=38};shots.Add(shot);
+                var tile=Ui.PreviewTile(shot,(k+1).ToString(),60,()=>{
+                    var mods=Keyboard.Modifiers;
+                    bool shift=mods.HasFlag(ModifierKeys.Shift),ctrl=mods.HasFlag(ModifierKeys.Control);
+                    if(shift||ctrl||scope.SelectedIndex==2)
+                    {
+                        if(scope.SelectedIndex!=2)
+                        {
+                            anchor=Math.Max(0,frame);selected.Clear();selected.Add(anchor);
+                            scope.SelectedIndex=2;
+                        }
+                        if(shift)
+                        {
+                            if(!ctrl)selected.Clear();
+                            selected.UnionWith(Enumerable.Range(Math.Min(anchor,k),Math.Abs(anchor-k)+1));
+                        }
+                        else {if(!selected.Add(k))selected.Remove(k);anchor=k;}
+                    }
+                    else anchor=k;
+                    Go(scope.SelectedIndex==2&&selected.Count>0&&!selected.Contains(k)?selected.Min():k);
+                });
+                tile.ToolTip=$"第 {k+1} 帧 · {player.Time.Length(k)} ms · Ctrl 多选 / Shift 连选";
+                var badge=Ui.Text("",10);badge.Foreground=Ui.Brush("Accent");badge.HorizontalAlignment=HorizontalAlignment.Right;
+                badge.VerticalAlignment=VerticalAlignment.Top;
+                var stack=(StackPanel)tile.Content;tile.Content=null;tile.Content=new Grid{Children={stack,badge}};
+                badges.Add(badge);frameButtons.Add(tile);chosen.Children.Add(tile);
+            }
+            rail.Dispatcher.InvokeAsync(DrawFrames,System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         void Refresh(bool force=false)
         {
             if(writing||syncing||!root.IsVisible||player.Id=="")return;
@@ -168,34 +270,39 @@ internal sealed partial class PackageEditorPage
             try
             {
                 int n=player.Index;
-                if(lastId!=player.Id)
+                bool newClip=lastId!=player.Id;
+                if(newClip)
                 {
-                    lastId=player.Id;selected.Clear();scope.SelectedIndex=0;frame=-1;
+                    lastId=player.Id;selected.Clear();scope.SelectedIndex=0;frame=-1;anchor=0;
                 }
-                bool supported=Mode()["keyframes"] is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
+                bool hasKeys=Mode()["keyframes"] is JsonArray a&&a.Count==player.Time.Count;
+                bool supported=hasKeys&&player.Pose?.HasBody==true;
                 if(force||frame!=n){heading.Text=player.Id+" · 第 "+(n+1)+" 帧";heading.ToolTip=player.Id;}
                 scroll.Visibility=supported?Visibility.Visible:Visibility.Collapsed;
                 tools.IsEnabled=pair.IsEnabled=transition.IsEnabled=scope.IsEnabled=supported;
                 selection.Visibility=supported&&scope.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
-                note.Text=!supported?"当前帧不支持表情编辑":scope.SelectedIndex==1?"单帧与帧内表情优先":"";
-                note.Visibility=note.Text==""?Visibility.Collapsed:Visibility.Visible;
-                if(!supported){frame=-1;return;}
-                int active=scope.SelectedIndex==0&&Key(n)["eyeCues"] is JsonArray pts?
+                player.Filmstrip.Visibility=hasKeys?Visibility.Visible:Visibility.Collapsed;
+                if(hasKeys&&(newClip||frameButtons.Count!=Frames().Count))BuildFrames();
+                if(!supported){frame=-1;player.HighlightEye(-1);note.Text="当前帧不支持表情编辑";return;}
+                int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
-                if(!force&&frame==n&&point==active)return;
-                frame=n;point=active;
-                if(scope.SelectedIndex==2&&(force||chosen.Children.Count!=Frames().Count))
+                int target=scope.SelectedIndex==0?active:0;
+                string origin=active>0?"表情点 "+active+"%":Key(n)["eyes"]!=null?"当前帧":Mode()["eyes"]!=null?"跟随动作":"原动画";
+                note.Text="画面 · "+origin+(scope.SelectedIndex==1&&(active>0||Key(n)["eyes"]!=null)?"  当前帧优先":"");
+                if(!force&&frame==n&&point==target)return;
+                frame=n;point=target;
+                selected.RemoveWhere(i=>i>=Frames().Count);
+                count.Text=$"已选 {selected.Count} 帧";
+                inherit.Content=scope.SelectedIndex==1?"恢复原动画":point>0?"移除表情点":"跟随动作";
+                for(int i=0;i<frameButtons.Count;i++)
                 {
-                    selected.RemoveWhere(i=>i>=Frames().Count);
-                    chosen.Children.Clear();
-                    for(int i=0;i<Frames().Count;i++)
-                    {
-                        int k=i;
-                        var check=new CheckBox{Content=(k+1).ToString(),IsChecked=selected.Contains(k),Margin=new Thickness(5),Foreground=Ui.Brush("Ink")};
-                        check.Click+=(_,_)=>{if(check.IsChecked==true){selected.Add(k);Go(k);}else selected.Remove(k);};
-                        chosen.Children.Add(check);
-                    }
+                    var b=frameButtons[i];
+                    Ui.SelectTile(b,scope.SelectedIndex==2?selected.Contains(i):i==n);
+                    if(i==n)b.BorderBrush=Ui.Brush("Accent");
+                    badges[i].Text=Key(i)["eyeCues"]!=null?"◆":Key(i)["eyes"]!=null?"●":"";
                 }
+                if(n*66<rail.HorizontalOffset||n*66+66>rail.HorizontalOffset+rail.ViewportWidth)
+                    rail.ScrollToHorizontalOffset(Math.Max(0,n*66-rail.ViewportWidth/2));
                 points.Visibility=scope.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;
                 points.Header=point==0?"帧内表情点":"帧内表情点 · "+point+"%";
                 remove.IsEnabled=point!=0;
@@ -216,26 +323,59 @@ internal sealed partial class PackageEditorPage
                 transition.SelectedIndex=Math.Max(0,Array.IndexOf(transitions,settings["transition"]?.ToString()));
                 var type=settings[side.SelectedIndex==1?"right":"left"]?.ToString()??"auto";
                 foreach(var tile in tiles)Ui.SelectTile(tile.Value,tile.Key==type);
-                foreach(var (key,(s,initial)) in sliders)s.Value=ReadInt(settings[key],initial);
+                player.HighlightEye(independent?side.SelectedIndex:-1);
+                bool natural=type is "auto" or "normal" or "half" or "up" or "down" or "left" or "right" or "wink";
+                var style=(editor.Document["appearance"]?["eyeStyle"]??editor.Document["appearance"]?["faceStyle"])?.ToString();
+                foreach(var (key,(s,initial)) in sliders)
+                {
+                    bool visible=key switch{
+                        "open"=>natural,
+                        "curve"=>type is "closed" or "smile" or "sad" or "wink" or "auto",
+                        "pupil"=>natural&&style!="wolf",
+                        "x" or "y"=>natural,
+                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee",
+                        "tears"=>type=="tears",_=>true};
+                    ((FrameworkElement)s.Parent).Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+                    s.Value=ReadInt(settings[key],initial);
+                }
             }
             finally{syncing=false;}
         }
-        scope.SelectionChanged+=(_,_)=>{if(!syncing){player.SetPaused(true);Refresh(true);}};
+        scope.SelectionChanged+=(_,_)=>{
+            if(syncing)return;
+            if(scope.SelectedIndex!=2)selected.Clear();
+            anchor=Math.Max(0,frame);player.SetPaused(true);Refresh(true);
+        };
         side.SelectionChanged+=(_,_)=>{if(!syncing){player.SetPaused(true);Refresh(true);}};
         split.Click+=(_,_)=>Change(split.IsChecked==true?"split":"right",null);
         transition.SelectionChanged+=(_,_)=>{if(!syncing&&transition.SelectedIndex>=0)Change("transition",transitions[transition.SelectedIndex]);};
         player.PositionChanged+=()=>Refresh();
         root.IsVisibleChanged+=(_,_)=>{
-            if(!root.IsVisible||player.Id=="")return;
-            Refresh(true);
+            if(!root.IsVisible)
+            {
+                player.CopyPaste=null;player.EyePicked=null;player.HighlightEye(-1);
+                player.Filmstrip.Visibility=Visibility.Collapsed;return;
+            }
+            player.SetPaused(true);
+            player.CopyPaste=ClipboardAction;
+            player.EyePicked=index=>{
+                if(frame<0)return;
+                if(split.IsChecked!=true)Change("split",null);
+                side.SelectedIndex=index;Refresh(true);
+            };
+            if(player.Id=="")return;
+            foreach(var shot in shots)shot.Source=null;
+            Refresh(true);DrawFrames();
             var pack=player.Pack;
             var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
             if(pose==null)return;
-            var form=JsonSerializer.SerializeToElement(editor.Document["appearance"]);
+            var face=editor.Document["appearance"]?.DeepClone().AsObject()??new JsonObject();
+            face["shades"]=false;face["visor"]=false;face.Remove("attachments");
+            var form=JsonSerializer.SerializeToElement(face);
             foreach(var (type,image) in previews)
             {
                 var spec=EyeExpression.Read(JsonSerializer.SerializeToElement(new {left=type}));
-                image.Source=DrawCat(pose.WithEyes(spec),form,pack,144);
+                image.Source=EyeCloseup(pose.WithEyes(spec),form,pack);
             }
         };
         return root;

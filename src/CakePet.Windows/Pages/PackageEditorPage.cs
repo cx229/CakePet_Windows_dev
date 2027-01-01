@@ -21,8 +21,9 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null)
     {
+        this.packageUsage=packageUsage;
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;
@@ -39,7 +40,7 @@ internal sealed partial class PackageEditorPage:UserControl
     internal bool ConfirmDiscard()
     {
         if(busy||editorLayers.Children.Count>1)return false;
-        if(role!=null)return !HasUnsavedChanges||Notice.Show("离开后，本次对素材包的修改将丢失。","还有未保存的修改",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+        if(Staged)return !HasUnsavedChanges||Notice.Show("离开后，本次对素材包的修改将丢失。","还有未保存的修改",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
         if(!FinishFunctionEdit())return false;
         if(!dirty||CommitChanges(false))return true;
         return Notice.Show("离开后，未保存的修改将丢失。\n"+status.Text,"无法保存素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
@@ -55,8 +56,8 @@ internal sealed partial class PackageEditorPage:UserControl
         }
         catch(Exception e){Notice.Show(e.Message,"素材包编辑");}
     }
-    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(role!=null){pending=true;status.Text="素材包有未应用的修改";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
-    private void Save()=>CommitChanges();
+    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="素材包有未应用的修改";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
+    private void Save(){if(Staged)Publish(false);else CommitChanges();}
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);
     private void RemoveNewImages(HashSet<string> original){foreach(var path in editor.Images().Where(x=>!original.Contains(x)))try{if(!editor.ImageReferenced(path))File.Delete(editor.ResourcePath(path));}catch(IOException){}catch(UnauthorizedAccessException){}}
     private void RestoreDocument(JsonObject snapshot){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();dirty=false;status.Text="";}
@@ -462,7 +463,7 @@ internal sealed partial class PackageEditorPage:UserControl
         bool Accept(){if(active!=null&&editor.Thinkings[active] is JsonObject n&&string.IsNullOrWhiteSpace(n["text"]?.ToString())){Notice.Show("文本不能为空。","碎碎念");return false;}if(!CommitChanges())return false;Clear();return true;}
         void Begin(string id,bool newlyCreated)
         {
-            active=selectedText=id;pendingNew=newlyCreated;finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=Notice.Show("保存当前碎碎念的修改？","碎碎念",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};DrawGroups();DrawTexts();Render();
+            active=selectedText=id;pendingNew=newlyCreated;finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(Staged)return Accept();var choice=Notice.Show("保存当前碎碎念的修改？","碎碎念",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};DrawGroups();DrawTexts();Render();
         }
         void Show(string id){if(active==id)return;if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();Begin(id,false);}
         void CreateText(){if(!FinishFunctionEdit()||!CommitChanges())return;snapshot=editor.Document.DeepClone().AsObject();originalFiles=SnapshotImages();var id="t"+Guid.NewGuid().ToString("N").Substring(0,8);editor.Thinkings[id]=new JsonObject{["text"]=""};if(selectedThinkingGroup is not ("全部" or "未分组"))editor.SetMembership(true,id,new[]{selectedThinkingGroup});Changed();Begin(id,true);}

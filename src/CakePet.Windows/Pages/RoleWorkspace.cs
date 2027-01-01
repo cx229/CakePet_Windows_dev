@@ -6,11 +6,13 @@ using CakePet.Core;
 namespace CakePet.Windows;
 
 internal sealed record RoleWorkspace(string Name,Func<int> Usage,Func<int> Instances,Func<bool,Task> ToggleSummon,
-    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task> SaveAs,Action<string> Reopen);
+    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task<string>> SaveAs,Action<string> Reopen);
 
 internal sealed partial class PackageEditorPage
 {
     private readonly RoleWorkspace? role;
+    private readonly Func<int>? packageUsage;
+    private bool Staged=>role!=null||packageUsage!=null;
     private readonly Dictionary<string,(Button Button,Action Open)> tabs=new();
     private readonly StackPanel publishPanel=new();
     private readonly TextBlock title=Ui.Text("",20);
@@ -90,6 +92,15 @@ internal sealed partial class PackageEditorPage
             summonBadge.Cursor=System.Windows.Input.Cursors.Hand;
             RefreshSummon();
         }
+        else if(packageUsage!=null)
+        {
+            var apply=Ui.Button("覆盖当前素材包",()=>Publish(false),true);
+            apply.HorizontalAlignment=HorizontalAlignment.Center;apply.Margin=new Thickness(0);
+            publishPanel.Children.Add(apply);
+            usage.Margin=new Thickness(0,4,0,0);usage.TextAlignment=TextAlignment.Center;
+            publishPanel.Children.Add(usage);
+            DockPanel.SetDock(publishPanel,Dock.Right);top.Children.Add(publishPanel);
+        }
         heading.Children.Add(Ui.TitleWithAccessory(title,summonBadge));area.Children.Add(heading);
         var strip=new WrapPanel();area.Children.Add(strip);top.Children.Add(area);
         void Tab(string label,Action open)
@@ -110,8 +121,8 @@ internal sealed partial class PackageEditorPage
     internal void Rename(string name){title.Text=name;ShowSettings();}
     internal void RefreshUsage()
     {
-        if(role==null)return;
-        usage.Text=$"当前有 {role.Usage()} 个角色使用此素材包";
+        if(!Staged)return;
+        usage.Text=$"当前有 {role?.Usage()??packageUsage!()} 个角色使用此素材包";
         publishPanel.Visibility=activeTab is not ("设置" or "高级")||HasUnsavedChanges?Visibility.Visible:Visibility.Collapsed;
     }
 
@@ -130,7 +141,7 @@ internal sealed partial class PackageEditorPage
 
     private async Task PrepareDraft()
     {
-        if(role==null||draft!=null)return;
+        if(!Staged||draft!=null)return;
         busy=true;IsEnabled=false;status.Text="正在打开素材包…";
         try
         {
@@ -162,24 +173,32 @@ internal sealed partial class PackageEditorPage
 
     private async void Publish(bool copy)
     {
-        if(busy||role==null||draft==null||!FinishFunctionEdit()||!CommitChanges())return;
-        if(!copy&&!pending)return;
+        if(busy||(copy&&role==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return;
+        if(!copy&&!pending){Notice.Toast("没有待保存的修改");return;}
         var name=copy?AskName("另存为新素材包","素材包名称",editor.Document["name"]+" 副本"):null;
         if(copy&&string.IsNullOrWhiteSpace(name))return;
         busy=true;IsEnabled=false;
         try
         {
             status.Text=copy?"正在创建素材包…":"正在更新素材包…";
-            if(copy)await role.SaveAs(draft.Root,name!.Trim());
+            string destination=originalRoot;
+            if(copy)destination=await role!.SaveAs(draft.Root,name!.Trim());
             else { await Task.Run(draft.Overwrite);saved(); }
             pending=false;
+            ResetAppearanceHistory();
+            try { PublishLooks(destination,copy); }
+            catch(Exception error)
+            {
+                System.Diagnostics.Trace.TraceError(error.ToString());
+                Notice.Show("素材包已保存，但形象草稿未能同步。","形象草稿");
+            }
             Notice.Toast(copy?"已创建新素材包":"素材包已更新");
             status.Text=copy?"已创建新素材包":"素材包已更新";
             RefreshUsage();
         }
         catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return;}
         finally {busy=false;IsEnabled=true;}
-        if(copy)role.Reopen(activeTab);
+        if(copy)role!.Reopen(activeTab);
     }
 
     internal async void EditFood(string command,string? id)

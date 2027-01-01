@@ -80,9 +80,13 @@ public sealed class AppearanceLibrary
     public bool Modified(JsonObject data)=>!Same(data,Original(Name(data)));
     public void Remember(JsonObject data)
     {
+        Stage(data);
+        Save();
+    }
+    public void Stage(JsonObject data)
+    {
         if(Modified(data))Drafts[Name(data)]=Snapshot(data);
         else Drafts.Remove(Name(data));
-        Save();
     }
     public void SaveAs(string name,JsonObject data)
     {
@@ -90,7 +94,7 @@ public sealed class AppearanceLibrary
         var snapshot=Snapshot(data);snapshot["skinName"]=name;
         Personal[name]=snapshot;Drafts.Remove(name);Save();
     }
-    public void Apply(PackageEditor editor,JsonObject form,string name)
+    public void Apply(PackageEditor editor,JsonObject form,string name,bool persist=true)
     {
         var copy=Snapshot(form);
         var current=editor.Document["appearance"]!.AsObject();
@@ -99,7 +103,7 @@ public sealed class AppearanceLibrary
         if(current["foodChoice"] is {} meal)copy["foodChoice"]=meal.DeepClone();
         var still=copy["still"]?.ToString()??"白酥";
         CatTemplates.SelectStill(editor.Document,still,editor.Root);
-        Recent[name]=DateTime.UtcNow.Ticks;Save();
+        Recent[name]=DateTime.UtcNow.Ticks;if(persist)Save();
         editor.Document["appearance"]=copy;
     }
 }

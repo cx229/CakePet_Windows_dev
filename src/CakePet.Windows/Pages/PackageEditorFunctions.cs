@@ -120,7 +120,7 @@ internal sealed partial class PackageEditorPage
         void Begin(string id)
         {
             active=id;scopeDrafts.Clear();collapsedConditions.Clear();collapsedActionNodes.Clear();conditionsOpen=true;actionsOpen=true;
-            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=Notice.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
+            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(Staged)return Accept();var choice=Notice.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
             RefreshList();Render();
         }
         void Render()

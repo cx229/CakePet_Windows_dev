@@ -73,6 +73,11 @@ internal sealed partial class CatSurface
                 g.TranslateTransform(Math.Clamp(Value("x"),-1500,1500),Math.Clamp(Value("y"),-1500,1500));
                 g.RotateTransform(Value("angle")%360);
                 float width=Math.Clamp(Value("width",120),5,1500);
+                if(geometry!=null)
+                {
+                    using var placement=g.Transform;
+                    geometry(count-1,placement.Elements,width,width);
+                }
                 string clip=Text("clip");
                 if(clip!=""&&pack.Modes.TryGetValue(clip,out var mode)&&mode.Frames.Count>0)
                 {

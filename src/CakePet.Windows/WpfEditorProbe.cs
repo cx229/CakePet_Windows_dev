@@ -53,10 +53,26 @@ internal sealed partial class PackageEditorPage
             var position=player.Time.Position;
             Tab("装扮");Tab("比例");Tab("表情");
             Check(player.Paused&&player.Time.Position==position,"playhead reset after tab change");
-            Click("恢复继承");
+            Click("移除表情点");
             Check(player.Pose?.HasEyeCues==false,"cue removal");
-            Click("恢复继承");
+            Click("跟随动作");
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
+            long length=player.Time.Total;
+            void Motion(string id)
+            {
+                var button=Find<Button>(page.host).Single(b=>b.ToolTip is string t&&t.StartsWith(id+" · ")&&t.EndsWith(" 帧"));
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            }
+            Motion("翻滚");Motion("静坐");
+            Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
+            player.SetView(2,0,0);
+            Check(player.View.Item1==2,"zoom");
+            scope.SelectedIndex=2;Click("全选");Click("疑惑");
+            Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]?["left"]?.ToString()=="round"),"batch eyes");
+            page.NavigateEdit(false);window.UpdateLayout();
+            Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]==null),"batch undo");
+            page.NavigateEdit(true);window.UpdateLayout();
+            Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]?["left"]?.ToString()=="round"),"batch redo");
         }
         finally{window.Close();app.Shutdown();}
     }

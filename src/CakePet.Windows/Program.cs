@@ -570,7 +570,7 @@ internal sealed partial class Launcher : IDisposable
     private void EditPack(PackEntry p,Action? returnTo=null)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
         if(packages.Remove(storage.Resolve(p),out var old))old.Images.Clear();
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
-    },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
+    },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),packageUsage:()=>catalog.Roles.Count(r=>r.PackId==p.Id));});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
     private void ResetRoleSettings(Guid id,Action done)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();done();});
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
@@ -613,7 +613,7 @@ internal sealed partial class Launcher : IDisposable
         var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==pack.Id),
             ()=>pets.Count(x=>x.RoleId==entry.Id),
             active=>RunCommandAsync(new(active?"recall":"summon",entry.Id),RefreshCards),Settings,
-            (source,name)=>RegisterAsync(source,name,roleId:entry.Id),Reopen);
+            async (source,name)=>storage.Resolve(await RegisterAsync(source,name,roleId:entry.Id)),Reopen);
         page=new PackageEditorPage(root,()=>{
             if(packages.Remove(root,out var old))old.Images.Clear();
             materialMetadata.Remove(root);

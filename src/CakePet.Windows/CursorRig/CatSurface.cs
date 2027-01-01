@@ -14,6 +14,8 @@ internal sealed partial class CatSurface
     private readonly Matrix3x2[] bones=new Matrix3x2[CatPose.Count];
     private readonly CatPose pose;
     private readonly Graphics g;
+    // Optional editor hit geometry, expressed in rendered bitmap pixels.
+    private Action<int,float[],float,float>? geometry;
     private readonly Pen line;
     private readonly float paw;
     private readonly float[] widths=[1,1,1,1,1,1,1];
@@ -152,7 +154,7 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
     {
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
@@ -194,6 +196,7 @@ internal sealed partial class CatSurface
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
             var cat=new CatSurface(graphics,pen,pose.WithEyes(original.Eyes,original.PreviousEyes,original.EyeProgress),form,look,fur);
+            cat.geometry=geometry;
             if(tailOnly)
             {
                 if(pose.HasBody)cat.Body(true);
@@ -251,7 +254,7 @@ internal sealed partial class CatSurface
     }
     private static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
 
-    private void Body(bool tailOnly=false)
+    private void Body(bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
     {
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
@@ -832,6 +835,11 @@ internal sealed partial class CatSurface
         // In the 2D face, yaw moves the eyes without changing their relative width.
         g.ScaleTransform(1f,1+.105f*pose.Flat);
         g.RotateTransform(-14*pose.Gaze);
+        if(geometry!=null)
+        {
+            using var eyeTransform=g.Transform;
+            geometry(j-10,eyeTransform.Elements,126,144);
+        }
         var style=Expression(j,pose.Eyes);
         float open=OpenAmount(style,pose.Eyes);
         var settings=pose.Eyes;
@@ -901,7 +909,7 @@ internal sealed partial class CatSurface
         g.Restore(state);
     }
 
-    private void Overlay(bool tailOnly=false)
+    private void Overlay(bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
     {
         using var link=Stroke(Color.FromArgb(220,0,145,192),6);
         using var dot=new SolidBrush(Color.FromArgb(255,101,48));

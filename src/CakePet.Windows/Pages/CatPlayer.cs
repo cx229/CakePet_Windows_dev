@@ -13,7 +13,7 @@ namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage
 {
     // Both editors use this playhead. Tab changes never recreate the clock or the pose.
-    private sealed class CatPlayer : Grid
+    private sealed partial class CatPlayer : Grid
     {
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
         private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
@@ -25,6 +25,9 @@ internal sealed partial class PackageEditorPage
         private bool portrait;
         private readonly TextBlock error=Ui.Text("",13,true);
         private readonly Func<JsonObject> form;
+        private readonly Dictionary<string,int[]> lengths;
+        public Action<bool>? CopyPaste;
+        public readonly StackPanel Filmstrip=new(){Visibility=Visibility.Collapsed};
         private long last,elapsed;
         private double speed=1,remainder;
         private bool updating,loop=true;
@@ -40,6 +43,7 @@ internal sealed partial class PackageEditorPage
         public string Id {get;private set;}="";
         public JsonObject ModeData {get;private set;}=new();
         public int Index=>Time.Index;
+        public RolePackage TrackSource=>editedTrack??Pack;
         public CatPose? Pose
         {
             get
@@ -49,13 +53,15 @@ internal sealed partial class PackageEditorPage
             }
         }
         public event Action? PositionChanged;
-        public CatPlayer(Func<JsonObject> form,bool paused=false,bool mirror=false,bool bones=false)
+        public CatPlayer(Func<JsonObject> form,bool paused=false,bool mirror=false,bool bones=false,Dictionary<string,int[]>? durations=null)
         {
-            this.form=form;Paused=paused;Mirror=mirror;Bones=bones;
+            lengths=durations??new();this.form=form;Paused=paused;Mirror=mirror;Bones=bones;
             RowDefinitions.Add(new());
             RowDefinitions.Add(new(){Height=GridLength.Auto});
             var stage=new Grid{ClipToBounds=true};
-            stage.Children.Add(new Image{Source=bitmap,Stretch=Stretch.Uniform});
+            BuildViewport(stage);
+            RowDefinitions.Add(new(){Height=GridLength.Auto});
+            Grid.SetRow(Filmstrip,2);Children.Add(Filmstrip);
             stage.Children.Add(Corner);
             var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right};
             stage.Children.Add(tools);
@@ -68,7 +74,7 @@ internal sealed partial class PackageEditorPage
                 b.Click+=(_,_)=>{set(!get());Paint();Render();};Paint();tools.Children.Add(b);
             }
             Toggle("镜像","水平翻转预览",()=>Mirror,v=>Mirror=v);
-            Toggle("骨骼","显示骨骼辅助线",()=>Bones,v=>Bones=v);
+            Toggle("骨架","显示骨骼辅助线",()=>Bones,v=>Bones=v);
             Grid.SetRow(bar,1);Children.Add(bar);
             var transport=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             DockPanel.SetDock(transport,Dock.Left);bar.Children.Add(transport);
@@ -134,7 +140,11 @@ internal sealed partial class PackageEditorPage
         public void LoadClip(RolePackage pack,string id,JsonObject mode,long position=0)
         {
             Pack=pack;editedTrack=null;ModeData=mode;Id=id;
-            Time=new(pack.Modes[id].Frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))));
+            var frames=pack.Modes[id].Frames;
+            var signature=id+"|"+string.Join(",",frames.Select(f=>f.Delay.Min+"-"+f.Delay.Max));
+            if(!lengths.TryGetValue(signature,out var values))
+                lengths[signature]=values=frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))).ToArray();
+            Time=new(values);
             portrait=Time.Count==1&&Pose?.Has("outing")==true;
             bar.Visibility=portrait?Visibility.Collapsed:Visibility.Visible;
             Time.Seek(portrait?0:position);elapsed=Time.Position;track=new();remainder=0;
@@ -178,12 +188,12 @@ internal sealed partial class PackageEditorPage
             {
                 var frame=Pack.Modes[Id].Frames[Index];
                 var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(appearance,Id));
-                byte[] pixels;
+                byte[] pixels;hits.Clear();
                 if(sample!=null)
                 {
                     if(Paused)sample=sample.WithEyes(sample.Eyes);
                     if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
-                    pixels=CatSurface.Draw(sample,appearance,400,Mirror?-1:1,Bones,Pack);
+                    pixels=CatSurface.Draw(sample,appearance,400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry);
                 }
                 else
                 {
@@ -192,7 +202,7 @@ internal sealed partial class PackageEditorPage
                     pixels=BaiSuSkin.Draw(model,pose,appearance,400,Mirror?-1:1,Bones);
                 }
                 bitmap.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
-                error.Text="";
+                DrawSelection();error.Text="";
             }
             catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());timer.Stop();error.Text="当前帧无法预览";}
             PositionChanged?.Invoke();

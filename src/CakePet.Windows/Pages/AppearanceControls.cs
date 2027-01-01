@@ -47,7 +47,7 @@ internal sealed partial class PackageEditorPage
         var toggle=Ui.Switch(enabled);
         toggle.ToolTip="使用骨骼形象";
         toggle.Click+=(_,_)=>Safe(()=>SetSkeleton(toggle.IsChecked==true));
-        var label=Ui.Text(enabled?"已启用":"已禁用",12,true);
+        var label=Ui.Text("骨骼形象",12,true);
         label.VerticalAlignment=VerticalAlignment.Center;label.Margin=new Thickness(0,0,7,0);
         return new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Children={label,toggle}};
     }
@@ -56,7 +56,7 @@ internal sealed partial class PackageEditorPage
     {
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(SkeletonSwitch(true));
-        if(role==null)tools.Children.Add(Ui.Button("保存",Save,true));
+        if(!Staged)tools.Children.Add(Ui.Button("保存",Save,true));
         return Ui.Pair(Ui.Caption(title),tools);
     }
 
@@ -104,62 +104,107 @@ internal sealed partial class PackageEditorPage
         if(!pack.SkeletonEnabled)
         {
             var commands=new StackPanel{Orientation=Orientation.Horizontal,Children={SkeletonSwitch(false)}};
-            if(role==null){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
-            var row=Ui.Pair(Ui.Caption("骨骼形象"),commands);
+            if(!Staged){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
+            var row=Ui.Pair(Ui.Caption("已禁用"),commands);
             DockPanel.SetDock(row,Dock.Top);body.Children.Add(row);
         }
         body.Children.Add(new ScrollViewer{Content=center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         host.Content=body;
     }
 
-    private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null)
+    private readonly List<string> recentClips=[];
+    private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
+        System.Windows.Threading.DispatcherTimer? refreshTimer=null,Action<Action<string>>? register=null)
     {
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
-        var bar=new DockPanel();
-        var search=new TextBox{Width=128,ToolTip="搜索动作",MinHeight=28,Padding=new Thickness(6,2,6,2)};
-        var field=Ui.Search(search,"搜索动作");DockPanel.SetDock(field,Dock.Right);bar.Children.Add(field);
-        var filters=new WrapPanel();bar.Children.Add(filters);DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
+        var keys=clips.ToArray();
+        var current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
+        var categories=keys.SelectMany(k=>editor.Membership(false,k)).Distinct().ToList();
+        if(keys.Any(k=>!editor.Membership(false,k).Any()))categories.Add("未分组");
+        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览","已设表情"}.Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
+        var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
+        var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
+        DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
         var tiles=new WrapPanel();
         var scroll=new ScrollViewer{Content=tiles,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         area.Children.Add(scroll);
-        var keys=clips.ToArray();
-        string Group(string key)=>key.Contains("探头")?"探头":key.Contains("提起")||key.Contains("落地")||key.Contains("翻滚")?"提起与落地":
-            key.Contains("投食")||key.Contains("吸引")||key.Contains("扒鱼")||key=="食物"?"投食":"日常";
-        var groups=new Dictionary<string,Button>();var cards=new Dictionary<string,Button>();
-        string category="全部",current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
-        void Refresh()
-        {
-            foreach(var (name,b) in groups)b.Background=Ui.Brush(name==category?"AccentSoft":"Surface");
-            foreach(var (key,b) in cards)
-            {
-                b.Visibility=(category=="全部"||category==Group(key))&&key.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)?Visibility.Visible:Visibility.Collapsed;
-                Ui.SelectTile(b,key==current);
-            }
-        }
-        foreach(var categoryName in new[]{"全部","日常","探头","提起与落地","投食"})
-        {
-            var b=Ui.Light(categoryName,()=>{category=categoryName;Refresh();scroll.ScrollToTop();});
-            b.Margin=new Thickness(0,0,4,4);b.Padding=new Thickness(8,3,8,3);
-            groups[categoryName]=b;filters.Children.Add(b);
-        }
-        search.TextChanged+=(_,_)=>{category="全部";Refresh();scroll.ScrollToTop();};
+        var cards=new Dictionary<string,(Button Button,Image Image,TextBlock Mark)>();
         var cache=new WpfImageCache(pack);
-        area.Unloaded+=(_,_)=>cache.Clear();
-        foreach(var key in keys.OrderBy(k=>k==current?0:k.StartsWith("骨骼")?2:1))
+        bool Edited(string key)=>editor.Mode(key)["eyes"]!=null||
+            editor.Mode(key)["keyframes"] is JsonArray frames&&frames.Any(x=>x?["eyes"]!=null||x?["eyeCues"]!=null);
+        void DrawVisible()
         {
-            var art=new Image{Height=46};
-            var button=Ui.PreviewTile(art,key,90,()=>{current=key;Refresh();play(key);});
-            art.Loaded+=(_,_)=>{
-                if(art.Source!=null)return;
+            if(!scroll.IsVisible||scroll.ActualHeight<=0)return;
+            foreach(var (id,(button,image,_)) in cards)
+            {
+                if(image.Source!=null||!button.IsVisible||!button.IsArrangeValid||!button.IsDescendantOf(scroll))continue;
+                double y=button.TranslatePoint(new System.Windows.Point(),scroll).Y;
+                if(y+button.ActualHeight<0||y>scroll.ActualHeight)continue;
                 try
                 {
-                    var frames=pack.Modes[key].Frames;
-                    art.Source=cache.Get(frames[frames.Count/2]);
+                    var frames=pack.Modes[id].Frames;
+                    var frame=frames[frames.Count/2];
+                    image.Source=cache.Get(frame);
                 }
                 catch(Exception){button.ToolTip="该动作暂时无法预览";}
-            };
-            cards[key]=button;tiles.Children.Add(button);
+            }
         }
-        Refresh();return area;
+        void Refresh(bool reset)
+        {
+            string group=category.SelectedItem?.ToString()??"全部动作";
+            var names=keys.Where(k=>k.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&
+                (group switch{
+                    "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),
+                    "未分组"=>!editor.Membership(false,k).Any(),_=>editor.Membership(false,k).Contains(group)
+                }));
+            if(group=="最近预览")names=names.OrderBy(k=>recentClips.IndexOf(k));
+            tiles.Children.Clear();
+            foreach(var key in names)
+            {
+                var (button,_,mark)=cards[key];Ui.SelectTile(button,key==current);
+                mark.Visibility=Edited(key)?Visibility.Visible:Visibility.Collapsed;
+                tiles.Children.Add(button);
+            }
+            if(tiles.Children.Count==0)tiles.Children.Add(Ui.Text("没有匹配的动作",12,true));
+            if(reset)scroll.ScrollToTop();
+            scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        void Pick(string key)
+        {
+            if(!cards.ContainsKey(key))return;
+            current=key;recentClips.Remove(key);recentClips.Insert(0,key);
+            if(recentClips.Count>12)recentClips.RemoveAt(12);
+            foreach(var (id,entry) in cards)Ui.SelectTile(entry.Button,key==id);
+            play(key);
+        }
+        foreach(var key in keys)
+        {
+            var art=new Image{Height=46};
+            var button=Ui.PreviewTile(art,key,90,()=>Pick(key));
+            var badge=Ui.Text("●",10);badge.Foreground=Ui.Brush("Accent");badge.ToolTip="已设表情";
+            badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
+            var stack=(StackPanel)button.Content;button.Content=null;
+            button.Content=new Grid{Children={stack,badge}};
+            button.ToolTip=key+" · "+pack.Modes[key].Frames.Count+" 帧";
+            cards[key]=(button,art,badge);
+        }
+        if(refreshTimer!=null)refreshTimer.Tick+=(_,_)=>{
+            refreshTimer.Stop();if(!area.IsLoaded)return;
+            cache.Clear();pack=editor.Preview();cache=new WpfImageCache(pack);
+            foreach(var (key,card) in cards)
+            {
+                card.Image.Source=null;
+                card.Mark.Visibility=Edited(key)?Visibility.Visible:Visibility.Collapsed;
+            }
+            if(category.SelectedIndex==2)Refresh(false);else DrawVisible();
+        };
+        area.Unloaded+=(_,_)=>cache.Clear();
+        scroll.ScrollChanged+=(_,_)=>DrawVisible();
+        scroll.Loaded+=(_,_)=>DrawVisible();
+        scroll.IsVisibleChanged+=(_,_)=>{if(scroll.IsVisible)scroll.Dispatcher.InvokeAsync(DrawVisible);};
+        category.SelectionChanged+=(_,_)=>Refresh(true);
+        search.TextChanged+=(_,_)=>Refresh(true);
+        register?.Invoke(Pick);
+        Refresh(true);return area;
     }
 }

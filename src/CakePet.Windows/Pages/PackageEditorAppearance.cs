@@ -147,6 +147,7 @@ internal sealed partial class PackageEditorPage
         var data=editor.Document["appearance"]!.AsObject();
         if(pack.Appearance.TryGetProperty("pattern",out var pattern)&&pattern.ValueEquals("mask")&&data["pattern"]?.ToString()=="tabby")
             CatTemplates.Apply(data,"芝麻酥");
+        BeginAppearanceHistory();
         var clips=pack.Modes.Values.Where(m=>m.Frames.Count>0 &&
             m.Frames[0].Resource.EndsWith(".cp3d.json",StringComparison.OrdinalIgnoreCase) &&
             SkeletalRigAsset.Model(pack.ResolveAsset(m.Frames[0].Resource)).TryGetProperty("renderer",out var type)
@@ -165,22 +166,21 @@ internal sealed partial class PackageEditorPage
         string key=appearanceClip!=null&&clips.ContainsKey(appearanceClip)?appearanceClip:clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault()??"";
         var name=Ui.CompactText(key,15);name.FontWeight=FontWeights.SemiBold;
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
+        var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones,previewLengths);
+        HistoryControls(commands,layout,player);
         commands.Children.Add(SkeletonSwitch(true));
-        if(role==null){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
+        if(!Staged){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
         left.Children.Add(Ui.Pair(name,commands));
-        var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones);
+        player.SetView(viewScale,viewX,viewY);
         if(key!="")player.LoadClip(pack,key,editor.Mode(key),appearancePosition);
         var tabs=new TabControl{Background=Ui.Brush("Sidebar"),BorderBrush=Ui.Brush("Line")};
-        var backup=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(600)};
-        void Backup(){backup.Stop();try{Library().Remember(data);}catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());status.Text="未能保留形象草稿";}}
-        backup.Tick+=(_,_)=>Backup();
-        layout.Unloaded+=(_,_)=>{if(backup.IsEnabled&&ReferenceEquals(editor.Document["appearance"],data))Backup();else backup.Stop();};
         void Preserve()
         {
             appearanceClip=key;appearancePosition=player.Time.Position;appearancePaused=player.Paused;
             appearanceMirror=player.Mirror;appearanceBones=player.Bones;appearanceTab=tabs.SelectedIndex;
-            if(backup.IsEnabled)Backup();
+            (viewScale,viewX,viewY)=player.View;
         }
+        layout.Unloaded+=(_,_)=>{if(activeTab!="形象")Preserve();};
         var change=Ui.Light("",()=>Safe(()=>{Preserve();Looks(data);}));
         var current=Ui.CompactText(AppearanceLibrary.Name(data),13);current.MaxWidth=105;
         var link=Ui.Text("更换形象",12);link.Foreground=Ui.Brush("Accent");link.Margin=new Thickness(10,0,5,0);
@@ -188,15 +188,35 @@ internal sealed partial class PackageEditorPage
         change.Margin=new Thickness(0);change.Background=Ui.Brush("Sidebar");change.Padding=new Thickness(9,6,9,6);
         player.Corner.Children.Add(change);
         player.Corner.Children.Add(Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data)))));
+        var refreshTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
+        Action<string> selectMotion=_=>{};
         var picker=MotionPicker(pack,clips.Keys,next=>{
             name.Text=key=next;name.ToolTip=key;
-            player.LoadClip(pack,key,editor.Mode(key));
-        },key);
+            if(tabs.SelectedIndex==4)player.SetPaused(true);
+            player.LoadClip(editor.Preview(),key,editor.Mode(key));
+        },key,refreshTimer,pick=>selectMotion=pick);
+        layout.Unloaded+=(_,_)=>refreshTimer.Stop();
+        void Record()
+        {
+            Preserve();RememberEdit();thumbnailCache.Clear();
+            refreshTimer.Stop();refreshTimer.Start();
+        }
         var split=new GridSplitter{Height=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line"),
             ResizeDirection=GridResizeDirection.Rows,ResizeBehavior=GridResizeBehavior.PreviousAndNext};
         Grid.SetRow(player,1);left.Children.Add(player);
         Grid.SetRow(split,2);left.Children.Add(split);
-        left.SizeChanged+=(_,_)=>left.RowDefinitions[3].MinHeight=Math.Clamp((left.ActualHeight-45)*.5,115,240);
+        var fold=Ui.Light("收起动作",()=>{});
+        fold.Padding=new Thickness(6,3,6,3);fold.Margin=new Thickness(0,0,8,0);commands.Children.Insert(0,fold);
+        var lastHeight=left.RowDefinitions[3].Height;
+        void ResizePicker()=>left.RowDefinitions[3].MinHeight=picker.Visibility==Visibility.Collapsed?0:Math.Clamp((left.ActualHeight-45)*.43,115,220);
+        fold.Click+=(_,_)=>{
+            bool hide=picker.Visibility==Visibility.Visible;
+            if(hide)lastHeight=left.RowDefinitions[3].Height;
+            picker.Visibility=split.Visibility=hide?Visibility.Collapsed:Visibility.Visible;
+            left.RowDefinitions[3].Height=hide?new GridLength(0):lastHeight;
+            fold.Content=hide?"展开动作":"收起动作";ResizePicker();
+        };
+        left.SizeChanged+=(_,_)=>ResizePicker();
         Grid.SetRow(picker,3);left.Children.Add(picker);
         right.Children.Add(tabs);
         StackPanel Section(string title,out StackPanel pinned)
@@ -212,16 +232,18 @@ internal sealed partial class PackageEditorPage
         var face=Section("五官",out _);
         var sizes=Section("比例",out var reset);
         var extras=Section("装扮",out var add);
-        tabs.Items.Add(new TabItem{Header="表情",Content=EyePanel(player,()=>{thumbnailCache.Clear();Changed();})});
+        tabs.Items.Add(new TabItem{Header="表情",Content=EyePanel(player,Record)});
         tabs.SelectedIndex=Math.Clamp(appearanceTab,0,4);
         void RefreshForm()
         {
-            thumbnailCache.Clear();Changed();player.RefreshForm();
-            backup.Stop();backup.Start();
+            lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
+            Record();player.RefreshForm();
         }
-        CatPalette(palette,face,data,RefreshForm);
-        CatExtras(extras,add,data,clips.Keys.ToArray(),RefreshForm);
-        var sliders=new List<Slider>();
+        CatPalette(palette,face,data,RefreshForm,selectMotion);
+        CatExtras(extras,add,data,clips.Keys.ToArray(),RefreshForm,player);
+        var sliders=new List<(Slider Slider,double Initial)>();
+        var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
+        bool batch=false;
         var group=new StackPanel();
         void Group(string label)
         {
@@ -233,28 +255,62 @@ internal sealed partial class PackageEditorPage
         {
             var value=double.TryParse(data[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
             var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
-            sliders.Add(slider);
+            double initial=double.TryParse(defaults[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var orig)?Math.Clamp(orig,min,max):1;
+            sliders.Add((slider,initial));
             var row=new DockPanel{Margin=new Thickness(0,2,0,2)};
             var text=Ui.Text(label,12);text.Width=61;text.VerticalAlignment=VerticalAlignment.Center;
             row.Children.Add(text);
-            var restore=Ui.Light("↺",()=>slider.Value=1);restore.ToolTip="恢复"+label;
+            var restore=Ui.Light("↺",()=>slider.Value=initial);restore.ToolTip="恢复"+label;
             restore.Padding=new Thickness(5,2,5,2);restore.Margin=new Thickness(0);
             DockPanel.SetDock(restore,Dock.Right);row.Children.Add(restore);
-            var amount=Ui.Text(slider.Value.ToString("P0"),12,true);
-            amount.Width=46;amount.VerticalAlignment=VerticalAlignment.Center;amount.TextAlignment=TextAlignment.Right;
+            var amount=new TextBox{Width=45,Padding=new Thickness(2),FontSize=12,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
+                ToolTip=$"{min:P0} ～ {max:P0}"};
+            void ShowNumber()
+            {
+                amount.Text=Math.Round(slider.Value*100)+"%";
+                restore.IsEnabled=Math.Abs(slider.Value-initial)>.001;
+                amount.Foreground=Ui.Brush(restore.IsEnabled?"Accent":"Ink");
+            }
+            void ReadNumber()
+            {
+                if(double.TryParse(amount.Text.Trim().TrimEnd('%','％'),out double percent)&&double.IsFinite(percent))
+                    slider.Value=Math.Clamp(Math.Round(percent)*.01,min,max);
+                ShowNumber();
+            }
+            amount.LostKeyboardFocus+=(_,_)=>ReadNumber();
+            amount.KeyDown+=(_,e)=>{
+                if(e.Key==System.Windows.Input.Key.Enter){ReadNumber();slider.Focus();e.Handled=true;}
+                if(e.Key==System.Windows.Input.Key.Escape){ShowNumber();slider.Focus();e.Handled=true;}
+            };
             DockPanel.SetDock(amount,Dock.Right);row.Children.Add(amount);
-            row.Children.Add(slider);group.Children.Add(row);
+            var lane=new Grid{Children={slider}};
+            var mark=new Border{Width=1,Height=5,Background=Ui.Brush("Muted"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
+            lane.SizeChanged+=(_,_)=>mark.Margin=new Thickness(8+Math.Max(0,lane.ActualWidth-17)*(1-min)/(max-min),0,0,0);
+            lane.Children.Add(mark);row.Children.Add(lane);group.Children.Add(row);
+            ShowNumber();
             slider.ValueChanged+=(_,_)=>{
-                amount.Text=slider.Value.ToString("P0");data[field]=Math.Round(slider.Value,2);RefreshForm();
+                if(slider.IsMouseCaptureWithin&&Math.Abs(slider.Value-1) is >.001 and <.012){slider.Value=1;return;}
+                ShowNumber();data[field]=Math.Round(slider.Value,2);
+                if(!batch)RefreshForm();
             };
         }
-        Group("头部与五官");
-        Control("headSize","头部大小",.9,1.1);Control("headWidth","脸宽",.9,1.1);
-        Control("earSize","耳朵大小",.75,1.25);Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
+        group=face;
+        Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
+        sliders.Clear();
+        Group("头部");
+        Control("headSize","头部大小",.9,1.1);Control("headWidth","脸宽",.9,1.1);Control("earSize","耳朵大小",.75,1.25);
         Group("身体与四肢");
         Control("bodyWidth","身体宽度",.9,1.08);Control("pawSize","爪子大小",.8,1.2);Control("tailLength","尾巴长度",.85,1.1);
         Group("线条");Control("lineWidth","描边粗细",.7,1.4);
-        reset.Children.Add(Ui.Pair(Ui.Caption("身体比例"),Ui.Light("全部恢复",()=>{foreach(var slider in sliders)slider.Value=1;})));
+        void ResetSizes(bool uniform)
+        {
+            batch=true;
+            try{foreach(var (slider,initial) in sliders)slider.Value=uniform?1:initial;}
+            finally{batch=false;}
+            RefreshForm();
+        }
+        reset.Children.Add(Ui.Pair(Ui.Caption("身体比例"),new StackPanel{Orientation=Orientation.Horizontal,Children={
+            Ui.Light("恢复形象比例",()=>ResetSizes(false)),Ui.More(("统一设为 100%",()=>ResetSizes(true)))}}));
         host.Content=layout;
     }
 

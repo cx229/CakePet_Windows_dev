@@ -7,7 +7,7 @@ namespace CakePet.Windows;
 internal static class NativeColorDialog
 {
     private static readonly List<uint> recent=new();
-    internal static bool TryChoose(Window? owner,uint initial,out uint color)
+    internal static bool TryChoose(Window? owner,uint initial,out uint color,IEnumerable<uint>? palette=null)
     {
         var d=Notice.Dialog("选择颜色",392);
         var panel=new StackPanel{Margin=new Thickness(18,0,18,18)};
@@ -26,8 +26,10 @@ internal static class NativeColorDialog
             if(!fromText)hex.Text=$"#{rgb&0xffffff:X6}";
             sliders[0].Value=c.R;sliders[1].Value=c.G;sliders[2].Value=c.B;syncing=false;
         }
-        panel.Children.Add(swatch);panel.Children.Add(chips);
-        foreach(uint v in recent.Concat(new uint[]{0xffffff,0x191923,0x455770,0xffcad5,0xd94848,0xf0bc57,0x63ba9d,0x97d7f4,0xb7afd9,0x924574}))
+        var before=new Border{Height=50,Width=100,CornerRadius=new CornerRadius(6),Background=new SolidColorBrush(Color.FromRgb((byte)(initial>>16),(byte)(initial>>8),(byte)initial)),ToolTip="修改前 · 点击还原"};
+        before.MouseLeftButtonDown+=(_,_)=>Set(initial);
+        panel.Children.Add(new DockPanel{Children={before,swatch}});panel.Children.Add(chips);
+        foreach(uint v in (palette??Array.Empty<uint>()).Concat(recent).Concat(new uint[]{0xffffff,0x191923,0x455770,0xffcad5,0xd94848,0xf0bc57,0x63ba9d,0x97d7f4,0xb7afd9,0x924574}).Distinct())
         {
             var chip=Ui.Light("",()=>Set(v));chip.Content=new Border{Background=new SolidColorBrush(Color.FromRgb((byte)(v>>16),(byte)(v>>8),(byte)v)),Width=23,Height=23};
             chip.ToolTip=$"#{v&0xffffff:X6}";chip.Margin=new Thickness(2);chip.MinWidth=0;chip.MinHeight=0;chip.Padding=new Thickness(2);chips.Children.Add(chip);

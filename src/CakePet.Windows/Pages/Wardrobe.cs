@@ -20,6 +20,7 @@ internal sealed partial class PackageEditorPage
     private bool appearancePaused;
     private long appearancePosition;
     private bool appearanceMirror,appearanceBones;
+    private double viewScale=1,viewX,viewY;
 
     private void SaveLook(JsonObject current)
     {
@@ -33,7 +34,7 @@ internal sealed partial class PackageEditorPage
 
     private void Looks(JsonObject current)
     {
-        var lib=Library();
+        var lib=SessionLibrary();
         var pack=editor.Preview();
         var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").Select(m=>pack.CatAt(m.Frames[0])).FirstOrDefault(x=>x?.HasBody==true);
         if(pose==null)return;
@@ -72,7 +73,7 @@ internal sealed partial class PackageEditorPage
         void Delete(string name)
         {
             if(Notice.Show($"删除「{name}」在此素材包中的草稿？","删除草稿",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            lib.Drafts.Remove(name);lib.Save();cleared.Add(name);cache.Clear();
+            lib.Drafts.Remove(name);lookChanges[name]=null;RememberEdit();cleared.Add(name);cache.Clear();
             if(selected==name)filter.SelectedIndex=0;
             Refresh();
         }
@@ -111,7 +112,10 @@ internal sealed partial class PackageEditorPage
                 var container=new Grid{Children={tile}};
                 var star=Ui.Light(lib.Favorites.ContainsKey(name)?"★":"☆",()=>Safe(()=>{
                     if(!lib.Favorites.Remove(name))lib.Favorites[name]=true;
-                    lib.Save();Refresh();
+                    var preferences=Library();
+                    if(lib.Favorites.ContainsKey(name))preferences.Favorites[name]=true;
+                    else preferences.Favorites.Remove(name);
+                    preferences.Save();Refresh();
                 }));
                 star.FontSize=18;star.Foreground=Ui.Brush(lib.Favorites.ContainsKey(name)?"Accent":"Muted");
                 star.ToolTip=lib.Favorites.ContainsKey(name)?"取消收藏":"收藏";
@@ -130,10 +134,11 @@ internal sealed partial class PackageEditorPage
         filter.SelectionChanged+=(_,_)=>Safe(Refresh);search.TextChanged+=(_,_)=>Safe(Refresh);
         Refresh();
         if(dialog.ShowDialog()!=true||!accept.IsEnabled)return;
-        if(active!=selected&&!cleared.Contains(active))lib.Remember(current);
+        if(active!=selected&&!cleared.Contains(active))lookChanges[active]=current.DeepClone();
         if(!lib.Drafts.ContainsKey(selected))RestoreExtras(lib,selected,source);
-        lib.Apply(editor,source,selected);
-        thumbnailCache.Clear();Changed();BaiSuAppearance();
+        lib.Apply(editor,source,selected,false);
+        recentChanges[selected]=lib.Recent[selected]?.DeepClone();
+        thumbnailCache.Clear();RememberEdit();BaiSuAppearance();
     }
 
     private void StoreLook(AppearanceLibrary library,string name,JsonObject form)
