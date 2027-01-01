@@ -96,13 +96,28 @@ internal sealed partial class PackageEditorPage
         return body;
     }
 
+    private InlineEditorDialog? feedSettings;
+    private void OpenFeedSettings()
+    {
+        if(role==null||feedSettings!=null||!CommitChanges())return;
+        var d=EditorDialog("设置 · 投食",1080,710);
+        feedSettings=d;
+        try
+        {
+            Ui.SetArea(Ui.Area.Settings);
+            d.Content=role.Settings(editor.Preview(),4,false);
+            d.ShowDialog();
+        }
+        finally{feedSettings=null;Ui.SetArea(Ui.Area.Material);}
+    }
+
     private void PropPanel(StackPanel body,StackPanel header,JsonObject data,Action record)
     {
         var pack=editor.Preview();
         var caption=Ui.Text("食物默认外观",15);
         caption.FontWeight=FontWeights.SemiBold;
         if(role!=null)
-            header.Children.Add(Ui.Pair(caption,Ui.Light("投食设置 ›",()=>{section=4;SelectTab("设置");})));
+            header.Children.Add(Ui.Pair(caption,Ui.Light("投食设置 ›",OpenFeedSettings)));
         else header.Children.Add(caption);
         header.Children.Add(Ui.Text("共用此素材包的角色默认使用这里的外观。可在投食设置中单独更换。",12,true));
         var mode=pack.Candidates("feed/food").Prepend("食物").FirstOrDefault(id=>

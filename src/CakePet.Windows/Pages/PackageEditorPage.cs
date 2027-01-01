@@ -12,6 +12,7 @@ namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage:UserControl
 {
     private PackageEditor editor;
+    private readonly Func<string,string,Task<string>>? saveCopy;
     private readonly Action saved,back;
     private readonly ContentControl host=new();
     private readonly Grid editorLayers=new();
@@ -21,9 +22,9 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null,Func<string,string,Task<string>>? saveCopy=null)
     {
-        this.packageUsage=packageUsage;
+        this.packageUsage=packageUsage;this.saveCopy=saveCopy;
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(24,16,24,16)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;
@@ -44,12 +45,12 @@ internal sealed partial class PackageEditorPage:UserControl
     internal bool ConfirmDiscard()
     {
         if(OutfitPending()||busy||editorLayers.Children.Count>1)return false;
-        if(Staged)return !HasUnsavedChanges||Notice.Show("离开后，本次对素材包的修改将丢失。","还有未保存的修改",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+        if(Staged)return !HasUnsavedChanges||ConfirmLeave(false);
         if(!FinishFunctionEdit())return false;
         if(!dirty||CommitChanges(false))return true;
         return Notice.Show("离开后，未保存的修改将丢失。\n"+status.Text,"无法保存素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
     }
-    private void Changed(){editorRevision++;dirty=true;status.Text="有未保存的修改";}
+    private void Changed(){editorRevision++;dirty=true;if(Staged)MarkPage(activeTab);else status.Text="有未保存的修改";}
     private void Safe(Action a)
     {
         try{a();}
@@ -60,11 +61,11 @@ internal sealed partial class PackageEditorPage:UserControl
         }
         catch(Exception e){Notice.Show(e.Message,"素材包编辑");}
     }
-    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="素材包有未应用的修改";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
+    private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
     private void Save(){if(Staged)Publish(false);else CommitChanges();}
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);
     private void RemoveNewImages(HashSet<string> original){foreach(var path in editor.Images().Where(x=>!original.Contains(x)))try{if(!editor.ImageReferenced(path))File.Delete(editor.ResourcePath(path));}catch(IOException){}catch(UnauthorizedAccessException){}}
-    private void RestoreDocument(JsonObject snapshot){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();dirty=false;status.Text="";}
+    private void RestoreDocument(JsonObject snapshot){editor.Document.Clear();foreach(var pair in snapshot)editor.Document[pair.Key]=pair.Value?.DeepClone();dirty=false;status.Text="";RefreshMarks();}
     private StackPanel Page(string title,string note)
     {var p=new StackPanel{MaxWidth=900};var header=Ui.Caption(title,note,true);((TextBlock)header.Children[0]).FontSize=24;header.Margin=new Thickness(0,0,0,18);p.Children.Add(header);host.Content=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};return p;}
     private void Field(StackPanel panel,string label,string value,Action<string> set,bool multiline=false)
@@ -80,7 +81,7 @@ internal sealed partial class PackageEditorPage:UserControl
             FrameworkElement field;if(set==null)field=Ui.Text(value,13,true);else{var input=new TextBox{Text=value,AcceptsReturn=multi,TextWrapping=TextWrapping.Wrap,MinHeight=multi?90:34,VerticalScrollBarVisibility=multi?ScrollBarVisibility.Auto:ScrollBarVisibility.Disabled};input.TextChanged+=(_,_)=>{set(input.Text);Changed();};field=input;}
             Grid.SetColumn(field,1);grid.Children.Add(field);form.Children.Add(grid);
         }
-        foreach(var key in new[]{"name","shortName","id"}){var k=key;Row(k switch{"name"=>"素材包名称","shortName"=>"简称",_=>"标识"},editor.Document[k]?.ToString()??"",v=>editor.Document[k]=v);}
+        foreach(var key in new[]{"name","shortName","id"}){var k=key;Row(k switch{"name"=>"素材包名称","shortName"=>"简称",_=>"标识"},editor.Document[k]?.ToString()??"",v=>{editor.Document[k]=v;if(k=="name"&&role==null)title.Text=v;});}
         var authors=editor.Document["authors"] as JsonArray;Row("作者",authors!=null?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document["author"]?.ToString()??"",v=>editor.Document["authors"]=StringNodes(v.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0)),true);
         Row("备注",editor.Document["note"]?.ToString()??"",v=>editor.Document["note"]=v,true);Row("使用说明",editor.Document["usage"]?.ToString()??"",v=>editor.Document["usage"]=v,true);
         Row("素材包版本",editor.Document["version"]?.ToString()??"1.12",null);
@@ -192,18 +193,6 @@ internal sealed partial class PackageEditorPage:UserControl
         var left=new DockPanel();var search=Input();search.ToolTip="搜索动画";search.Margin=new Thickness(0,0,0,6);var field=Ui.Search(search,"搜索动画");DockPanel.SetDock(field,Dock.Top);left.Children.Add(field);
         var toolbar=ResourceToolbar("动画",()=>NewAnimation(null),()=>Safe(()=>{var n=AskName("新建动画组","动画组名称");if(n==null)return;if(n=="全部"||n=="未分组"||!ValidAnimationName(n)||editor.Groups(false).Contains(n))throw new InvalidDataException("动画组名称不合法或已存在。");editor.AddGroup(false,n);Changed();refreshAnimationList?.Invoke();}),()=>ChooseExternal("动画",(source,id)=>{var next=editor.ImportAnimation(source,id,"导入");Changed();refreshAnimationList?.Invoke();OpenAnimation(next);}));
         DockPanel.SetDock(toolbar,Dock.Top);left.Children.Add(toolbar);
-        var sample = Ui.Light("＋ 添加整套骨骼动作", () => Safe(() =>
-        {
-            var name = AddMotionSet();
-            search.Text = "";
-            expandedFolders.Add("animation:骨骼动作");
-            refreshAnimationList?.Invoke();
-            OpenAnimation(name);
-        }));
-        sample.ToolTip = "按素材包形象添加缺少的动作，保留已有动画和绑定";
-        sample.Margin = new Thickness(0, 2, 0, 6);
-        DockPanel.SetDock(sample, Dock.Top);
-        left.Children.Add(sample);
         animationList=new StackPanel();left.Children.Add(new ScrollViewer{Content=animationList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         animationDetail=new ContentControl{Margin=new Thickness(10,0,0,0)};var splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(splitter,1);animationDetail.Margin=new Thickness(0);var pane=Ui.ContentPane(animationDetail);Grid.SetColumn(pane,2);split.Children.Add(left);split.Children.Add(splitter);split.Children.Add(pane);host.Content=split;
         refreshAnimationList=()=>{

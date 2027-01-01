@@ -131,7 +131,7 @@ internal sealed partial class Launcher
         var settings=Ui.IconButton("M6,3 L13,10 L6,17","角色设置",()=>{if(FindRole(id) is {} role)Edit(role);});
         settings.Margin=new Thickness(3,0,0,0);settings.MinHeight=36;settings.VerticalAlignment=VerticalAlignment.Center;
         DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);top.Children.Add(imageBox);top.Children.Add(labels);
-        var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(recall,1);actions.Children.Add(summon);actions.Children.Add(recall);
+        var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(summon,1);actions.Children.Add(recall);actions.Children.Add(summon);
         var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity};
         thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
@@ -242,7 +242,7 @@ internal sealed partial class Launcher
             view.Summon!.FontWeight=FontWeights.SemiBold;
             view.Summon.Background=Ui.Brush(active?"Peach":"Control");view.Summon.Foreground=Ui.Brush("Berry");
             view.Recall!.Background=Ui.Brush("Apricot");view.Recall.Foreground=Ui.Brush("ApricotInk");
-            view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[1].Width=active?new GridLength(1,GridUnitType.Star):new GridLength(0);view.Recall.Margin=active?new Thickness(6,0,0,0):new Thickness(0);
+            view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[0].Width=active?new GridLength(1.7,GridUnitType.Star):new GridLength(0);view.RoleActions.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);view.Recall.Margin=active?new Thickness(0,0,6,0):new Thickness(0);
         });
     }
     private void RefreshMaterialCards()

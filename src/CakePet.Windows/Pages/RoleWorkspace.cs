@@ -6,7 +6,7 @@ using CakePet.Core;
 namespace CakePet.Windows;
 
 internal sealed record RoleWorkspace(string Name,Func<int> Usage,Func<int> Instances,Func<bool,Task> ToggleSummon,
-    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task<string>> SaveAs,Action<string> Reopen);
+    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task<string>> SaveAs,Action<string> Reopen,Action? Rename=null);
 
 internal sealed partial class PackageEditorPage
 {
@@ -23,7 +23,23 @@ internal sealed partial class PackageEditorPage
     private int section,advancedSection=8;
     internal RoleSettingsPage? SettingsPage=>host.Content as RoleSettingsPage;
 
-    private Button? summonBadge;
+    private Button? summonBadge,packLink;
+    private readonly ContentControl skeletonSlot=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,12,0)};
+    private readonly TextBlock modified=Ui.Text("有未保存的修改",11);
+    private readonly HashSet<string> modifiedPages=new();
+    private void MarkPage(string name)
+    {
+        modifiedPages.Add(name);
+        RefreshMarks();
+    }
+    private void RefreshMarks()
+    {
+        if(!HasUnsavedChanges)modifiedPages.Clear();
+        foreach(var (name,tab) in tabs)
+            tab.Button.Content=name+(modifiedPages.Contains(name)?"  ●":"");
+        modified.Visibility=HasUnsavedChanges?Visibility.Visible:Visibility.Collapsed;
+        if(packLink!=null)packLink.Content="素材包 · "+editor.Document["name"]+(modifiedPages.Contains("素材包信息")?" ●":"")+"  ›";
+    }
     internal void RefreshSummon()
     {
         if(summonBadge==null||role==null)return;
@@ -51,14 +67,23 @@ internal sealed partial class PackageEditorPage
         DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
         var arrow=Ui.BackButton(()=>{if(ConfirmDiscard())back();});
         arrow.VerticalAlignment=VerticalAlignment.Top;
-        DockPanel.SetDock(arrow,Dock.Left);top.Children.Add(arrow);
+        modified.Foreground=Ui.Brush("Berry");modified.Margin=new Thickness(0,3,8,0);
+        var backArea=new StackPanel{Children={arrow,modified},MinWidth=52};
+        DockPanel.SetDock(backArea,Dock.Left);top.Children.Add(backArea);RefreshMarks();
         var area=new StackPanel();
         title.Text=role?.Name??editor.Document["name"]?.ToString()??"素材包";
         title.FontWeight=FontWeights.SemiBold;title.TextTrimming=TextTrimming.CharacterEllipsis;
-        title.TextWrapping=TextWrapping.NoWrap;title.Margin=new Thickness(6,0,0,6);
+        title.TextWrapping=TextWrapping.NoWrap;title.Margin=new Thickness(12,0,14,6);
+        title.Cursor=System.Windows.Input.Cursors.Hand;title.ToolTip=role==null?"修改素材包名称和简称":"修改角色名称和简称";
+        title.MouseLeftButtonUp+=(_,_)=>{if(role!=null)role.Rename?.Invoke();else PackageInfo();};
         var heading=new DockPanel();
-        if(role!=null)
+        if(Staged)
         {
+            if(role!=null)
+            {
+                packLink=Ui.Light("",PackageInfo);packLink.MaxWidth=246;packLink.Padding=new Thickness(7,2,7,2);
+                packLink.Margin=new Thickness(0,0,0,3);publishPanel.Children.Add(packLink);
+            }
             var commands=new StackPanel{Orientation=Orientation.Horizontal};
             var apply=Ui.Button("覆盖当前素材包",()=>Publish(false),true);
             var more=Ui.Button("▾",()=>{},true);
@@ -84,8 +109,12 @@ internal sealed partial class PackageEditorPage
             publishPanel.Children.Add(usage);
             publishPanel.VerticalAlignment=VerticalAlignment.Center;
             DockPanel.SetDock(publishPanel,Dock.Right);top.Children.Add(publishPanel);
+            DockPanel.SetDock(skeletonSlot,Dock.Right);top.Children.Add(skeletonSlot);
+        }
+        if(role!=null)
+        {
             summonBadge=Ui.Light("",ToggleSummon);
-            summonBadge.Margin=new Thickness(3,0,4,5);
+            summonBadge.Margin=new Thickness(14,0,4,5);
             summonBadge.Padding=new Thickness(6,2,6,2);
             summonBadge.MinWidth=0;summonBadge.MinHeight=0;summonBadge.FontSize=11;
             summonBadge.FontWeight=FontWeights.SemiBold;
@@ -93,38 +122,30 @@ internal sealed partial class PackageEditorPage
             summonBadge.Cursor=System.Windows.Input.Cursors.Hand;
             RefreshSummon();
         }
-        else if(packageUsage!=null)
-        {
-            var apply=Ui.Button("覆盖当前素材包",()=>Publish(false),true);
-            apply.HorizontalAlignment=HorizontalAlignment.Center;apply.Margin=new Thickness(0);
-            publishPanel.Children.Add(apply);
-            usage.Margin=new Thickness(0,4,0,0);usage.TextAlignment=TextAlignment.Center;
-            publishPanel.Children.Add(usage);
-            DockPanel.SetDock(publishPanel,Dock.Right);top.Children.Add(publishPanel);
-        }
         heading.Children.Add(Ui.TitleWithAccessory(title,summonBadge));area.Children.Add(heading);
         var strip=new WrapPanel();area.Children.Add(strip);top.Children.Add(area);
         void Tab(string label,Action open)
         {
             var button=Ui.Light(label,()=>SelectTab(label));
-            button.Margin=new Thickness(0,2,4,0);button.Padding=new Thickness(12,5,12,5);
+            button.Margin=new Thickness(0,2,5,0);button.Padding=new Thickness(14,8,14,8);button.FontSize=15;button.MinHeight=38;
             tabs.Add(label,(button,open));strip.Children.Add(button);
         }
         if(role!=null)Tab("设置",ShowSettings);else Tab("基本信息",Info);
         Tab("形象",AppearancePage);Tab("功能",Functions);Tab("动画",Animations);
         Tab("图片",Images);Tab("碎碎念",Thinking);
-        if(role!=null){Tab("素材包",Info);Tab("高级",ShowSettings);}
+        if(role!=null)Tab("高级",ShowSettings);
         status.Margin=new Thickness(0,6,0,0);DockPanel.SetDock(status,Dock.Bottom);
         layout.Children.Add(status);layout.Children.Add(host);
         SelectTab(initial);
     }
 
-    internal void Rename(string name){title.Text=name;ShowSettings();}
+    internal void Rename(string name){title.Text=name;if(SettingsPage!=null)ShowSettings();}
     internal void RefreshUsage()
     {
         if(!Staged)return;
         usage.Text=$"当前有 {role?.Usage()??packageUsage!()} 个角色使用此素材包";
-        publishPanel.Visibility=activeTab is not ("设置" or "高级")||HasUnsavedChanges?Visibility.Visible:Visibility.Collapsed;
+        RefreshMarks();
+        skeletonSlot.Visibility=activeTab=="形象"?Visibility.Visible:Visibility.Collapsed;
     }
 
     private void ShowSettings()
@@ -135,6 +156,7 @@ internal sealed partial class PackageEditorPage
 
     internal void RefreshSettings(int index)
     {
+        if(feedSettings!=null&&role!=null){feedSettings.Content=role.Settings(editor.Preview(),index,false);return;}
         if(activeTab=="高级")advancedSection=index==9?9:8;
         else section=index;
         if(activeTab is "设置" or "高级")ShowSettings();
@@ -162,11 +184,13 @@ internal sealed partial class PackageEditorPage
         {
             if(SettingsPage is {} settings)
             {
-                if(activeTab=="高级")advancedSection=settings.SelectedSection;
+                if(feedSettings!=null&&role!=null){feedSettings.Content=role.Settings(editor.Preview(),index,false);return;}
+        if(activeTab=="高级")advancedSection=settings.SelectedSection;
                 else section=settings.SelectedSection;
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();
             if(Staged)Ui.SetArea(label is "设置" or "高级"?Ui.Area.Settings:Ui.Area.Material);
+            if(activeTab=="形象"&&expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
             activeTab=label;
             foreach(var (key,tab) in tabs)
             {
@@ -179,20 +203,21 @@ internal sealed partial class PackageEditorPage
         catch(Exception ex){Notice.Show(ex.Message,"打开编辑器");}
     }
 
-    private async void Publish(bool copy)
+    private async void Publish(bool copy)=>await PublishAsync(copy,false);
+    private async Task<bool> PublishAsync(bool copy,bool leaving)
     {
-        if(OutfitPending()||busy||(copy&&role==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return;
-        if(!copy&&!pending){Notice.Toast("没有待保存的修改");return;}
+        if(OutfitPending()||busy||(copy&&role==null&&saveCopy==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return false;
+        if(!copy&&!pending){Notice.Toast("没有待保存的修改");return false;}
         var name=copy?AskName("另存为新素材包","素材包名称",editor.Document["name"]+" 副本"):null;
-        if(copy&&string.IsNullOrWhiteSpace(name))return;
+        if(copy&&string.IsNullOrWhiteSpace(name))return false;
         busy=true;IsEnabled=false;
         try
         {
             status.Text=copy?"正在创建素材包…":"正在更新素材包…";
             string destination=originalRoot;
-            if(copy)destination=await role!.SaveAs(draft.Root,name!.Trim());
+            if(copy)destination=await (role?.SaveAs??saveCopy!)(draft.Root,name!.Trim());
             else { await Task.Run(draft.Overwrite);saved(); }
-            pending=false;
+            pending=false;RefreshMarks();
             try { PublishLooks(destination,copy); }
             catch(Exception error)
             {
@@ -204,9 +229,10 @@ internal sealed partial class PackageEditorPage
             status.Text=copy?"已创建新素材包":"素材包已更新";
             RefreshUsage();
         }
-        catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return;}
+        catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return false;}
         finally {busy=false;IsEnabled=true;}
-        if(copy)role!.Reopen(activeTab);
+        if(copy&&!leaving)role?.Reopen(activeTab);
+        return true;
     }
 
     internal async void EditFood(string command,string? id)
@@ -215,8 +241,9 @@ internal sealed partial class PackageEditorPage
         try
         {
             await PrepareDraft();
-            if(!editor.IsAuthored){SelectTab("素材包");return;}
+            if(!editor.IsAuthored){PackageInfo();return;}
             section=4;
+            if(command=="props"&&feedSettings!=null){feedSettings.DialogResult=true;return;}
             if(command=="props"){appearanceTab=PropTab;SelectTab("形象");return;}
             if(command is "delete" or "toggle")
             {
@@ -232,12 +259,17 @@ internal sealed partial class PackageEditorPage
             else
             {
                 var dialog=EditorDialog("投食 · 功能",1120,720);
-                var child=new PackageEditorPage(editor.Root,()=>pending=true,()=>dialog.DialogResult=true,otherPacks,"food",id,command);
+                var child=new PackageEditorPage(editor.Root,()=>{pending=true;MarkPage("功能");},()=>dialog.DialogResult=true,otherPacks,"food",id,command);
                 dialog.CanClose=child.ConfirmDiscard;
                 dialog.Content=child;dialog.ShowDialog();
                 editor=new PackageEditor(editor.Root);
             }
-            if(pending){status.Text="素材包有未应用的修改";ShowSettings();}
+            if(pending)
+            {
+                MarkPage("功能");
+                if(feedSettings!=null){feedSettings.DialogResult=true;BaiSuAppearance();}
+                else ShowSettings();
+            }
             RefreshUsage();
         }
         catch(Exception ex){Notice.Show(ex.Message,"投食");}

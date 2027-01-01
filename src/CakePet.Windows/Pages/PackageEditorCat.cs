@@ -10,7 +10,7 @@ namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
-    private static readonly string[] FoodArtLabels=["跟随形象","白酥的鱼","芝麻酥的鱼","珍珠奶茶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"];
+    private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
     private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,Action<string>? inherit)
     {
         panel.Children.Clear();
@@ -68,7 +68,7 @@ internal sealed partial class PackageEditorPage
             foreach(var (id,b) in styles)Ui.SelectTile(b,id==style);
         }
         if(idle!=null)
-        foreach(var (style,title) in new[]{("","圆眼"),("yuan","元咪"),("nuomi","糯米团"),("snow","雪花酥"),("wolf","狼咪"),("coffee","咖啡喵")})
+        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼")})
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial.Remove("attachments");

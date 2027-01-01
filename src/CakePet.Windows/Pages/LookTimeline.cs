@@ -10,22 +10,26 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private enum RangeKind { Whole, Action, Frames }
+    private enum RangeKind { Whole, Action, Frames, Multiple }
     private sealed class ScopeState
     {
         public RangeKind Kind;
         public string Clip="";
         public int Anchor;
         public HashSet<int> Selected=[];
+        public HashSet<string> Motions=[];
+        public bool Expressions;
         public bool Left=true,Right=true;
     }
     private readonly ScopeState appearanceScope=new();
+    private readonly ScopeState expressionScope=new(){Kind=RangeKind.Action,Expressions=true};
     private sealed partial class CatPlayer
     {
         public ScopeState Scope=new(){Kind=RangeKind.Frames};
         public JsonArray? Keys=>ModeData["keyframes"] as JsonArray??ModeData["frames"] as JsonArray;
         public bool FrameEditing=>Scope.Kind==RangeKind.Frames;
         public Action? ScopeChanged,InvalidateStrip;
+        public Func<string,JsonObject>? ResolveMode;
         public Func<int,JsonObject>? FrameForm;
         public JsonObject ScopedForm(JsonObject basis,JsonArray? wardrobe,int index,bool playback=false)
         {
@@ -50,6 +54,7 @@ internal sealed partial class PackageEditorPage
         {
             if(Scope.Kind==RangeKind.Whole)return [form()];
             if(Id=="")return [];
+            if(Scope.Kind==RangeKind.Multiple)return Scope.Motions.Select(id=>ResolveMode!(id)).ToArray();
             if(!FrameEditing)return [ModeData];
             if(Keys is not {} keys||keys.Count!=Time.Count)return [];
             return Scope.Selected.Append(Index).Where(i=>i>=0&&i<keys.Count&&(Scope.Selected.Count<2||Scope.Selected.Contains(i))).Distinct().Order()
@@ -59,15 +64,17 @@ internal sealed partial class PackageEditorPage
 
     private void Timeline(CatPlayer player,bool allowWhole,StackPanel? scopePanel=null)
     {
-        var state=player.Scope;
+
         var strip=player.Filmstrip;strip.Visibility=Visibility.Visible;
         var bar=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
-        var hint=Ui.Text("",12,true);
-        hint.Margin=new Thickness(5,3,4,7);
+        var help=Ui.Text("编辑范围  ⓘ",12,true);
+        help.VerticalAlignment=VerticalAlignment.Center;
+        var card=new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(13),
+            Padding=new Thickness(6),Margin=new Thickness(0,0,0,6)};
         if(scopePanel!=null)
         {
-            scopePanel.Children.Add(Ui.Pair(Ui.Text("编辑范围",13),bar));
-            scopePanel.Children.Add(hint);
+            var box=new StackPanel();box.Children.Add(help);box.Children.Add(bar);card.Child=box;
+            scopePanel.Children.Add(card);
         }
         else strip.Children.Add(bar);
         var selection=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
@@ -84,20 +91,28 @@ internal sealed partial class PackageEditorPage
             var b=Ui.Light(name,run);b.Padding=new Thickness(8,4,8,4);b.Margin=new Thickness(2,1,2,1);b.FontSize=12;(multi?selection:bar).Children.Add(b);return b;
         }
         Button all=null!,clear=null!;
-        foreach(var (kind,name) in new[]{(RangeKind.Whole,"全部动作"),(RangeKind.Action,"仅当前动作"),(RangeKind.Frames,"指定帧")})
+        void Choose(RangeKind kind)
         {
-            if(!allowWhole&&kind==RangeKind.Whole)continue;
-            buttons[kind]=Add(name,()=>{
-                if(state.Kind==kind)return;
-                state.Kind=kind;
-                if(player.FrameEditing)player.SetPaused(true);
-                Update(true);player.ScopeChanged?.Invoke();
-            });
+            if(player.Scope.Kind==kind)return;
+            player.Scope.Kind=kind;
+            if(kind==RangeKind.Multiple&&player.Scope.Motions.Count==0&&player.Id!="")player.Scope.Motions.Add(player.Id);
+            if(player.FrameEditing||kind==RangeKind.Multiple)player.SetPaused(true);
+            player.ScopeChanged?.Invoke();
         }
+        foreach(var (kind,name) in new[]{(RangeKind.Whole,"全部动作"),(RangeKind.Action,"仅当前动作"),(RangeKind.Multiple,"多个动作"),(RangeKind.Frames,"指定帧")})
+        {
+            if(!allowWhole&&kind is RangeKind.Whole or RangeKind.Multiple)continue;
+            buttons[kind]=Add(name,()=>Choose(kind));
+        }
+        var more=Ui.More(("修改全部动作的表情",()=>{
+            if(player.Scope.Expressions&&Notice.Show("可能改变高兴、低落、投食等动作的表现。已有动作和帧的单独设置会保留。","修改全部动作的表情？",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                Choose(RangeKind.Whole);
+        }));
+        more.ToolTip="更多表情范围";more.MinWidth=26;more.Width=28;more.Padding=new Thickness(1);bar.Children.Add(more);
         all=Add("全选",()=>{
-            player.SetPaused(true);state.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
+            player.SetPaused(true);player.Scope.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
         },true);
-        clear=Add("取消多选",()=>{state.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();},true);
+        clear=Add("取消多选",()=>{player.Scope.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();},true);
         selection.Children.Add(count);
         void Draw()
         {
@@ -116,17 +131,17 @@ internal sealed partial class PackageEditorPage
             bool shift=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift),ctrl=Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
             if(shift)
             {
-                if(!ctrl)state.Selected.Clear();
-                state.Selected.UnionWith(Enumerable.Range(Math.Min(state.Anchor,i),Math.Abs(state.Anchor-i)+1));
+                if(!ctrl)player.Scope.Selected.Clear();
+                player.Scope.Selected.UnionWith(Enumerable.Range(Math.Min(player.Scope.Anchor,i),Math.Abs(player.Scope.Anchor-i)+1));
             }
             else
             {
-                if(!ctrl)state.Selected.Clear();
-                else if(state.Selected.Count<2)state.Selected.Add(player.Index);
-                if(!state.Selected.Add(i))state.Selected.Remove(i);
-                state.Anchor=i;
+                if(!ctrl)player.Scope.Selected.Clear();
+                else if(player.Scope.Selected.Count<2)player.Scope.Selected.Add(player.Index);
+                if(!player.Scope.Selected.Add(i))player.Scope.Selected.Remove(i);
+                player.Scope.Anchor=i;
             }
-            int next=state.Selected.Count>0&&!state.Selected.Contains(i)?state.Selected.Min():i;
+            int next=player.Scope.Selected.Count>0&&!player.Scope.Selected.Contains(i)?player.Scope.Selected.Min():i;
             player.Seek(player.Time.At(next));Update(true);player.ScopeChanged?.Invoke();
         }
         void Update(bool force=false)
@@ -137,28 +152,39 @@ internal sealed partial class PackageEditorPage
             bool supported=keys!=null&&keys.Count==player.Time.Count;
             bool changed=lastId!=player.Id;
             if(!force&&!changed&&last==index)return;
-            if(state.Clip!=player.Id)
+            if(player.Scope.Clip!=player.Id)
             {
-                state.Selected.Clear();state.Anchor=index;state.Clip=player.Id;
+                player.Scope.Selected.Clear();player.Scope.Anchor=index;player.Scope.Clip=player.Id;
             }
-            state.Selected.RemoveWhere(i=>i>=player.Time.Count);
-            state.Anchor=Math.Clamp(state.Anchor,0,player.Time.Count-1);
-            if(!supported&&player.FrameEditing)state.Kind=RangeKind.Action;
-            if(state.Selected.Count<2){state.Selected.Clear();state.Anchor=index;}
-            else if(!state.Selected.Contains(index)&&!force)state.Selected.Clear();
+            player.Scope.Selected.RemoveWhere(i=>i>=player.Time.Count);
+            player.Scope.Anchor=Math.Clamp(player.Scope.Anchor,0,player.Time.Count-1);
+            if(!supported&&player.FrameEditing)player.Scope.Kind=RangeKind.Action;
+            if(player.Scope.Selected.Count<2){player.Scope.Selected.Clear();player.Scope.Anchor=index;}
+            else if(!player.Scope.Selected.Contains(index)&&!force)player.Scope.Selected.Clear();
             last=index;lastId=player.Id;
+            bool expressions=allowWhole&&player.Scope.Expressions;
+            more.Visibility=expressions?Visibility.Visible:Visibility.Collapsed;
+            if(allowWhole)
+            {
+                buttons[RangeKind.Whole].Visibility=expressions?Visibility.Collapsed:Visibility.Visible;
+                buttons[RangeKind.Multiple].Visibility=expressions?Visibility.Visible:Visibility.Collapsed;
+            }
+            bool wide=expressions&&player.Scope.Kind==RangeKind.Whole;
+            card.Background=Ui.Brush(wide?"Apricot":"AccentSoft");
+            help.Text=wide?"全部动作 · 全局表情  ⓘ":player.Scope.Kind==RangeKind.Multiple?$"编辑范围 · 已选 {player.Scope.Motions.Count} 个动作  ⓘ":"编辑范围  ⓘ";
             buttons[RangeKind.Frames].IsEnabled=supported;
             foreach(var (key,b) in buttons)
             {
-                b.Background=Ui.Brush(state.Kind==key?"Primary":"Surface");
-                b.Foreground=Ui.Brush(state.Kind==key?"OnPrimary":"Ink");
+                b.Background=Ui.Brush(player.Scope.Kind==key?"Primary":"Surface");
+                b.Foreground=Ui.Brush(player.Scope.Kind==key?"OnPrimary":"Ink");
             }
             bool visible=player.FrameEditing&&supported;
             rail.Visibility=selection.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
-            clear.IsEnabled=state.Selected.Count>1;
-            string target=state.Selected.Count>1?$"选中的 {state.Selected.Count} 帧":$"第 {index+1} 帧";
-            hint.Text=state.Kind switch
+            clear.IsEnabled=player.Scope.Selected.Count>1;
+            string target=player.Scope.Selected.Count>1?$"选中的 {player.Scope.Selected.Count} 帧":$"第 {index+1} 帧";
+            help.ToolTip=player.Scope.Kind switch
             {
+                RangeKind.Multiple=>"勾选左侧动作，点击缩略图只切换预览。仅修改指定属性，保留各帧设置。",
                 RangeKind.Whole=>"修改基础形象，保留动作和帧的单独设置。",
                 RangeKind.Action=>$"仅修改「{player.Id}」，保留各帧的单独设置。",
                 _=>$"仅修改「{player.Id}」的{target}。"
@@ -178,11 +204,11 @@ internal sealed partial class PackageEditorPage
                     frames.Add((tile,shot,badge));row.Children.Add(tile);
                 }
             }
-            count.Text=state.Selected.Count>1?$"已选 {state.Selected.Count} 帧":$"第 {index+1} 帧";
+            count.Text=player.Scope.Selected.Count>1?$"已选 {player.Scope.Selected.Count} 帧":$"第 {index+1} 帧";
             for(int i=0;i<frames.Count;i++)
             {
                 var (b,_,mark)=frames[i];
-                Ui.SelectTile(b,state.Selected.Count>1?state.Selected.Contains(i):i==index);
+                Ui.SelectTile(b,player.Scope.Selected.Count>1?player.Scope.Selected.Contains(i):i==index);
                 if(i==index)b.BorderBrush=Ui.Brush("Accent");
                 if(!force&&!changed&&b.ToolTip is string t&&t.Contains(" ms"))continue;
                 var key=keys![i];var labels=new HashSet<string>();
@@ -198,6 +224,7 @@ internal sealed partial class PackageEditorPage
                 rail.ScrollToHorizontalOffset(Math.Max(0,index*66-rail.ViewportWidth/2));
             if(force||changed)rail.Dispatcher.InvokeAsync(Draw,DispatcherPriority.Loaded);
         }
+        player.ScopeChanged+=()=>Update(true);
         player.PositionChanged+=()=>Update();
         player.InvalidateStrip=()=>{foreach(var entry in frames)entry.Shot.Source=null;Update(true);};
         rail.Loaded+=(_,_)=>Draw();rail.ScrollChanged+=(_,_)=>Draw();

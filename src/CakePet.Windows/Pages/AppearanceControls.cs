@@ -55,7 +55,7 @@ internal sealed partial class PackageEditorPage
     private FrameworkElement AppearanceTools(string title)
     {
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
-        tools.Children.Add(SkeletonSwitch(true));
+        if(!Staged)tools.Children.Add(SkeletonSwitch(true));
         if(!Staged)tools.Children.Add(Ui.Button("保存",Save,true));
         return Ui.Pair(Ui.Caption(title),tools);
     }
@@ -97,13 +97,13 @@ internal sealed partial class PackageEditorPage
             add.Children.Add(Ui.Button("创建猫形骨骼",()=>Safe(()=>{
                 editor.AddCatAppearance(new PackageEditor(TemplateRoot),"白酥");Changed();AppearancePage();
             }),true));
-            add.Children.Add(Ui.Light("添加内置动作骨骼",()=>Safe(()=>{AddMotionSet();AppearancePage();})));
+
             center.Children.Add(add);
         }
         var body=new DockPanel();
         if(!pack.SkeletonEnabled)
         {
-            var commands=new StackPanel{Orientation=Orientation.Horizontal,Children={SkeletonSwitch(false)}};
+            var commands=new StackPanel{Orientation=Orientation.Horizontal};if(!Staged)commands.Children.Add(SkeletonSwitch(false));
             if(!Staged){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
             var row=Ui.Pair(Ui.Caption("已禁用"),commands);
             DockPanel.SetDock(row,Dock.Top);body.Children.Add(row);
@@ -113,7 +113,7 @@ internal sealed partial class PackageEditorPage
     }
 
     private readonly List<string> recentClips=[];
-    private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
+    private FrameworkElement MotionPicker(CatPlayer player,RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
         System.Windows.Threading.DispatcherTimer? refreshTimer=null)
     {
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
@@ -125,6 +125,10 @@ internal sealed partial class PackageEditorPage
         var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
         var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
         DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
+        var checks=new Dictionary<string,CheckBox>();
+        bool Bulk()=>player.Scope.Kind==RangeKind.Multiple;
+        var bulkBar=new WrapPanel();
+        DockPanel.SetDock(bulkBar,Dock.Top);area.Children.Add(bulkBar);
         var tiles=new WrapPanel();
         var scroll=new ScrollViewer{Content=tiles,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         area.Children.Add(scroll);
@@ -178,9 +182,36 @@ internal sealed partial class PackageEditorPage
             if(reset)scroll.ScrollToTop();
             scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         }
+        string? anchor=null;
+        string[] VisibleKeys()=>cards.Where(c=>c.Value.Button.Parent==tiles).OrderBy(c=>tiles.Children.IndexOf(c.Value.Button)).Select(c=>c.Key).ToArray();
+        void Sync()
+        {
+            bulkBar.Visibility=Bulk()?Visibility.Visible:Visibility.Collapsed;
+            foreach(var (id,check) in checks)
+            {
+                check.Visibility=bulkBar.Visibility;
+                check.IsChecked=expressionScope.Motions.Contains(id);
+            }
+        }
+        void Toggle(string key)
+        {
+            var selected=expressionScope.Motions;
+            var visible=VisibleKeys();
+            int start=Array.IndexOf(visible,anchor),end=Array.IndexOf(visible,key);
+            if(System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift)&&start>=0&&end>=0)
+                selected.UnionWith(visible.Skip(Math.Min(start,end)).Take(Math.Abs(start-end)+1));
+            else if(!selected.Add(key))selected.Remove(key);
+            anchor=key;player.ScopeChanged?.Invoke();
+        }
+        bulkBar.Children.Add(Ui.Light("选中筛选结果",()=>{
+            expressionScope.Motions.UnionWith(VisibleKeys());player.ScopeChanged?.Invoke();
+        }));
+        bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;expressionScope.Motions.Clear();player.ScopeChanged?.Invoke();}));
+        player.ScopeChanged+=Sync;
         void Pick(string key)
         {
             if(!cards.ContainsKey(key))return;
+            if(Bulk()&&(System.Windows.Input.Keyboard.Modifiers&(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift))!=0){Toggle(key);return;}
             current=key;recentClips.Remove(key);recentClips.Insert(0,key);
             if(recentClips.Count>12)recentClips.RemoveAt(12);
             foreach(var (id,entry) in cards)Ui.SelectTile(entry.Button,key==id);
@@ -194,10 +225,15 @@ internal sealed partial class PackageEditorPage
             var badge=Ui.Text("●",10);badge.Foreground=Ui.Brush("Accent");badge.ToolTip="已设表情";
             badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
             var stack=(StackPanel)button.Content;button.Content=null;
-            button.Content=new Grid{Children={stack,badge}};
+            var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
+                ToolTip="选择 "+key+" · Shift 连选",Padding=new Thickness(3)};
+            check.Click+=(_,e)=>{e.Handled=true;Toggle(key);};
+            checks[key]=check;
+            button.Content=new Grid{Children={stack,badge,check}};
             button.ToolTip=key+" · "+pack.Modes[key].Frames.Count+" 帧";
             cards[key]=(button,art,badge);
         }
+        Sync();
         if(refreshTimer!=null)refreshTimer.Tick+=(_,_)=>{
             refreshTimer.Stop();if(!area.IsLoaded)return;
             cache.Clear();pack=editor.Preview();cache=new WpfImageCache(pack);

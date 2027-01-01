@@ -46,7 +46,7 @@ internal sealed partial class Launcher
             }
             card.Children.Add(image);
             string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵"=>"初心丶CX",_=>""};
-            var title=Ui.CompactText(skin,14);title.TextAlignment=TextAlignment.Center;card.Children.Add(title);
+            var title=Ui.CompactText(CatProfiles.Display(skin),14);title.TextAlignment=TextAlignment.Center;card.Children.Add(title);
             var by=Ui.CompactText(creator,12,true);by.TextAlignment=TextAlignment.Center;card.Children.Add(by);
             strip.Children.Add(new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(16),
                 Padding=new Thickness(2,4,2,9),Margin=new Thickness(3),Child=card});

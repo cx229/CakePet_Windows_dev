@@ -12,10 +12,15 @@ public static class CatProfiles
         return JsonNode.Parse(input)!.AsObject();
     }
 
+    // Preset keys are stable asset IDs, independent of the localized name.
+    public static string Display(string id)=>Profiles[id]?["displayName"]?.ToString()??id;
+    public static string Short(string id)=>Profiles[id]?["shortName"]?.ToString()??id;
+    public static string Prop(string id)=>Profiles[id=="milk"?"元咪":id]?["propName"]?.ToString()??"默认";
+
     public static void Apply(JsonObject doc, string preset)
     {
         var profile = Profiles[preset]?.AsObject() ?? throw new InvalidDataException("找不到角色资料");
-        foreach (var pair in profile) doc[pair.Key] = pair.Value?.DeepClone();
+        foreach (var field in new[]{"authors","note","usage"}) doc[field] = profile[field]?.DeepClone();
     }
 
     // Recognize the previous shared template text, never a display name alone.

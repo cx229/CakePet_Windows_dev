@@ -167,7 +167,7 @@ internal sealed partial class Launcher
                 import.Click+=(_,_)=>menu.IsOpen=true;import.ContextMenu=menu;
                 var rig=RolePackage.Load(Path.GetFullPath(Path.Combine(defaultRoot,"..","baishu-rig")));
                 foreach(var preset in CatTemplates.Names)
-                    Add(new(rig.Root,preset,preset[^1..],preset),"骨骼形象",TemplateArt.Cat(rig,preset),chosen==null);
+                    Add(new(rig.Root,CatProfiles.Display(preset),CatProfiles.Short(preset),preset),"骨骼形象",TemplateArt.Cat(rig,preset),chosen==null);
                 var classic=RolePackage.Load(defaultRoot);var cache=new WpfImageCache(classic);
                 try{Add(new(defaultRoot,classic.Name,classic.ShortName),"经典动画",TemplateArt.Preview(classic,cache),false);}
                 finally{cache.Clear();}

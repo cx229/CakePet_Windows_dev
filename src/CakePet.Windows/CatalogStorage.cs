@@ -22,7 +22,9 @@ internal sealed partial class CatalogStorage
         if(remote)return;
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0&&File.Exists(Path.Combine(bundled,"modes.jsonc")))
         {
-            var p=Import(bundled);Catalog.AddRole(p.Id,p.Name);Save();
+            var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+            var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
+            var p=Import(source);Catalog.AddRole(p.Id,p.Name,RolePackage.Load(source).ShortName);Save();
         }
     }
     public void Save()=>Commit(Catalog);
@@ -189,7 +191,7 @@ internal sealed partial class CatalogStorage
                 editor.Document["name"]=name;
                 if(preset!=null)
                 {
-                    editor.Document["shortName"]=preset[^1..];
+                    editor.Document["shortName"]=CatProfiles.Short(preset);
                     CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),preset);
                     CatTemplates.SelectStill(editor.Document,preset,dest);
                     CatProfiles.Apply(editor.Document,preset);

@@ -71,7 +71,7 @@ internal sealed partial class PackageEditorPage
         lastState=step.State;mergingGesture=false;
         appearanceClip=step.Clip;appearancePosition=step.Position;appearanceTab=step.Tab;appearancePaused=true;
         thumbnailCache.Clear();Changed();historyRevision=editorRevision;
-        if(!pending&&lastState==cleanState){dirty=false;status.Text="";}
+        if(!pending&&lastState==cleanState){dirty=false;status.Text="";RefreshMarks();}
         BaiSuAppearance();
     }
     private void HistoryControls(Panel bar,Grid layout,CatPlayer player)

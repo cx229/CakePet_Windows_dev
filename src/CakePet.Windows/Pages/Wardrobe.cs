@@ -25,7 +25,7 @@ internal sealed partial class PackageEditorPage
     private void SaveLook(JsonObject current)
     {
         var lib=Library();
-        var name=AskName("保存为新形象","形象名称",AppearanceLibrary.Name(current)+" 副本");
+        var name=AskName("保存为新形象","形象名称",CatProfiles.Display(AppearanceLibrary.Name(current))+" 副本");
         if(name==null)return;
         if(lib.Personal.ContainsKey(name)&&Notice.Show($"将更新「{name}」的形象模板。","更新形象",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         StoreLook(lib,name,current);
@@ -102,7 +102,7 @@ internal sealed partial class PackageEditorPage
                 _=>CatTemplates.Names.Concat(lib.Personal.Select(x=>x.Key))
             };
             if(filter.SelectedIndex is not (5 or 6))names=names.Where(n=>!lib.Archived.ContainsKey(n));
-            var visible=names.Distinct().Where(n=>n.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
+            var visible=names.Distinct().Where(n=>CatProfiles.Display(n).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)||n.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
             if(!visible.Contains(selected))selected=visible.FirstOrDefault()??"";
             if(selected=="")
             {
@@ -111,7 +111,7 @@ internal sealed partial class PackageEditorPage
             }
             source=Resolve(selected);
             preview.Source=DrawCat(pose,JsonSerializer.SerializeToElement(source),pack,420);
-            label.Text=selected;accept.IsEnabled=!AppearanceLibrary.Same(current,source);
+            label.Text=CatProfiles.Display(selected);accept.IsEnabled=!AppearanceLibrary.Same(current,source);
             foreach(var name in visible)
             {
                 var image=new Image{Height=97,Margin=new Thickness(0,9,0,0)};
@@ -121,7 +121,7 @@ internal sealed partial class PackageEditorPage
                         cache[key]=icon=DrawCat(pose,JsonSerializer.SerializeToElement(Resolve(name)),pack,184);
                     image.Source=icon;
                 });
-                var tile=Ui.PreviewTile(image,name,130,()=>Safe(()=>{selected=name;Refresh();}),
+                var tile=Ui.PreviewTile(image,CatProfiles.Display(name),130,()=>Safe(()=>{selected=name;Refresh();}),
                     lib.Personal.ContainsKey(name)?"我的形象":"内置形象");
                 Ui.SelectTile(tile,name==selected);
                 var container=new Grid{Children={tile}};

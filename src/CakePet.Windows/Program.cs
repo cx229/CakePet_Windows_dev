@@ -335,11 +335,19 @@ internal sealed partial class Launcher : IDisposable
             target.Show();target.Activate();
             var handle=new System.Windows.Interop.WindowInteropHelper(target).Handle;
             if(handle!=0)BringToFront(handle);
-            Notice.Toast(message);
+            Notice.Show(message,"退出 CakePet");
             return false;
         }
         if(launcherLayers.Children.Count>1)return Block("请先完成当前操作，再退出 CakePet");
-        if(navigationHost.Content is PackageEditorPage page&&page.QuitBarrier is {} reason)return Block(reason);
+        PackageEditorPage? approved=null;
+        if(navigationHost.Content is PackageEditorPage page&&page.QuitBarrier is {} reason)
+        {
+            if(!page.HasUnsavedChanges||!page.IsEnabled)return Block(reason);
+            if(target.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(target);
+            target.Show();target.Activate();
+            if(!page.ConfirmLeave(true))return false;
+            approved=page;
+        }
         if(!target.IsEnabled)return Block("请先完成当前操作");
         // Commit a focused numeric editor before checking the autosave queue.
         System.Windows.Input.Keyboard.ClearFocus();
@@ -350,7 +358,7 @@ internal sealed partial class Launcher : IDisposable
             await commandTail;await WaitForPendingSave();nextSaveAt=0;
             await SavePendingAsync();
             if(dirty||saving||commandBusy)return Block("设置尚未保存，已取消退出。请重试。");
-            if(launcherLayers.Children.Count>1||navigationHost.Content is PackageEditorPage {QuitBarrier:not null})
+            if(launcherLayers.Children.Count>1||navigationHost.Content!=approved&&navigationHost.Content is PackageEditorPage {QuitBarrier:not null})
                 return Block("还有未完成的修改，请先返回编辑器处理");
             closeApproved=true;target.Close();
             return window==null;
@@ -651,7 +659,7 @@ internal sealed partial class Launcher : IDisposable
         if(packages.Remove(storage.Resolve(p),out var old))old.Images.Clear();
         materialMetadata.Remove(storage.Resolve(p));
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
-    },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),packageUsage:()=>catalog.Roles.Count(r=>r.PackId==p.Id));});
+    },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),packageUsage:()=>catalog.Roles.Count(r=>r.PackId==p.Id),saveCopy:async (source,name)=>storage.Resolve(await RegisterAsync(source,name)));});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
     private void ResetRoleSettings(Guid id,Action done)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();done();});
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
@@ -694,7 +702,7 @@ internal sealed partial class Launcher : IDisposable
         var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==pack.Id),
             ()=>pets.Count(x=>x.RoleId==entry.Id),
             active=>RunCommandAsync(new(active?"recall":"summon",entry.Id),RefreshCards),Settings,
-            async (source,name)=>storage.Resolve(await RegisterAsync(source,name,roleId:entry.Id)),Reopen);
+            async (source,name)=>storage.Resolve(await RegisterAsync(source,name,roleId:entry.Id)),Reopen,()=>RenameHomeRole(entry.Id,()=>page!.Rename(Current().Name)));
         page=new PackageEditorPage(root,()=>{
             if(packages.Remove(root,out var old))old.Images.Clear();
             materialMetadata.Remove(root);

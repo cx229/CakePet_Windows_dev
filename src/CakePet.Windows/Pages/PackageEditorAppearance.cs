@@ -14,44 +14,6 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private string AddMotionSet()
-    {
-        const string group = "骨骼动作";
-        var existing = new Dictionary<string, string>();
-        foreach (var item in editor.Modes)
-        {
-            if (item.Value is not JsonObject mode || mode["type"]?.ToString() != "skeletal") continue;
-            if (mode["motion"] is JsonNode key) existing.TryAdd(key.ToString(), item.Key);
-            else if (mode["rig"]?.ToString() is string rig &&
-                System.IO.Path.GetFileName(rig).StartsWith("black-cat",StringComparison.OrdinalIgnoreCase) &&
-                System.IO.File.Exists(editor.ResourcePath(rig)))
-            {
-                using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(editor.ResourcePath(rig)));
-                if (doc.RootElement.TryGetProperty("renderer",out var r) && r.ValueEquals("cursor-run/1"))
-                    existing.TryAdd("run",item.Key);
-            }
-        }
-        int count = 0;
-        foreach (var clip in SkeletalMotion.All)
-        {
-            if (existing.ContainsKey(clip.Id)) continue;
-            if (!editor.Groups(false).Contains(group)) editor.AddGroup(false,group);
-            string name = clip.Label;
-            for (int i=2;editor.Modes.ContainsKey(name);i++) name = clip.Label + "-" + i;
-            editor.Modes[name] = clip.Mode();
-            editor.SetMembership(false,name,new[]{group});
-            existing[clip.Id] = name;
-            count++;
-        }
-        if (count > 0)
-        {
-            editor.Document["appearance"] ??= new JsonObject();
-            Changed();
-        }
-        status.Text = count == 0 ? "已包含全部骨骼动作" : $"已添加 {count} 个骨骼动作";
-        return existing["idle"];
-    }
-
     private string? ChooseAnimationKind()
     {
         var window = EditorDialog("选择动画类型",410,275);
@@ -169,9 +131,11 @@ internal sealed partial class PackageEditorPage
         var name=Ui.CompactText(key,15);name.FontWeight=FontWeights.SemiBold;
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
         var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones,previewLengths){Scope=appearanceScope};
+        expressionScope.Motions.RemoveWhere(id=>!clips.ContainsKey(id));
+        player.ResolveMode=id=>editor.Mode(id);
         player.FrameForm=i=>player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,i,true);
         HistoryControls(commands,layout,player);
-        commands.Children.Add(SkeletonSwitch(true));
+        if(!Staged)commands.Children.Add(SkeletonSwitch(true));
         if(!Staged){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
         left.Children.Add(Ui.Pair(name,commands));
         player.SetView(viewScale,viewX,viewY);
@@ -203,7 +167,7 @@ internal sealed partial class PackageEditorPage
         }
         layout.Unloaded+=(_,_)=>{if(activeTab!="形象")Preserve();};
         var change=Ui.Light("",()=>Safe(()=>{Preserve();Looks(data);}));
-        var current=Ui.CompactText(AppearanceLibrary.Name(data),13);current.MaxWidth=105;
+        var current=Ui.CompactText(CatProfiles.Display(AppearanceLibrary.Name(data)),13);current.MaxWidth=105;
         var link=Ui.Text("更换形象",12);link.Foreground=Ui.Brush("Accent");link.Margin=new Thickness(10,0,5,0);
         change.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={current,link,Ui.Glyph("M7,4 L13,10 L7,16",10)}};
         change.Margin=new Thickness(0);change.Background=Ui.Brush("Surface");change.Padding=new Thickness(9,6,9,6);
@@ -211,7 +175,7 @@ internal sealed partial class PackageEditorPage
         var saveLook=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))));
         saveLook.Background=Ui.Brush("Surface");player.Corner.Children.Add(saveLook);
         var refreshTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
-        var picker=MotionPicker(pack,clips.Keys,next=>{
+        var picker=MotionPicker(player,pack,clips.Keys,next=>{
             name.Text=key=next;name.ToolTip=key;
             if(tabs.SelectedIndex==2||player.FrameEditing)player.SetPaused(true);
             player.LoadClip(editor.Preview(),key,editor.Mode(key));
@@ -244,12 +208,15 @@ internal sealed partial class PackageEditorPage
         void FitPreview()
         {
             ResizePicker();
-            double space=Math.Max(155,left.ActualHeight-53-left.RowDefinitions[3].MinHeight);
+            double space=Math.Max(155,left.ActualHeight-94-left.RowDefinitions[3].MinHeight);
             left.RowDefinitions[1].MinHeight=player.Rail.IsVisible?Math.Min(space,302):Math.Min(space,192);
         }
         left.SizeChanged+=(_,_)=>FitPreview();
         player.Rail.IsVisibleChanged+=(_,_)=>FitPreview();
         Grid.SetRow(picker,3);left.Children.Add(picker);
+        left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        var references=MotionReferences(player,Preserve);
+        Grid.SetRow(references,4);left.Children.Add(references);
         var inspector=new DockPanel();
         DockPanel.SetDock(range,Dock.Top);inspector.Children.Add(range);
         var tabHost=new Grid{Children={tabs}};
@@ -265,7 +232,7 @@ internal sealed partial class PackageEditorPage
         }
         void ChangedLook()
         {
-            if(appearanceScope.Kind==RangeKind.Whole)lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
+            if(player.Scope.Kind==RangeKind.Whole)lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
             Record();
         }
         var palette=Section("外观",out var colors);
@@ -286,6 +253,7 @@ internal sealed partial class PackageEditorPage
         void OverrideHint()
         {
             if(player.Id==""||tabs.SelectedIndex==PropTab)return;
+            if(player.Scope.Expressions){overrideRow.Visibility=Visibility.Collapsed;return;}
             var group=(tabs.SelectedItem as TabItem)?.Header as string;
             bool Has(JsonObject? owner)=>owner!=null&&(group=="表情"
                 ?owner["eyes"]!=null||owner["eyeCues"]!=null
@@ -304,6 +272,12 @@ internal sealed partial class PackageEditorPage
         void Inspector()
         {
             bool isProp=tabs.SelectedIndex==PropTab;
+            var desired=tabs.SelectedIndex==2?expressionScope:appearanceScope;
+            if(player.Scope!=desired)
+            {
+                if(expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
+                player.Scope=desired;player.ScopeChanged?.Invoke();
+            }
             range.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
             // Leave the filmstrip, zoom and playhead exactly where the player put them.
             if(!isProp&&props.Children.Count>0)
@@ -450,10 +424,13 @@ internal sealed partial class PackageEditorPage
             if(!open)updateHistoryTools?.Invoke();
         }
         CatExtras(extras,add,tabHost,data,ChangedLook,player,Editing);
-        player.ScopeChanged+=()=>{OverrideHint();if(!editingOutfit)BindProperties();};
+        player.ScopeChanged+=()=>{
+            if(player.Scope.Kind==RangeKind.Multiple&&pickerFolded)Fold(false);
+            OverrideHint();if(!editingOutfit&&!player.Scope.Expressions)BindProperties();
+        };
         player.PositionChanged+=()=>{
             OverrideHint();
-            if(!editingOutfit&&(lastClip!=player.Id||player.FrameEditing&&player.Paused&&lastIndex!=player.Index))BindProperties();
+            if(!editingOutfit&&!player.Scope.Expressions&&(lastClip!=player.Id||player.FrameEditing&&player.Paused&&lastIndex!=player.Index))BindProperties();
         };
         host.Content=layout;
     }
@@ -461,6 +438,7 @@ internal sealed partial class PackageEditorPage
     private void AppearancePage()
     {
         var pack=editor.Preview();
+        if(Staged)skeletonSlot.Content=pack.HasSkeletalAppearance?SkeletonSwitch(pack.SkeletonEnabled):null;
         if(!pack.HasSkeletalAppearance||!pack.SkeletonEnabled){AppearanceStart(pack);return;}
         if(IsBaiSu){Safe(BaiSuAppearance);return;}
         var data = editor.Document["appearance"]?.DeepClone() as JsonObject ?? new JsonObject();
@@ -507,8 +485,7 @@ internal sealed partial class PackageEditorPage
             buttons.Add(clip.Id,button);actions.Children.Add(button);
         }
         left.Children.Add(actions);
-        var add=Ui.Light("＋ 将整套动作添加到动画页",()=>Safe(()=>AddMotionSet()));
-        add.Margin=new Thickness(2,12,0,6);left.Children.Add(add);
+
         var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(25)};
         long last=0;
         timer.Tick+=(_,_)=>{
@@ -669,7 +646,6 @@ internal sealed partial class PackageEditorPage
             });
             gallery.Children.Add(button);
         }
-        Preset("黑猫", """{}""");
         Preset("奶糖", """{"pattern":"patches","fur":"FFEAC9","fur2":"C06A46","pupil":"35261E","eye":"538B86","inner":"E99992","outline":"854832","nose":true}""");
         Preset("云灰", """{"pattern":"tabby","fur":"768193","fur2":"3D455D","eye":"A8F5FF","accessory":"collar","accessoryColor":"BDD9EF"}""");
         Preset("赤狐", """{"animal":"fox","pattern":"tuxedo","fur":"D76031","inner":"572C32","eye":"FCF8D4","fluff":2.5,"word":"嗷！"}""");

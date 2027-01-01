@@ -10,6 +10,17 @@ internal sealed partial class PackageEditorPage
 {
     // Run only from the bundled pose-sheet validation on a Windows runner.
     // Work on the editor's in-memory document, without invoking Save.
+    internal void ContinueQuitProbe()
+    {
+        static Button? FindContinue(DependencyObject node)
+        {
+            if(node is Button b&&Equals(b.Content,"继续编辑"))return b;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
+                if(FindContinue(VisualTreeHelper.GetChild(node,i)) is {} result)return result;
+            return null;
+        }
+        FindContinue(editorLayers)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
     internal static void ValidateEyePanel(string root)
     {
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
@@ -60,7 +71,13 @@ internal sealed partial class PackageEditorPage
                 var button=Find<Button>(page.host).Single(x=>Equals(x.Content,name)&&x.IsVisible);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
-            Tab("表情");Scope("指定帧");
+            Tab("表情");
+            Check(player.Scope.Kind==RangeKind.Action,"expression scope must open on this action");
+            Scope("多个动作");
+            player.Scope.Motions.Add("翻滚");player.ScopeChanged?.Invoke();
+            Click("微笑");
+            Check(page.editor.Mode("翻滚")["eyes"]?["left"]?.ToString()=="smile"&&page.editor.Document["appearance"]?["eyes"]==null,"batch expression isolation");
+            Click("恢复默认");Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
             var accent=(SolidColorBrush)Ui.Brush("Primary");
@@ -94,11 +111,11 @@ internal sealed partial class PackageEditorPage
             Check(player.Paused&&player.Time.Position==position,"playhead reset after tab change");
             Click("移除表情点");
             Check(player.Pose?.HasEyeCues==false,"cue removal");
-            Click("恢复动作表情");
+            Click("恢复默认");
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
             Click("右眼");Click("疑惑");
             Check(player.Pose?.Eyes?.Left=="round"&&player.Pose.Eyes.Right=="smile","independent eye");
-            Click("恢复动作表情");Click("右眼");
+            Click("恢复默认");Click("右眼");
             long length=player.Time.Total;
             void Motion(string id)
             {
@@ -107,9 +124,9 @@ internal sealed partial class PackageEditorPage
             }
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
-            Tab("五官");Scope("仅当前动作");Click("元咪");
+            Tab("五官");Scope("仅当前动作");Click("弯弯眼");
             Check(page.editor.Mode("静坐")["look"]?["eyeStyle"]?.ToString()=="yuan","action appearance");
-            Scope("指定帧");Click("咖啡喵");
+            Scope("指定帧");Click("椭圆眼");
             Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
                 player.LookAt(1).GetProperty("eyeStyle").GetString()=="yuan","isolated frame appearance");
             Tab("比例");Scope("全选");
@@ -123,7 +140,7 @@ internal sealed partial class PackageEditorPage
             Tab("道具");
             Check(player.Filmstrip.IsVisible&&selection.Length>1&&
                 !Find<Button>(page.host).Any(b=>b.IsVisible&&Equals(b.Content,"指定帧")),"prop inspector leaked edit scope");
-            Click("珍珠奶茶");Click("普通投食");Click("探头投食");Click("道具展示");
+            Click("快乐茶");Click("普通投食");Click("探头投食");Click("道具展示");
             Check(page.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk","missing package food choice");
             Check(Find<Image>(tabs).Any(i=>i.Height==136&&i.Source!=null),"empty prop preview");
             Tab("比例");
@@ -188,14 +205,22 @@ internal sealed partial class PackageEditorPage
             Dispatcher.PushFrame(frame);prepared.GetAwaiter().GetResult();
             Press(linked,"编辑默认道具 ›");
             Check(linked.activeTab=="形象"&&Find<TabControl>(linked.host).First().SelectedIndex==PropTab,"missing feed to props link");
-            Press(linked,"珍珠奶茶");Press(linked,"投食设置 ›");
-            Check(linked.SettingsPage?.SelectedSection==4&&Find<TextBlock>(linked.host).Any(t=>t.Text=="素材包默认 · 珍珠奶茶"),"feed preview lost draft");
-            var dialogTest=window.Dispatcher.InvokeAsync(()=>{
-                try{Press(layers,"芝麻酥的鱼");Press(layers,"确定");}
-                catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
+            Press(linked,"快乐茶");
+            var nested=window.Dispatcher.InvokeAsync(()=>{
+                try
+                {
+                    Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
+                    var dialogTest=window.Dispatcher.InvokeAsync(()=>{
+                        try{Press(layers,"支鱼");Press(layers,"确定");}
+                        catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
+                    },DispatcherPriority.Background);
+                    Press(linked,"更换外观");
+                    dialogTest.Task.GetAwaiter().GetResult();
+                }
+                finally{if(linked.feedSettings!=null)linked.feedSettings.DialogResult=true;}
             },DispatcherPriority.Background);
-            Press(linked,"更换外观");
-            dialogTest.Task.GetAwaiter().GetResult();
+            Press(linked,"投食设置 ›");nested.Task.GetAwaiter().GetResult();
+            Check(linked.activeTab=="形象","nested settings replaced appearance");
             Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="芝麻酥"&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             Launcher.ValidateHomeTheme(root,window);
@@ -213,6 +238,7 @@ internal sealed partial class Launcher
         app.window=host;app.launcherLayers=(Grid)host.Content;
         app.navigationHost=(ContentControl)app.launcherLayers.Children[0];
         host.WindowState=WindowState.Minimized;
+        host.Dispatcher.BeginInvoke(new Action(page.ContinueQuitProbe),DispatcherPriority.Background);
         bool closed=app.TryQuitAsync().GetAwaiter().GetResult();
         host.Dispatcher.Invoke(()=>host.UpdateLayout(),DispatcherPriority.Background);
         if(closed||host.WindowState==WindowState.Minimized||
