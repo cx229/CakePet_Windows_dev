@@ -1,0 +1,269 @@
+using System.Text.Json.Nodes;
+
+namespace CakePet.Core;
+
+// Only touch known experimental templates. A custom sequence or replacement PNG is user data.
+public static class PresetUpgrade
+{
+    // Only migrate the empty event stubs shipped in the first mouse trial.
+    // The marker also preserves an action deliberately cleared after this upgrade.
+    public static void UpgradeMouseTrial(string root,string bundled)
+    {
+        var path=Path.Combine(root,"modes.jsonc");
+        var text=File.ReadAllText(path);
+        if(text.Contains("\"mousePresetVersion\"")||!text.Contains("\"f_mouse_walk\""))return;
+        var editor=new PackageEditor(root);
+        var doc=editor.Document;
+        if(doc["id"]?.ToString()!="baisu-rig"||doc["modeGroups"] is not JsonArray groups)return;
+        var stock=ArchiveIO.Read(Path.Combine(bundled,"modes.jsonc"));
+        if(stock["mousePresetVersion"]?.ToString()!="1")return;
+        bool changed=false;
+        foreach(var cue in new[]{"leftDown","rightDown","wheelUp","wheelDown"})
+        {
+            var key="f_mouse_"+cue;
+            if(editor.Functions[key] is not JsonObject current||current["actions"] is not JsonArray {Count:0}||
+                stock["functions"]?[key] is not JsonObject preset||preset["actions"] is not JsonArray actions||
+                actions[0]?["modes"]?[0]?.ToString() is not string name||editor.Modes.ContainsKey(name)||
+                stock["modes"]?[name] is not JsonObject mode)continue;
+            var stub=preset.DeepClone().AsObject();stub["actions"]=new JsonArray();
+            if(!JsonNode.DeepEquals(current,stub))continue;
+            editor.Modes[name]=mode.DeepClone();
+            current["actions"]=actions.DeepClone();
+            changed=true;
+        }
+        if(!changed)return;
+        if(!groups.Any(g=>g?.ToString()=="鼠标交互"))groups.Add(JsonValue.Create("鼠标交互"));
+        doc["mousePresetVersion"]=1;
+        editor.Save();
+    }
+
+    // Upgrade an untouched stock priority list only. Keep custom functions, clips and order.
+    private static void AddMouseBindings(PackageEditor editor,PackageEditor template)
+    {
+        var doc=editor.Document;
+        if(doc["mousePresetVersion"]!=null||template.Document["mousePresetVersion"]?.ToString()!="1"||
+           doc["functionOrder"] is not JsonArray order||doc["functionGroups"] is not JsonArray groups||
+           doc["rules"]?["r004"]?["selection"] is not JsonArray {Count:1} selection||
+           selection[0]?["functions"] is not JsonArray priority||
+           !priority.Select(x=>x?.ToString()).SequenceEqual(new[]{"f020","f018","f016","f001"}))return;
+        var functions=template.Functions.Select(p=>p.Key).Where(k=>k.StartsWith("f_mouse_",StringComparison.Ordinal)).ToArray();
+        var clips=template.Modes.Select(p=>p.Key).Where(id=>template.Membership(false,id).Contains("鼠标交互")).ToArray();
+        if(functions.Length!=6||clips.Length!=4||functions.Any(editor.Functions.ContainsKey)||clips.Any(editor.Modes.ContainsKey))return;
+        foreach(string id in clips)editor.Modes[id]=template.Modes[id]!.DeepClone();
+        if(!editor.Groups(false).Contains("鼠标交互"))editor.AddGroup(false,"鼠标交互");
+        if(!groups.Any(x=>x?.ToString()=="鼠标交互"))groups.Add("鼠标交互");
+        int insert=order.TakeWhile(x=>x?.ToString()!="f001").Count();
+        if(insert<order.Count)insert++;
+        foreach(string id in functions)
+        {
+            editor.Functions[id]=template.Functions[id]!.DeepClone();
+            if(!order.Any(x=>x?.ToString()==id))order.Insert(insert++,JsonValue.Create(id));
+        }
+        priority.Insert(3,JsonValue.Create("f_mouse_walk"));
+        priority.Insert(4,JsonValue.Create("f_mouse_park"));
+        // Only augment the original proximity condition. User conditions take precedence.
+        if(editor.Functions["f_role_encounter"]?["actions"] is JsonArray {Count:>0} encounter&&
+           encounter[0] is JsonObject greet&&template.Functions["f_role_encounter"]?["actions"]?[0]?["conditions"] is JsonObject guard&&
+           JsonNode.DeepEquals(greet["conditions"],guard["all"]?[0]))greet["conditions"]=guard.DeepClone();
+        doc["mousePresetVersion"]=1;
+    }
+
+    // Reconstruct the last shipped values for comparison only. A renamed or
+    // edited binding, a custom duration or any changed frame stays intact.
+    internal static void UpgradeIdle(PackageEditor editor,PackageEditor stock)
+    {
+        var doc=editor.Document;
+        if(doc["idleEdition"]!=null||stock.Document["idleEdition"]?.ToString()!="1")return;
+        var functions=editor.Functions;
+        if(doc["variables"]?["mood"] is JsonObject mood && mood["idleRhythm"]==null &&
+           JsonNode.DeepEquals(functions["f001"],stock.Functions["f001"]) &&
+           JsonNode.DeepEquals(mood["idlePools"],stock.Document["variables"]?["mood"]?["idlePools"]))
+            mood["idleRhythm"]=stock.Document["variables"]!["mood"]!["idleRhythm"]!.DeepClone();
+        var old=stock.Functions["f019"]!.DeepClone();
+        old.AsObject().Remove("keepCurrentReaction");
+        var actions=old["actions"]!.AsArray();
+        actions.RemoveAt(3);
+        actions[1]!.AsObject().Remove("conditions");
+        var branches=actions[2]!["actions"]!.AsArray();
+        var overload=branches[0]!["actions"]!.AsArray();
+        overload.RemoveAt(overload.Count-1);
+        foreach(var (index,op) in new[]{(1,"subtract"),(2,"add")})
+            branches[index]!["actions"]!.AsArray().Add(new JsonObject{
+                ["type"]="variable.set",["variable"]="mood",["operation"]=op,["value"]=3});
+        if(!functions.ContainsKey("f_pat_window")&&JsonNode.DeepEquals(functions["f019"],old))
+        {
+            functions["f019"]=stock.Functions["f019"]!.DeepClone();
+            functions["f_pat_window"]=stock.Functions["f_pat_window"]!.DeepClone();
+            if(doc["functionOrder"] is JsonArray order&&!order.Any(n=>n?.ToString()=="f_pat_window"))order.Add("f_pat_window");
+        }
+        foreach(var name in new[]{"摸摸头","摸摸头-探头","摇头"})
+        {
+            var prior=stock.Mode(name).DeepClone();
+            if(name!="摇头")prior["duration"]=new JsonObject{["min"]=name=="摸摸头"?2000:3000,["max"]=4000};
+            if(name!="摸摸头-探头")prior["nextMode"]=name=="摸摸头"?"摇头":"生气";
+            if(JsonNode.DeepEquals(prior,editor.Modes[name]))editor.Modes[name]=stock.Mode(name).DeepClone();
+        }
+        doc["idleEdition"]=1;
+    }
+
+    public static void Run(string root,string? bundled=null)
+    {
+        const string rig="skeletal/baisu.cp3d.json";
+        if(!File.Exists(Path.Combine(root,rig)))return;
+        var outside=Path.Combine(root,"外出");
+        var fish=Path.Combine(root,"支鱼");
+        var file=Path.Combine(root,"modes.jsonc");
+        var raw=File.ReadAllText(file);
+        if((bundled==null||raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
+            UpgradeMouseTrial(root,bundled);
+        var editor=new PackageEditor(root);
+        var doc=editor.Document;
+        if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
+        var modes=editor.Modes;
+        bool changed=false;
+        if(bundled!=null&&doc["tailAnchorEdition"]==null)
+        {
+            var stock=new PackageEditor(bundled);
+            foreach(var id in new[]{"拍尾","闹脾气","暴怒"})
+            {
+                if(modes[id] is not JsonObject mode||stock.Modes[id]?["defaultComic"] is not JsonObject preset)continue;
+                var previous=preset.DeepClone().AsObject();
+                previous["side"]=1;
+                if(!JsonNode.DeepEquals(mode["defaultComic"],previous))continue;
+                if(JsonNode.DeepEquals(mode["comic"],previous))mode["comic"]=preset.DeepClone();
+                mode["defaultComic"]=preset.DeepClone();
+            }
+            doc["tailAnchorEdition"]=1;
+            changed=true;
+        }
+        // Add missing presets once. Preserve renamed, edited or deleted actions
+        // on later launches and only expand an untouched stock menu.
+        if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null||doc["mousePresetVersion"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
+           CatPose.IsCat(SkeletalRigAsset.Model(editor.ResourcePath(rig))))
+        {
+            var template=new PackageEditor(bundled);
+            bool missingActions=doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null;
+            AddMouseBindings(editor,template);
+            var additions=new List<string>();
+            var stock=new List<string>{"静坐","宕机","摇头","趴着","扒鱼","走路","蠕动","翻滚","高兴"};
+            foreach(var (group,edition) in new[]{("情绪","comicEdition"),("睡眠与休息","restEdition")})
+            {
+                bool installed=doc[edition]!=null;
+                bool added=false;
+                foreach(var (id,node) in template.Modes)
+                {
+                    if(id=="纸箱睡"||node is not JsonObject mode||mode["defaultComic"]==null||!template.Membership(false,id).Contains(group))continue;
+                    if(installed){stock.Add(id);continue;}
+                    if(modes.ContainsKey(id))continue;
+                    modes[id]=mode.DeepClone();
+                    additions.Add(id);added=true;
+                }
+                if(added&&!editor.Groups(false).Contains(group))editor.AddGroup(false,group);
+                if(!installed)doc[edition]=1;
+            }
+            // The box is a standalone clip. Leave menu pools and custom bindings alone.
+            if(doc["boxNapEdition"]==null&&template.Modes["纸箱睡"] is JsonObject box&&
+                SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"跳起·1"))
+            {
+                if(!modes.ContainsKey("纸箱睡"))
+                {
+                    modes["纸箱睡"]=box.DeepClone();
+                    if(!editor.Groups(false).Contains("睡眠与休息"))editor.AddGroup(false,"睡眠与休息");
+                }
+                doc["boxNapEdition"]=1;
+            }
+            if(editor.Functions["f040"]?["actions"] is JsonArray {Count:>0} actions&&
+               actions[0]?["type"]?.ToString()=="animation.set"&&actions[0]?["modes"] is JsonArray pool&&
+               pool.Select(n=>n?.ToString()).SequenceEqual(stock))
+                foreach(string id in additions)pool.Add(id);
+            changed=missingActions||doc["mousePresetVersion"]!=null;
+        }
+        if(bundled!=null&&doc["interactionEdition"]==null)
+        {
+            var template=new PackageEditor(bundled);
+            foreach(var (id,was,next) in new[]{("wheelUp","抬头回应","高兴"),("wheelDown","短暂趴下","摸头低落")})
+                if(editor.Functions["f_mouse_"+id]?["actions"] is JsonArray {Count:1} cmds&&
+                   cmds[0]?["modes"] is JsonArray {Count:1} list&&list[0]?.ToString()==was&&modes[next]!=null)
+                    list[0]=next;
+            if(modes["摊平睡"]?["comic"]?["gesture"]?.ToString()=="sprawl")
+            {
+                (doc["hiddenModes"]??=new JsonObject())["摊平睡"]=modes["摊平睡"]!.DeepClone();
+                void RemoveReference(JsonNode? node)
+                {
+                    if(node is JsonObject obj)
+                    {
+                        if(obj["modes"] is JsonArray ids)
+                            for(int i=ids.Count-1;i>=0;i--)if(ids[i]?.ToString()=="摊平睡")ids.RemoveAt(i);
+                        foreach(var item in obj)RemoveReference(item.Value);
+                    }
+                    else if(node is JsonArray array)foreach(var child in array)RemoveReference(child);
+                }
+                RemoveReference(editor.Functions);modes.Remove("摊平睡");
+            }
+            if(doc["variables"]?["mood"] is JsonObject mood&&template.Document["variables"]?["mood"] is JsonObject bounded)
+                foreach(string key in new[]{"min","max","idlePools"})mood[key]??=bounded[key]?.DeepClone();
+            if(editor.Functions["f_role_encounter"] is JsonObject encounter&&
+                JsonNode.DeepEquals(encounter["conditions"],template.Functions["f_role_encounter"]?["conditions"]))
+                encounter["pairGreeting"]=true;
+            doc["interactionEdition"]=1;
+            changed=true;
+        }
+        if(modes["炸毛"]?["keyframes"] is JsonArray {Count:4} keys&&keys[2]?["pose"]?.ToString()=="炸毛·3"&&
+           modes["炸毛-立毛"]?["keyframes"]?[0]?["pose"]?.ToString()=="炸毛-立毛·1"&&modes["生气"]==null)
+        {
+            editor.RenameMode("炸毛","生气");
+            editor.RenameMode("炸毛-立毛","炸毛");
+            var angry=editor.Mode("生气");
+            var preset=new JsonObject{["left"]="angry",["right"]="angry",["transition"]="cut"};
+            angry["defaultEyes"]=preset;angry["eyes"]??=preset.DeepClone();
+            var third=angry["keyframes"]![2]!.AsObject();
+            if(JsonNode.DeepEquals(third["eyes"],new JsonObject{["left"]="angry",["transition"]="cut"}))
+            {third.Remove("eyes");third.Remove("defaultEyes");}
+            changed=true;
+        }
+        foreach(var (id,index,eye) in new[]{("落地",0,"squeeze"),("落地",1,"squeeze"),("扒鱼",3,"squeeze"),
+            ("扒鱼",4,"squeeze"),("吸引落空",-1,"round"),("吸引落空-探头",-1,"round")})
+        {
+            if(modes[id] is not JsonObject mode||mode["rig"]?.ToString()!=rig)continue;
+            var target=index<0?mode:mode["keyframes"] is JsonArray frames&&frames.Count>index?frames[index] as JsonObject:null;
+            if(target==null||target["defaultEyes"]!=null)continue;
+            var expected=new JsonObject{["left"]=eye,["transition"]="cut"};
+            if(JsonNode.DeepEquals(expected,target["eyes"])){target["defaultEyes"]=expected;changed=true;}
+        }
+        bool Recognized(string res)
+        {
+            var path=editor.ResourcePath(res);
+            if(!File.Exists(path))return false;
+            if(res.StartsWith("外出/"))return CatTemplates.StockPortrait(res,path)!=null;
+            var name=res switch{"支鱼/芝麻酥.png"=>"Sesame","支鱼/雪花酥.png"=>"Snow",_=>null};
+            if(name==null)return false;
+            using var image=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Food."+name);
+            using var source=File.OpenRead(path);
+            return image!=null&&image.Length==source.Length&&
+                System.Security.Cryptography.SHA256.HashData(image).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(source));
+        }
+        if(doc["appearance"]?["skeletonEnabled"]?.ToString()!="false"&&
+           modes["外出"] is JsonObject away&&away["frames"] is JsonArray {Count:1} framesOut&&
+           framesOut[0] is JsonObject item&&item["res"]?.ToString() is string res&&res.StartsWith("外出/")&&
+           item.All(p=>p.Key is "res" or "delay")&&Recognized(res)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"外出·1"))
+        {
+            away.Remove("frames");away["type"]="skeletal";away["rig"]=rig;
+            away["keyframes"]=new JsonArray(new JsonObject{["pose"]="外出·1",["delay"]=item["delay"]?.DeepClone()??120});
+            changed=true;
+        }
+        if(bundled!=null&&doc["idleEdition"]==null)
+        {
+            UpgradeIdle(editor,new PackageEditor(bundled));
+            changed|=doc["idleEdition"]!=null;
+        }
+        if(changed)editor.Save();
+        bool Used(JsonNode? n,string name)=>n switch{
+            JsonArray list=>list.Any(v=>Used(v,name)),JsonObject o=>o.Any(p=>Used(p.Value,name)),
+            JsonValue value=>string.Equals(value.ToString().Replace('\\','/'),name,StringComparison.OrdinalIgnoreCase),_=>false};
+        foreach(var name in CatTemplates.Names.Select(k=>"外出/"+k+".png").Concat(new[]{"支鱼/芝麻酥.png","支鱼/雪花酥.png"}))
+            if(!Used(doc,name)&&Recognized(name))File.Delete(editor.ResourcePath(name));
+        foreach(var dir in new[]{outside,fish})
+            if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
+    }
+}

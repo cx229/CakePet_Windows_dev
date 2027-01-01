@@ -39,6 +39,7 @@ public sealed class FunctionRuntime
     private readonly HashSet<string> pausedTimers=new(StringComparer.Ordinal);
     public Func<string,JsonElement,bool,bool>? ExecuteAction {get;set;}
     public IReadOnlyDictionary<string,object?> Values=>values;
+    public (string Name,bool Running,double RemainingSeconds)[] DebugTimers()=>timers.OrderBy(pair=>pair.Key,StringComparer.Ordinal).Select(pair=>(pair.Key,!pausedTimers.Contains(pair.Key),pair.Value/1000d)).ToArray();
     public FunctionRuntime(FunctionProgram program,Random random,string scope="role",string? onlyFunction=null)
     {
         this.program=program;this.random=random;this.scope=scope;this.onlyFunction=onlyFunction;
@@ -78,6 +79,9 @@ public sealed class FunctionRuntime
             values[key]=value==null?null:Identity(value);return true;
         }
         if(value==null||kind=="number"&&!TryNumber(value,out _)||kind=="boolean"&&value is not bool||kind=="string"&&value is not string)return false;
+        if(key=="mood"&&TryNumber(value,out var mood)&&Field(definition,"min") is {ValueKind:JsonValueKind.Number} lower&&
+            Field(definition,"max") is {ValueKind:JsonValueKind.Number} upper&&lower.TryGetDouble(out var lo)&&upper.TryGetDouble(out var hi)&&lo<=hi)
+            value=Math.Clamp(mood,lo,hi);
         values[key]=value;return true;
     }
     public void Advance(long elapsed)
@@ -131,7 +135,8 @@ public sealed class FunctionRuntime
         object? ReadValue(string key)=>Read(key,data);
         var snapshot=new Dictionary<string,object?>();
         object? ReadSnapshot(string key){if(!snapshot.TryGetValue(key,out var value))snapshot[key]=value=ReadValue(key);return value;}
-        bool Allowed(KeyValuePair<string,JsonElement> f)=>onlyFunction==null||f.Key==onlyFunction;
+        bool Allowed(KeyValuePair<string,JsonElement> f)=>(onlyFunction==null||f.Key==onlyFunction)&&
+            (evt!="role.nearEntered"||data.ContainsKey("pairedGreeting")==(Field(f.Value,"pairGreeting").ValueKind==JsonValueKind.True));
         var candidates=program.Functions.Where(f=>Allowed(f)&&Scope(f.Value)==scope&&program.Enabled(f.Value)).OrderBy(f=>f.Key,StringComparer.Ordinal).ToArray();
         var states=candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),null,ReadSnapshot))).Where(x=>x.Context.Matched==true).ToArray();
         var rising=states.Where(x=>!active.Contains(x.Function.Key)).Select(x=>x.Function.Key).ToHashSet();

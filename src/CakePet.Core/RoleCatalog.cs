@@ -1,13 +1,27 @@
 using System.Text.Json;
 namespace CakePet.Core;
 
-public sealed record PackEntry(Guid Id,string Name,string Directory);
+public sealed record PackEntry(Guid Id,string Name,string Directory)
+{
+    // Only the shared instance created by selecting a built-in has this key.
+    public string? Builtin {get;init;}
+}
 public sealed record RoleSettings
 {
     public int Count {get;init;}=1;
-    public double Scale {get;init;}=.5;
+    public double Scale {get;init;}=1.4;
     public double Opacity {get;init;}=1;
     public bool Move {get;init;}=true;
+    public bool MouseFollow {get;init;}
+    public double MouseSpeed {get;init;}=3;
+    public double MouseDistance {get;init;}=.85;
+    public bool PreferMouse {get;init;}=true;
+    public bool MouseLeft {get;init;}=true;
+    public bool MouseRight {get;init;}=true;
+    // First trial used a single switch. Consume it once when reading older settings.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MouseClicks {get;init;}
+    public bool MouseWheel {get;init;}=true;
     public bool Climb {get;init;}=true;
     public bool Leap {get;init;}
     public bool Forage {get;init;}=true;
@@ -27,11 +41,12 @@ public sealed record RoleSettings
     public bool Thinking {get;init;}=true;
     public RandomSettings RandomMode {get;init;}=new();
     public Dictionary<string,SettingLimit> Limits {get;init;}=new();
+    public ThinkingLocation ThoughtLocation {get;init;}=ThinkingLocation.BelowPet;
     public ThinkingStyle ThoughtStyle {get;init;}=new();
     public int ThoughtRestMin {get;init;}=2;
     public int ThoughtRestMax {get;init;}=15;
-    public double Gravity {get;init;}=1500;
-    public double MaxSpeed {get;init;}=2000;
+    public double Gravity {get;init;}=3000;
+    public double MaxSpeed {get;init;}=7100;
     public double Bounce {get;init;}=.7;
     public bool BounceEnabled {get;init;}=true;
     public bool GravityEnabled {get;init;}=true;
@@ -52,10 +67,19 @@ public sealed record RoleSettings
     [System.Text.Json.Serialization.JsonIgnore] public bool FoodExpires=>FoodAutoExpire??(FoodLifetimeSeconds>0);
     public RoleSettings WithFoodExpiry(bool enabled)=>this with{FoodAutoExpire=enabled,FoodLifetimeSeconds=FoodLifetimeSeconds>0?FoodLifetimeSeconds:60};
     public int FoodLimit {get;init;}=3;
-    public double FoodScale {get;init;}=.5;
+    public double FoodScale {get;init;}=1.4;
     public double FoodOpacity {get;init;}=.7;
     public bool FoodAtEdge {get;init;}=true;
+    public HashSet<string> DisabledFoods {get;init;}=new(StringComparer.Ordinal);
     public Dictionary<string,int> FoodWeights {get;init;}=new(StringComparer.Ordinal);
+    public Dictionary<string,string> FoodAppearances {get;init;}=new(StringComparer.Ordinal);
+    public RoleSettings WithFoodAppearance(string id,string? art)
+    {
+        var next=new Dictionary<string,string>(FoodAppearances??new(),StringComparer.Ordinal);
+        if(CatTemplates.IsFoodArt(art))next[id]=art!;
+        else next.Remove(id);
+        return this with{FoodAppearances=next};
+    }
     public double FeedGrowth {get;init;}=.03;
     public double MaxScale {get;init;}=3;
     public double OffsetLeft {get;init;}
@@ -64,14 +88,16 @@ public sealed record RoleSettings
     public double OffsetBottom {get;init;}
     public string MonitorId {get;init;}="";
     private static double N(double v,double min,double max,double fallback)=>double.IsFinite(v)?Math.Clamp(v,min,max):fallback;
-    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):.5,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,.05,1):1,
-        RandomMode=(RandomMode??new()).Normalize(),ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
-        Gravity=N(Gravity,0,10000,1500),MaxSpeed=N(MaxSpeed,100,10000,2000),Bounce=N(Bounce,0,1,.7),
+    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
+        RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
+        MouseLeft=MouseClicks??MouseLeft,MouseRight=MouseClicks??MouseRight,MouseClicks=null,
+        MouseSpeed=N(MouseSpeed,.5,8,3),MouseDistance=N(MouseDistance,.7,2,.85),
+        Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
-        ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,500,100),
-        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,.1,5,1),
-        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,.5),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
-        OffsetLeft=N(OffsetLeft,-500,500,0),OffsetRight=N(OffsetRight,-500,500,0),OffsetTop=N(OffsetTop,-500,500,0),OffsetBottom=N(OffsetBottom,-500,500,0),MonitorId=MonitorId??""};
+        ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
+        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,0,5,1),
+        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,1.4),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
+        OffsetLeft=N(OffsetLeft,-500,600,0),OffsetRight=N(OffsetRight,-500,600,0),OffsetTop=N(OffsetTop,-500,1200,0),OffsetBottom=N(OffsetBottom,-500,1200,0),MonitorId=MonitorId??""};
     public Bounds ApplyOffsets(Bounds area)
     {
         var left=area.Left+OffsetLeft;var top=area.Top+OffsetTop;
@@ -83,7 +109,7 @@ public sealed record RoleSettings
         bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
         bool feed=g.Feed&&s.Feed;
-        return s with{Move=move,ClickThrough=g.ClickThrough&&s.ClickThrough,
+        return s with{Move=move,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
             Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage,
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
@@ -92,24 +118,30 @@ public sealed record RoleSettings
 // True means permitted, never forced on. Persist independently of every role.
 public sealed record GlobalFeatureLimits
 {
+    public bool MouseFollow {get;init;}=true;
     public bool ClickThrough {get;init;}=true;
     public bool Feed {get;init;}=true;
     public bool Move {get;init;}=true;
     public bool Climb {get;init;}=true;
     public bool Leap {get;init;}=true;
 }
-public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Settings);
-public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft }
+public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Settings)
+{
+    public string ShortName {get;init;}="";
+}
+public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft, BelowPet }
 public sealed class RoleCatalog
 {
     public List<PackEntry> Packs {get;init;}=new();
+    public List<string> SourceOrder {get;set;}=new();
+    public List<string> TemplateOrder {get;set;}=new();
     public List<RoleEntry> Roles {get;init;}=new();
     public ThinkingDisplayPolicy ThinkingPolicy {get;set;}=ThinkingDisplayPolicy.Latest;
     public bool SingleThinking {set=>ThinkingPolicy=value?ThinkingDisplayPolicy.Latest:ThinkingDisplayPolicy.Overlap;}
     public TypingSettings Typing {get;set;}=new();
     public string TypingDay {get;set;}="";
     public long TypingToday {get;set;}
-    public ThinkingLocation ThinkingLocation {get;set;}=ThinkingLocation.PrimaryBottom;
+    
     public bool AutoSummon {get;set;}=true;
     public string PreviewSource {get;set;}="static_pool";
     public bool PreviewPat {get;set;}=true;
@@ -128,6 +160,7 @@ public sealed class RoleCatalog
     {
         var data=JsonSerializer.Deserialize(json,CoreJson.Default.RoleCatalog)??throw new InvalidDataException("Invalid catalog.");
         if(data.Packs==null||data.Roles==null||data.Packs.Select(x=>x.Id).Distinct().Count()!=data.Packs.Count||data.Roles.Select(x=>x.Id).Distinct().Count()!=data.Roles.Count||data.Roles.Any(x=>x.Settings==null||!data.Packs.Any(p=>p.Id==x.PackId)))throw new InvalidDataException("Invalid role references.");
+        data.SourceOrder??=new();data.TemplateOrder??=new();
         data.FeatureLimits??=new();
         if(data.PreviewSource is not ("standby" or "static_pool" or "blank"))data.PreviewSource="static_pool";
         if(data.HomePreviewMode is not ("always" or "dynamic"))data.HomePreviewMode="dynamic";
@@ -143,11 +176,19 @@ public sealed class RoleCatalog
         try{File.WriteAllText(temp,JsonSerializer.Serialize(this,CoreJson.Indented.RoleCatalog));File.Move(temp,file,true);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    public RoleEntry AddRole(Guid packId,string name)
+    public RoleEntry AddRole(Guid packId,string name,string shortName="")
     {
         if(!Packs.Any(p=>p.Id==packId))throw new ArgumentException("Unknown pack.");
         if(string.IsNullOrWhiteSpace(name))throw new ArgumentException("Empty name.");
-        var role=new RoleEntry(Guid.NewGuid(),packId,name.Trim(),SettingLimits.Clamp(Defaults.Normalize()));Roles.Add(role);return role;
+        var role=new RoleEntry(Guid.NewGuid(),packId,name.Trim(),SettingLimits.Clamp(Defaults.Normalize())){ShortName=shortName.Trim()};Roles.Add(role);return role;
+    }
+    public void RegisterForRole(PackEntry pack,Guid roleId)
+    {
+        var index=Roles.FindIndex(r=>r.Id==roleId);
+        if(index<0)throw new InvalidDataException("找不到当前角色。");
+        if(Packs.Any(p=>p.Id==pack.Id))throw new InvalidDataException("素材包标识冲突。");
+        Packs.Add(pack);
+        Roles[index]=Roles[index] with{PackId=pack.Id};
     }
     public void Update(RoleEntry role)
     {

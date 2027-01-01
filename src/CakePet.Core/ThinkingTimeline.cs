@@ -1,5 +1,18 @@
 namespace CakePet.Core;
 
+// Use the painted message bounds, independent of the pet's allowed movement area.
+public static class ThoughtPlacement
+{
+    public static Point Follow(Bounds body,Bounds screen,double width,double height,double gap)
+    {
+        var left=(body.Left+body.Right-width)/2;
+        var top=body.Bottom+gap;
+        if(top+height>screen.Bottom)top=body.Top-gap-height;
+        return new(Math.Clamp(left,screen.Left,Math.Max(screen.Left,screen.Right-width)),
+            Math.Clamp(top,screen.Top,Math.Max(screen.Top,screen.Bottom-height)));
+    }
+}
+
 // A single role timeline. Suppression only affects presentation, never its phase.
 public sealed class ThinkingTimeline:IThinkingSource
 {
@@ -81,7 +94,15 @@ public sealed class ThinkingCoordinator
 {
     private readonly Dictionary<IThinkingSource,Action> sources=new();
     private readonly Dictionary<IThinkingSource,long> order=new();
+    private readonly Dictionary<IThinkingSource,Func<(ThinkingLocation,Guid)>> areas=new();
     private long sequence;
+    public void Reconcile()
+    {
+        if(policy!=ThinkingDisplayPolicy.Latest)return;
+        var used=new HashSet<(ThinkingLocation,Guid)>();
+        foreach(var source in sources.Keys.Where(x=>x.CurrentText!=null&&!x.Suppressed).OrderByDescending(Order))
+            if(!used.Add(areas[source]()))source.Suppressed=true;
+    }
     private ThinkingDisplayPolicy policy=ThinkingDisplayPolicy.Overlap;
     public ThinkingDisplayPolicy Policy
     {
@@ -94,15 +115,18 @@ public sealed class ThinkingCoordinator
                 foreach(var source in sources.Keys)source.Suppressed=true;
             else if(value==ThinkingDisplayPolicy.Latest)
             {
-                var latest=sources.Keys.Where(x=>x.CurrentText!=null&&!x.Suppressed).OrderByDescending(Order).FirstOrDefault();
-                foreach(var source in sources.Keys)if(source!=latest)source.Suppressed=true;
+                Reconcile();
             }
         }
     }
     public long Order(IThinkingSource source)=>order.GetValueOrDefault(source);
-    public void Add(IThinkingSource source,Guid group=default)
+    public void Add(IThinkingSource source,Guid group=default,Func<ThinkingLocation>? location=null)
     {
         if(sources.ContainsKey(source))return;
+        areas[source]=()=>{
+            var where=location?.Invoke()??ThinkingLocation.PrimaryBottom;
+            return (where,where==ThinkingLocation.BelowPet?group:Guid.Empty);
+        };
         Action callback=()=>OnNewText(source);sources.Add(source,callback);source.NewText+=callback;
         if(source.CurrentText!=null)OnNewText(source);
         else if(policy==ThinkingDisplayPolicy.None)source.Suppressed=true;
@@ -110,13 +134,13 @@ public sealed class ThinkingCoordinator
     public void Remove(IThinkingSource source)
     {
         if(sources.Remove(source,out var callback))source.NewText-=callback;
-        order.Remove(source);source.Suppressed=false;
+        areas.Remove(source);order.Remove(source);source.Suppressed=false;
     }
     private void OnNewText(IThinkingSource source)
     {
         if(source.CurrentText==null)return;
         if(policy==ThinkingDisplayPolicy.None){source.Suppressed=true;return;}
         order[source]=++sequence;source.Suppressed=false;
-        if(policy==ThinkingDisplayPolicy.Latest)foreach(var other in sources.Keys)if(other!=source)other.Suppressed=true;
+        if(policy==ThinkingDisplayPolicy.Latest)foreach(var other in sources.Keys)if(other!=source&&areas[other]()==areas[source]())other.Suppressed=true;
     }
 }

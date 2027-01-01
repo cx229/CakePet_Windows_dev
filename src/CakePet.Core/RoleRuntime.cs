@@ -17,9 +17,14 @@ public sealed class RoleRuntime
     private bool initialized;
     private long functionScan;
     private long animationDispatch=-1;
+    private readonly IdleRhythm rhythm=new();
+    private bool ambient;
     private bool eventReaction;
     public bool PresentationProtected=>eventReaction&&!Animation.Ended;
-    private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
+    public bool StateAnimationActive=>stateAnimationOwned&&!PresentationProtected;
+    private readonly Queue<(string Id,string Mode,ConsumedFood? Meal)> pendingAnimations=new();
+    public IEnumerable<string> QueuedModes=>pendingAnimations.Select(item=>item.Mode);
+    private static ConsumedFood? MealFor(object? food)=>(Identity(food) as FoodInstance)?.Snapshot;
     public bool UsesFallback {get;private set;}
     public ThinkingTimeline Thoughts { get; }
     public AnimationCursor Animation { get; private set; } = null!;
@@ -39,6 +44,7 @@ public sealed class RoleRuntime
         if(package.Authored!=null){Functions=new FunctionRuntime(package.Authored,this.random){ReadSystem=ReadSystem,ExecuteAction=ExecuteAuthored,StatePresentationSelected=CompleteStatePresentation};Fallback();}
         else Resume();
     }
+    public object? ReadDebugValue(string key)=>ReadSystem(key);
     private object? ReadSystem(string key)=>key switch{
         "self.snapped"=>Snapped,"self.dragging"=>Physics==PhysicalState.Dragging,"self.throwing"=>Physics==PhysicalState.Throwing,
         "self.flying"=>Physics==PhysicalState.Flying,"self.climbing"=>Physics==PhysicalState.Climbing,
@@ -70,13 +76,57 @@ public sealed class RoleRuntime
                 var explicitEvent=Functions!.IsEventDispatch;
                 if(Functions.CurrentEvent=="menu.actionSelected"&&Functions.EventValue("mode") is string chosen&&candidates.Contains(chosen))candidates=new[]{chosen};
                 var interrupt=Field(action,"interrupt").ValueKind==JsonValueKind.True;
-                if(!explicitEvent&&!refresh&&eventReaction&&!Animation.Ended&&!interrupt)return false;
+                if(!explicitEvent&&PresentationProtected)return false;
+                // Keep counting burst input without rewinding the same reaction.
+                // Additional animation actions in a single dispatch still queue.
+                if(explicitEvent&&PresentationProtected&&FunctionPath==id&&animationDispatch!=Functions.DispatchSerial&&
+                    candidates.Length==1&&candidates[0]==Animation.Mode.Id&&
+                    Package.Authored!.Functions.TryGetValue(id,out var binding)&&Field(binding,"keepCurrentReaction").ValueKind==JsonValueKind.True)
+                    return true;
+                if(id=="f001"&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
+                    Package.Authored!.Variables.TryGetValue("mood",out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
+                    animationDispatch!=Functions.DispatchSerial)
+                {
+                    bool wall=Physics==PhysicalState.Climbing;
+                    if(ambient&&!Animation.Ended&&rhythm.Same(candidates,wall))return true;
+                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var value);
+                    bool Supplemental(string m)=>Package.IsPlayable(m)&&Package.Modes[m].Loop!=LoopKind.Infinite&&Package.Modes[m].Next==null;
+                    var pick=rhythm.Choose(candidates,config,value,wall,Supplemental,random);
+                    animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=false;stateAnimationOwned=true;
+                    Play(id,pick.Mode,idle:true);
+                    Animation.SetIdleTarget(pick.HoldMs);
+                    return true;
+                }
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
+                // The package owns weights (repeated entries) and thresholds.
+                // Keep locomotion, edge poses and authored one-shots independent.
+                if(id=="f001"&&!explicitEvent&&!Snapped&&candidates.Contains("静坐")&&
+                    Package.Authored!.Variables.TryGetValue("mood",out var definition)&&
+                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var mood))
+                    foreach(var band in Items(Field(definition,"idlePools")))
+                    {
+                        if(Field(band,"from") is not {ValueKind:JsonValueKind.Number} min||
+                           Field(band,"to") is not {ValueKind:JsonValueKind.Number} max||
+                           mood<min.GetDouble()||mood>max.GetDouble())continue;
+                        var pool=Items(Field(band,"modes")).Select(Text).Where(Package.IsPlayable).ToArray();
+                        if(pool.Length>0&&random.NextDouble()<.55)candidates=pool;
+                        break;
+                    }
                 var mode=candidates[random.Next(candidates.Length)];
-                if(animationDispatch==Functions.DispatchSerial){pendingAnimations.Enqueue((id,mode));return true;}
+                var meal=Functions.CurrentEvent is "food.consumed" or "food.eaten"
+                    ?MealFor(Functions.EventValue("food")):null;
+                // food.eaten runs as a separate dispatch after the eater's own
+                // function. Append same-meal actions, never overwrite its bite.
+                if(animationDispatch==Functions.DispatchSerial ||
+                    (Functions.CurrentEvent=="food.eaten" && meal is {} eaten &&
+                     Animation.Meal?.Id==eaten.Id && PresentationProtected))
+                {
+                    pendingAnimations.Enqueue((id,mode,meal));
+                    return true;
+                }
                 animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;stateAnimationOwned=!explicitEvent;
-                return Play(id,mode);
+                return Play(id,mode,meal:meal);
             case "thinking.set":
                 var next=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
                 if(thinkingDispatch==Functions!.DispatchSerial&&authoredThinking is {} previous&&next.Policy!="off")
@@ -97,27 +147,30 @@ public sealed class RoleRuntime
         Play("",mode,true);
     }
     private void PublishContext(){Thoughts.Apply(CurrentThinking);ContextChanged?.Invoke();}
-    private bool Select(string path,string? exclude=null)
+    private bool Select(string path,string? exclude=null,ConsumedFood? meal=null)
     {
         var candidates=Package.Candidates(path);
         if(candidates.Count==0)return false;
         var alternatives=exclude==null?candidates:candidates.Where(x=>x!=exclude).ToArray();
         if(alternatives.Count==0)alternatives=candidates;
-        return Play(path,alternatives[random.Next(alternatives.Count)]);
+        return Play(path,alternatives[random.Next(alternatives.Count)],meal:meal);
     }
-    private bool Play(string path,string mode,bool fallback=false)
+    private bool Play(string path,string mode,bool fallback=false,ConsumedFood? meal=null,bool idle=false)
     {
+        ambient=idle;
+        if(!idle)rhythm.Reset();
         UsesFallback=fallback;FunctionPath=path;
-        Animation=new AnimationCursor(Package,mode,random);
+        Animation=new AnimationCursor(Package,mode,random){Meal=meal};
         Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);
         Animation.ModeEntered+=_=>PublishContext();
         Animation.TimeAdvanced+=Thoughts.Advance;
+        if(idle)Animation.TimeAdvanced+=rhythm.Advance;
         PublishContext();FrameEntered?.Invoke(Animation.Current);
         return true;
     }
     private void Resume(bool natural=false)
     {
-        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
+        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode,meal:pending.Meal);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
         if(StateFunction is string state&&Select(state))return;
         if(Snapped&&Select("snap/pool"))return;
         if(natural&&StateFunction==null&&ChooseAutomaticFunction?.Invoke()==true)return;
@@ -148,6 +201,7 @@ public sealed class RoleRuntime
             _=>snapped?"snap/pool":null};
         if(Snapped==snapped&&Physics==state&&StateFunction==stateFunction)return;
         Snapped=snapped;Physics=state;StateFunction=stateFunction;
+        if(previous!=state||enteringSnap||exitingSnap){eventReaction=false;pendingAnimations.Clear();}
         if(Functions!=null){RefreshFunctions();if(enteringSnap)Dispatch("physics.snapEntered");if(exitingSnap)Dispatch("physics.snapExited");if(previous!=state){if(state==PhysicalState.Dragging)Dispatch("input.dragStart");if(state==PhysicalState.Throwing)Dispatch("physics.rollEntered");if(state==PhysicalState.Flying)Dispatch("physics.leapStarted");}return;}
         if(enteringSnap&&Select("snap/snap_head"))return;
         Resume();
@@ -183,14 +237,14 @@ public sealed class RoleRuntime
     {
         var old=StateFunction;EndSustained(false);
         if(Functions!=null){RefreshFunctions();return Trigger(path,data);}
-        if(CanTrigger(path)&&Select(path))return true;
+        if(CanTrigger(path)&&Select(path,meal:MealFor(data?.GetValueOrDefault("food"))))return true;
         if(old!=null&&FunctionPath==old)Resume();return false;
     }
     public bool IsNaturalStandby=>Functions!=null?StateFunction==null&&Physics is PhysicalState.Free or PhysicalState.Climbing:FunctionPath.StartsWith("standby/",StringComparison.Ordinal);
     public bool Trigger(string path,IReadOnlyDictionary<string,object?>? data=null)
     {
         if(!CanTrigger(path))return false;
-        if(Functions==null)return Select(path);
+        if(Functions==null)return Select(path,meal:MealFor(data?.GetValueOrDefault("food")));
         if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
         else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
         else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);

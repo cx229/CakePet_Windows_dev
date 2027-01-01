@@ -43,9 +43,11 @@ internal sealed partial class CatalogStorage
                     if(p.Id==Guid.Empty||!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException();
                     var dir=Path.Combine(stage,"packs",p.Directory);var validated=RolePackage.Load(dir,GdiImageCache.IsReadable);
                     var folder=Guid.NewGuid().ToString("N");dest=Path.Combine(root,"packs",folder);Directory.CreateDirectory(dest);Copy(dir,dest);
-                    merged.Packs.RemoveAll(x=>x.Id==p.Id);merged.Packs.Add(new PackEntry(p.Id,validated.Name,folder));copied.Add(dest);packs++;
+                    merged.Packs.RemoveAll(x=>x.Id==p.Id);merged.Packs.Add(p with{Name=validated.Name,Directory=folder});copied.Add(dest);packs++;
                 }catch(Exception){if(dest!=null&&Directory.Exists(dest))Directory.Delete(dest,true);skipped++;}
             }
+            if(data["SourceOrder"] is JsonArray order)merged.SourceOrder=order.OfType<JsonValue>().Select(n=>n.ToString()).ToList();
+            if(data["TemplateOrder"] is JsonArray templates)merged.TemplateOrder=templates.OfType<JsonValue>().Select(n=>n.ToString()).ToList();
             if(data["Roles"] is JsonArray roleList)foreach(var item in roleList.OfType<JsonObject>())
             {
                 try
@@ -55,7 +57,7 @@ internal sealed partial class CatalogStorage
                     var old=merged.Roles.FirstOrDefault(x=>x.Id==id);var name=item["Name"]?.GetValue<string>()??old?.Name??"角色";
                     if(string.IsNullOrWhiteSpace(name))throw new InvalidDataException();
                     var settings=item["Settings"] is JsonObject fields?ArchiveIO.Overlay(old?.Settings??merged.Defaults,fields):old?.Settings??merged.Defaults;
-                    merged.Roles.RemoveAll(x=>x.Id==id);merged.Roles.Add(new RoleEntry(id,packId,name,settings));roles++;
+                    merged.Roles.RemoveAll(x=>x.Id==id);merged.Roles.Add(new RoleEntry(id,packId,name,settings){ShortName=item["ShortName"]?.GetValue<string>()??old?.ShortName??""});roles++;
                 }catch(Exception){skipped++;}
             }
             if(data["Defaults"] is JsonObject defaults)merged.Defaults=ArchiveIO.Overlay(merged.Defaults,defaults);
@@ -67,7 +69,6 @@ internal sealed partial class CatalogStorage
             }
             if(data["Typing"] is JsonObject typing){try{merged.Typing=(typing.Deserialize<TypingSettings>(ArchiveIO.Options)??merged.Typing).Normalize();}catch(JsonException){}}
             if(data["TypingDay"] is JsonValue day&&day.TryGetValue<string>(out var date)&&data["TypingToday"] is JsonValue count&&count.TryGetValue<long>(out var total)&&date==DateTime.Now.ToString("yyyy-MM-dd")){merged.TypingDay=date;merged.TypingToday=Math.Max(merged.TypingDay==original.TypingDay?original.TypingToday:0,total);}
-            if(data["ThinkingLocation"] is JsonValue location&&location.TryGetValue<int>(out var loc)&&Enum.IsDefined(typeof(ThinkingLocation),loc))merged.ThinkingLocation=(ThinkingLocation)loc;
             if(data["ThinkingPolicy"] is JsonValue policy&&policy.TryGetValue<int>(out var pol)&&Enum.IsDefined(typeof(ThinkingDisplayPolicy),pol))merged.ThinkingPolicy=(ThinkingDisplayPolicy)pol;
             else if(data["SingleThinking"] is JsonValue single&&single.TryGetValue<bool>(out var st))merged.ThinkingPolicy=st?ThinkingDisplayPolicy.Latest:ThinkingDisplayPolicy.Overlap;
             if(data["RefreshIntervalMs"] is JsonValue refresh&&refresh.TryGetValue<int>(out var interval))merged.RefreshIntervalMs=Math.Clamp(interval,1,50);
@@ -85,7 +86,12 @@ internal sealed partial class CatalogStorage
     {
         var old=Catalog;var fresh=new RoleCatalog();var folder=Guid.NewGuid().ToString("N");var dest=Path.Combine(root,"packs",folder);
         bool committing=false;
-        try{var pack=RolePackage.Load(bundled,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);Copy(bundled,dest);var p=new PackEntry(Guid.NewGuid(),pack.Name,folder);fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name);committing=true;Commit(fresh);}
+        var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+        var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
+        try{var pack=RolePackage.Load(source,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);
+            if(source==rig)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
+            var p=new PackEntry(Guid.NewGuid(),pack.Name,folder){Builtin=source==rig?"白酥":null};
+            fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name,"");committing=true;Commit(fresh);}
         catch(Exception e){if((!remote||!committing||e is HostRejectedException)&&Directory.Exists(dest))Directory.Delete(dest,true);throw;}
         foreach(var p in old.Packs.Where(p=>!Catalog.Packs.Any(x=>x.Directory==p.Directory)))try{Directory.Delete(Resolve(p),true);}catch(IOException){}catch(UnauthorizedAccessException){}
     }

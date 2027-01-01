@@ -3,8 +3,8 @@ using System.IO.Pipes;
 using System.Text.Json;
 namespace CakePet.Windows;
 internal sealed record HostRequest(string Command,Guid? RoleId=null,Guid? InstanceId=null,double? Scale=null,string? Baseline=null,string? Catalog=null,CakePet.Core.PackEntry? Pack=null,string? Feature=null,bool? Allowed=null,Guid? RequestId=null);
-internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale,string? MonitorId=null);
-internal sealed record HostReply(bool Success,string? Error,LiveInstance[] Instances,int FoodCount,string? Catalog=null,int HostPid=0,Guid? RequestId=null,long SnapshotTick=0);
+internal sealed record LiveInstance(Guid RoleId,Guid InstanceId,int InstanceNumber,double CurrentScale,string? MonitorId=null,bool DebugWindowOpen=false);
+internal sealed record HostReply(bool Success,string? Error,LiveInstance[] Instances,int FoodCount,string? Catalog=null,int HostPid=0,Guid? RequestId=null,long SnapshotTick=0,PetDebugSnapshot? DebugSnapshot=null);
 internal sealed class LivePet
 {
     public Guid RoleId {get;private set;}
@@ -13,7 +13,8 @@ internal sealed class LivePet
     public double CurrentScale {get;private set;}
     public LivePet(LiveInstance data)=>Update(data);
     public string? MonitorId {get;private set;}
-    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;MonitorId=data.MonitorId;}
+    public bool DebugWindowOpen {get;private set;}
+    public void Update(LiveInstance data){RoleId=data.RoleId;InstanceId=data.InstanceId;InstanceNumber=data.InstanceNumber;CurrentScale=data.CurrentScale;MonitorId=data.MonitorId;DebugWindowOpen=data.DebugWindowOpen;}
     private bool scaling;
     private double? pendingScale;
     public async void SetInstanceScale(double scale)
@@ -26,11 +27,14 @@ internal sealed class LivePet
                 pendingScale=null;
                 var reply=await HostConnection.CallAsync(new("scale",InstanceId:InstanceId,Scale:nextScale));
                 var next=reply.Instances.FirstOrDefault(i=>i.InstanceId==InstanceId);if(next!=null)Update(next);
+                // Keep dragging responsive without queueing one host round-trip for every
+                // slider event. The next iteration always takes the newest pending value.
+                if(pendingScale.HasValue)await Task.Delay(40);
             }
         }
         catch(Exception e){pendingScale=null;
 #if !NATIVE_HOST
-            System.Windows.MessageBox.Show(e.Message,"CakePet");
+            Notice.Show(e.Message,"CakePet");
 #endif
         }
         finally{scaling=false;}
@@ -39,7 +43,10 @@ internal sealed class LivePet
 internal sealed class HostRejectedException(string message):InvalidOperationException(message) {}
 internal static class HostConnection
 {
-    internal static string PipeName=>"CakePet.Host."+Environment.UserName+"."+System.Diagnostics.Process.GetCurrentProcess().SessionId;
+    internal static string FixtureRoot(Guid id)=>Path.Combine(Path.GetTempPath(),"cakepet-import-probe-"+id.ToString("N"));
+    internal static string FixturePipe(Guid id)=>"CakePet.ImportProbe."+id.ToString("N");
+    internal static Guid? Fixture {get;set;}
+    internal static string PipeName=>Fixture is {} test?FixturePipe(test):"CakePet.Host."+Environment.UserName+"."+System.Diagnostics.Process.GetCurrentProcess().SessionId;
     private static int lastHostPid;
     internal static int LastHostPid=>Volatile.Read(ref lastHostPid);
     internal static HostReply Call(HostRequest request,string? pipeName=null)=>CallAsync(request,pipeName).GetAwaiter().GetResult();
@@ -81,7 +88,7 @@ internal static class HostConnection
         catch(InvalidOperationException){return false;}
         catch(Exception){return null;}
     }
-    internal static string SettingsSignalPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","settings-activation.txt");
+    internal static string SettingsSignalPath=>Fixture is {} test?Path.Combine(FixtureRoot(test),"signal"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","settings-activation.txt");
     internal static void SignalSettings(Guid? role,bool global=false){CakePet.Core.ArchiveIO.Write(SettingsSignalPath,role?.ToString()??(global?"global":"home"));}
 }
 internal static class IpcLog
@@ -143,7 +150,7 @@ internal sealed class HostServer:IDisposable
                 var done=new TaskCompletionSource<HostReply>(TaskCreationOptions.RunContinuationsAsynchronously);
                 stage="queue";
                 // Read-only polling should not dismiss a user's context menu.
-                if(req.Command is not ("snapshot" or "diagnostics"))NativeMenu.CancelForRequest();
+                if(req.Command is not ("snapshot" or "diagnostics" or "debug-snapshot"))NativeMenu.CancelForRequest();
                 else if(NativeMenu.IsOpen)
                 {
                     var busy=new HostReply(false,"原生菜单正在交互，请稍后重试。",Array.Empty<LiveInstance>(),0,HostPid:Environment.ProcessId,RequestId:req.RequestId);
@@ -174,3 +181,15 @@ internal sealed class HostServer:IDisposable
     public void Dispose(){cancel.Cancel();try{Task.WaitAll(workers,1000);}catch(AggregateException){}cancel.Dispose();}
 }
 #endif
+
+// A new channel for each launch. Activation cannot overwrite a quit request.
+// The host keeps serving catalog and package commands until the client has exited.
+internal sealed class SettingsSession(Guid token):IDisposable
+{
+    private static EventWaitHandle Signal(Guid id,string action)=>new(false,EventResetMode.AutoReset,
+        @"Local\CakePet.Settings."+id.ToString("N")+"."+action);
+    public readonly EventWaitHandle Ready=Signal(token,"ready"),Quit=Signal(token,"quit"),
+        Deciding=new(false,EventResetMode.ManualReset,@"Local\CakePet.Settings."+token.ToString("N")+".deciding"),
+        Blocked=Signal(token,"blocked"),CancelStartup=Signal(token,"cancel");
+    public void Dispose(){Ready.Dispose();Quit.Dispose();Deciding.Dispose();Blocked.Dispose();CancelStartup.Dispose();}
+}

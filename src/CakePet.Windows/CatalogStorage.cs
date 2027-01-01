@@ -20,10 +20,39 @@ internal sealed partial class CatalogStorage
         Catalog=remote?RoleCatalog.Parse(initialCatalog??throw new ArgumentNullException(nameof(initialCatalog))):RoleCatalog.Load(FilePath);
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
         if(remote)return;
-        if(!File.Exists(FilePath)&&Catalog.Packs.Count==0&&File.Exists(Path.Combine(bundled,"modes.jsonc")))
+        var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+        if(!remote&&File.Exists(Path.Combine(rig,"modes.jsonc")))
+            foreach(var entry in Catalog.Packs)
+                try{PresetUpgrade.Run(Resolve(entry),rig);}
+                catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
+        if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {
-            var p=Import(bundled);Catalog.AddRole(p.Id,p.Name);Save();
+            var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
+            if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
+            var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,"");Save();
         }
+        else if(Catalog.Packs.Count>0&&!Catalog.Packs.Any(p=>p.Builtin=="白酥"))
+        {
+            // Older installs have no origin tag. Recognize only an exact, unedited first pack.
+            var first=Catalog.Packs[0];
+            if(Catalog.Roles.FirstOrDefault()?.PackId==first.Id&&SameStock(first,rig))
+                Catalog.Packs[0]=first with{Builtin="白酥"};
+        }
+    }
+    private bool SameStock(PackEntry entry,string rig)
+    {
+        try
+        {
+            foreach(string file in new[]{"modes.jsonc","skeletal/baisu.cp3d.json"})
+            {
+                var original=new FileInfo(Path.Combine(rig,file));
+                var copy=new FileInfo(Path.Combine(Resolve(entry),file));
+                if(!original.Exists||!copy.Exists||original.Length!=copy.Length||original.Length>2*1024*1024||
+                    !File.ReadAllBytes(original.FullName).AsSpan().SequenceEqual(File.ReadAllBytes(copy.FullName)))return false;
+            }
+            return true;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException){return false;}
     }
     public void Save()=>Commit(Catalog);
 #if !NATIVE_HOST
@@ -60,7 +89,8 @@ internal sealed partial class CatalogStorage
     public void Adopt(string json){if(json==baseline&&System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog)==baseline)return;Catalog=RoleCatalog.Parse(json);baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);Revision++;}
     public void Reload()=>Adopt(remote?HostConnection.Call(new("snapshot")).Catalog??throw new IOException("Missing catalog"):File.ReadAllText(FilePath));
     public string Resolve(PackEntry p){if(!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException("Invalid package directory.");return Path.Combine(root,"packs",p.Directory);}
-    public PackEntry Import(string source)
+    public PackEntry Import(string source)=>Import(source,false);
+    private PackEntry Import(string source,bool stock)
     {
 #if !NATIVE_HOST
         if(AsyncSaveInFlight)throw new InvalidOperationException("设置正在保存，请稍后重试。");
@@ -68,11 +98,11 @@ internal sealed partial class CatalogStorage
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
         var id=Guid.NewGuid();var dest=Path.Combine(root,"packs",id.ToString("N"));
         Directory.CreateDirectory(dest);
-        var entry=new PackEntry(id,pack.Name,id.ToString("N"));
+        var entry=new PackEntry(id,pack.Name,id.ToString("N")){Builtin=stock?"白酥":null};
         bool uncertain=false;
         try
         {
-            Copy(source,dest);
+            if(stock)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
             RolePackage.Load(dest);
             if(!remote)
             {
@@ -112,13 +142,18 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null)
     {
-        var entry=await Task.Run(()=>PrepareImport(source,name));
+        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin,shortName));
         bool uncertain=false;
         try
         {
-            var request=new HostRequest("register-pack",Pack:entry);
+            bool Confirmed(string json)
+            {
+                var snapshot=RoleCatalog.Parse(json);
+                return snapshot.Packs.Contains(entry)&&(roleId==null||snapshot.Roles.Any(r=>r.Id==roleId&&r.PackId==entry.Id));
+            }
+            var request=new HostRequest("register-pack",roleId,Pack:entry);
             for(int attempt=0;attempt<2;attempt++)
             {
                 try
@@ -126,7 +161,7 @@ internal sealed partial class CatalogStorage
                     var result=await HostConnection.CallAsync(request);
                     uncertain=true;
                     var live=result.Catalog??throw new IOException("缺少素材包注册结果。");
-                    if(!RoleCatalog.Parse(live).Packs.Contains(entry))throw new IOException("素材包注册结果未确认。");
+                    if(!Confirmed(live))throw new IOException("素材包注册结果未确认。");
                     Rebase(live);return entry;
                 }
                 catch(HostRejectedException) when(!uncertain){throw;}
@@ -137,7 +172,7 @@ internal sealed partial class CatalogStorage
                     {
                         var snapshot=await HostConnection.CallAsync(new("snapshot"));
                         var live=snapshot.Catalog??throw new IOException();
-                        if(RoleCatalog.Parse(live).Packs.Contains(entry)){Rebase(live);return entry;}
+                        if(Confirmed(live)){Rebase(live);return entry;}
                     }catch(Exception){}
                     throw new IOException("素材包已复制，但导入尚未确认，资源已保留。",e);
                 }
@@ -170,12 +205,33 @@ internal sealed partial class CatalogStorage
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
-    private PackEntry PrepareImport(string source,string? name)
+    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin,string? shortName)
     {
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
-        var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N"));var dest=Resolve(entry);
+        var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N")){Builtin=builtin?preset:null};var dest=Resolve(entry);
         Directory.CreateDirectory(dest);
-        try{Copy(source,dest);if(name!=null){var editor=new PackageEditor(dest);editor.Document["name"]=name;editor.Save(GdiImageCache.IsReadable);}RolePackage.Load(dest);return entry;}
+        try
+        {
+            if(preset!=null)CatTemplates.CopyPreset(source,dest,preset,name,GdiImageCache.IsReadable);
+            else
+            {
+                Copy(source,dest);
+                if(name!=null)
+                {
+                    var editor=new PackageEditor(dest);
+                    editor.Document["name"]=name;
+                    editor.Save(GdiImageCache.IsReadable);
+                }
+            }
+            if(shortName!=null)
+            {
+                var fields=new PackageEditor(dest);
+                fields.Document["shortName"]=shortName.Trim();
+                fields.Save(GdiImageCache.IsReadable);
+            }
+            RolePackage.Load(dest);
+            return entry;
+        }
         catch{if(Directory.Exists(dest))Directory.Delete(dest,true);throw;}
     }
 #endif

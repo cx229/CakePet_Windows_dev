@@ -241,7 +241,7 @@ public sealed class DesktopSpace
         if(!IsWalkable(segment,wrap))throw new ArgumentException("Cannot walk an open boundary.",nameof(segment));
         int i=segment;double along=edges[i].Along(position);int direction=distance>=0?1:-1;double left=Math.Abs(distance);
         // Modulo closed-loop length prevents excessive iteration on large frame displacements.
-        double length=0;int j=i;do{length+=edges[j].Length;j=forward[j];}while(j>=0&&j!=i);
+        double length=0;int j=i;int count=0;do{length+=edges[j].Length;j=forward[j];}while(j>=0&&j!=i&&++count<edges.Length);
         if(j==i&&length>0)left%=length;
         for(int guard=0;guard<=edges.Length&&left>Eps;guard++)
         {
@@ -256,8 +256,8 @@ public sealed class DesktopSpace
         var links=wrap?wrapNext:next;
         var destination=Nearest(target,wrap:wrap);if(destination==null||!SameLoop(segment,destination.Value.Segment,wrap))return null;
         double start=edges[segment].Along(position),end=edges[destination.Value.Segment].Along(destination.Value.Position);
-        double forward=0,total=0;int i=segment;bool found=false;
-        do{if(i==destination.Value.Segment&&!found){forward=total+end-start;found=true;}total+=edges[i].Length;i=links[i];}while(i>=0&&i!=segment);
+        double forward=0,total=0;int i=segment;bool found=false;int guard=0;
+        do{if(i==destination.Value.Segment&&!found){forward=total+end-start;found=true;}total+=edges[i].Length;i=links[i];}while(i>=0&&i!=segment&&++guard<edges.Length);
         if(!found||total<=Eps||i!=segment)return null;forward=(forward%total+total)%total;var backward=total-forward;return forward<=backward?(1,forward):(-1,backward);
     }
     // Swept point movement: find the first outward crossing, never tunnel across a missing screen.
@@ -288,6 +288,14 @@ public sealed class DesktopSpace
             {
                 double target=hit==Edge.Left?right:left;
                 if(Math.Abs(p.X-(hit==Edge.Left?left:right))<Eps&&Contains(new Point(target,p.Y))){p=new Point(target,p.Y);wrapped=true;continue;}
+            }
+            if(!stopAtHit&&(hit&(Edge.Left|Edge.Right))!=0&&(hit&(Edge.Top|Edge.Bottom))!=0)
+            {
+                var probe=1e-4/Math.Max(remaining.Length,1e-4);
+                bool slideX=Math.Abs(remaining.X)>Eps&&Contains(p+new Point(remaining.X*probe,0));
+                bool slideY=Math.Abs(remaining.Y)>Eps&&Contains(p+new Point(0,remaining.Y*probe));
+                if(slideX&&(!slideY||Math.Abs(remaining.X)>=Math.Abs(remaining.Y)))hit&=~(Edge.Left|Edge.Right);
+                else if(slideY)hit&=~(Edge.Top|Edge.Bottom);
             }
             if(stopAtHit){var actual=hit&~(ignoreStopAt?.Invoke(p)??Edge.None);if(actual!=Edge.None)return new(p,actual,wrapped);}
             else hits|=hit;

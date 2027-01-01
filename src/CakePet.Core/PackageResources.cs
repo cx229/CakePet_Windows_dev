@@ -44,11 +44,16 @@ public sealed partial class PackageEditor
     public IReadOnlyList<string> ImageReferences(string relative)
     {
         var result=new HashSet<string>();void Scan(JsonObject modes){foreach(var pair in modes)if(pair.Value?["frames"] is JsonArray frames)for(int i=0;i<frames.Count;i++)if(string.Equals(frames[i]?["res"]?.ToString().Replace('\\','/'),relative.Replace('\\','/'),StringComparison.OrdinalIgnoreCase))result.Add(pair.Key+" / 帧 "+(i+1));}
-        Scan(Modes);Scan(ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"))["modes"] as JsonObject??new JsonObject());return result.ToArray();
+        var saved=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));
+        Scan(Modes);Scan(saved["modes"] as JsonObject??new JsonObject());
+        foreach(var item in Wearables(Document).Concat(Wearables(saved)))
+            if(MatchesAttachment(item,relative))result.Add(item["mount"]==null?"角色食物 · "+item["name"]:"形象 / 挂件 · "+item["mount"]);
+        return result.ToArray();
     }
     public void ReplaceImageReferences(string old,string replacement)
     {
         if(!File.Exists(ResourcePath(replacement)))throw new IOException("替换图片不存在");
+        foreach(var item in Wearables(Document))if(MatchesAttachment(item,old))item["res"]=replacement;
         foreach(var pair in Modes)if(pair.Value?["frames"] is JsonArray frames)foreach(var frame in frames.OfType<JsonObject>())if(string.Equals(frame["res"]?.ToString().Replace('\\','/'),old.Replace('\\','/'),StringComparison.OrdinalIgnoreCase))frame["res"]=replacement;
     }
     public IReadOnlyList<string> DeleteImpact(string id)
@@ -72,11 +77,66 @@ public sealed partial class PackageEditor
             if(map.TryGetValue(key,out var existing))return existing;
             var original=source.Mode(key);var name=key;for(int i=2;Modes.ContainsKey(name)||pending.ContainsKey(name);i++)name=key+"-"+i;
             map[key]=name;var node=original.DeepClone().AsObject();pending[name]=node;node.Remove("groups");
-            foreach(var frame in (node["frames"] as JsonArray??throw new InvalidDataException("动画缺少帧")).OfType<JsonObject>()){var res=frame["res"]?.ToString()??throw new InvalidDataException("帧缺少图片");if(!copied.TryGetValue(res,out var path))copied[res]=path=CopyImageFrom(source.Root,res,folder);frame["res"]=path;}
+            if (node["type"]?.ToString() == "skeletal" && node["motion"] != null)
+            {
+                if (SkeletalMotion.Find(node["motion"]!.ToString()) == null) throw new InvalidDataException("未知骨骼动作。");
+                if (Document["appearance"] == null && source.Document["appearance"] is JsonObject appearance)
+                    Document["appearance"] = appearance.DeepClone();
+            }
+            else if (node["type"]?.ToString() == "skeletal")
+            {
+                var rig = node["rig"]?.ToString() ?? throw new InvalidDataException("动画缺少骨骼模型");
+                if (!copied.TryGetValue(rig, out var dest)) copied[rig] = dest = CopySkeletalFile(source.ResourcePath(rig));
+                node["rig"] = dest;
+            }
+            else foreach(var frame in (node["frames"] as JsonArray??throw new InvalidDataException("动画缺少帧")).OfType<JsonObject>()){var res=frame["res"]?.ToString()??throw new InvalidDataException("帧缺少图片");if(!copied.TryGetValue(res,out var path))copied[res]=path=CopyImageFrom(source.Root,res,folder);frame["res"]=path;}
             if(node["thinking"]?["pool"] is JsonObject pool){var entries=pool.ToArray();pool.Clear();foreach(var pair in entries){if(!source.Thinkings.ContainsKey(pair.Key))continue;if(!textMap.TryGetValue(pair.Key,out var target))textMap[pair.Key]=target=ImportText(source,pair.Key);pool[target]=pair.Value?.DeepClone();}}
             var next=node["nextMode"]?.ToString();if(!string.IsNullOrWhiteSpace(next)&&next!="null"){if(source.Modes.ContainsKey(next))node["nextMode"]=Visit(next);else node.Remove("nextMode");}return name;
         }
         try{var result=Visit(id);foreach(var pair in pending){Modes[pair.Key]=pair.Value;newModes.Add(pair.Key);}return result;}
         catch{foreach(var key in newModes)Modes.Remove(key);foreach(var key in Thinkings.Select(x=>x.Key).Where(x=>!newTexts.Contains(x)).ToArray())Thinkings.Remove(key);throw;}
+    }
+
+    // Add a shared rig once, and remap only the new clips' internal references.
+    public void AddCatAppearance(PackageEditor template,string preset)
+    {
+        var clips=template.Modes.Where(pair=>pair.Value?["rig"]?.ToString()=="skeletal/baisu.cp3d.json").ToArray();
+        if(clips.Length==0)throw new InvalidDataException("缺少猫形骨骼动作。");
+        var names=new Dictionary<string,string>();
+        var taken=Modes.Select(x=>x.Key).ToHashSet();
+        foreach(var (key,_) in clips)
+        {
+            var id=key;
+            for(int i=2;!taken.Add(id);i++)id=key+"-"+i;
+            names.Add(key,id);
+        }
+        var form=Document["appearance"]?.DeepClone() as JsonObject??new JsonObject();
+        CatTemplates.Apply(form,preset);
+        form.Remove("skeletonEnabled");
+        var rig=CopySkeletalFile(template.ResourcePath("skeletal/baisu.cp3d.json"));
+        const string group="猫形骨骼";
+        if(!Groups(false).Contains(group))AddGroup(false,group);
+        foreach(var (key,original) in clips)
+        {
+            var mode=original!.DeepClone().AsObject();
+            mode["rig"]=rig;
+            if(mode["nextMode"]?.ToString() is string next&&names.TryGetValue(next,out var target))mode["nextMode"]=target;
+            Modes[names[key]]=mode;
+            SetMembership(false,names[key],new[]{group});
+        }
+        Document["appearance"]=form;
+    }
+
+    public string CopySkeletalFile(string source)
+    {
+        if(!SkeletalRigAsset.IsAsset(source)||!SkeletalRigAsset.IsReadable(source))throw new InvalidDataException("骨骼模型文件无效。");
+        var dir=ResourcePath("skeletal");Directory.CreateDirectory(dir);
+        var name=Segment(Path.GetFileName(source));var stem=name[..^SkeletalRigAsset.Extension.Length];
+        for(int i=0;;i++){var rel="skeletal/"+(i==0?name:stem+"-"+(i+1)+SkeletalRigAsset.Extension);var dest=ResourcePath(rel);if(!File.Exists(dest)){File.Copy(source,dest);return rel;}}
+    }
+    public IReadOnlyList<string> SkeletalAssets()
+    {
+        var dir=ResourcePath("skeletal");if(!Directory.Exists(dir))return Array.Empty<string>();
+        return Directory.EnumerateFiles(dir,"*"+SkeletalRigAsset.Extension,SearchOption.AllDirectories).Where(SkeletalRigAsset.IsReadable).Select(x=>Path.GetRelativePath(Root,x).Replace('\\','/')).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

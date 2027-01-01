@@ -6,21 +6,41 @@ public readonly record struct Interval(int Min, int Max)
     public int Sample(Random random) => (int)random.NextInt64(Min, (long)Max + 1);
 }
 public enum LoopKind { Off, Timed, Infinite }
-public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform);
+public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null)
+{
+    public int EyeKey {get;init;}
+    public string? LayerMode { get; init; }
+}
 public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interval> Pool)
 {
     public static Thinking Empty { get; } = new("cycle", new Dictionary<string, Interval>());
 }
-public sealed record Mode(string Id, IReadOnlyList<Frame> Frames, LoopKind Loop, Interval? Duration, bool FinishCycle, string? Next, Thinking? Thinking);
+public sealed record Mode(string Id, IReadOnlyList<Frame> Frames, LoopKind Loop, Interval? Duration, bool FinishCycle, string? Next, Thinking? Thinking, string Type = "frames");
 public sealed record Function(IReadOnlyList<string> Modes, Thinking Thinking);
 
-public sealed class RolePackage
+public sealed partial class RolePackage
 {
     public const string ContractVersion = "1.21";
     public FunctionProgram? Authored {get;}
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
+    private readonly HashSet<string> timedModes=new(StringComparer.Ordinal);
+    public bool FixedPreview(string id)
+    {
+        if(!Modes.TryGetValue(id,out var mode)||mode.Frames.Count!=1)return false;
+        var pose=CatAt(mode.Frames[0]);
+        if(pose?.Has("outing")==true)return true;
+        if(HasTimedLayers(id)||pose?.HasEyeCues==true||pose?.Procedural==true)return false;
+        return pose==null||id is not ("摸头低落" or "摸头低落-探头" or "高兴" or "高兴-探头" or "吸引落空" or "吸引落空-探头" or "探头中");
+    }
+    public bool HasTimedLayers(string mode)=>timedModes.Contains(mode);
+    public static bool IsSkeletal(Mode mode)=>mode.Type=="skeletal"||mode.Frames.Any(f=>SkeletalRigAsset.IsAsset(f.Resource));
+    // Legacy image packs may contain sample rig clips but no editable character.
+    public bool HasSkeletalAppearance=>Appearance.ValueKind==JsonValueKind.Object&&Modes.Values.Any(IsSkeletal);
+    public bool SkeletonEnabled=>Appearance.ValueKind!=JsonValueKind.Object||!Appearance.TryGetProperty("skeletonEnabled",out var enabled)||enabled.ValueKind!=JsonValueKind.False;
+    public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
+    public JsonElement Appearance { get; }
     public string Root { get; }
     public string Id { get; }
     public string Name { get; }
@@ -28,20 +48,40 @@ public sealed class RolePackage
     public string FoodName { get; }
     public string Version { get; }
     public int AnchorRes { get; }
+    public int SourceRes { get; }
     public int DecodeTarget { get; }
     public IReadOnlyDictionary<string, Mode> Modes { get; }
     public IReadOnlyDictionary<string, Function> Functions { get; }
     public IReadOnlyDictionary<string, string> Texts { get; }
     public IReadOnlyList<string> Warnings { get; }
+    private readonly Dictionary<Frame,CatPose> catFrames=new();
+    public CatPose? CatAt(Frame frame)=>catFrames.GetValueOrDefault(frame);
+    private readonly string? stockPortrait;
+    public Stream OpenPreviewImage(Frame frame)
+    {
+        // Existing image-only packages may still carry the old baked caption.
+        // Read the new fallback in memory without rewriting the user's package.
+        if(stockPortrait!=null&&ReferenceEquals(frame,Modes["外出"].Frames[0])&&
+            typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+stockPortrait) is {} image)
+            return image;
+        return File.OpenRead(ResolveAsset(frame.Resource));
+    }
     private readonly Dictionary<string, bool> playable = new(StringComparer.Ordinal);
 
     private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true)
     {
+        if (Prop(doc, "appearance") is { ValueKind: JsonValueKind.Object } appearance)
+            Appearance = CatTemplates.Upgrade(appearance.Clone());
         Root = root;
-        Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName",Name);FoodName=Str(doc,"foodName","食物");
-        Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128));
+        Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName","");FoodName=Str(doc,"foodName","食物");
+        Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
+        LoadFoodPictures(doc,warnings);
+        var wardrobe=Prop(doc,"wardrobe") is {ValueKind:JsonValueKind.Array} closet?
+            System.Text.Json.Nodes.JsonNode.Parse(closet.GetRawText())!.AsArray():null;
+        int eyeKey=0;
+        var catKeys=new Dictionary<(string,string),CatPose>();
         var modes = new Dictionary<string, Mode>(StringComparer.Ordinal);
         var functions = new Dictionary<string, Function>(StringComparer.Ordinal);
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -52,25 +92,110 @@ public sealed class RolePackage
         {
             try
             {
+                if(CatTemplates.NeedsClock(Appearance,entry.Name))timedModes.Add(entry.Name);
                 var m = entry.Value;
+                var comic=ComicTrack.Read(m);
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
+                if(comic!=null&&loop!=LoopKind.Off)comic=comic with {SustainSleep=true};
                 Interval? duration = loop == LoopKind.Timed ? Range(Prop(m,"duration")) : null;
-                var frames = Prop(m,"frames").EnumerateArray().Select(f => {
-                    var res = Str(f,"res","");
+                var type = Str(m,"type","frames");
+                if (type == "skeletal" && Prop(m,"motion").ValueKind == JsonValueKind.String)
+                {
+                    var motion = SkeletalMotion.Find(Str(m,"motion","")) ?? throw new InvalidDataException("未知骨骼动作。");
+                    var samples = motion.Frames(Int(m,"dx",motion.Dx), Int(m,"dy",0));
+                    var following = Str(m,"nextMode","");
+                    modes.Add(entry.Name,new Mode(entry.Name,samples,loop,duration,Prop(m,"finishCycle").ValueKind != JsonValueKind.False,
+                        string.IsNullOrWhiteSpace(following) || following == "null" ? null : following,ReadThinking(Prop(m,"thinking"),warnings),type));
+                    continue;
+                }
+                var sourceFrames = type == "skeletal" ? Prop(m,"keyframes") : Prop(m,"frames");
+                if (type is not ("frames" or "skeletal") || sourceFrames.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Unknown animation type or missing keyframes.");
+                var rig = type == "skeletal" ? Str(m,"rig","") : "";
+                // A missing stock thumbnail can be reconstructed from this pack's own rig.
+                // Only do this in memory. Existing pictures and authored clips take priority.
+                const string sharedRig="skeletal/baisu.cp3d.json";
+                bool recoverOuting=entry.Name=="外出"&&type=="frames"&&loop==LoopKind.Infinite&&
+                    SkeletonEnabled&&Id=="baisu-rig"&&Appearance.ValueKind==JsonValueKind.Object&&Str(Appearance,"model","")=="baisu/2"&&
+                    sourceFrames.GetArrayLength()==1&&sourceFrames[0].ValueKind==JsonValueKind.Object&&
+                    sourceFrames[0].EnumerateObject().All(p=>p.Name is "res" or "delay")&&
+                    Str(sourceFrames[0],"res","") is string missing&&
+                    (missing=="外出/out-1.png"||CatTemplates.Names.Any(n=>missing=="外出/"+n+".png"))&&
+                    !File.Exists(ResolveAsset(missing))&&SkeletalRigAsset.HasPose(ResolveAsset(sharedRig),"外出·1");
+                if(recoverOuting){type="skeletal";rig=sharedRig;}
+                int swallowStep=0;
+                var frames = sourceFrames.EnumerateArray().Select(f => {
+                    var res = type == "skeletal" ? rig : Str(f,"res","");
                     var path = ResolveAsset(res);
-                    if (!imageReady(path)) throw new InvalidDataException("Missing or unreadable image: "+res);
-                    return new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
-                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"));
+                    var pose=recoverOuting?"外出·1":Str(f,"pose","idle");
+                    if (type == "skeletal" ? !SkeletalRigAsset.IsAsset(path)||!SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : (SkeletalRigAsset.IsAsset(path) ? !SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : !imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
+                    var frame=new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
+                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
+                    if(SkeletalRigAsset.IsAsset(path))
+                    {
+                        var model=SkeletalRigAsset.Model(path);
+                        if (CatPose.IsCat(model))
+                        {
+                            // Old packages stored the sleep cue on idle. Resolve it to
+                            // the same rig key used by 趴着, before applying frame edits.
+                            if(comic?.Gesture=="prone"&&pose=="idle"&&model.GetProperty("poses").TryGetProperty("蠕动·1",out _))
+                                pose="蠕动·1";
+                            if(!catKeys.TryGetValue((path,pose),out var key))
+                                catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
+                            if(HasCatAttachments||entry.Name is "生气" or "炸毛" or "外出")
+                            {
+                                frame=frame with {LayerMode=entry.Name};
+                                key=key.Timed(entry.Name,0);
+                            }
+                            key=key.SetTrack(m,f,Appearance,wardrobe);
+                            if(comic!=null&&key.HasBody&&!key.Has("outing"))
+                            {
+                                key=key.WithComic(comic);
+                                frame=frame with {LayerMode=entry.Name,EyeKey=++eyeKey};
+                                timedModes.Add(entry.Name);
+                            }
+                            if(key.FrameLook.ValueKind==JsonValueKind.Object)
+                            {
+                                key=key.Timed(entry.Name,0);
+                                frame=frame with{LayerMode=entry.Name,EyeKey=++eyeKey};
+                                if(CatTemplates.NeedsClock(key.FrameLook,entry.Name))timedModes.Add(entry.Name);
+                            }
+                            // Give repeated swallow frames distinct cache keys without changing the shared rig.
+                            if(Math.Abs(key.Chew)>.01f)key=key.WithSwallow(++swallowStep);
+                            else swallowStep=0;
+                            if(key.SwallowStep>0||key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
+                            catFrames[frame]=key;
+                        }
+                    }
+                    return frame;
                 }).ToArray();
                 if (frames.Length == 0) throw new InvalidDataException("No frames.");
                 var next = Str(m,"nextMode","");
                 modes.Add(entry.Name,new Mode(entry.Name,frames,loop,duration,Prop(m,"finishCycle").ValueKind != JsonValueKind.False,
-                    string.IsNullOrWhiteSpace(next) || next == "null" ? null : next, ReadThinking(Prop(m,"thinking"),warnings)));
+                    string.IsNullOrWhiteSpace(next) || next == "null" ? null : next, ReadThinking(Prop(m,"thinking"),warnings), type));
             }
             catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
             { warnings.Add(entry.Name+": "+e.Message); }
+        }
+        // Keep the portable single-image mode in the document for image-only players.
+        // Promote only the unmodified built-in portrait, never an authored sequence.
+        if(modes.TryGetValue("外出",out var away) && away is {Type:"frames",Frames.Count:1,Loop:LoopKind.Infinite} &&
+            away.Frames[0] is {Transform:"none",Pose:"idle"} still &&
+            CatTemplates.StockPortrait(still.Resource,ResolveAsset(still.Resource)) is {} preset)
+        {
+            if(SkeletonEnabled && Appearance.ValueKind==JsonValueKind.Object &&
+                catFrames.Keys.FirstOrDefault(f=>f.Resource=="skeletal/baisu.cp3d.json") is {} rigFrame &&
+                SkeletalRigAsset.Model(ResolveAsset(rigFrame.Resource)).GetProperty("poses").TryGetProperty("外出·1",out var portrait) &&
+                CatPose.Read(portrait) is {HasBody:true} key && key.Has("outing"))
+            {
+                var frame=still with {Resource=rigFrame.Resource,Pose="外出·1",LayerMode=away.Id};
+                var raw=Prop(Prop(doc,"modes"),away.Id);
+                catFrames[frame]=key.Timed(away.Id,0).SetTrack(raw,Prop(raw,"frames")[0],Appearance,wardrobe);
+                modes[away.Id]=away with {Frames=[frame],Type="skeletal"};
+                timedModes.Remove(away.Id);
+            }
+            else stockPortrait=preset;
         }
         void Walk(JsonElement node,string path)
         {
@@ -92,9 +217,17 @@ public sealed class RolePackage
             var value=Str(entry.Value,"text","");
             if(!string.IsNullOrWhiteSpace(value)) texts[entry.Name]=value;
         }
-        foreach(var key in modes.Keys) playable[key]=CheckChain(key);
+        var disabled=new HashSet<string>(StringComparer.Ordinal);
+        if(!SkeletonEnabled)
+        {
+            foreach(var mode in modes.Values.Where(IsSkeletal))disabled.Add(mode.Id);
+            // A frame animation remains usable even if its follow-up animation was disabled.
+            foreach(var mode in modes.Values.Where(m=>m.Next!=null&&disabled.Contains(m.Next)).ToArray())
+                modes[mode.Id]=mode with{Next=null};
+        }
+        foreach(var key in modes.Keys) playable[key]=!disabled.Contains(key)&&CheckChain(key);
         if(requireStandby&&PlayableModes.Count==0) throw new InvalidDataException("素材包没有可读取的动画资源。");
-        if(Authored!=null)foreach(var pair in Authored.Functions){foreach(var action in FunctionProgram.Nodes(FunctionProgram.Field(pair.Value,"actions"))){var type=FunctionProgram.Text(FunctionProgram.Field(action,"type"));if(type=="animation.set")foreach(var mode in FunctionProgram.Items(FunctionProgram.Field(action,"modes")).Select(FunctionProgram.Text))if(!IsPlayable(mode))warnings.Add((FunctionProgram.Text(FunctionProgram.Field(pair.Value,"name")) is {Length:>0} label?label:pair.Key)+" · 动画不可用："+mode);}}
+        if(Authored!=null)foreach(var pair in Authored.Functions){foreach(var action in FunctionProgram.Nodes(FunctionProgram.Field(pair.Value,"actions"))){var type=FunctionProgram.Text(FunctionProgram.Field(action,"type"));if(type=="animation.set")foreach(var mode in FunctionProgram.Items(FunctionProgram.Field(action,"modes")).Select(FunctionProgram.Text))if(!IsPlayable(mode)&&!disabled.Contains(mode))warnings.Add((FunctionProgram.Text(FunctionProgram.Field(pair.Value,"name")) is {Length:>0} label?label:pair.Key)+" · 动画不可用："+mode);}}
     }
     public static RolePackage Load(string root, Func<string,bool>? imageReady=null)
     {
@@ -144,7 +277,7 @@ public sealed class RolePackage
         var style=path switch{"menu/summoned"=>"summoned","menu/preview"=>"preview","standby/static_pool"=>"static_pool",_=>"standby"};
         object? Read(string key)=>key switch{
             "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>2d,
-            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive"=>false,
+            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing" or "self.mouseWalking" or "self.mouseParked"=>false,
             "self.config.moveEnabled"=>style!="static_pool",_=>null};
         return Authored.PresentationModes(scope,evt,Read).Where(IsPlayable).ToArray();
     }

@@ -13,33 +13,41 @@ internal sealed partial class RoleSettingsPage:UserControl
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
     internal int SelectedSection {get;private set;}
-    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null)
+    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<Grid>? dialogRoot=null)
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
         bool Supports(string path)=>pack?.Supports(path)??true;
-        var petName=defaults?"角色":string.IsNullOrWhiteSpace(pack?.ShortName)?entry.Name:pack.ShortName;
+        var petName=defaults?"角色":!string.IsNullOrWhiteSpace(entry.ShortName)?entry.ShortName:string.IsNullOrWhiteSpace(pack?.ShortName)?entry.Name:pack.ShortName;
         var foodName=string.IsNullOrWhiteSpace(pack?.FoodName)?"食物":pack.FoodName;
         GlobalFeatureLimits Limits()=>defaults?new():globalLimits?.Invoke()??new();
         bool MoveOn()=>Limits().Move&&current().Settings.Move;
         bool FoodOn()=>Limits().Feed&&current().Settings.Feed;
         bool ClimbOn()=>MoveOn()&&Limits().Climb&&current().Settings.Climb;
-        var root=new DockPanel{Margin=new Thickness(16,8,16,12)};Content=root;
+        var root=new DockPanel{Margin=embedded?new Thickness(0):new Thickness(16,8,16,12)};
+        if(dialogRoot==null){var local=new Grid{Children={root}};Content=local;dialogRoot=()=>local;}
+        else Content=root;
         var nav=new StackPanel();var host=new ContentControl();var overview=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,6,0)};
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
         var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);var pane=Ui.ContentPane(host);Grid.SetColumn(pane,2);columns.Children.Add(overview);columns.Children.Add(divider);columns.Children.Add(pane);
-        int selectedSection=0,lastContentSection=0;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
+        bool limitsChanged=false;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
         void Select(int index)
         {
-            if(index!=8)lastContentSection=index;selectedSection=index;SelectedSection=index;host.Content=sections[index];
-            for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==(index==8?lastContentSection:index)?"AccentSoft":"Surface");
+            if(index!=SelectedSection)TeachingBar.Navigate(this,advanced?"高级":"设置");
+            SelectedSection=index;host.Content=sections[index];
+            for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");
             foreach(var refresh in summaries)refresh();
         }
+        int mouseIndex=-1;
         void OpenThreshold(int from)
         {
-            lastContentSection=from;var groups=from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
-            bool any=false;foreach(var g in thresholdGroups){bool show=groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
-            Select(8);
+            var groups=from==mouseIndex&&from>=0?new[]{"鼠标交互"}:from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
+            bool any=false;foreach(var g in thresholdGroups){bool show=from<0||groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
+            var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot(),"数值范围"){PreferredWidth=860,Content=sections[8]};
+            limitsChanged=false;
+            try{dialog.ShowDialog();}
+            finally{dialog.Content=null;}
+            if(limitsChanged&&!advanced)reopen?.Invoke(SelectedSection);
         }
         var menuActions=new List<(string,Action)>();
         if(defaults)
@@ -48,28 +56,29 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-            menuActions.Add(("默认值与阈值",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
+            menuActions.Add(("数值范围",()=>OpenThreshold(SelectedSection)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
-        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.IconButton("M15,4 L7,12 L15,20 M7,12 L21,12","返回",back);DockPanel.SetDock(backButton,Dock.Left);topBar.Children.Add(backButton);
-        var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=System.Windows.Media.Brushes.IndianRed;
-        var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);root.Children.Add(columns);
+        var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
+        var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=Ui.Brush("Berry");
+        var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption(defaults?"新角色的初始设置":"角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
         StackPanel Section(string name,string note)
         {
             int index=sections.Count;var panel=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var layout=new DockPanel();
             var heading=Ui.Text(name,20);heading.FontWeight=FontWeights.SemiBold;var actions=new StackPanel{Orientation=Orientation.Horizontal};
-            if(index==8)actions.Children.Add(Ui.Light("返回",()=>Select(lastContentSection)));
-            else if(name!="调试")
+            if(index!=8&&name!="调试")
             {
-                var items=new List<(string,Action)>{("默认值与阈值",()=>OpenThreshold(index))};
-                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"底部消息"=>"碎碎念",_=>name})));
+                var items=new List<(string,Action)>{("数值范围",()=>OpenThreshold(index))};
+                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name)));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
-            var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-            sections.Add(layout);var button=Ui.Nav(name,()=>Select(index));button.Margin=new Thickness(0);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
+            if(index!=8){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+            sections.Add(layout);var button=Ui.Nav(name,()=>{if(index==8)OpenThreshold(-1);else Select(index);});
+            if(index==8)button.ToolTip="数值范围";
+            button.Margin=new Thickness(0,0,0,5);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}
-        void Summary(Func<string> state){var b=buttons[^1];var label=b.Content.ToString()??"";var text=Ui.Text(label,13);var value=Ui.Text("",11,true);var row=Ui.Pair(text,value);row.MinHeight=0;b.Content=row;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;void Refresh(){value.Text=state();value.Foreground=(value.Text.Contains("强制")||value.Text.Contains("全局")||value.Text.Contains("已关闭")&&value.Text!="已关闭")?System.Windows.Media.Brushes.IndianRed:Ui.Brush("Muted");}summaries.Add(Refresh);Refresh();}
+        void Summary(Func<string> state){var b=buttons[^1];var label=b.Content.ToString()??"";var text=Ui.Text(label,13);var value=Ui.Text("",11,true);var row=Ui.Pair(text,value);row.MinHeight=0;b.Content=row;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;void Refresh(){value.Text=state();value.Foreground=(value.Text.Contains("强制")||value.Text.Contains("全局")||value.Text.Contains("已关闭")&&value.Text!="已关闭")?Ui.Brush("Berry"):Ui.Brush("Muted");}summaries.Add(Refresh);Refresh();}
         void Group(StackPanel page,string title,Func<bool>? visible=null){var t=Ui.Text(title,14,true);t.Margin=new Thickness(4,page.Children.Count==0?0:18,0,6);page.Children.Add(t);if(visible!=null){void Refresh(){t.Visibility=visible()?Visibility.Visible:Visibility.Collapsed;}dependencies.Add(Refresh);Refresh();}}
         SettingCard Card(StackPanel page,string name,string note,bool? enabled=null,Func<RoleSettings,bool,RoleSettings>? setter=null,bool available=true,bool details=true,bool expanded=true,Func<bool>? dependency=null,bool plain=false)
         {
@@ -94,9 +103,10 @@ internal sealed partial class RoleSettingsPage:UserControl
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)HideDesktopGuide();};
         void Number(SettingCard c,string name,string note,double value,double min,double max,double step,string unit,Func<RoleSettings,double,RoleSettings> setter,string? key=null,double factor=1)
         {
-            if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;}
+            double? reset=null;
+            if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;step=spec.Step*factor;reset=SettingLimits.ResetValue(current().Settings,key)*factor;}
             bool guided=key is "SnapDistance" or "OffsetLeft" or "OffsetRight" or "OffsetTop" or "OffsetBottom";
-            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
+            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null,defaultValue:reset);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
         }
         void Flag(SettingCard c,string name,string note,bool value,Func<RoleSettings,bool,RoleSettings> setter){var sw=Ui.Switch(value);sw.Click+=(_,_)=>Set(r=>setter(r,sw.IsChecked==true));c.Add(Ui.Pair(Ui.Caption(name,note),sw));}
         void Directions(SettingCard c,string name,string note,Edge value,Func<RoleSettings,Edge,RoleSettings> setter,bool exclusive=false)
@@ -118,7 +128,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             bool expanded=false;bool? drawnSizeFold=null;
             var fold=Ui.Fold(()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
             fold.Width=18;fold.Padding=new Thickness(0);fold.Margin=new Thickness(-18,0,0,0);fold.HorizontalAlignment=HorizontalAlignment.Left;fold.VerticalAlignment=VerticalAlignment.Top;fold.Height=36;fold.Background=System.Windows.Media.Brushes.Transparent;
-            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.05,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true);
+            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.01,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
             sizeHeader.Children.Add(mainSize);sizeHeader.Children.Add(fold);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
             var refreshRows=new List<Action>();Guid[] previous=Array.Empty<Guid>();double previousMax=-1;
             void RefreshInstances()
@@ -133,7 +143,7 @@ internal sealed partial class RoleSettingsPage:UserControl
                     previous=ids;previousMax=maximum;instancePanel.Children.Clear();refreshRows.Clear();
                     foreach(var pet in live)
                     {
-                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.05,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true);
+                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.01,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
                         instancePanel.Children.Add(row);
                     }
                 }
@@ -152,9 +162,19 @@ internal sealed partial class RoleSettingsPage:UserControl
         var clickSwitch=Ui.Switch(s.ClickThrough);clickSwitch.Click+=(_,_)=>{if(Limits().ClickThrough)Set(r=>r with{ClickThrough=clickSwitch.IsChecked==true});};
         appearance.Add(Ui.Pair(clickNote,clickSwitch));Number(appearance,"召唤数量","同时出现在桌面上的实例数。",s.Count,1,30,1,"个",(r,v)=>r with{Count=(int)v},"Count",1);
         Number(input,"透明度","「"+petName+"」的可见程度",s.Opacity*100,5,100,1,"%",(r,v)=>r with{Opacity=v/100},"Opacity",100);
+        void LinkFunctions(StackPanel owner,string title,string ids)
+        {
+            if(defaults||pack?.Authored==null||editFood==null)return;
+            var keys=ids.Split(' ').Where(pack.Authored.Functions.ContainsKey).ToArray();
+            if(keys.Length==0)return;
+            var entry=Ui.Light("编辑功能 ›",()=>editFood("link:"+title,string.Join(" ",keys)));
+            entry.ToolTip=title+"相关功能";
+            owner.Children.Add(Ui.Pair(Ui.Caption(title),entry));
+        }
         var motion=Section("移动","「"+petName+"」的运动行为轨迹学");Summary(()=>!Limits().Move?"全局关闭":MoveOn()?"已开启":"已关闭");Group(motion,"动动动");
         var move=Card(motion,"移动","关闭后，「"+petName+"」将会静悄悄地",s.Move,(r,v)=>r with{Move=v});
         Number(move,"最大速度","「"+petName+"」能跑多快",s.MaxSpeed,100,10000,50,"px/s",(r,v)=>r with{MaxSpeed=v},"MaxSpeed",1);
+        LinkFunctions(motion,"拖动角色","f003");
         var movementDetails=new StackPanel();motion.Children.Add(movementDetails);move.AttachFollowing(movementDetails);Group(movementDetails,"重重重");
         var gravity=Card(movementDetails,"重力","万有引力，来自地心的吸引",s.GravityEnabled,(r,v)=>r with{GravityEnabled=v});
         Number(gravity,"重力强度","重力越大，下坠越快",s.Gravity,0,10000,50,"px/s²",(r,v)=>r with{Gravity=v},"Gravity",1);Directions(gravity,"四边重力","上下互斥，左右互斥",s.GravityEdges,(r,v)=>r with{GravityEdges=v},true);
@@ -163,10 +183,12 @@ internal sealed partial class RoleSettingsPage:UserControl
         Group(movementDetails,"抛抛抛");
         var thr=Card(movementDetails,"抛掷","拖动「"+petName+"」，抛出去！",s.Throw,(r,v)=>r with{Throw=v});
         Number(thr,"抛掷系数","抛出去的速度倍率",s.ThrowCoefficient,0,5,.05,"倍",(r,v)=>r with{ThrowCoefficient=v},"ThrowCoefficient",1);
+        LinkFunctions(movementDetails,"滚动与落地","f008 f_roll_wind f_roll_speed f009");
         Group(movementDetails,"攀攀攀");
         var climb=Card(movementDetails,"攀岩走壁","无视重力，踏壁而行，如履平地！",s.Climb,(r,v)=>r with{Climb=v});
         var leap=Card(movementDetails,"飞跃","起跳，起飞！",s.Leap,(r,v)=>r with{Leap=v});
         movementDetails.Children.Remove(leap);climb.AddChild(leap);
+        LinkFunctions(movementDetails,"飞跃与落地","f016 f017");
         var forage=Section("觅食","选择角色寻找食物的方式");
         Summary(()=>!MoveOn()?"移动已关闭":current().Settings.Forage?"已开启":"已关闭");
         Group(forage,"觅食");var forageMaster=Card(forage,"自动觅食","「"+petName+"」会自己找吃的",s.Forage,(r,v)=>r with{Forage=v});
@@ -180,9 +202,11 @@ internal sealed partial class RoleSettingsPage:UserControl
         Number(forageMaster,"觅食速度加成","「"+petName+"」将飞速奔向「"+foodName+"」",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
         dependencies.Add(()=>{forageMaster.SetMasterState(current().Settings.Forage,Limits().Move,"「"+petName+"」会自己找吃的",!MoveOn()?"移动总开关已关闭，此功能暂不生效":null);forageLeap.SetMasterState(current().Settings.ForageLeap,Limits().Climb,"攀岩开启时，允许飞跃接近不同边缘的食物",!ClimbOn()?"需开启移动与攀岩走壁":null);});
         Number(leap,"飞跃概率","概率越高，次次起飞",s.LeapProbability*100,0,100,1,"%",(r,v)=>r with{LeapProbability=v/100},"LeapProbability",100);Number(leap,"飞跃速度","飞向目标边缘的速度。",s.LeapSpeed,100,5000,25,"px/s",(r,v)=>r with{LeapSpeed=v},"LeapSpeed",1);
+        LinkFunctions(forage,"觅食移动与飞跃","f018 f016 f017");LinkFunctions(forage,"食物够不着","f_food_unreachable");LinkFunctions(forage,"吸引与落空","f020 f021");LinkFunctions(forage,"进食与后续动作","f023");
         var climbing=Section("吸附边缘","贴在边缘休息一会儿");Summary(()=>current().Settings.Snap?"已开启":"已关闭");
         Group(climbing,"吸附边缘");var snap=Card(climbing,"吸附边缘","拖到屏幕边缘松手时吸附，拖出时解除。",s.Snap,(r,v)=>r with{Snap=v});
         Directions(snap,"四边吸附","",s.SnapEdges,(r,v)=>r with{SnapEdges=v});Number(snap,"吸附距离","拖拽松手时，数值越大，越容易被吸附在边缘",s.SnapDistance,0,500,5,"px",(r,v)=>r with{SnapDistance=v},"SnapDistance",1);Number(snap,"吸附速度","允许吸附的松手速度上限。",s.SnapSpeed,0,5000,25,"px/s",(r,v)=>r with{SnapSpeed=v},"SnapSpeed",1);
+        LinkFunctions(climbing,"吸附与探头","f010 f001 f019 f_pat_simple f020 f021 f023");
         var feeding=Section("投食","给「"+petName+"」喂点吃的");bool foodSupported=true;Func<bool> foodOn=FoodOn;Summary(()=>!Limits().Feed?"全局关闭":!foodSupported?"强制关闭":FoodOn()?"已开启":"已关闭");Group(feeding,"投食");
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
         var food=feedMaster;
@@ -195,15 +219,18 @@ internal sealed partial class RoleSettingsPage:UserControl
         var maxSize=feedMaster;Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
         Group(feedDetails,"随机掉落");var drop=Card(feedDetails,"","",details:false,plain:true);Number(drop,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
         var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);feedDetails.Children.Remove(auto);drop.AddChild(auto,indent:false);
-        auto.Add(new RangeSlider(1,3600,s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
+        auto.Add(new RangeSlider(1,Math.Max(300,s.FoodMaxSeconds),s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
         Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"自动过期","一段时间后「"+foodName+"」会消失",s.FoodExpires,(r,v)=>r.WithFoodExpiry(v),expanded:false);
         var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
-        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true);
+        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"FoodLifetimeSeconds"));
         expiry.Add(expiryRow);void RefreshExpiry(){expiryRow.IsEnabled=current().Settings.FoodExpires;}dependencies.Add(RefreshExpiry);RefreshExpiry();
-        var thinking=Section("底部消息","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
-        var thinkingSwitch=Card(thinking,"底部消息","屏幕底部显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
+        var thinking=Section("碎碎念","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
+        var thinkingSwitch=Card(thinking,"碎碎念","显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
         var thinkingDetails=new StackPanel();thinking.Children.Add(thinkingDetails);thinkingSwitch.AttachFollowing(thinkingDetails);
-        var frequency=new RangeSlider(1,300,s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi})).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
+        var positionChoice=new ComboBox{ItemsSource=new[]{"主屏幕底部","托盘左侧","任务栏左侧","角色正下方"},SelectedIndex=(int)s.ThoughtLocation,Width=160};
+        positionChoice.SelectionChanged+=(_,_)=>{if(positionChoice.SelectedIndex>=0)Set(r=>r with{ThoughtLocation=(ThinkingLocation)positionChoice.SelectedIndex});};
+        thinkingSwitch.Add(Ui.Pair(Ui.Caption("显示位置"),positionChoice));
+        var frequency=new RangeSlider(1,Math.Max(60,s.ThoughtRestMax),s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi}),defaultLow:2,defaultHigh:15).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
         ThinkingStyleSettings.Add(thinkingDetails,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null,androidLayout:true,frequency:frequency);
         var area=Section("显示-适应","显示器、多屏幕策略");
         Group(area,"显示器");var display=Card(area,"","",details:false,plain:true);var options=new[]{new Option("","自动 / 主显示器")}.Concat(DesktopPlatform.Screens.Select(x=>new Option(x.Id,x.Id+(x.Primary?"（主显示器）":"")))).ToList();if(!options.Any(x=>x.Id==s.MonitorId))options.Add(new Option(s.MonitorId,s.MonitorId+"（未连接）"));
@@ -218,41 +245,58 @@ internal sealed partial class RoleSettingsPage:UserControl
         var randomDetails=new StackPanel();random.Children.Add(randomDetails);randomMaster.AttachFollowing(randomDetails);Group(randomDetails,"随机项");var randomItems=Card(randomDetails,"","",details:false,plain:true);
         foreach(var (flag,label,note) in new (RandomItems,string,string)[]{(RandomItems.Scale,"大小","0.6–2 倍"),(RandomItems.Opacity,"透明度","30%–100%"),(RandomItems.GravityEnabled,"重力","随机开启或关闭"),(RandomItems.MaxSpeed,"最大速度","500–6000 px/s"),(RandomItems.Gravity,"重力强度","250–3500 px/s²"),(RandomItems.Bounce,"反弹系数","0.45–0.95"),(RandomItems.VerticalGravity,"四边重力 · 上下",""),(RandomItems.HorizontalGravity,"四边重力 · 左右",""),(RandomItems.BounceTop,"四边反弹 · 上",""),(RandomItems.BounceBottom,"四边反弹 · 下",""),(RandomItems.BounceLeft,"四边反弹 · 左",""),(RandomItems.BounceRight,"四边反弹 · 右","")})
             Flag(randomItems,label,note,randomConfig.Items.HasFlag(flag),(r,v)=>r with{RandomMode=r.RandomMode with{Items=v?r.RandomMode.Items|flag:r.RandomMode.Items&~flag}});
-        Group(randomDetails,"周期");var period=Card(randomDetails,"","",details:false,plain:true);period.Add(new RangeSlider(1,144,randomConfig.MinMinutes,randomConfig.MaxMinutes,(lo,hi)=>Set(r=>r with{RandomMode=r.RandomMode with{MinMinutes=(int)lo,MaxMinutes=(int)hi}}),"分钟").SettingsRow("周期","随机间隔的上下限（分钟）"));
-        var limitsPage=Section("默认值与阈值",defaults?"新角色可以调整的数值范围":"限制当前角色设置中可调整的范围");noThreshold=Ui.Text("本页没有可调整的数值阈值。",12,true);noThreshold.Visibility=Visibility.Collapsed;limitsPage.Children.Add(noThreshold);
+        Group(randomDetails,"周期");var period=Card(randomDetails,"","",details:false,plain:true);period.Add(new RangeSlider(1,Math.Max(120,randomConfig.MaxMinutes),randomConfig.MinMinutes,randomConfig.MaxMinutes,(lo,hi)=>Set(r=>r with{RandomMode=r.RandomMode with{MinMinutes=(int)lo,MaxMinutes=(int)hi}}),"分钟").SettingsRow("周期","随机间隔的上下限（分钟）"));
+        var limitsPage=Section("数值范围",defaults?"新角色可以调整的数值范围":"限制当前角色设置中可调整的范围");noThreshold=Ui.Text("本页没有可调整的数值阈值。",12,true);noThreshold.Visibility=Visibility.Collapsed;limitsPage.Children.Add(noThreshold);
         foreach(var group in SettingLimits.Specs.GroupBy(x=>x.Group))
         {
             var groupPanel=new StackPanel();limitsPage.Children.Add(groupPanel);thresholdGroups.Add((group.Key,groupPanel));Group(groupPanel,group.Key);var limitsCard=Card(groupPanel,"","",details:false,plain:true);
             foreach(var spec in group)
             {
-                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
-                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){MessageBox.Show("请输入有效范围："+spec.Min+"–"+spec.Max);return;}Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
-                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));
+                var threshold=SettingLimits.Get(current().Settings,spec);var values=new WrapPanel();double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ForageLeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);var def=Ui.NumericBox(SettingLimits.ResetValue(current().Settings,spec.Key)*factor);
+                foreach(var (caption,box) in new[]{("最小",lo),("最大",hi),("默认",def)})
+                {
+                    box.Width=68;box.ToolTip=caption;var field=new StackPanel{Margin=new Thickness(3)};
+                    field.Children.Add(Ui.Text(caption,11,true));field.Children.Add(box);values.Children.Add(field);
+                }
+                values.Children.Add(Ui.Light("↺",()=>{
+                    var culture=System.Globalization.CultureInfo.InvariantCulture;
+                    lo.Text=(spec.Min*factor).ToString("0.###",culture);hi.Text=(spec.Max*factor).ToString("0.###",culture);
+                    def.Text=(SettingLimits.FactoryValue(spec.Key)*factor).ToString("0.###",culture);
+                }));
+                var validation=Ui.Text("",12);validation.Foreground=Ui.Brush("Berry");
+                validation.Visibility=Visibility.Collapsed;
+                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Foreground=Ui.Brush("Berry");validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});limitsChanged=true;validation.Text="已应用";validation.Foreground=Ui.Brush("MintInk");validation.Visibility=Visibility.Visible;}));
+                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
             }
         }
         if(!defaults&&instances!=null&&debugInstance!=null)
         {
-            var diagnostics=Section("调试","查看指定运行实例的实时状态。");
-            var list=new StackPanel();diagnostics.Children.Add(list);
-            Guid[] previousDebug=Array.Empty<Guid>();bool initial=true;
-            void RefreshDebug()
-            {
-                var live=instances().OrderBy(p=>p.InstanceNumber).ToArray();var ids=live.Select(p=>p.InstanceId).ToArray();
-                if(!initial&&previousDebug.SequenceEqual(ids))return;initial=false;previousDebug=ids;list.Children.Clear();
-                if(live.Length==0){list.Children.Add(Ui.Card(Ui.Caption("角色尚未召唤","召唤后可打开调试窗口。")));return;}
-                foreach(var pet in live)
-                {
-                    var id=pet.InstanceId;
-                    list.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("实例 "+pet.InstanceNumber),Ui.Light("打开调试窗口 ›",()=>debugInstance(id)))));
-                }
-            }
-            var debugTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
-            debugTimer.Tick+=(_,_)=>{if(Window.GetWindow(this)?.WindowState!=WindowState.Minimized)RefreshDebug();};
-            diagnostics.Loaded+=(_,_)=>{RefreshDebug();if(diagnostics.IsVisible)debugTimer.Start();};
-            diagnostics.Unloaded+=(_,_)=>debugTimer.Stop();
-            diagnostics.IsVisibleChanged+=(_,_)=>{if(diagnostics.IsVisible&&diagnostics.IsLoaded){RefreshDebug();debugTimer.Start();}else debugTimer.Stop();};
+            var diagnostics=Section("调试","查看所选实例的运行状态和变量当前值。");
+            SetupDebugPage(diagnostics,instances,debugInstance);
         }
+        int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
+        mouseIndex=sections.Count;
+        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+petName+"」会跟随鼠标指针。";
+        var mouse=Section("鼠标交互",mouseNote);
+        bool canReact=pack==null||pack.Authored!=null;
+        Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
+        const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
+        var follow=Card(mouse,"跟随鼠标",followNote,s.MouseFollow,(r,v)=>r with{MouseFollow=v});
+        Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
+        Number(follow,"停靠距离","角色与指针的期望距离。前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
+        Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
+        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
+            followNote,!MoveOn()?"请先开启移动。":null));
+        var captionMouse=Ui.Caption("鼠标事件","根据鼠标按键和滚轮操作做出反应。");
+        mouse.Children.Add(canReact&&pack!=null&&editFood!=null&&!defaults
+            ?Ui.Pair(captionMouse,Ui.Light("编辑功能 ›",()=>editFood("mouse",null))):captionMouse);
+        var reactions=Card(mouse,"","",details:false,plain:true);
+        Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
+        Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
+        Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
+        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件。");
+        dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
             Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
@@ -262,17 +306,37 @@ internal sealed partial class RoleSettingsPage:UserControl
                 var button=buttons[index];var caption=Ui.Caption(title,note);var trailing=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
                 if(button.Content is Grid oldRow&&oldRow.Children[1] is FrameworkElement value){oldRow.Children.Remove(value);trailing.Children.Add(value);}
                 var arrow=Ui.Glyph("M7,4 L13,10 L7,16");arrow.Margin=new Thickness(8,0,0,0);trailing.Children.Add(arrow);
-                button.Content=Ui.Pair(caption,trailing);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new Thickness(14,8,12,8);button.Margin=new Thickness(0);rows.Children.Add(button);
+                var (path,tint,ink)=index switch
+                {
+                    var n when n==mouseIndex=>("M4 2 L17 10 L11 11 L15 17 L12 19 L8 13 L4 17 Z","Sky","SkyInk"),
+                    1 or 3=>("M3 7 H17 L13 3 M17 13 H3 L7 17","Sky","SkyInk"),
+                    2 or 4=>("M2 9 H18 Q16 17 10 17 Q4 17 2 9 Z M6 6 L7 3 M11 6 L12 3","Apricot","ApricotInk"),
+                    5=>("M3 3 H17 V14 H10 L6 18 V14 H3 Z M7 8 H13","Peach","Berry"),
+                    7=>("M10 2 Q11 9 18 10 Q11 11 10 18 Q9 11 2 10 Q9 9 10 2 Z","Peach","Berry"),
+                    _=>("M2 3 H18 V15 H2 Z M10 15 V18 M6 18 H14","Mint","MintInk")
+                };
+                var symbol=(System.Windows.Shapes.Path)Ui.Glyph(path,14);symbol.Stroke=Ui.Brush("Primary");
+                var icon=new Border{Child=symbol,Background=Ui.Brush("AccentSoft"),Width=26,Height=26,CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,8,0)};
+                var label=new DockPanel{Children={icon,caption}};
+                button.Content=Ui.Pair(label,trailing);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new Thickness(14,8,12,8);button.Margin=new Thickness(0);rows.Children.Add(button);
             }
             nav.Children.Add(card);
         }
-        NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(sections.Count-1,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"));
+        if(advanced)
+        {
+            nav.Children.Clear();
+            NavGroup("高级",(9,"调试","运行实例、状态和变量"),(8,"数值范围","在弹窗中调整各项设置的范围"));
+        }
+        else
+        {
+        NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
+        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互",mouseNote));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
-        NavGroup("碎碎念",(5,"底部消息","屏幕底部显示「"+petName+"」的碎碎念"));
+        NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
         NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));
         NavGroup("变变变",(7,"随机模式","「"+petName+"」的行为会偷偷改变"));
-        if(!defaults&&instances!=null&&debugInstance!=null){var debug=buttons[9];debug.HorizontalContentAlignment=HorizontalAlignment.Center;var card=Ui.Card(debug);card.Padding=new Thickness(0,4,0,4);nav.Children.Add(card);}
+        if(!embedded&&!defaults&&instances!=null&&debugInstance!=null){var debug=buttons[9];debug.HorizontalContentAlignment=HorizontalAlignment.Center;var card=Ui.Card(debug);card.Padding=new Thickness(0,4,0,4);nav.Children.Add(card);}
+        }
         // Refresh only these controls on a host snapshot; never rebuild the settings page.
         void RefreshRestrictions()
         {
@@ -280,13 +344,13 @@ internal sealed partial class RoleSettingsPage:UserControl
             foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();
             clickSwitch.IsChecked=raw.ClickThrough;clickSwitch.IsEnabled=g.ClickThrough;
             var clickRemark=(TextBlock)clickNote.Children[1];clickRemark.Text=g.ClickThrough?"开启后，宠物将不可被点击（按住 Ctrl 临时恢复）":"开启后，宠物将不可被点击（全局点击穿透已关闭）";
-            clickRemark.Foreground=g.ClickThrough?Ui.Brush("Muted"):System.Windows.Media.Brushes.IndianRed;
+            clickRemark.Foreground=g.ClickThrough?Ui.Brush("Muted"):Ui.Brush("Berry");
             move.SetMasterState(raw.Move,g.Move,"关闭后，「"+petName+"」将会静悄悄地",!g.Move?"全局移动已关闭":null);
             climb.SetMasterState(raw.Climb,g.Climb,"无视重力，踏壁而行，如履平地！",!g.Climb?"全局自动攀爬已关闭，原设置保留":null);
             leap.SetMasterState(raw.Leap,g.Leap,"起跳，起飞！",!g.Leap?"全局飞跃已关闭":null);
             feedMaster.SetMasterState(raw.Feed&&foodSupported,g.Feed&&foodSupported,"桌面上刷新食物，可以拖动喂给「"+petName+"」",!g.Feed?"全局投食已关闭，原设置保留":!foodSupported?"素材包缺少食物动画":null);
         }
         refreshLimits=RefreshRestrictions;RefreshRestrictions();
-        if(initialSection>=100)OpenThreshold(Math.Clamp(initialSection-100,0,sections.Count-1));else if(initialSection==8)OpenThreshold(0);else Select(Math.Clamp(initialSection,0,sections.Count-1));
+        Select(advanced?9:initialSection==8?0:Math.Clamp(initialSection,0,sections.Count-1));
     }
 }

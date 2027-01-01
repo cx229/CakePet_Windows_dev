@@ -10,8 +10,9 @@ internal static class HostFrameworkProbe
 {
     private static int ImportProbe(string root,string output)
     {
-        string dataRoot=Path.Combine(Path.GetTempPath(),"cakepet-import-probe-"+Guid.NewGuid().ToString("N"));
-        string pipe="CakePet.ImportProbe."+Environment.ProcessId;
+        var fixture=Guid.NewGuid();
+        string dataRoot=HostConnection.FixtureRoot(fixture);
+        string pipe=HostConnection.FixturePipe(fixture);
         try
         {
             using var loop=new HostLoop();
@@ -72,11 +73,13 @@ internal static class HostFrameworkProbe
                     if(HostConnection.Call(new("recall",roleId),pipe).Instances.Length!=0)throw new InvalidDataException("Recall failed");
                     if(HostConnection.Call(new("summon",roleId),pipe).Instances.Length!=1)throw new InvalidDataException("Summon failed");
                     if(!HostConnection.Call(new("diagnostics"),pipe).Success)throw new InvalidDataException("Diagnostics failed");
+                    if(File.Exists(Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe")))
+                        resident.CheckPublishedClient(fixture).WaitAsync(TimeSpan.FromSeconds(26)).GetAwaiter().GetResult();
                 }
                 finally{loop.Post(loop.Stop);}
             });
             loop.Run();work.GetAwaiter().GetResult();
-            File.WriteAllText(output,"Package registration IPC passed");return 0;
+            File.WriteAllText(output,"Package registration IPC passed"+(resident.CheckedQuit?" · Native guide, settings readiness, tray quit and client exit passed":""));return 0;
         }
         catch(Exception e){File.WriteAllText(output,e.ToString());return 1;}
         finally{if(Directory.Exists(dataRoot))Directory.Delete(dataRoot,true);}
@@ -126,5 +129,54 @@ internal static class HostFrameworkProbe
         }
         catch(Exception e){File.WriteAllText(output+".error",e.ToString());return 1;}
         finally{if(Directory.Exists(dataRoot))Directory.Delete(dataRoot,true);}
+    }
+}
+
+internal sealed partial class ResidentHost
+{
+    private Guid? fixtureId;
+    internal bool CheckedQuit {get;private set;}
+    // Exercise the published WPF binary with a unique mutex, data root, events and pipe.
+    internal Task CheckPublishedClient(Guid fixture)
+    {
+        var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        long deadline=0;
+        void Watch()
+        {
+            try
+            {
+                if(settingsProcess==null||fixtureId==null)throw new InvalidOperationException("Missing test client");
+                if(clock.ElapsedMilliseconds>deadline)throw new TimeoutException("Published settings did not acknowledge quit");
+                if(settingsProcess.HasExited)
+                {
+                    if(!exitRequested||settingsProcess.ExitCode!=0)throw new InvalidDataException("Client closed before tray quit or returned failure");
+                    CheckedQuit=true;loop.Tick-=Watch;done.TrySetResult();return;
+                }
+                if(!launching&&!exitRequested)RequestExit();
+            }
+            catch(Exception e){loop.Tick-=Watch;done.TrySetException(e);}
+        }
+        loop.Post(()=>{
+            try
+            {
+                if(!probe)throw new InvalidOperationException();
+                fixtureId=fixture;deadline=clock.ElapsedMilliseconds+22000;
+                string isolated=HostConnection.FixtureRoot(fixture);
+                if(DesktopRuntime.HasDesktop(isolated)||!DesktopRuntime.MissingFramework(unchecked((int)0x80008096)))
+                    throw new InvalidDataException("Runtime detection failed");
+                // Exercise the same native window without downloading or installing anything.
+                ShowGuide(RuntimeGuide.Missing);CheckSettings(clock.ElapsedMilliseconds);
+                var card=welcome??throw new InvalidDataException("Runtime card did not open");
+                ShowGuide(new RuntimeGuide("下载测试","Microsoft","50%",null,.5f));
+                CheckSettings(clock.ElapsedMilliseconds+19000);
+                if(!ReferenceEquals(card,welcome)||settingsProcess!=null)
+                    throw new InvalidDataException("Guide duplicated or timed out");
+                CloseWelcome();
+                if(welcome!=null||guide!=null||launching)throw new InvalidDataException("Guide cancellation failed");
+                OpenSettings();loop.Tick+=Watch;
+            }
+            catch(Exception e){done.TrySetException(e);}
+        });
+        return done.Task;
     }
 }

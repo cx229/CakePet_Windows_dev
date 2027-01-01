@@ -1,4 +1,5 @@
 using CakePet.Core;
+using Symbol=CakePet.Windows.NativeMenu.Symbol;
 namespace CakePet.Windows;
 
 internal static class RoleMenus
@@ -8,63 +9,71 @@ internal static class RoleMenus
         new("点击穿透",s=>s.ClickThrough,(s,v)=>s with{ClickThrough=v},_=>true,g=>g.ClickThrough,(g,v)=>g with{ClickThrough=v}),
         new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},_=>true,g=>g.Feed,(g,v)=>g with{Feed=v}),
         new("移动",s=>s.Move,(s,v)=>s with{Move=v},_=>true,g=>g.Move,(g,v)=>g with{Move=v}),
+        new("鼠标跟随",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v},_=>true,g=>g.MouseFollow,(g,v)=>g with{MouseFollow=v}),
         new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v}),
         new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v})
     };
     internal static IReadOnlyList<NativeMenu.Item> Build(RoleSettings settings,GlobalFeatureLimits limits,RolePackage? pack,IReadOnlyList<PetWindow> live,PetWindow? instance,
-        Action? summon,Action recall,Action openSettings,Action<Func<RoleSettings,RoleSettings>> change,Action clearFood,bool hasFood)
+        Action? summon,Action recall,Action openSettings,Action<Func<RoleSettings,RoleSettings>> change,Action clearFood,bool hasFood,bool thinkingAllowed=true)
     {
         var items=new List<NativeMenu.Item>();
         IReadOnlyList<PetWindow> targets=instance==null?live:new[]{instance};
         bool active=live.Count>0;
+        if(instance!=null)items.Add(new(instance.RoleName+"  ·  #"+instance.InstanceNumber,Enabled:false,Heading:true,Icon:Symbol.Pet,Portrait:instance.MenuPortrait));
         void Each(Action<PetWindow> action){foreach(var p in targets.ToArray())action(p);}
-        NativeMenu.Item TargetAction(string label,Action<PetWindow> action,Func<PetWindow,bool>? allowed=null)
+        NativeMenu.Item TargetAction(string label,Action<PetWindow> action,Func<PetWindow,bool>? allowed=null,Symbol icon=Symbol.None)
         {
             allowed??=_=>true;
             var enabled=targets.Where(allowed).ToArray();
-            if(instance!=null||targets.Count<=1)return new(label,()=>{foreach(var p in enabled)action(p);},enabled.Length>0);
+            if(instance!=null||targets.Count<=1)return new(label,()=>{foreach(var p in enabled)action(p);},enabled.Length>0,Icon:icon);
             var children=new List<NativeMenu.Item>{new("全部实例",()=>{foreach(var p in enabled)action(p);},enabled.Length>0),new(null)};
             children.AddRange(targets.Select(p=>new NativeMenu.Item("实例 "+p.InstanceNumber,()=>action(p),allowed(p))));
-            return new(label,Enabled:enabled.Length>0,Children:children);
+            return new(label,Enabled:enabled.Length>0,Children:children,Icon:icon);
         }
         if(active)
         {
-            items.Add(new("归位",()=>Each(p=>p.ReturnHome())));
-            items.Add(new("召回",recall));
-            items.Add(new("恢复大小",()=>Each(p=>p.ResetSize())));
-            items.Add(new(null));
-            items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat));
-            var foodChoices=pack?.Authored?.Foods().Where(f=>f.Modes.Any(pack.IsPlayable)).ToArray();
+            items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat,Symbol.Pat));
+            var foodChoices=pack?.Authored?.Foods().Where(f=>f.Modes.Any(pack.IsPlayable))
+                .SelectMany(f=>pack.FoodOptions(f.Id,f.Name)).Where(f=>settings.DisabledFoods?.Contains(f.Id)!=true).ToArray();
             if(foodChoices is {Length:>1})
             {
                 var choices=new List<NativeMenu.Item>{TargetAction("随机投食",p=>p.FeedNow(),p=>p.CanFeed)};
-                choices.AddRange(foodChoices.Select(f=>TargetAction(f.Name.Replace("&","&&"),p=>p.FeedNow(f.Id),p=>p.CanFeed)));
-                items.Add(new("立即投食",Enabled:targets.Any(p=>p.CanFeed),Children:choices));
+                choices.AddRange(foodChoices.Select(f=>TargetAction(f.Name,p=>p.FeedNow(f.Id),p=>p.CanFeed,Symbol.Fish)));
+                items.Add(new("立即投食",Enabled:targets.Any(p=>p.CanFeed),Children:choices,Icon:Symbol.Fish));
             }
-            else if(foodChoices is {Length:1})items.Add(TargetAction("立即投食",p=>p.FeedNow(foodChoices[0].Id),p=>p.CanFeed));
-            else items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed));
-            var animations=pack?.Candidates("menu/pool").Select(mode=>TargetAction(mode.Replace("&","&&"),p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation)).ToArray()??Array.Empty<NativeMenu.Item>();
-            items.Add(new("菜单动画",Enabled:animations.Any(a=>a.Enabled),Children:animations));
+            else if(foodChoices is {Length:1})items.Add(TargetAction("立即投食",p=>p.FeedNow(foodChoices[0].Id),p=>p.CanFeed,Symbol.Fish));
+            else items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed&&foodChoices==null,Symbol.Fish));
+            var animations=pack?.Candidates("menu/pool").Select(mode=>TargetAction(mode,p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation)).ToArray()??Array.Empty<NativeMenu.Item>();
+            if(animations.Length>0)items.Add(new("播放动作",Enabled:animations.Any(a=>a.Enabled),Children:animations,Icon:Symbol.Play));
+            items.Add(TargetAction("定格当前画面",p=>p.Freeze(),icon:Symbol.Camera));
+            items.Add(new(null));
+            items.Add(new("归位",()=>Each(p=>p.ReturnHome()),Icon:Symbol.Home));
+            items.Add(new("恢复大小",()=>Each(p=>p.ResetSize()),Icon:Symbol.Size));
         }
-        else if(summon!=null)items.Add(new("召唤",summon));
+        else if(summon!=null)items.Add(new("召唤",summon,Icon:Symbol.Sun));
         items.Add(new(null));
+        var quick=new List<NativeMenu.Item>();
         foreach(var feature in Switches)
         {
             bool supported=feature.Supported(pack);
             bool on=feature.Get(settings);
             bool allowed=feature.Allowed(limits);
-            bool parentAllowed=feature.Name switch{"自动攀爬"=>limits.Move,"飞跃"=>limits.Move&&limits.Climb,_=>true};
+            bool parentAllowed=feature.Name switch{"自动攀爬" or "鼠标跟随"=>limits.Move,"飞跃"=>limits.Move&&limits.Climb,_=>true};
             string label=feature.Name+(!allowed||!parentAllowed?"（全局限制）":"");
-            items.Add(new(label,()=>change(s=>feature.Set(s,!on)),supported&&allowed&&parentAllowed,on));
+            quick.Add(new(label,()=>change(s=>feature.Set(s,!on)),supported&&allowed&&parentAllowed,on));
         }
+        quick.Add(new("自动觅食",()=>change(s=>s with{Forage=!s.Forage}),limits.Move,settings.Forage));
+        quick.Add(new(thinkingAllowed?"碎碎念":"碎碎念（全局限制）",()=>change(s=>s with{Thinking=!s.Thinking}),thinkingAllowed,settings.Thinking));
+        items.Add(new("快捷开关",Children:quick,Icon:Symbol.Switch));
         if(active)
         {
-            items.Add(new(null));
-            items.Add(TargetAction("定格当前画面",p=>p.Freeze()));
-            items.Add(new("清除食物",clearFood,hasFood));
-            items.Add(new("清除定格",()=>Each(p=>p.ClearFreezes()),targets.Any(p=>p.HasFreezes)));
+            bool frozen=targets.Any(p=>p.HasFreezes);
+            items.Add(new("清理",Enabled:hasFood||frozen,Icon:Symbol.Clean,Children:[
+                new("清除食物",clearFood,hasFood),
+                new("清除定格",()=>Each(p=>p.ClearFreezes()),frozen)]));
         }
-        items.Add(new(null));items.Add(new("角色设置",openSettings));
+        items.Add(new("角色设置",openSettings,Icon:Symbol.Gear));
+        if(active){items.Add(new(null));items.Add(new(live.Count>1?"召回全部实例":"召回",recall,Icon:Symbol.Moon));}
         return items;
     }
 }

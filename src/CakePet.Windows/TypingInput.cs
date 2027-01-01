@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 namespace CakePet.Windows;
 
-// Opt-in raw-input sink. Inspect only the keyboard make/break flag; never read
+// Counting-only raw-input sink. Inspect only the keyboard make/break flag; never read
 // the key identity, translate a key, retain input content or send it elsewhere.
 internal sealed class TypingInput:IDisposable
 {

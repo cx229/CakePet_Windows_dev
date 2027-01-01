@@ -75,9 +75,22 @@ internal sealed class PetWindow
     private bool pressed,dragging,closed;
     private bool? lastInputPass;
     private nint lastInputHandle;
+    private bool inputHitCached,inputHitResult;
+    private P inputHitPointer,inputHitOrigin;
+    private Frame? inputHitFrame;
+    private double inputHitSize;
+    private int inputHitFacing;
+    private Edge inputHitEdge;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
-    private double Side=>engine.DisplaySize;
+    private long lastPoseTime;
+    private string lastPoseMode="";
+    private readonly CatTransition catTrack=new();
+    private CatPose? displayedCat;
+    private byte[]? catPixels;
+    private P paintedOrigin,paintedAnchor,anchorShift;
+    private long anchorStart;
+    private double Side=>engine.RenderSize;
     internal PetEngine Engine=>engine;
     internal NativeSpriteCache NativeImages=>images;
 #if !NATIVE_HOST
@@ -106,6 +119,16 @@ internal sealed class PetWindow
     internal int InstanceNumber {get;}
     internal double CurrentScale=>engine.DisplaySize/role.Package.AnchorRes;
     internal string RoleName {get=>engine.InstanceName;set=>engine.InstanceName=string.IsNullOrWhiteSpace(value)?role.Package.Name:value;}
+    internal ThinkingLocation ThoughtLocation=>settings.ThoughtLocation;
+    private byte[]? displayedPixels;
+    internal (byte[]? Pixels,int Size) MenuPortrait=>(displayedPixels,(int)renderedSize);
+    internal (Bounds Body,Bounds Screen,double Scale) ThoughtAnchor()
+    {
+        var center=engine.Center;
+        double half=engine.DisplaySize*.5;
+        return (new Bounds(center.X-half,center.Y-half,center.X+half,center.Y+half),
+            DesktopPlatform.At(center).Full,layer.Dpi);
+    }
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
     internal bool IsAutomatic=>foodWorld.IsAutomatic(engine);
@@ -114,6 +137,13 @@ internal sealed class PetWindow
         var old=settings;var oldRaw=rawSettings;var wasConfigured=configured;rawSettings=value;featureLimits=limits??new();settings=value.Effective(role.Package,featureLimits);
         if(!configured||old.MonitorId!=settings.MonitorId){monitorId=DesktopPlatform.Resolve(settings.MonitorId,engine.Center).Id;}
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
+        engine.MouseSpeed=settings.MouseSpeed;
+        engine.MouseDistance=settings.MouseDistance;
+        engine.PreferMouse=settings.PreferMouse;
+        WantsMouse=settings.MouseFollow;
+        WantsCues=WantsMouse&&role.Package.Authored is {} program&&
+            (((settings.MouseLeft||settings.MouseRight)&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
+        if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
         else if(old.MaxScale!=settings.MaxScale&&CurrentScale>settings.MaxScale)engine.Resize(role.Package.AnchorRes*settings.MaxScale);
@@ -140,23 +170,29 @@ internal sealed class PetWindow
         }
     }
     private bool configured;
-    private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,id=>{var v=images.GetFoodVisual(id);return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);},settings.FoodOpacity,settings.FoodWeights,foodId);
+    private FoodInstance? SpawnFood(string? foodId=null)=>foodWorld.Spawn(engine,ActivityArea,48,!settings.FoodExpires||settings.FoodLifetimeSeconds<=0?null:settings.FoodLifetimeSeconds*1000L,settings.FoodAtEdge,settings.FoodLimit,
+        opacity:settings.FoodOpacity,weights:settings.FoodWeights,requestedFood:foodId,appearances:settings.FoodAppearances,disabledFoods:settings.DisabledFoods,
+        measureFood:(id,art)=>{
+            var v=images.GetFoodVisual(id,art);
+            return new FoodExtent(v.LogicalWidth*settings.FoodScale,v.LogicalHeight*settings.FoodScale);
+        });
     private bool HitAt(P pointer)
     {
-        var offset=pointer-body.Position;if(offset.X<0||offset.Y<0||offset.X>=Side||offset.Y>=Side)return false;
-        var local=AnchorGeometry.Inverse(offset,Side,engine.RenderEdge,engine.Facing);
-        var g=images.Geometry(role.Animation.Current);var scale=Side/role.Package.AnchorRes;
-        return images.OpaqueAt(role.Animation.Current,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height);
+        var snapshot=engine.RenderGeometry;
+        if(catPixels!=null)
+        {
+            var pos=pointer-paintedOrigin;
+            int side=(int)renderedSize;
+            return pos.X>=0&&pos.Y>=0&&pos.X<side&&pos.Y<side&&catPixels[((int)pos.Y*side+(int)pos.X)*4+3]>8;
+        }
+        var offset=pointer-snapshot.Origin;if(offset.X<0||offset.Y<0||offset.X>=snapshot.Size||offset.Y>=snapshot.Size)return false;
+        var local=AnchorGeometry.Inverse(offset,snapshot.Size,snapshot.Edge,snapshot.Facing);
+        var g=snapshot.Geometry;var scale=(double)snapshot.Size/role.Package.AnchorRes;
+        return images.OpaqueAt(snapshot.Frame,(local.X/scale-g.Left)/g.Width,(local.Y/scale-g.Top)/g.Height,snapshot.Facing);
     }
     private DesktopScreen Monitor=>DesktopPlatform.Resolve(monitorId,engine.Center);
     internal Bounds ActivityArea=>AreaOf(Monitor);
     private Bounds AreaOf(DesktopScreen screen)=>settings.ApplyOffsets(fullScreen?screen.Full:screen.Work);
-    private bool LegacyCanConnect=>settings.ScreenConnect&&settings.Move&&DesktopPlatform.Screens.Count>1&&body.SnappedEdge==Edge.None&&body.State is (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Throwing)&&!engine.Foraging;
-    private ScreenRegion[] Regions()=>DesktopPlatform.Screens.Select(s=>{var a=AreaOf(s);return new ScreenRegion(s.Id,s.Full,a,AnchorGeometry.WindowBounds(a,Side,engine.AnchorOffset,engine.RenderEdge));}).ToArray();
-    private ScreenRegion SourceRegion(ScreenRegion[] regions)=>regions.FirstOrDefault(s=>s.Id==monitorId)??regions.First(s=>s.Id==Monitor.Id);
-    private Bounds ConnectedLimits(Bounds ordinary){if(!LegacyCanConnect)return ordinary;var regions=Regions();return ConnectedDesktop.Limits(regions,SourceRegion(regions),body.Position,engine.AnchorOffset,body.ClimbEdge);}
-    private Edge ConnectedEdges(){if(!LegacyCanConnect)return Edge.None;var regions=Regions();return ConnectedDesktop.OpenEdges(regions,SourceRegion(regions),body.Position,body.ClimbEdge);}
-    private MotionProjection? ConnectedMotion(P from,P next){if(!LegacyCanConnect)return null;var regions=Regions();var transfer=ConnectedDesktop.Project(regions,SourceRegion(regions),from,next,engine.AnchorOffset,body.ClimbEdge);monitorId=transfer.Region.Id;engine.AdoptMotionArea(transfer.Region.Area,transfer.Limits);return new MotionProjection(transfer.Position,transfer.Limits);}
     private long spaceRevision=-1;
     private RoleSettings? spaceSettings;
     private string? spaceMonitor;
@@ -172,7 +208,17 @@ internal sealed class PetWindow
     private void ApplyInputStyle()
     {
         var control=DesktopPlatform.ControlDown;
-        var pass=!pressed&&!menuOpen&&!control&&(clickThrough||(pixelHit&&!HitAt(DesktopPlatform.Cursor())));
+        var pass=!pressed&&!menuOpen&&!control&&clickThrough;
+        if(!pressed&&!menuOpen&&!control&&!clickThrough&&pixelHit)
+        {
+            var snapshot=engine.RenderGeometry;var pointer=DesktopPlatform.Cursor();
+            if(!inputHitCached||!pointer.Equals(inputHitPointer)||!snapshot.Origin.Equals(inputHitOrigin)||!Equals(snapshot.Frame,inputHitFrame)||snapshot.Size!=inputHitSize||snapshot.Facing!=inputHitFacing||snapshot.Edge!=inputHitEdge)
+            {
+                inputHitCached=true;inputHitPointer=pointer;inputHitOrigin=snapshot.Origin;inputHitFrame=snapshot.Frame;inputHitSize=snapshot.Size;inputHitFacing=snapshot.Facing;inputHitEdge=snapshot.Edge;
+                inputHitResult=HitAt(pointer);
+            }
+            pass=!inputHitResult;
+        }
         var handle=layer.Handle;if(handle==0)return;
         if(lastInputPass==pass&&lastInputHandle==handle)return;
         layer.Pass(pass);lastInputPass=pass;lastInputHandle=handle;
@@ -188,7 +234,7 @@ internal sealed class PetWindow
         RefreshDesktopSpace();
         engine.SetActivityArea(monitor.Work,frameGeometry!);
         engine.ReturnHome();
-        body.SetPosition(new P(Math.Clamp(body.Position.X+index*30,engine.Bounds.Left,engine.Bounds.Right),body.Position.Y));
+        engine.OffsetInitialPosition(new P(index*30,0));
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
         layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
@@ -230,7 +276,7 @@ internal sealed class PetWindow
     private P Screen(){var p=DesktopPlatform.Cursor();return new P(p.X,p.Y);}
     private void OnDown()
     {
-        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=body.Position;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
+        pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=engine.AnchorWorld;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
         if(!layer.Capture())pressed=false;
     }
     private void OnMove()
@@ -238,12 +284,12 @@ internal sealed class PetWindow
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
         if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
-        if(!dragging){dragging=true;engine.BeginDrag();}
+        if(!dragging){dragging=true;engine.BeginPointerDrag(pressedAt,pressedBody);}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
-        monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;
-        engine.DragTo(pressedBody+new P(dx,dy),velocity.X);Render();
+        monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
+        engine.DragPointerTo(p,velocity.X);Render();
     }
     private void OnUp()
     {
@@ -279,9 +325,9 @@ internal sealed class PetWindow
     internal void Freeze()
     {
         if(closed)return;
-        var pixels=Math.Max(1,(int)Math.Round(Side));
-        var bitmap=images.Get(role.Animation.Current,pixels,engine.Facing,engine.RenderEdge,false);
-        var freeze=new FreezeWindow(bitmap,body.Position,Side);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
+        var snapshot=engine.RenderGeometry;
+        var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry,displayedCat);
+        var freeze=new FreezeWindow(bitmap,displayedCat==null?snapshot.Origin:paintedOrigin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
     }
     internal void ToggleDebug()
     {
@@ -289,25 +335,83 @@ internal sealed class PetWindow
         if(debug!=null){debug.Close();return;}
         var window=new NativeDebugWindow((string.IsNullOrWhiteSpace(RoleName)?role.Package.Name:RoleName)+" #"+InstanceNumber);debug=window;window.Closed+=(_,_)=>debug=null;UpdateDebug();window.Show();
     }
-    private void UpdateDebug()=>debug?.Refresh(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,CurrentScale,settings.Count);
+    internal bool DebugWindowOpen=>debug!=null;
+    internal PetDebugSnapshot CaptureDebugSnapshot()
+    {
+        var target=engine.ForageTargetPosition;
+        var food=target is CakePet.Core.Point point?foodWorld.Foods.FirstOrDefault(f=>(f.Center-point).Length<.1):null;
+        return PetDiagnostics.Capture(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),lastInputPass??ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,settings.Count,DebugWindowOpen,food?.Name);
+    }
+    private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
+    internal bool WantsMouse {get;private set;}
+    internal bool WantsCues {get;private set;}
+    private bool DirectInput=>pressed||menuOpen||clickCount>0;
+    internal bool HandlesMouse(P p)=>DirectInput||(!clickThrough||DesktopPlatform.ControlDown)&&(pixelHit?HitAt(p):engine.Contains(p));
+    internal void SampleMouse(P? point,MouseCue cue,bool control)
+    {
+        if(cue switch {MouseCue.Left=>!settings.MouseLeft,MouseCue.Right=>!settings.MouseRight,
+            MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
+        // Let the player reach a resting pet. A pet crossing the cursor
+        // on its way to the other side must not park on top of it.
+        bool hold=control||DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
+        engine.SampleMouse(point,cue,hold);
+    }
     internal void Step(long dt)
     {
-        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(body.Position+engine.AnchorOffset).Id;
+        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }
     internal void Render()
     {
         if(closed)return;
-        var size=Math.Max(1,(int)Math.Round(Side));var frame=role.Animation.Current;var facing=engine.Facing;var edge=engine.RenderEdge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
-        if(rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
+        engine.RefreshGeometry();
+        var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
+        long now=clock.ElapsedMilliseconds;
+        // Keep position, hit testing and the simulation at host cadence. Only
+        // coalesce in-between poses, never a new key or a direction change.
+        var mode=role.Animation.Mode.Id;
+        int spacing=mode switch
         {
-            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit);
-            layer.Paint(renderedPixels,size,size,body.Position.X,body.Position.Y,opacity);
+            "静坐" or "趴着" or "待机" or "趴卧" or "睡觉" or "安静" => 50,
+            "走路" or "行走" or "走动短距离" => 33,
+            _ => 0
+        };
+        // Keep reactions live. Slow breathing needs fewer redraws than entry and wake-up.
+        bool resting=displayedCat?.Asleep==true&&displayedCat.RestAmount>=.999f;
+        if(resting)spacing=50;
+        bool reuse=spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
+            ReferenceEquals(rendered,frame)&&renderedFacing==facing&&renderedSize==size&&
+            renderedEdge==edge&&now-lastPoseTime<spacing&&
+            body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
+            (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
+        var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
+        if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
+        // Align the painted canvas across changes of anchor (e.g. pickup).
+        // Physics and interaction events still follow the authored keyframes.
+        if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
+        else if(rendered?.AnchorY!=frame.AnchorY||rendered?.AnchorX!=frame.AnchorX)
+        {
+            anchorShift=snapshot.AnchorOffset-paintedAnchor;
+            anchorStart=now;
+        }
+        double fraction=Math.Clamp((now-anchorStart)/135d,0,1);
+        var shift=anchorShift*(1-fraction*fraction*(3-2*fraction));
+        var origin=snapshot.Origin+shift;
+        if(sample!=displayedCat||!paintedOrigin.Equals(origin))inputHitCached=false;
+        paintedOrigin=origin;paintedAnchor=snapshot.AnchorOffset-shift;
+        if(sample!=displayedCat||rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
+        {
+            var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
+            displayedPixels=renderedPixels;
+            displayedCat=sample;catPixels=sample==null?null:renderedPixels;
+            layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
-        else layer.Place(body.Position.X,body.Position.Y,opacity);
+        else
+        {
+            layer.Place(origin.X,origin.Y,opacity);
+        }
         ApplyInputStyle();
     }
 }
-

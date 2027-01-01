@@ -15,7 +15,7 @@ public static class AuthoredCapabilities
         new("size.add","增加大小","role","增加角色当前大小倍率。"),
         new("size.subtract","减小大小","role","减小角色当前大小倍率。"),
         new("size.multiply","按倍率缩放","role","将角色当前大小乘以指定倍率。"),
-        new("size.reset","恢复默认大小","role","恢复角色设置中的大小。"),
+        new("size.reset","恢复角色大小","role","恢复角色设置中的大小。"),
         new("opacity.set","设置透明度","role,food","设置对象的透明度，数值范围 0 至 1。"),
         new("facing.randomize","随机朝向","role","随机选择角色朝向。"),
         new("facing.set","设置朝向","role","设置角色朝向左方或右方。"),
@@ -44,7 +44,7 @@ public static class AuthoredCapabilities
         new("config.set","修改角色设置","role","修改当前角色设置中的指定设置。"),
         new("menu.open","打开角色菜单","role","打开角色的交互菜单。"),
         new("role.freeze","生成定格画面","role","在当前位置生成角色定格画面。"),
-        new("role.returnHome","角色归位","role","将角色召回到默认位置。"),
+        new("role.returnHome","角色归位","role","将角色召回到初始位置。"),
     }.ToDictionary(x=>x.Id,StringComparer.Ordinal);
     public static string ActionName(string id)=>Actions.TryGetValue(id,out var a)?a.Name:id;
     public static string VariableName(string reference)

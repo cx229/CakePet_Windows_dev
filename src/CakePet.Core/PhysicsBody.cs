@@ -40,8 +40,14 @@ public sealed class PhysicsBody
     public Func<Point,Point,MotionProjection?>? ProjectMotion {get;set;}
     public Func<Point,Point,SpaceMotion>? SpaceMotionProject {get;set;}
     public bool UseDesktopSpace {get;set;}
-    public void AttachSurface(Edge side,Point origin,bool snapped=false){if(!SurfaceMotion.IsSingle(side))return;Position=origin;Velocity=default;ClearPhysicalState();if(snapped)SnappedEdge=side;else{State=PhysicalState.Climbing;ClimbEdge=side;}}
-    public Point Position { get; private set; }
+    public void AttachSurface(Edge side,Point origin,bool snapped=false){if(!SurfaceMotion.IsSingle(side))return;worldPosition=origin;Velocity=default;ClearPhysicalState();if(snapped)SnappedEdge=side;else{State=PhysicalState.Climbing;ClimbEdge=side;}}
+    // worldPosition is the sole physical state. Position is a compatibility render projection;
+    // integration, collisions, flights and DesktopSpace callbacks never use that projection.
+    private Point worldPosition, originOffset;
+    public Point WorldPosition=>worldPosition;
+    public Point Position { get=>worldPosition-originOffset; private set=>worldPosition=value+originOffset; }
+    internal void SetOriginOffset(Point offset)=>originOffset=offset;
+    internal void SetWorldPosition(Point point)=>worldPosition=point;
     public Point Velocity { get; private set; }
     public PhysicalState State { get; private set; }
     public Edge SnappedEdge { get; private set; }
@@ -68,24 +74,30 @@ public sealed class PhysicsBody
     public Edge GravityEdges { get; set; }=Edge.Bottom;
     public Edge BounceEdges { get; set; }=Edge.All;
     public Edge SnapEdges { get; set; }=Edge.All;
-    public PhysicsBody(Point position)=>Position=position;
+    public PhysicsBody(Point position)=>worldPosition=position;
     private static Point Clamp(Point p,Bounds b)=>new(Math.Clamp(p.X,b.Left,b.Right),Math.Clamp(p.Y,b.Top,b.Bottom));
     private Point Limit(Point p)=>new(Math.Clamp(p.X,-MaxSpeed,MaxSpeed),Math.Clamp(p.Y,-MaxSpeed,MaxSpeed));
-    public void SetPosition(Point point)=>Position=point;
-    public void Place(Point point,Bounds? bounds=null){Position=bounds is Bounds b?Clamp(point,b):point;Velocity=default;}
+    public void SetPosition(Point point)=>worldPosition=point+originOffset;
+    public void Place(Point point,Bounds? bounds=null){worldPosition=(bounds is Bounds b?Clamp(point,b):point)+originOffset;Velocity=default;}
+    internal void BeginGravityRoll()
+    {
+        if(State!=PhysicalState.Free||SnappedEdge!=Edge.None||GravitySurface==Edge.None)return;
+        Velocity=default;State=PhysicalState.Throwing;
+    }
+    public void StopMotion(){Velocity=default;}
     private void ClearPhysicalState()
     {
         State=PhysicalState.Free;SnappedEdge=ClimbEdge=LastImpactEdge=LeapTargetEdge=Edge.None;LeapTarget=null;LeapLaunchEdges=Edge.None;leapLanded=false;leapFrameHit=Edge.None;
     }
     public void Reset(Point point,Bounds? bounds=null){Place(point,bounds);ClearPhysicalState();}
     public void Grab(){ClearPhysicalState();State=PhysicalState.Dragging;Velocity=default;}
-    public void DragTo(Point point){if(State==PhysicalState.Dragging)Position=point;}
+    public void DragTo(Point point){if(State==PhysicalState.Dragging)worldPosition=point+originOffset;}
     public void Constrain(Bounds b)
     {
         if(UseDesktopSpace)return;
-        if(State!=PhysicalState.Dragging)Position=Clamp(Position,b);
-        if(SnappedEdge!=Edge.None)Position=SurfaceMotion.OnEdge(Position,b,SnappedEdge);
-        if(ClimbEdge!=Edge.None)Position=SurfaceMotion.OnEdge(Position,b,ClimbEdge);
+        if(State!=PhysicalState.Dragging)worldPosition=Clamp(worldPosition,b);
+        if(SnappedEdge!=Edge.None)worldPosition=SurfaceMotion.OnEdge(worldPosition,b,SnappedEdge);
+        if(ClimbEdge!=Edge.None)worldPosition=SurfaceMotion.OnEdge(worldPosition,b,ClimbEdge);
         
     }
     public void Release(Point velocity,Bounds? bounds=null,Bounds? activity=null,Point anchor=default,Point? pointer=null)
@@ -93,16 +105,16 @@ public sealed class PhysicsBody
         ClearPhysicalState();
         if(bounds is Bounds b)
         {
-            var original=Position;
-            Position=Clamp(Position,b);
+            var original=worldPosition;
+            worldPosition=Clamp(worldPosition,b);
             if(SnapEnabled&&(MotionEnabled?velocity.Length:0)<=SnapSpeed)
             {
-                var p=activity.HasValue?(pointer??original+anchor):Position;var rect=activity??b;
+                var p=activity.HasValue?(pointer??original+anchor):worldPosition;var rect=activity??b;
                 var sides=new[]{(Edge.Bottom,Math.Abs(rect.Bottom-p.Y)),(Edge.Left,Math.Abs(p.X-rect.Left)),(Edge.Right,Math.Abs(rect.Right-p.X)),(Edge.Top,Math.Abs(p.Y-rect.Top))};
                 var nearest=sides.Where(x=>SnapEdges.HasFlag(x.Item1)&&x.Item2<=SnapDistance).OrderBy(x=>x.Item2).FirstOrDefault();
                 if(nearest.Item1!=Edge.None)
                 {
-                    SnappedEdge=nearest.Item1;Position=SurfaceMotion.OnEdge(Position,b,SnappedEdge);
+                    SnappedEdge=nearest.Item1;worldPosition=SurfaceMotion.OnEdge(worldPosition,b,SnappedEdge);
                     Velocity=default;return;
                 }
             }
@@ -114,18 +126,18 @@ public sealed class PhysicsBody
     public bool TryAttach(Edge side,Bounds bounds,double tolerance=.5)
     {
         if(!MotionEnabled||SnappedEdge!=Edge.None||State is not (PhysicalState.Free or PhysicalState.Climbing)||
-           !SurfaceMotion.IsSingle(side)||!SurfaceMotion.Touching(Position,bounds,tolerance).HasFlag(side))return false;
+           !SurfaceMotion.IsSingle(side)||!SurfaceMotion.Touching(worldPosition,bounds,tolerance).HasFlag(side))return false;
         State=PhysicalState.Climbing;ClimbEdge=side;Velocity=default;
-        Position=SurfaceMotion.OnEdge(Clamp(Position,bounds),bounds,side);return true;
+        worldPosition=SurfaceMotion.OnEdge(Clamp(worldPosition,bounds),bounds,side);return true;
     }
     public void DetachClimb(){if(State==PhysicalState.Climbing){State=PhysicalState.Free;ClimbEdge=Edge.None;Velocity=default;}}
     public bool BeginLeap(Edge targetEdge,Point target,Bounds bounds,double speed)
     {
         if(!MotionEnabled||SnappedEdge!=Edge.None||State is not (PhysicalState.Free or PhysicalState.Climbing)||
-           !SurfaceMotion.IsSingle(targetEdge)||SurfaceMotion.Touching(Position,bounds).HasFlag(targetEdge)||
+           !SurfaceMotion.IsSingle(targetEdge)||SurfaceMotion.Touching(worldPosition,bounds).HasFlag(targetEdge)||
            !double.IsFinite(speed)||speed<=0)return false;
         target=SurfaceMotion.OnEdge(Clamp(target,bounds),bounds,targetEdge);
-        return BeginLeapDirection(targetEdge,target,target-Position,SurfaceMotion.Touching(Position,bounds),speed);
+        return BeginLeapDirection(targetEdge,target,target-worldPosition,SurfaceMotion.Touching(worldPosition,bounds),speed);
     }
     public bool BeginLeapDirection(Edge targetEdge,Point target,Point direction,Edge launchEdges,double speed)
     {
@@ -138,32 +150,32 @@ public sealed class PhysicsBody
     {
         if(!MotionEnabled||State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||SnappedEdge!=Edge.None)return false;
         if(State==PhysicalState.Flying){if(leapLanded)return true;return MoveFlight(delta,bounds);}
-        var next=Position+delta;
-        if(SpaceMotionProject!=null){var motion=SpaceMotionProject(Position,next);Position=motion.Position;return motion.Hit!=Edge.None;}
-        if(bounds.HasValue&&ProjectMotion?.Invoke(Position,next) is MotionProjection projection){next=projection.Position;bounds=projection.Bounds;}
-        Position=bounds is Bounds b?Clamp(next,b):next;
-        if(bounds is Bounds limits&&ClimbEdge!=Edge.None)Position=SurfaceMotion.OnEdge(Position,limits,ClimbEdge);
-        return Position!=next;
+        var next=worldPosition+delta;
+        if(SpaceMotionProject!=null){var motion=SpaceMotionProject(worldPosition,next);worldPosition=motion.Position;return motion.Hit!=Edge.None;}
+        if(bounds.HasValue&&ProjectMotion?.Invoke(worldPosition,next) is MotionProjection projection){next=projection.Position;bounds=projection.Bounds;}
+        worldPosition=bounds is Bounds b?Clamp(next,b):next;
+        if(bounds is Bounds limits&&ClimbEdge!=Edge.None)worldPosition=SurfaceMotion.OnEdge(worldPosition,limits,ClimbEdge);
+        return worldPosition!=next;
     }
     private bool MoveFlight(Point delta,Bounds? bounds)
     {
         if(delta.Length<1e-9)return false;
-        var next=Position+delta;Edge hit=Edge.None;
-        if(SpaceMotionProject!=null){var motion=SpaceMotionProject(Position,next);Position=motion.Position;hit=motion.Hit;}
+        var next=worldPosition+delta;Edge hit=Edge.None;
+        if(SpaceMotionProject!=null){var motion=SpaceMotionProject(worldPosition,next);worldPosition=motion.Position;hit=motion.Hit;}
         else if(bounds is Bounds box)
         {
-            Position=Clamp(Position,box);
+            worldPosition=Clamp(worldPosition,box);
             var remaining=delta;
             for(int i=0;i<3&&remaining.Length>1e-9;i++)
             {
                 double first=1;Edge touched=Edge.None;
                 void Consider(double time,Edge side)
                 {if(time<0||time>first+1e-9)return;if(time<first-1e-9){first=time;touched=side;}else touched|=side;}
-                if(remaining.X<0)Consider((box.Left-Position.X)/remaining.X,Edge.Left);
-                if(remaining.X>0)Consider((box.Right-Position.X)/remaining.X,Edge.Right);
-                if(remaining.Y<0)Consider((box.Top-Position.Y)/remaining.Y,Edge.Top);
-                if(remaining.Y>0)Consider((box.Bottom-Position.Y)/remaining.Y,Edge.Bottom);
-                Position=Clamp(Position+remaining*first,box);
+                if(remaining.X<0)Consider((box.Left-worldPosition.X)/remaining.X,Edge.Left);
+                if(remaining.X>0)Consider((box.Right-worldPosition.X)/remaining.X,Edge.Right);
+                if(remaining.Y<0)Consider((box.Top-worldPosition.Y)/remaining.Y,Edge.Top);
+                if(remaining.Y>0)Consider((box.Bottom-worldPosition.Y)/remaining.Y,Edge.Bottom);
+                worldPosition=Clamp(worldPosition+remaining*first,box);
                 if(touched==Edge.None)break;
                 hit=touched&~LeapLaunchEdges;if(hit!=Edge.None)break;
                 remaining*=1-first;
@@ -171,8 +183,8 @@ public sealed class PhysicsBody
                 if((touched&(Edge.Top|Edge.Bottom))!=0)remaining=remaining with{Y=0};
             }
         }
-        else Position=next;
-        hit&=~(LeapLaunchEdges&(FlightContacts?.Invoke(Position)??Edge.All));
+        else worldPosition=next;
+        hit&=~(LeapLaunchEdges&(FlightContacts?.Invoke(worldPosition)??Edge.All));
         if(hit==Edge.None)return false;
         leapFrameHit=hit.HasFlag(LeapTargetEdge)?LeapTargetEdge:SurfaceMotion.Sides.First(e=>hit.HasFlag(e));
         leapLanded=true;return true;
@@ -197,15 +209,15 @@ public sealed class PhysicsBody
         {
             var dt=Math.Min(seconds,1.0/120);seconds-=dt;
             Velocity=Limit(Velocity+Acceleration*dt);
-            var next=Position+Velocity*dt;
-            if(ProjectMotion?.Invoke(Position,next) is MotionProjection projection){next=projection.Position;bounds=projection.Bounds;}
-            if(SpaceMotionProject!=null){var motion=SpaceMotionProject(Position,next);Position=motion.Position;var horizontal=motion.Hit&(Edge.Left|Edge.Right);var vertical=motion.Hit&(Edge.Top|Edge.Bottom);if(horizontal!=Edge.None)Velocity=Velocity with{X=Collide(Velocity.X,horizontal.HasFlag(Edge.Left)?Edge.Left:Edge.Right)};if(vertical!=Edge.None)Velocity=Velocity with{Y=Collide(Velocity.Y,vertical.HasFlag(Edge.Top)?Edge.Top:Edge.Bottom)};var gravity=GravitySurface;if(State==PhysicalState.Throwing&&((gravity!=Edge.None&&motion.Hit.HasFlag(gravity)&&(gravity is Edge.Left or Edge.Right?Math.Abs(Velocity.X):Math.Abs(Velocity.Y))<LandingSpeed)||(gravity==Edge.None&&Velocity.Length<10))){Velocity=default;State=PhysicalState.Free;LastImpactEdge=gravity;return true;}continue;}
+            var next=worldPosition+Velocity*dt;
+            if(ProjectMotion?.Invoke(worldPosition,next) is MotionProjection projection){next=projection.Position;bounds=projection.Bounds;}
+            if(SpaceMotionProject!=null){var motion=SpaceMotionProject(worldPosition,next);worldPosition=motion.Position;var horizontal=motion.Hit&(Edge.Left|Edge.Right);var vertical=motion.Hit&(Edge.Top|Edge.Bottom);if(horizontal!=Edge.None)Velocity=Velocity with{X=Collide(Velocity.X,horizontal.HasFlag(Edge.Left)?Edge.Left:Edge.Right)};if(vertical!=Edge.None)Velocity=Velocity with{Y=Collide(Velocity.Y,vertical.HasFlag(Edge.Top)?Edge.Top:Edge.Bottom)};var gravity=GravitySurface;if(State==PhysicalState.Throwing&&((gravity!=Edge.None&&motion.Hit.HasFlag(gravity)&&(gravity is Edge.Left or Edge.Right?Math.Abs(Velocity.X):Math.Abs(Velocity.Y))<LandingSpeed)||(gravity==Edge.None&&Velocity.Length<10))){Velocity=default;State=PhysicalState.Free;LastImpactEdge=gravity;return true;}continue;}
             var clamped=Clamp(next,bounds);
             Edge xEdge=next.X<bounds.Left?Edge.Left:next.X>bounds.Right?Edge.Right:Edge.None;
             Edge yEdge=next.Y<bounds.Top?Edge.Top:next.Y>bounds.Bottom?Edge.Bottom:Edge.None;
             if(xEdge!=Edge.None)Velocity=Velocity with{X=Collide(Velocity.X,xEdge)};
             if(yEdge!=Edge.None)Velocity=Velocity with{Y=Collide(Velocity.Y,yEdge)};
-            Position=clamped;
+            worldPosition=clamped;
             var primary=GravitySurface;
             if(State==PhysicalState.Throwing&&((primary!=Edge.None&&
                ((xEdge==primary&&Math.Abs(Velocity.X)<LandingSpeed)||(yEdge==primary&&Math.Abs(Velocity.Y)<LandingSpeed)))||

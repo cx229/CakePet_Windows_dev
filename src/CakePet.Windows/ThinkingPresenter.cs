@@ -3,7 +3,7 @@ using CakePet.Core;
 namespace CakePet.Windows;
 internal sealed record ThoughtMessage(string Key,string Name,string Text,ThinkingStyle Style,long Order);
 
-// One click-through layered HWND for all messages, with GDI+ text and alpha.
+// One click-through window per occupied display area. Reposition cached text during movement.
 // No WPF visual tree or text layout is needed while pets are running.
 internal sealed class ThinkingPresenter:IDisposable
 {
@@ -18,6 +18,10 @@ internal sealed class ThinkingPresenter:IDisposable
     private ThinkingLocation previousLocation=(ThinkingLocation)(-1);
     private ThinkingDisplayPolicy previousPolicy=ThinkingDisplayPolicy.None;
     private long lastLayout;
+    private int oldWidth,oldHeight;
+    private double paintedHeight,paintedWidth,oldDpi;
+    private Bounds oldArea;
+    internal bool Empty=>items.Count==0;
     private bool visible,disposed;
     public void Clear()
     {
@@ -26,7 +30,7 @@ internal sealed class ThinkingPresenter:IDisposable
         if(token!=0){Gdi.GdiplusShutdown(token);token=0;}
     }
     private static uint Alpha(uint color,double alpha)=>((uint)Math.Round(Math.Clamp(alpha,0,1)*255)<<24)|(color&0xffffff);
-    public void Render(IEnumerable<ThoughtMessage> thoughts,ThinkingLocation location,ThinkingDisplayPolicy policy)
+    public void Render(IEnumerable<ThoughtMessage> thoughts,ThinkingLocation location,ThinkingDisplayPolicy policy,PetWindow? owner=null)
     {
         if(disposed)return;
         if(policy==ThinkingDisplayPolicy.None){if(items.Count>0||visible)Clear();previousPolicy=policy;return;}
@@ -50,12 +54,32 @@ internal sealed class ThinkingPresenter:IDisposable
         previous=entries;previousLocation=location;previousPolicy=policy;
         if(items.Count==0){if(visible)Clear();return;}
         bool animated=items.Values.Any(i=>i.Removed.HasValue||i.Message.Style.FlashIn&&now-i.Born<180);
-        if(!changed&&!animated&&now-lastLayout<500)return;
+        var anchor=owner?.ThoughtAnchor();
+        var area=anchor?.Screen??DesktopPlatform.Primary.Work;
+        var offset=items.Values.Max(i=>i.Message.Style.Offset);
+        (double X,double Y) Position()
+        {
+            var b=anchor!.Value.Body;
+            double gap=Math.Max(0,8+offset)*oldDpi;
+            double width=Math.Min(oldWidth,paintedWidth);
+            var spot=ThoughtPlacement.Follow(b,area,width,paintedHeight,gap);
+            return (Math.Round(spot.X-(oldWidth-width)/2),Math.Round(spot.Y));
+        }
+        if(!changed&&!animated&&now-lastLayout<500&&oldArea.Equals(area)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
+        {
+            if(anchor!=null)
+            {
+                var spot=Position();
+                layer.Place(spot.X,spot.Y-(oldHeight-paintedHeight)/2,1);
+            }
+            return;
+        }
         lastLayout=now;
         if(token==0){var start=new Gdi.StartupInput{Version=1};Gdi.Check(Gdi.GdiplusStartup(out token,ref start,0));}
         if(layer==null){layer=new NativeLayer();layer.Pass(true);}
-        var dpi=layer.Dpi;var work=DesktopPlatform.Primary.Work;
-        var taskbar=location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
+        var dpi=anchor?.Scale??layer.Dpi;
+        oldDpi=dpi;oldArea=area;paintedWidth=paintedHeight=0;
+        var taskbar=anchor!=null||location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
         bool onBar=false;double x=0,y=0;int w=1,h=1;
         if(taskbar is {} data&&data.Bar.Right-data.Bar.Left>data.Bar.Bottom-data.Bar.Top&&data.Bar.Bottom-data.Bar.Top>=20&&(location!=ThinkingLocation.TrayLeft||data.Tray.HasValue))
         {
@@ -63,12 +87,17 @@ internal sealed class ThinkingPresenter:IDisposable
             var left=bar.Left+8;var available=right-left;
             if(available>=120){onBar=true;w=Math.Max(1,(int)Math.Min(available,740*dpi));h=Math.Max(1,(int)(bar.Bottom-bar.Top-4));x=location==ThinkingLocation.TrayLeft?right-w:left;y=bar.Top+2;}
         }
-        if(!onBar)
+        if(anchor!=null)
         {
-            w=Math.Max(1,(int)Math.Min(work.Right-work.Left-16,740*dpi));
-            double limit=Math.Max(1,(work.Bottom-work.Top)*.6);
+            w=(int)Math.Max(1,Math.Min(area.Right-area.Left-12,380*dpi));
+            h=(int)Math.Max(1,Math.Min(area.Bottom-area.Top,Math.Max(52,items.Values.Max(i=>i.Message.Style.Size)*4+14)*dpi));
+        }
+        else if(!onBar)
+        {
+            w=Math.Max(1,(int)Math.Min(area.Right-area.Left-16,740*dpi));
+            double limit=Math.Max(1,(area.Bottom-area.Top)*.6);
             h=Math.Max(1,(int)Math.Min(limit,Math.Max(44,items.Values.Max(i=>(Math.Max(0,i.Message.Style.Offset)+i.Message.Style.Size*3+12)*dpi))));
-            x=work.Left+(work.Right-work.Left-w)/2;y=work.Bottom-h-6;
+            x=area.Left+(area.Right-area.Left-w)/2;y=area.Bottom-h-6;
         }
         var pixels=new byte[checked(w*h*4)];var pinned=GCHandle.Alloc(pixels,GCHandleType.Pinned);
         nint bitmap=0,graphics=0,family=0;
@@ -83,7 +112,7 @@ internal sealed class ThinkingPresenter:IDisposable
             {
                 var style=item.Message.Style.Normalize();
                 var fade=item.Removed is long removed?Math.Clamp(1-(now-removed)/160.0,0,1):style.FlashIn?Math.Clamp((now-item.Born)/160.0,0,1):1;
-                DrawMessage(graphics,family,item.Message.Text,style,fade,dpi,w,h,onBar,location);
+                paintedHeight=Math.Max(paintedHeight,DrawMessage(graphics,family,item.Message.Text,style,fade,dpi,w,h,onBar,location));
             }
             Gdi.Check(Gdi.GdipFlush(graphics,1));
         }
@@ -94,14 +123,16 @@ internal sealed class ThinkingPresenter:IDisposable
             if(bitmap!=0)Gdi.GdipDisposeImage(bitmap);
             pinned.Free();
         }
+        oldWidth=w;oldHeight=h;
+        if(anchor!=null){var spot=Position();x=spot.X;y=spot.Y-(h-paintedHeight)/2;}
         layer.Paint(pixels,w,h,x,y,1);if(!visible){layer.Show();visible=true;}
     }
-    private static void DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
+    private float DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
     {
         nint font=0,format=0,brush=0,background=0;
         try
         {
-            Gdi.Check(GdipCreateFont(family,(float)(style.Size*dpi),0,2,out font));
+            Gdi.Check(GdipCreateFont(family,(float)(Math.Max(1,style.Size)*dpi),0,2,out font));
             Gdi.Check(GdipCreateStringFormat(onBar?0x1000:0,0,out format));
             Gdi.Check(GdipSetStringFormatAlign(format,1));Gdi.Check(GdipSetStringFormatLineAlign(format,1));Gdi.Check(GdipSetStringFormatTrimming(format,3));
             float pad=(float)(9*dpi),vertical=(float)(3*dpi);
@@ -110,17 +141,19 @@ internal sealed class ThinkingPresenter:IDisposable
             var box=new RectF{Width=available,Height=Math.Max(1,h-vertical*2)};
             Gdi.Check(GdipMeasureString(graphics,text,text.Length,font,ref box,format,out var measured,out _,out _));
             float bw=Math.Min(available+2*pad,Math.Max(1,measured.Width+2*pad));
+            paintedWidth=Math.Max(paintedWidth,bw);
             float bh=Math.Min(h,Math.Max((float)(style.Size*dpi+2*vertical),measured.Height+2*vertical));
             float bx=onBar?(location==ThinkingLocation.TrayLeft?w-offset-bw:offset):(w-bw)/2;
-            float by=onBar?(h-bh)/2:Math.Max(0,h-bh-offset);
+            float by=onBar||location==ThinkingLocation.BelowPet?(h-bh)/2:Math.Max(0,h-bh-offset);
             if(style.Background)
             {
                 Gdi.Check(GdipCreateSolidFill(Alpha(style.BackgroundColor,style.BackgroundAlpha*fade),out background));
-                Gdi.Check(GdipFillRectangle(graphics,background,bx,by,bw,bh));
+                FillRounded(graphics,background,bx,by,bw,bh,(float)(6*dpi));
             }
             Gdi.Check(GdipCreateSolidFill(Alpha(style.Color,style.Alpha*fade),out brush));
             var layout=new RectF{X=bx+pad,Y=by+vertical,Width=Math.Max(1,bw-2*pad),Height=Math.Max(1,bh-2*vertical)};
             Gdi.Check(GdipDrawString(graphics,text,text.Length,font,ref layout,format,brush));
+            return bh;
         }
         finally
         {
@@ -128,6 +161,17 @@ internal sealed class ThinkingPresenter:IDisposable
             if(format!=0)GdipDeleteStringFormat(format);if(font!=0)GdipDeleteFont(font);
         }
     }
+    private static void FillRounded(nint graphics,nint brush,float x,float y,float w,float h,float radius)
+    {
+        float d=Math.Min(Math.Min(w,h),radius*2);if(d<1){Gdi.Check(GdipFillRectangle(graphics,brush,x,y,w,h));return;}
+        Gdi.Check(GdipCreatePath(0,out var path));try{Gdi.Check(GdipAddPathArc(path,x,y,d,d,180,90));Gdi.Check(GdipAddPathArc(path,x+w-d,y,d,d,270,90));Gdi.Check(GdipAddPathArc(path,x+w-d,y+h-d,d,d,0,90));Gdi.Check(GdipAddPathArc(path,x,y+h-d,d,d,90,90));Gdi.Check(GdipClosePathFigure(path));Gdi.Check(GdipSetSmoothingMode(graphics,4));Gdi.Check(GdipFillPath(graphics,brush,path));}finally{GdipDeletePath(path);}
+    }
+    [DllImport("gdiplus.dll")]private static extern int GdipCreatePath(int fillMode,out nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipAddPathArc(nint path,float x,float y,float w,float h,float start,float sweep);
+    [DllImport("gdiplus.dll")]private static extern int GdipClosePathFigure(nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipFillPath(nint graphics,nint brush,nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipDeletePath(nint path);
+    [DllImport("gdiplus.dll")]private static extern int GdipSetSmoothingMode(nint graphics,int mode);
     public void Dispose(){if(disposed)return;disposed=true;Clear();}
     [StructLayout(LayoutKind.Sequential)]private struct RectF{public float X,Y,Width,Height;}
     [DllImport("gdiplus.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]private static extern int GdipCreateFontFamilyFromName(string name,nint collection,out nint family);

@@ -11,6 +11,8 @@ public sealed class FunctionProgram
     public IReadOnlyDictionary<string,JsonElement> Compounds { get; }
     public IReadOnlyDictionary<string,JsonElement> Rules { get; }
     public IReadOnlySet<string> DisabledGroups { get; }
+    public bool HasMouseButtons {get;}
+    public bool HasMouseWheel {get;}
     public FunctionProgram(JsonElement root)
     {
         Functions=Map(Field(root,"functions"));
@@ -18,6 +20,27 @@ public sealed class FunctionProgram
         Compounds=Map(Field(root,"compoundConditions"));
         Rules=Map(Field(root,"rules"));
         DisabledGroups=Items(Field(root,"disabledFunctionGroups")).Select(Text).ToHashSet(StringComparer.Ordinal);
+        // Do not register background mouse input for packs with no bound actions.
+        var visited=new HashSet<string>(StringComparer.Ordinal);
+        bool buttons=false,wheel=false;
+        void Inspect(JsonElement node,int depth)
+        {
+            if(depth>48)return;
+            if(node.ValueKind==JsonValueKind.Array){foreach(var item in node.EnumerateArray())Inspect(item,depth+1);return;}
+            if(node.ValueKind!=JsonValueKind.Object)return;
+            switch(Text(Field(node,"event")))
+            {
+                case "mouse.leftDown":case "mouse.rightDown":buttons=true;break;
+                case "mouse.wheelUp":case "mouse.wheelDown":wheel=true;break;
+            }
+            string id=Text(Field(node,"compound"));
+            if(Compounds.TryGetValue(id,out var compound)&&visited.Add(id))Inspect(compound,depth+1);
+            foreach(var child in node.EnumerateObject())Inspect(child.Value,depth+1);
+        }
+        foreach(var f in Functions.Values)
+            if(Scope(f)=="role"&&Enabled(f)&&Items(Field(f,"actions")).Any())Inspect(Field(f,"conditions"),0);
+        HasMouseButtons=buttons;
+        HasMouseWheel=wheel;
     }
     public static bool IsAuthored(JsonElement root)
     {

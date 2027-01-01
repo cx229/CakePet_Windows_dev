@@ -41,7 +41,7 @@ internal sealed partial class PackageEditorPage
     }
     private static Frame DraftFrame(JsonObject frame)
     {
-        var (lo,hi)=FrameDelay(frame);return new Frame(frame["res"]?.ToString()??"",new Interval(lo,hi),ReadInt(frame["dx"],0),ReadInt(frame["dy"],0),ReadInt(frame["anchorX"],-1),frame["anchorY"]==null?null:ReadInt(frame["anchorY"],0),frame["verticalAlign"]?.ToString()??"bottom",frame["transform"]?.ToString()??"none");
+        var (lo,hi)=FrameDelay(frame);return new Frame(frame["res"]?.ToString()??"",new Interval(lo,hi),ReadInt(frame["dx"],0),ReadInt(frame["dy"],0),ReadInt(frame["anchorX"],-1),frame["anchorY"]==null?null:ReadInt(frame["anchorY"],0),frame["verticalAlign"]?.ToString()??"bottom",frame["transform"]?.ToString()??"none",frame["pose"]?.ToString()??"idle");
     }
     private static void UpdateCaption(StackPanel panel,string note)
     {
@@ -90,7 +90,7 @@ internal sealed partial class PackageEditorPage
                     if(on)action["modes"]=StringNodes(modes.Append(id).Distinct());
                     else if(modes.Length==1&&modes.Contains(id))
                     {
-                        if(MessageBox.Show("这是该动画行为中的最后一个动画。取消绑定将移除此动画行为，其他行为与组合保持不变。","取消绑定",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){Draw();return;}owner.Remove(action);
+                        if(Notice.Show("这是该动画行为中的最后一个动画。取消绑定将移除此动画行为，其他行为与组合保持不变。","取消绑定",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){Draw();return;}owner.Remove(action);
                     }
                     else action["modes"]=StringNodes(modes.Where(x=>x!=id));Draw();
                 }
@@ -125,7 +125,7 @@ internal sealed partial class PackageEditorPage
                     if(simple){AnimationRow(card,array,refs[0],title);card.Children.Add(Ui.Text("功能条件："+condition,11,true));}
                     else card.Children.Add(Ui.Caption(title,condition+" · "+(count==0?"未绑定":count+" 处引用")));
                     var nested=new StackPanel{Margin=new Thickness(8,0,0,0)};
-                    var details=new Expander{Header=simple?"其他绑定位置":"绑定位置",Content=nested,IsExpanded=expandedFunctions.Contains(key)};
+                    var details=new Expander{Style=(Style)Application.Current.FindResource("ResourceFolderStyle"),Header=Ui.Text(simple?"其他绑定位置":"绑定位置",13),Content=nested,IsExpanded=expandedFunctions.Contains(key),Margin=new Thickness(0,4,0,4)};
                     details.Expanded+=(_,e)=>{if(e.Source==details)expandedFunctions.Add(key);};details.Collapsed+=(_,e)=>{if(e.Source==details)expandedFunctions.Remove(key);};
                     LoadOnExpand(details,()=>{if(simple)NewAction(nested,array,fn);else Tree(nested,array,fn,0);});card.Children.Add(details);body.Children.Add(Ui.Card(card));
                 }});list.Children.Add(folder);
@@ -133,7 +133,7 @@ internal sealed partial class PackageEditorPage
         }
         Draw();DialogBody(dialog,panel,()=>{
             var changes=drafts.Where(x=>x.Value.ToJsonString()!=original[x.Key]).ToArray();
-            if(changes.Any(x=>editor.Functions[x.Key]?.ToJsonString()!=original[x.Key])){MessageBox.Show("功能已在其他窗口修改，请重新打开绑定弹窗。");return;}
+            if(changes.Any(x=>editor.Functions[x.Key]?.ToJsonString()!=original[x.Key])){Notice.Show("功能已在其他窗口修改，请重新打开绑定弹窗。");return;}
             foreach(var change in changes)editor.Functions[change.Key]=change.Value.DeepClone();if(changes.Length>0)Changed();dialog.DialogResult=true;
         });return dialog.ShowDialog()==true;
     }
@@ -150,7 +150,7 @@ internal sealed partial class PackageEditorPage
         DialogBody(dialog,list,()=>{
             var updates=paths.Where(requiredPaths.Contains).Select(path=>(Path:path,Old:editor.Function(path)["modes"]!.AsArray().Select(x=>x?.ToString()??"").ToArray())).Where(x=>x.Old.Contains(id)!=picked.Contains(x.Path)).Select(x=>(x.Path,Ids:picked.Contains(x.Path)?x.Old.Append(id).Distinct().ToArray():x.Old.Where(n=>n!=id).ToArray())).ToArray();
 
-            var impact=updates.Where(x=>x.Ids.Length==0).Select(x=>FunctionTitle(x.Path)).ToArray();if(impact.Length>0&&MessageBox.Show("以下功能将失去所有绑定动画："+Environment.NewLine+string.Join(Environment.NewLine,impact),"确认解绑",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            var impact=updates.Where(x=>x.Ids.Length==0).Select(x=>FunctionTitle(x.Path)).ToArray();if(impact.Length>0&&Notice.Show("以下功能将失去所有绑定动画："+Environment.NewLine+string.Join(Environment.NewLine,impact),"确认解绑",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             foreach(var update in updates)editor.SetPool(update.Path,update.Ids);if(updates.Length>0)Changed();dialog.DialogResult=true;
         });return dialog.ShowDialog()==true;
     }
