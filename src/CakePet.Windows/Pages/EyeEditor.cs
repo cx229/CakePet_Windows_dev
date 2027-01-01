@@ -51,21 +51,22 @@ internal sealed partial class PackageEditorPage
         root.Children.Add(scroll);
         var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=127};
         var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
-        top.Children.Add(Ui.Pair(pair,new StackPanel{Orientation=Orientation.Horizontal,Children={transition,FieldMenu(player,"both:transition")}}));
+        top.Children.Add(Ui.Pair(pair,transition));
         var note=Ui.Text("",11,true);
         top.Children.Add(note);
-        var tools=new WrapPanel();top.Children.Add(tools);
-        Button remove=null!,inherit=null!;
+        Button remove=null!;
         var cues=new WrapPanel();
         var points=new Expander{Header="帧内表情点",Margin=new Thickness(0,5,0,5)};
         list.Children.Add(points);
         var tiles=new Dictionary<string,Button>();
-        var previews=new Dictionary<string,Image>();
+        var previews=new Dictionary<string,List<Image>>();
+        string? previewKey=null;
         var sliders=new Dictionary<string,(Slider Slider,int Initial,TextBlock Text,string Label)>();
         string[] transitions=["auto","cut","smooth"];
         var shared=new StackPanel();
         var split=new Grid();
-        var columns=new Dictionary<string,(ComboBox Type,StackPanel Advanced)>();
+        var columns=new Dictionary<string,(Dictionary<string,Button> Tiles,StackPanel Advanced)>();
+        var sharedRows=new Dictionary<string,Grid>();
         var rows=new List<(string Side,string Key,Slider Slider,TextBlock Text,StackPanel Row)>();
         bool separate=false;
         int frame=-1,point=0;
@@ -111,12 +112,12 @@ internal sealed partial class PackageEditorPage
             var button=Ui.Light(text,click);button.Padding=new Thickness(7,4,7,4);button.Margin=new Thickness(2);
             button.Background=Ui.Brush("Sidebar");return button;
         }
-        inherit=Small("恢复默认",()=>Write((holder,_)=>{
+        player.CanRestoreEyes=()=>frame>=0&&(point>0||player.Targets().Any(t=>Difference(t,"eyes")!=null));
+        player.RestoreEyes=()=>Write((holder,_)=>{
             if(Single()&&holder==Cue()){RemovePoint();return;}
             if(holder["defaultEyes"] is JsonObject original)holder["eyes"]=original.DeepClone();
             else holder.Remove("eyes");
-        }));
-        tools.Children.Add(inherit);
+        });
         void RemovePoint()
         {
             if(point<1||Cue() is not {} cue)return;
@@ -141,38 +142,56 @@ internal sealed partial class PackageEditorPage
             });
             Go(frame,at);
         });
-        remove=Small("移除",()=>Write((_,_)=>RemovePoint()));
+        remove=Small("移除表情点",()=>Write((_,_)=>RemovePoint()));
         points.Content=new StackPanel{Children={cues,new WrapPanel{Children={atBox,Ui.Text(" % ",12),add,remove}}}};
         list.Children.Add(shared);list.Children.Add(split);
+        void AddTiles(StackPanel parent,string? side,Dictionary<string,Button> buttons)
+        {
+            foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
+            {
+                var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);parent.Children.Add(label);
+                var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=side==null?4:2};
+                grid.SizeChanged+=(_,e)=>{
+                    if(!e.WidthChanged||e.NewSize.Width<=0)return;
+                    int count=Math.Clamp((int)(e.NewSize.Width/68),1,end-start);
+                    if(grid.Columns!=count)grid.Columns=count;
+                };
+                parent.Children.Add(grid);
+                for(int i=start;i<end;i++)
+                {
+                    string type=EyeExpression.Types[i];
+                    var image=new Image{Height=40,IsHitTestVisible=false};
+                    if(!previews.TryGetValue(type,out var targets))previews[type]=targets=new();
+                    targets.Add(image);
+                    string titleText=eyeNames[i];
+                    var tile=Ui.PreviewTile(image,titleText,66,()=>Change("type",type,true,side));
+                    tile.Width=double.NaN;tile.MinWidth=0;tile.HorizontalAlignment=HorizontalAlignment.Stretch;
+                    tile.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                    tile.Margin=new Thickness(2);tile.Padding=new Thickness(1,3,1,3);
+                    ((StackPanel)tile.Content).Width=double.NaN;
+                    if(side!=null)tile.ToolTip=(side=="left"?"左眼 · ":"右眼 · ")+titleText;
+                    buttons[type]=tile;grid.Children.Add(tile);
+                }
+            }
+        }
+        AddTiles(shared,null,tiles);
         foreach(string side in new[]{"left","right"})
         {
             string title=side=="left"?"左眼":"右眼";
-            var column=new StackPanel{Margin=new Thickness(4,8,4,0)};
+            var column=new StackPanel{Margin=new Thickness(2,8,2,0)};
             Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
-            column.Children.Add(Ui.Pair(Ui.Caption(title),FieldMenu(player,side+":type")));
-            var choice=new ComboBox{ItemsSource=eyeNames,ToolTip=title+"表情",Margin=new Thickness(0,6,0,6)};
-            choice.SelectionChanged+=(_,_)=>{if(!syncing&&choice.SelectedIndex>=0)Change("type",EyeExpression.Types[choice.SelectedIndex],true,side);};
-            column.Children.Add(choice);
-            var advanced=new StackPanel();column.Children.Add(advanced);
-            columns[side]=(choice,advanced);
+            column.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(8),
+                Padding=new Thickness(6,4,6,4),Child=Ui.Text(title,13)});
+            var buttons=new Dictionary<string,Button>();
+            AddTiles(column,side,buttons);
+            var advanced=new StackPanel();
+            column.Children.Add(new Expander{Header="高级设置",Content=advanced,Margin=new Thickness(0,10,0,5)});
+            columns[side]=(buttons,advanced);
         }
         void LayoutEyes()
         {
             shared.Visibility=separate?Visibility.Collapsed:Visibility.Visible;
             split.Visibility=separate?Visibility.Visible:Visibility.Collapsed;
-        }
-        foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
-        {
-            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);
-            if(start==0)shared.Children.Add(Ui.Pair(label,FieldMenu(player,"both:type")));else shared.Children.Add(label);
-            var grid=new WrapPanel();shared.Children.Add(grid);
-            for(int i=start;i<end;i++)
-            {
-                string type=EyeExpression.Types[i];
-                var image=new Image{Height=42};previews[type]=image;
-                var tile=Ui.PreviewTile(image,eyeNames[i],66,()=>Change("type",type));
-                tiles[type]=tile;grid.Children.Add(tile);
-            }
         }
         var extra=new StackPanel();
         void SliderRow(string key,string label,int min,int max,int initial)
@@ -181,12 +200,13 @@ internal sealed partial class PackageEditorPage
 
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
-            extra.Children.Add(Ui.Pair(Ui.Pair(text,FieldMenu(player,"both:"+key)),Ui.ResetSlider(s,initial)));
+            sharedRows[key]=Ui.Pair(text,s);
+            extra.Children.Add(sharedRows[key]);
             foreach(var (side,column) in columns)
             {
                 var slider=new Slider{Minimum=min,Maximum=max,Value=initial,IsSnapToTickEnabled=true,TickFrequency=1};
                 var caption=Ui.Text(label,12);
-                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={Ui.Pair(caption,FieldMenu(player,side+":"+key)),Ui.ResetSlider(slider,initial)}};
+                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={caption,slider}};
                 column.Advanced.Children.Add(row);rows.Add((side,key,slider,caption,row));
                 slider.ValueChanged+=(_,_)=>{if(!syncing){caption.Text=label+"  "+slider.Value;Change(key,(int)slider.Value,false,side);}};
             }
@@ -207,7 +227,7 @@ internal sealed partial class PackageEditorPage
                 if(newClip){lastId=player.Id;frame=-1;}
                 bool supported=player.Keys is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
                 scroll.Visibility=supported?Visibility.Visible:Visibility.Collapsed;
-                tools.IsEnabled=pair.IsEnabled=transition.IsEnabled=supported;
+                pair.IsEnabled=transition.IsEnabled=supported;
                 if(!supported){frame=-1;player.HighlightEye(-1);note.Visibility=Visibility.Visible;note.Text="此帧无可编辑五官";return;}
                 int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
@@ -216,16 +236,10 @@ internal sealed partial class PackageEditorPage
                 if(!force&&frame==n&&point==target)return;
                 bool bulk=player.Scope.Kind==RangeKind.Multiple;
                 bool empty=bulk&&player.Scope.Motions.Count==0;
-                tools.IsEnabled=transition.IsEnabled=pair.IsEnabled=scroll.IsEnabled=!empty;
+                transition.IsEnabled=pair.IsEnabled=scroll.IsEnabled=!empty;
                 note.Text=empty?"请勾选左侧动作":"";
                 bool newTarget=newClip||frame!=n||point!=target;
                 frame=n;point=target;
-                inherit.Content=player.Scope.Kind switch
-                {
-                    RangeKind.Whole or RangeKind.Action or RangeKind.Multiple=>"恢复默认",
-                    _=>point>0?"移除表情点":"恢复默认"
-                };
-                inherit.IsEnabled=point>0||player.Targets().Any(t=>t["eyes"]!=null&&!JsonNode.DeepEquals(t["eyes"],t["defaultEyes"]));
                 points.Visibility=Single()?Visibility.Visible:Visibility.Collapsed;
                 points.Header=point==0?"帧内表情点":"帧内表情点 · "+point+"%";
                 remove.IsEnabled=point!=0;
@@ -255,7 +269,8 @@ internal sealed partial class PackageEditorPage
                 foreach(var (side,column) in columns)
                 {
                     var selected=resolved.Select(v=>v[side]?.ToString()??"auto").Distinct().ToArray();
-                    column.Type.SelectedIndex=selected.Length==1?Array.IndexOf(EyeExpression.Types.ToArray(),selected[0]):-1;
+                    foreach(var (id,tile) in column.Tiles)
+                        Ui.SelectTile(tile,!empty&&selected.Length==1&&id==selected[0]);
                 }
                 var variants=resolved.SelectMany(v=>new[]{"left","right"}
                         .Select(s=>(Type:v[s]?.ToString()??"auto",Fields:v[s+"Values"] as JsonObject))).ToArray();
@@ -280,7 +295,7 @@ internal sealed partial class PackageEditorPage
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }
-                    ((FrameworkElement)((FrameworkElement)((FrameworkElement)s.Parent).Parent).Parent).Visibility=types.Any(Supports)?Visibility.Visible:Visibility.Collapsed;
+                    sharedRows[key].Visibility=types.Any(Supports)?Visibility.Visible:Visibility.Collapsed;
                     foreach(var row in rows.Where(row=>row.Key==key))
                     {
                         var numbers=resolved.Select(v=>ReadInt(v[row.Side+"Values"]?[key],initial)).Distinct().ToArray();
@@ -332,7 +347,10 @@ internal sealed partial class PackageEditorPage
             player.EyePicked=index=>{
                 if(frame<0)return;
                 pair.SelectedIndex=1;
-                columns[index==0?"left":"right"].Type.Focus();
+                var side=index==0?"left":"right";
+                var options=columns[side].Tiles;
+                var picked=options.GetValueOrDefault(Effective(frame)[side]?.ToString()??"auto")??options.Values.First();
+                picked.BringIntoView();
                 player.HighlightEye(index);
             };
             if(player.Id=="")return;
@@ -343,10 +361,14 @@ internal sealed partial class PackageEditorPage
             var face=JsonNode.Parse(player.LookAt(player.Index).GetRawText())!.AsObject();
             face["shades"]=false;face["visor"]=false;face.Remove("attachments");
             var form=JsonSerializer.SerializeToElement(face);
-            foreach(var (type,image) in previews)
+            string signature=form.GetRawText();
+            if(signature==previewKey)return;
+            previewKey=signature;
+            foreach(var (type,images) in previews)
             {
                 var spec=EyeExpression.Read(JsonSerializer.SerializeToElement(new {left=type}));
-                image.Source=EyeCloseup(pose.WithEyes(spec),form,pack);
+                var preview=EyeCloseup(pose.WithEyes(spec),form,pack);
+                foreach(var image in images)image.Source=preview;
             }
         };
         return root;

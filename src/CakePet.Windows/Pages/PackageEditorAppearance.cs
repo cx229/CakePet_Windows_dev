@@ -105,6 +105,44 @@ internal sealed partial class PackageEditorPage
 
     private bool pickerFolded;
     private GridLength previewHeight=new(.94,GridUnitType.Star),pickerHeight=new(1,GridUnitType.Star);
+    private const string InspectorKey=@"HKEY_CURRENT_USER\Software\CakePet";
+    private static double? inspectorRatio=ReadInspectorRatio();
+    private static double? ReadInspectorRatio()
+    {
+        try{return Microsoft.Win32.Registry.GetValue(InspectorKey,"InspectorRatio",0) is int value&&value is >0 and <=5500?value/10000d:null;}
+        catch{return null;}
+    }
+    private static GridSplitter InspectorDivider(Grid layout)
+    {
+        var divider=new GridSplitter{Width=8,HorizontalAlignment=HorizontalAlignment.Stretch,
+            ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.PreviousAndNext,
+            ToolTip="拖动调整编辑栏宽度，双击恢复默认",Background=Brushes.Transparent,
+            Template=(ControlTemplate)Application.Current.FindResource("InspectorDivider")};
+        var column=layout.ColumnDefinitions[2];
+        void Fit()
+        {
+            double available=layout.ActualWidth-divider.Width;
+            if(available<=0)return;
+            double min=Math.Min(320,Math.Max(0,available-190));
+            double max=Math.Max(min,available*.55);
+            column.MinWidth=min;column.MaxWidth=max;
+            column.Width=new GridLength(Math.Clamp(inspectorRatio is double ratio?available*ratio:360,min,max));
+        }
+        void Persist(bool reset)
+        {
+            double available=layout.ActualWidth-divider.Width;
+            if(available<=0)return;
+            inspectorRatio=reset?null:Math.Min(.55,column.Width.Value/available);
+            try{Microsoft.Win32.Registry.SetValue(InspectorKey,"InspectorRatio",(int)Math.Round(10000*(inspectorRatio??0)));}
+            catch(Exception e){System.Diagnostics.Trace.WriteLine(e);}
+            Fit();
+        }
+        layout.SizeChanged+=(_,e)=>{if(e.WidthChanged)Fit();};
+        divider.DragCompleted+=(_,e)=>{if(!e.Canceled)Persist(false);};
+        divider.KeyUp+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right)Persist(false);};
+        divider.MouseDoubleClick+=(_,e)=>{e.Handled=true;Persist(true);};
+        Grid.SetColumn(divider,1);return divider;
+    }
     private void BaiSuAppearance()=>BaiSuAppearance(editor.Preview());
     private void BaiSuAppearance(RolePackage pack)
     {
@@ -115,15 +153,17 @@ internal sealed partial class PackageEditorPage
         var clips=pack.Modes.Values.Where(m=>m.Frames.Any(f=>pack.CatAt(f)!=null)).ToDictionary(m=>m.Id);
         var layout=new Grid{MaxWidth=1380};
         layout.ColumnDefinitions.Add(new ColumnDefinition());
-        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(340)});
-        var left=new Grid{Margin=new Thickness(0,0,16,0)};
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(8)});
+        layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(360)});
+        layout.Children.Add(InspectorDivider(layout));
+        var left=new Grid{Margin=new Thickness(0,0,5,0)};
         left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         left.RowDefinitions.Add(new RowDefinition{Height=previewHeight,MinHeight=155});
         left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(6)});
         left.RowDefinitions.Add(new RowDefinition{Height=pickerHeight,MinHeight=153});
         var right=new Grid();
         layout.Children.Add(left);
-        Grid.SetColumn(right,1);layout.Children.Add(right);
+        Grid.SetColumn(right,2);layout.Children.Add(right);
         string key=appearanceClip!=null&&clips.ContainsKey(appearanceClip)?appearanceClip:clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault()??"";
         var name=Ui.CompactText(key,15);name.FontWeight=FontWeights.SemiBold;
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
@@ -276,9 +316,9 @@ internal sealed partial class PackageEditorPage
             overrideRow.Visibility=message!=""?Visibility.Visible:
                 !player.Paused&&!player.FrameEditing?Visibility.Hidden:Visibility.Collapsed;
         }
-        player.FillMenu=(menu,field)=>{
+        player.FillMenu=menu=>{
             string section=(tabs.SelectedItem as TabItem)?.Header?.ToString()??"";
-            AddClearOptions(menu,player,clips.Keys,section,field,()=>{ChangedLook();BaiSuAppearance();});
+            AddClearOptions(menu,player,clips.Keys,section,data,()=>{ChangedLook();BaiSuAppearance();});
         };
         void Inspector()
         {
@@ -323,29 +363,6 @@ internal sealed partial class PackageEditorPage
             foreach(var pane in new[]{palette,face,sizes,reset,colors,eyes})pane.Children.Clear();
             var view=player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,player.Index);
             bool whole=appearanceScope.Kind==RangeKind.Whole;
-            string Restore(string category)=>(player.FrameEditing?"恢复动作":"恢复基础")+category;
-            var resets=new Dictionary<string,Button>();
-            void ResetState()
-            {
-                foreach(var (category,button) in resets)
-                    button.IsEnabled=player.Targets().Any(t=>AppearanceLayers.Layer(t)?.Any(x=>Category(x.Key)==category)==true);
-            }
-            void Clear(Func<string,bool> match)
-            {
-                foreach(var target in player.Targets())
-                {
-                    if(AppearanceLayers.Layer(target) is not {} patch)continue;
-                    foreach(var field in patch.Select(x=>x.Key).Where(match).ToArray())patch.Remove(field);
-                    if(patch.Count==0)target.Remove("look");
-                }
-                ChangedLook();player.RefreshForm();BindProperties();
-            }
-            if(!whole)
-                foreach(var (pane,title) in new[]{(colors,"外观"),(eyes,"五官")})
-                {
-                    var button=Ui.Light(Restore(title),()=>Clear(k=>Category(k)==title));
-                    resets[title]=button;pane.Children.Add(Ui.Pair(Ui.Caption(title),button));
-                }
             void RefreshForm(params string[] fields)
             {
                 if(player.FrameEditing)player.SetPaused(true);
@@ -359,19 +376,15 @@ internal sealed partial class PackageEditorPage
                         else patch[field]=view[field]?.DeepClone();
                     }
                 }
-                ChangedLook();player.RefreshForm();ResetState();
+                ChangedLook();player.RefreshForm();
             }
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field),
-                    tabs.SelectedIndex==1,BindProperties,key=>FieldMenu(player,key));
-                ResetState();
+                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties);
                 if(tabs.SelectedIndex!=1)return;
             }
-            var sliders=new List<(Slider Slider,double Initial,string Field)>();
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
-            bool batch=false;
             var group=new StackPanel();
             void Group(string label)=>group=FoldGroup(sizes,"比例 · "+label);
             void Control(string field,string label,double min,double max)
@@ -379,21 +392,16 @@ internal sealed partial class PackageEditorPage
                 var value=double.TryParse(view[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
                 var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
                 double initial=double.TryParse(defaults[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var orig)?Math.Clamp(orig,min,max):1;
-                sliders.Add((slider,initial,field));
                 var row=new DockPanel{Margin=new Thickness(0,2,0,2)};
                 var text=Ui.Text(label,12);text.Width=61;text.VerticalAlignment=VerticalAlignment.Center;
                 row.Children.Add(text);
-                var restore=Ui.Light("↺",()=>{if(whole)slider.Value=initial;else Clear(k=>k==field);});restore.ToolTip="恢复"+label;
-                restore.Padding=new Thickness(5,2,5,2);restore.Margin=new Thickness(0);
-                var menu=FieldMenu(player,field);DockPanel.SetDock(menu,Dock.Right);row.Children.Add(menu);
-                DockPanel.SetDock(restore,Dock.Right);row.Children.Add(restore);
                 var amount=new TextBox{Width=45,Padding=new Thickness(2),FontSize=12,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
                     ToolTip=$"{min:P0} ～ {max:P0}"};
                 void ShowNumber()
                 {
                     amount.Text=Math.Round(slider.Value*100)+"%";
-                    restore.IsEnabled=whole?Math.Abs(slider.Value-initial)>.001:player.Targets().Any(o=>AppearanceLayers.Layer(o)?[field]!=null);
-                    amount.Foreground=Ui.Brush(restore.IsEnabled?"Accent":"Ink");
+                    bool modified=whole?Math.Abs(slider.Value-initial)>.001:player.Targets().Any(o=>AppearanceLayers.Layer(o)?[field]!=null);
+                    amount.Foreground=Ui.Brush(modified?"Accent":"Ink");
                 }
                 void ReadNumber()
                 {
@@ -415,7 +423,7 @@ internal sealed partial class PackageEditorPage
                 slider.ValueChanged+=(_,_)=>{
                     if(slider.IsMouseCaptureWithin&&Math.Abs(slider.Value-1) is >.001 and <.012){slider.Value=1;return;}
                     ShowNumber();view[field]=Math.Round(slider.Value,2);
-                    if(!batch){RefreshForm(field);ShowNumber();}
+                    RefreshForm(field);ShowNumber();
                 };
             }
             if(tabs.SelectedIndex==1)
@@ -429,18 +437,6 @@ internal sealed partial class PackageEditorPage
             Group("身体与四肢");
             Control("bodyWidth","身体宽度",.9,1.08);Control("pawSize","爪子大小",.8,1.2);Control("tailLength","尾巴长度",.85,1.1);
             Group("线条");Control("lineWidth","描边粗细",.7,1.4);
-            void ResetSizes(bool uniform)
-            {
-                batch=true;
-                try{foreach(var (slider,initial,field) in sliders){slider.Value=uniform?1:initial;view[field]=slider.Value;}}
-                finally{batch=false;}
-                RefreshForm(sliders.Select(s=>s.Field).ToArray());
-            }
-            var proportions=Ui.Light(whole?"恢复形象比例":Restore("比例"),()=>{if(whole)ResetSizes(false);else Clear(k=>Category(k)=="比例");});
-            if(!whole)resets["比例"]=proportions;
-            ResetState();
-            reset.Children.Add(Ui.Pair(Ui.Caption("身体比例"),new StackPanel{Orientation=Orientation.Horizontal,Children={
-                proportions,Ui.More(("统一设为 100%",()=>ResetSizes(true)))}}));
         }
         BindProperties();
         void Editing(bool open)

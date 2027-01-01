@@ -38,19 +38,7 @@ internal sealed partial class PackageEditorPage
             ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
 
         var search=new TextBox();
-        var clear=Ui.Light("",()=>{});
-        clear.Click+=(_,_)=>{
-            foreach(var owner in player.Targets())
-            {
-                if(AppearanceLayers.Layer(owner) is not {} patch)continue;
-                foreach(var key in patch.Select(x=>x.Key).Where(k=>Category(k)=="装扮").ToArray())patch.Remove(key);
-                if(patch.Count==0)owner.Remove("look");
-            }
-            Update();
-        };
-        clear.Margin=new Thickness(4,0,0,0);
-        var header=new DockPanel();DockPanel.SetDock(clear,Dock.Right);header.Children.Add(clear);
-        header.Children.Add(Ui.Search(search,"搜索装扮或来源"));pinned.Children.Add(header);
+        pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
         JsonObject Current()=>player.ScopedForm(form,LibraryItems(),player.Index);
         void Update(){record();player.RefreshForm();Redraw();}
@@ -102,9 +90,6 @@ internal sealed partial class PackageEditorPage
             var pack=player.Pack;
             var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
             panel.Children.Clear();
-            clear.Visibility=player.Scope.Kind==RangeKind.Whole?Visibility.Collapsed:Visibility.Visible;
-            clear.Content=player.FrameEditing?"恢复动作装扮":"恢复基础装扮";
-            clear.IsEnabled=player.Targets().Any(t=>AppearanceLayers.Layer(t)?.Any(x=>Category(x.Key)=="装扮")==true);
             string query=search.Text.Trim();
             bool Match(string text)=>text.Contains(query,StringComparison.OrdinalIgnoreCase);
             foreach(var (group,_) in bodySlots)
@@ -140,10 +125,7 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
                     card.IsEnabled=item.Key!="bell"||Worn("bell")||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
-                    var reset=FieldMenu(player,item.Key);
-                    reset.HorizontalAlignment=HorizontalAlignment.Right;reset.VerticalAlignment=VerticalAlignment.Top;
-                    reset.Height=24;reset.ToolTip="清除"+item.Name+"的动作设置";
-                    cards.Children.Add(new Grid{Children={card,reset}});
+                    cards.Children.Add(card);
                 }
                 foreach(var item in custom)
                 {
@@ -159,11 +141,6 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=TitleOf(item)+(worn!=null?" · 摘下":" · 佩戴");
                     var menu=Ui.More(("编辑装扮",()=>Open(group,item)),("删除装扮",()=>Delete(item)));
-                    if(id!=null)menu.ContextMenu!.Opened+=(_,_)=>{
-                        var context=menu.ContextMenu;
-                        while(context.Items.Count>2)context.Items.RemoveAt(2);
-                        player.FillMenu?.Invoke(context,"wear:"+id);
-                    };
                     menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Top;
                     menu.Width=24;menu.Height=24;menu.ToolTip="管理"+TitleOf(item);
                     cards.Children.Add(new Grid{Children={card,menu}});

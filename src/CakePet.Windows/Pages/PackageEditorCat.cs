@@ -11,13 +11,12 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒"];
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,Action<string>? inherit,bool facial,Action rebuild,Func<string,Button> actions)
+    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
         void Group(string title)=>panel=FoldGroup(root,title);
         void Indent(){var inner=new StackPanel{Margin=new Thickness(18,0,0,0)};panel.Children.Add(inner);panel=inner;}
-        var baseline=SessionLibrary().Original(AppearanceLibrary.Name(form));
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
         string Fallback(string key)=>key switch{
             "eyeRimColor"=>"8F80A3",
@@ -29,8 +28,7 @@ internal sealed partial class PackageEditorPage
         }
         void Row(string key,string label,FrameworkElement control)
         {
-            var row=new StackPanel{Orientation=Orientation.Horizontal,Children={control,actions(key)}};
-            panel.Children.Add(Ui.Pair(Ui.Caption(label),row));
+            panel.Children.Add(Ui.Pair(Ui.Caption(label),control));
         }
         void Options(string key,string label,string[] ids,string[] titles,string initial)
         {
@@ -62,13 +60,7 @@ internal sealed partial class PackageEditorPage
                 Display();update(key);
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
-            var reset=Ui.Light("↺",()=>{
-                if(inherit!=null){inherit(key);return;}
-                value=baseline[key]?.ToString()?.TrimStart('#')??Fallback(key);
-                form[key]=value;Display();update(key);
-            });
-            reset.ToolTip="恢复"+label;reset.Padding=new Thickness(5,2,5,2);
-            Row(key,label,new StackPanel{Orientation=Orientation.Horizontal,Children={button,reset}});
+            Row(key,label,button);
         }
         if(!facial)
         {

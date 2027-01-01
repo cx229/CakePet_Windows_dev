@@ -115,13 +115,6 @@ internal sealed partial class PackageEditorPage
             player.Seek(0);
             // Exercise the rendered eye bases on real gesture samples, including
             // the closed-eye preset. Projection may move the eyes but cannot shear them.
-            var eyeOverrides=System.Text.Json.Nodes.JsonNode.Parse("""{"eyes":{"left":"smile","width":85,"tilt":10}}""")!.AsObject();
-            ClearEyeSetting(eyeOverrides,"left:width");
-            var isolated=CakePet.Core.AppearanceLayers.Eyes(eyeOverrides["eyes"]!.AsObject());
-            Check(isolated["leftValues"]?["width"]==null&&isolated["rightValues"]?["width"]?.ToString()=="85"&&
-                  isolated["leftValues"]?["tilt"]?.ToString()=="10","clearing a single eye affected its neighbour");
-            ClearEyeSetting(eyeOverrides,"right:type");
-            Check(eyeOverrides["eyes"]?["left"]?.ToString()=="smile"&&eyeOverrides["eyes"]?["right"]==null,"clearing a single expression");
             var reaction=player.Pack.Modes["吸引落空"];
             var startKey=reaction.Frames.Select(player.Pack.CatAt).First(p=>p?.Has("wait")==true)!;
             var motion=new CakePet.Core.CatTransition();
@@ -160,6 +153,17 @@ internal sealed partial class PackageEditorPage
                 var button=Find<Button>(tabs).Single(x=>Equals(x.ToolTip,name)||Equals(x.Content,name));
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
+            void RestoreEyes()
+            {
+                Check(!Find<Button>(tabs).Any(b=>Equals(b.Content,"恢复默认")),"stray expression reset");
+                var scope=Find<Button>(tabs).Single(b=>Equals(b.ToolTip,"编辑范围选项")&&b.IsVisible);
+                var menu=scope.ContextMenu!;
+                menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                Check(menu.Items.OfType<MenuItem>().All(x=>x.IsEnabled),"disabled recovery entries");
+                menu.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"恢复默认"))
+                    .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                window.UpdateLayout();
+            }
             void Scope(string name)
             {
                 var button=Find<Button>(page.host).Single(x=>Equals(x.Content,name)&&x.IsVisible);
@@ -181,6 +185,8 @@ internal sealed partial class PackageEditorPage
                 }
             }
             Tab("表情");
+            var ranges=Find<Button>(tabs).Where(b=>b.IsVisible&&b.Content is "当前动作" or "多个动作" or "指定帧").ToArray();
+            Check(ranges.Length==3&&ranges.Min(b=>b.ActualWidth)>48&&ranges.Max(b=>b.ActualWidth)-ranges.Min(b=>b.ActualWidth)<1.5,"scope sizing");
             Check(new[]{"落地","扒鱼","生气"}.All(id=>page.MotionBadge(id)==Badge.None),"preset badges");
             Check(player.Scope.Kind==RangeKind.Action,"expression scope must open on this action");
             Scope("多个动作");
@@ -192,7 +198,7 @@ internal sealed partial class PackageEditorPage
             Check(page.MotionBadge("翻滚")==Badge.Saved,"missing saved badge");
             page.savedModes=beforeSave;
             Check(page.editor.Mode("翻滚")["eyes"]?["left"]?.ToString()=="smile"&&page.editor.Document["appearance"]?["eyes"]==null,"batch expression isolation");
-            Click("恢复默认");Scope("指定帧");
+            RestoreEyes();Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
             var accent=(SolidColorBrush)Ui.Brush("Primary");
@@ -229,15 +235,27 @@ internal sealed partial class PackageEditorPage
             Check(player.Paused&&player.Time.Position==position,"playhead reset after tab change");
             Click("移除表情点");
             Check(player.Pose?.HasEyeCues==false,"cue removal");
-            Click("恢复默认");
+            RestoreEyes();
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
             var eyeMode=Find<ComboBox>(tabs).Single(x=>Equals(x.ToolTip,"左右眼模式"));
             eyeMode.SelectedIndex=1;window.UpdateLayout();
-            var sides=Find<ComboBox>(tabs).Where(x=>x.IsVisible&&x.ToolTip is "左眼表情" or "右眼表情").ToArray();
-            Check(sides.Length==2,"split eye controls");
-            sides.Single(x=>Equals(x.ToolTip,"左眼表情")).SelectedItem="疑惑";window.UpdateLayout();
+            var sides=Find<Button>(tabs).Where(x=>x.IsVisible&&x.ToolTip is "左眼 · 疑惑" or "右眼 · 疑惑").ToArray();
+            Check(sides.Length==2&&sides.All(b=>b.ActualWidth>45),"missing split eye tiles");
+            var previews=sides.Select(b=>Find<Image>(b).Single().Source).ToArray();
+            Check(previews[0]!=null&&ReferenceEquals(previews[0],previews[1]),"duplicate eye renders");
+            var sliderGrip=Find<GridSplitter>(page.host).Single(b=>b.ResizeDirection==GridResizeDirection.Columns&&b.Width==8);
+            var splitLayout=(Grid)sliderGrip.Parent;
+            var inspector=splitLayout.ColumnDefinitions[2];
+            var priorWidth=inspector.Width;
+            inspector.Width=new GridLength(320);window.UpdateLayout();
+            var eyeGrid=(System.Windows.Controls.Primitives.UniformGrid)sides[0].Parent;
+            Check(eyeGrid.Columns==2,"split eye tiles must fit two per side at 320");
+            inspector.Width=new GridLength(inspector.MaxWidth);window.UpdateLayout();
+            Check(eyeGrid.Columns>=2&&(! (inspector.ActualWidth>470)||eyeGrid.Columns>=3),"split eye grid did not reflow");
+            inspector.Width=priorWidth;window.UpdateLayout();
+            Click("左眼 · 疑惑");
             Check(player.Pose?.Eyes?.Left=="round"&&player.Pose.Eyes.Right=="smile","independent eye");
-            Click("恢复默认");eyeMode.SelectedIndex=0;window.UpdateLayout();
+            RestoreEyes();eyeMode.SelectedIndex=0;window.UpdateLayout();
             long length=player.Time.Total;
             void Motion(string id)
             {

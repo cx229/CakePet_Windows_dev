@@ -27,7 +27,9 @@ internal sealed partial class PackageEditorPage
         public ScopeState Scope=new(){Kind=RangeKind.Frames};
         public JsonArray? Keys=>ModeData["keyframes"] as JsonArray??ModeData["frames"] as JsonArray;
         public bool FrameEditing=>Scope.Kind==RangeKind.Frames;
-        public Action<ContextMenu,string?>? FillMenu;
+        public Action<ContextMenu>? FillMenu;
+        public Action? RestoreEyes;
+        public Func<bool>? CanRestoreEyes;
         public Action? ScopeChanged,InvalidateStrip;
         public Func<string,JsonObject>? ResolveMode;
         public Func<int,JsonObject>? FrameForm;
@@ -66,15 +68,19 @@ internal sealed partial class PackageEditorPage
     {
 
         var strip=player.Filmstrip;strip.Visibility=Visibility.Visible;
-        var bar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+        var bar=new DockPanel();
+        var choices=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
         var help=Ui.Text("编辑范围",12,true);
         help.VerticalAlignment=VerticalAlignment.Center;
         var info=Ui.Light("ⓘ",()=>Notice.Show(help.ToolTip?.ToString()??"","编辑范围"));
-        info.MinWidth=0;info.Width=32;info.Height=32;info.FontSize=13;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
+        info.Style=(Style)Application.Current.FindResource("ScopeHint");
+        System.Windows.Automation.AutomationProperties.SetName(info,"编辑范围说明");
+        info.MinHeight=0;info.MinWidth=0;info.Width=32;info.Height=32;info.FontSize=13;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
         var card=new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(13),
-            Padding=new Thickness(6),Margin=new Thickness(0,0,0,6)};
+            Padding=new Thickness(6,3,3,3),Margin=new Thickness(0,0,0,5)};
         if(scopePanel!=null)
         {
+            DockPanel.SetDock(help,Dock.Left);DockPanel.SetDock(info,Dock.Left);
             bar.Children.Add(help);bar.Children.Add(info);card.Child=bar;
             scopePanel.Children.Add(card);
         }
@@ -90,7 +96,9 @@ internal sealed partial class PackageEditorPage
         string lastId="";
         Button Add(string name,Action run,bool multi=false)
         {
-            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1,1,1,1);b.FontSize=12;(multi?selection.Children:bar.Children).Add(b);return b;
+            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(2,4,2,4);b.Margin=new Thickness(1);b.FontSize=12;
+            b.HorizontalAlignment=HorizontalAlignment.Stretch;
+            (multi?selection.Children:choices.Children).Add(b);return b;
         }
         Button all=null!,clear=null!;
         void Choose(RangeKind kind)
@@ -114,10 +122,18 @@ internal sealed partial class PackageEditorPage
         more.ContextMenu.Opened+=(_,_)=>{
             var menu=more.ContextMenu;
             menu.Items.Clear();
-            if(player.Scope.Expressions)menu.Items.Add(global);
-            player.FillMenu?.Invoke(menu,null);
+            player.FillMenu?.Invoke(menu);
+            if(player.Scope.Expressions&&player.Scope.Kind!=RangeKind.Whole)menu.Items.Add(global);
+            if(menu.Items.Count==0)
+            {
+                var hint=new MenuItem{Header="查看编辑范围说明"};
+                hint.Click+=(_,_)=>Notice.Show(help.ToolTip?.ToString()??"","编辑范围");
+                menu.Items.Add(hint);
+            }
         };
-        more.ToolTip="更多范围与清除选项";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
+        DockPanel.SetDock(more,Dock.Right);
+        more.ToolTip="编辑范围选项";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
+        bar.Children.Add(choices);
         all=Add("全选",()=>{
             player.SetPaused(true);player.Scope.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
         },true);
@@ -249,7 +265,7 @@ internal sealed partial class PackageEditorPage
         "foodChoices" or "foodChoice" or "foodArt"=>"道具",
         "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
         "tailWidths" or "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
-        "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
+        "attachments" or "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
             or "crownHorns" or "cloudEarring" or "tasselCollar" or "goldGuard" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",
         _=>"外观"
     };

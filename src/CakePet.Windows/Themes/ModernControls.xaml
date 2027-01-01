@@ -169,6 +169,37 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Mouse activation should not leave the scope hint looking selected.
+         WPF still provides its keyboard navigation focus visual. -->
+    <ControlTemplate x:Key="InspectorDivider" TargetType="GridSplitter">
+        <Grid Background="Transparent">
+            <Border x:Name="grip" Width="3" Height="52" CornerRadius="1.5" Background="{DynamicResource Line}"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="grip" Property="Background" Value="{DynamicResource Accent}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="ScopeHint" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="hint" CornerRadius="16" Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="hint" Property="Background" Value="{DynamicResource Surface}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="hint" Property="Opacity" Value=".7"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
