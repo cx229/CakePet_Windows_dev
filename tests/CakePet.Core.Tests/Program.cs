@@ -399,10 +399,25 @@ try
  for(int i=0;i<500&&flyingInstance.Body.State==PhysicalState.Flying;i++)flyingInstance.Step(5);
  Assert(flyingInstance.Body.ClimbEdge==Edge.Left&&flyingInstance.Role.FunctionPath=="climb/leap/landing"&&flyingInstance.LastFlightImpact==Edge.Left,"desktop landing preserves world contact and animation");
  Assert(!new RoleSettings().HorizontalWrap&&new RoleSettings().ScreenConnect,"screen defaults");
- Assert(new RoleSettings().Scale==.5&&new RoleSettings().FoodScale==.5,"Windows initial pet and food size");
- var invalidSize=new RoleSettings{Scale=double.NaN,FoodScale=double.NaN}.Normalize();Assert(invalidSize.Scale==.5&&invalidSize.FoodScale==.5,"Windows invalid size fallback");
+ Assert(new RoleSettings().Scale==1.4&&new RoleSettings().FoodScale==1.4,"Windows initial pet and food size");
+ var invalidSize=new RoleSettings{Scale=double.NaN,FoodScale=double.NaN}.Normalize();Assert(invalidSize.Scale==1.4&&invalidSize.FoodScale==1.4,"Windows invalid size fallback");
  if(args.Length>0){var real=RolePackage.Load(args[0]);Assert(real.Version==RolePackage.ContractVersion&&real.Candidates("standby/pool").Count>0,"shared material template");var menuModes=real.Candidates("menu/pool");Assert(menuModes.Count>1,"Android menu pool");var menuRole=new RoleRuntime(real,new Random(7));foreach(var mode in menuModes){Assert(menuRole.TriggerMode("menu/pool",mode)&&menuRole.Animation.Mode.Id==mode,"exact Android menu mode "+mode);}Console.WriteLine($"Real template: {real.Modes.Count} modes, {real.Functions.Count} functions, {real.Warnings.Count} warnings");}
- if(args.Length>0)WorkspaceTests.Run(root,args[0]);
+ if(args.Length>0)
+ {
+  WorkspaceTests.Run(root,args[0]);
+  var rigEditor=new PackageEditor(Path.GetFullPath(Path.Combine(args[0],"..","baishu-rig")));
+  var links=rigEditor.MotionLinks(rigEditor.Preview());
+  Assert(links.Where(l=>l.Motion=="炸毛").Select(l=>l.Function).Distinct().Count()==6,"nested chains");
+  Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).Distinct().Count()==4,"shared animation references");
+  Assert(!links.Any(l=>l.Motion=="炸毛"&&l.Entry=="炸毛"),"indirect links");
+ }
+ foreach(var spec in SettingLimits.Specs)
+ {
+  var v=SettingLimits.FactoryValue(spec.Key);
+  Assert(v>=spec.Min&&v<=spec.Max,"factory default: "+spec.Key);
+ }
+ Assert(SettingLimits.ResetValue(new RoleSettings{Limits=new(){["Gravity"]=new(100,900,600)}},"Gravity")==600,"custom reset value");
+ Assert(CatProfiles.Short("狼咪")=="咪"&&CatProfiles.Display("狼咪")=="游戏糕手"&&CatProfiles.Prop("咖啡喵")=="游鱼","stable preset keys");
  Console.WriteLine("Core smoke tests passed.");
 }
 finally{Directory.Delete(root,true);}

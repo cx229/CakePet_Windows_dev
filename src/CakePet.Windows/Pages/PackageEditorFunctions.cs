@@ -24,7 +24,8 @@ internal sealed partial class PackageEditorPage
         string? active=null;JsonObject? snapshot=null;HashSet<string>? images=null;bool pendingNew=false;
         Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)> scopeDrafts=new();
         bool conditionsOpen=true,actionsOpen=true;var collapsedConditions=new HashSet<JsonObject>();
-        expandedFolders.Add("authored:全部");
+        FrameworkElement Welcome()=>StartPane("功能","选择功能查看触发条件和行为，或创建一个新功能。","新建功能",()=>Create(null));
+        detail.Content=Welcome();
         var query=new TextBox();var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(Ui.Light("＋",()=>Create(null)));
         tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
@@ -109,7 +110,7 @@ internal sealed partial class PackageEditorPage
             }
             scroll.ScrollToVerticalOffset(offset);
         }
-        void Clear(){active=null;snapshot=null;images=null;pendingNew=false;finishFunctionEdit=null;detail.Content=null;RefreshList();}
+        void Clear(){active=null;snapshot=null;images=null;pendingNew=false;finishFunctionEdit=null;detail.Content=Welcome();RefreshList();}
         void Cancel(){if(snapshot!=null)RestoreDocument(snapshot);if(images!=null)RemoveNewImages(images);Clear();}
         bool Accept(){if(!CommitChanges())return false;Clear();return true;}
         void Open(string id)
@@ -248,7 +249,20 @@ internal sealed partial class PackageEditorPage
     {
         var ids=modes.ToArray();foreach(var mode in ids)
         {
-            if(editor.Modes[mode]?["frames"] is not JsonArray frames)continue;
+            if(editor.Modes[mode] is not JsonObject clip)continue;
+            if(MotionType(clip)!="帧动画"&&editor.Document["appearance"]?["skeletonEnabled"]?.ToString()!="false")
+            {
+                try
+                {
+                    var pack=AnimationPreviewPack(mode,clip);
+                    var sequence=pack.Modes[mode].Frames;
+                    var cache=new WpfImageCache(pack);
+                    try{return new Image{Source=cache.Get(sequence[sequence.Count/2]),Height=size,Width=size,Stretch=Stretch.Uniform};}
+                    finally{cache.Clear();}
+                }
+                catch(Exception ex){System.Diagnostics.Trace.TraceWarning(ex.Message);}
+            }
+            if(clip["frames"] is not JsonArray frames)continue;
             foreach(var frame in frames.OfType<JsonObject>())try{if(string.IsNullOrWhiteSpace(frame["res"]?.ToString()))continue;var image=AnimationThumbnail(frame,size);if(image.Source!=null){image.Margin=new Thickness(0);return image;}}catch{}
         }
         var icon=(System.Windows.Shapes.Path)Ui.Glyph(ids.Length==0?"M3,5 H17 M3,10 H17 M3,15 H17 M7,3 V7 M13,8 V12 M9,13 V17":"M2,3 H18 V17 H2 Z M3,15 L8,9 L12,13 L16,7",Math.Max(14,size-18));icon.Stroke=Ui.Brush("Muted");icon.HorizontalAlignment=HorizontalAlignment.Center;return icon;

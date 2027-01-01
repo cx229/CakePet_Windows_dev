@@ -189,7 +189,7 @@ internal sealed partial class PackageEditorPage
         var rigDoc=JsonNode.Parse(SkeletalRigAsset.Model(sourcePath).GetRawText())!.AsObject();File.WriteAllText(tempPath,rigDoc.ToJsonString());
         bool planar=rigDoc["renderer"]?.ToString() is "baisu/1" or "baisu/2";bool jointChanged=false;
         var poses=rigDoc["poses"]!.AsObject();var poseNames=poses.Select(x=>x.Key).ToArray();
-        var keys=original["keyframes"] as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
+        var keys=original["keyframes"]?.DeepClone() as JsonArray??new JsonArray(new JsonObject{["pose"]=poseNames.FirstOrDefault()??"idle",["delay"]=120});
         var draft=(JsonObject)original.DeepClone();draft["type"]="skeletal";draft["rig"]=tempRel;draft["keyframes"]=keys.DeepClone();draft.Remove("frames");
         var dialog=EditorDialog("骨骼动画编辑器 · "+id,980,720);
         var root=new Grid{Margin=new Thickness(14)};root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.2,GridUnitType.Star)});root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});dialog.Content=root;
@@ -217,8 +217,8 @@ internal sealed partial class PackageEditorPage
         void RefreshKeyframes()
         {
             eyes.IsEnabled=keys.Count>0&&rigDoc["renderer"]?.ToString()==CatPose.Renderer;
-            keyIndex.ItemsSource=null;keyIndex.ItemsSource=Enumerable.Range(1,keys.Count).Select(n=>"关键姿态 "+n).ToArray();
-            if(keys.Count>0)keyIndex.SelectedIndex=Math.Clamp(keyIndex.SelectedIndex,0,keys.Count-1);
+            int previous=keyIndex.SelectedIndex;keyIndex.ItemsSource=null;keyIndex.ItemsSource=Enumerable.Range(1,keys.Count).Select(n=>"关键姿态 "+n).ToArray();
+            if(keys.Count>0)keyIndex.SelectedIndex=Math.Clamp(previous,0,keys.Count-1);
             keysPanel.Children.Clear();for(int i=0;i<keys.Count;i++){var ix=i;var k=(JsonObject)keys[i]!;keysPanel.Children.Add(Ui.Pair(Ui.Text((i+1)+". "+(k["pose"]?.ToString()??"idle")+" · "+(k["delay"]?.ToString()??"120")+" ms",12),Ui.Light("移除",()=>{keys.RemoveAt(ix);RefreshKeyframes();WriteTemp();})));}
             draft["keyframes"]=keys.DeepClone();
         }
@@ -275,7 +275,25 @@ internal sealed partial class PackageEditorPage
         var keyActions=new WrapPanel();keyActions.Children.Add(Ui.Light("添加当前姿态",()=>{keys.Add(new JsonObject{["pose"]=poseBox.SelectedItem?.ToString()??"idle",["delay"]=120});RefreshKeyframes();WriteTemp();}));
         keyActions.Children.Add(Ui.Light("上移",()=>{var i=keyIndex.SelectedIndex;if(i>0){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i-1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i-1;WriteTemp();}}));
         keyActions.Children.Add(Ui.Light("下移",()=>{var i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count-1){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i+1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();}}));
-        side.Children.Add(keyActions);side.Children.Add(keysPanel);
+        keyActions.Children.Add(Ui.Light("复制姿态",()=>{
+            int i=keyIndex.SelectedIndex;if(i<0)return;
+            keys.Insert(i+1,keys[i]!.DeepClone());RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();
+        }));
+        keyActions.Children.Add(Ui.Light("替换为当前姿态",()=>{
+            int i=keyIndex.SelectedIndex;if(i<0||poseBox.SelectedItem is not string pose)return;
+            keys[i]!["pose"]=pose;RefreshKeyframes();keyIndex.SelectedIndex=i;WriteTemp();
+        }));
+        var durationBox=new TextBox{Width=75,Text="120",ToolTip="选中帧的时长（毫秒）"};
+        keyIndex.SelectionChanged+=(_,_)=>{
+            int i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count)durationBox.Text=keys[i]?["delay"]?.ToString()??"120";
+        };
+        side.Children.Add(keyActions);
+        side.Children.Add(Ui.Pair(Ui.Caption("时长（毫秒）"),new WrapPanel{Children={durationBox,Ui.Light("应用",()=>{
+            int i=keyIndex.SelectedIndex;if(i<0)return;
+            if(!int.TryParse(durationBox.Text,out int duration)||duration<1){Notice.Toast("请输入正整数");return;}
+            keys[i]!["delay"]=duration;RefreshKeyframes();keyIndex.SelectedIndex=i;WriteTemp();
+        })}}));
+        side.Children.Add(keysPanel);
         side.Children.Add(Ui.Caption("调整骨骼关节", planar?"坐标相对于父关节，旋转角度以度为单位。使用这一姿态的动作会同步变化。":"选择关节并编辑三维坐标。"));
         side.Children.Add(Ui.Pair(Ui.Caption("关节"),jointBox));
         side.Children.Add(Ui.Pair(Ui.Caption(planar?"X / Y / 旋转角度":"X / Y / Z"),new WrapPanel{Children={xBox,yBox,zBox}}));
@@ -310,17 +328,34 @@ internal sealed partial class PackageEditorPage
         try{File.Delete(tempPath);}catch(IOException){}catch(UnauthorizedAccessException){}
         if(result==true){refreshAnimationList?.Invoke();if(animationDetail!=null){animationDetail.Content=null;OpenAnimation(id);}}
     }
-    private void EditAnimationFrames(string id)
+    private void EditAnimationFrames(string id,bool mix=false)
     {
         if(editor.Mode(id)["motion"]!=null)
         {
             if(EditMotion(id,null))refreshAnimationList?.Invoke();
             return;
         }
-        if(editor.Mode(id)["type"]?.ToString()=="skeletal"){EditSkeletalAnimation(id);return;}
+        if(!mix&&editor.Mode(id)["type"]?.ToString()=="skeletal"){EditSkeletalAnimation(id);return;}
         if(!editor.Modes.ContainsKey(id))return;var draft=editor.Mode(id).DeepClone().AsObject();var frames=draft["frames"] as JsonArray??new JsonArray();if(draft["frames"]==null)draft["frames"]=frames;
+        if(mix&&draft["keyframes"] is JsonArray originalKeys)
+        {
+            foreach(var key in originalKeys.OfType<JsonObject>())
+            {
+                var clone=key.DeepClone().AsObject();
+                clone["res"]=draft["rig"]!.DeepClone();frames.Add(clone);
+            }
+            draft.Remove("rig");draft.Remove("keyframes");draft["type"]="frames";
+        }
         var files=SnapshotImages();var dialog=EditorDialog("编辑动画 · "+id,860,720);var root=new DockPanel{Margin=new Thickness(12)};var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
-        footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确定",()=>{if(frames.Count==0){Notice.Show("至少保留一帧。");return;}editor.Modes[id]=draft.DeepClone();Changed();dialog.DialogResult=true;},true));
+        footer.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));footer.Children.Add(Ui.Button("确定",()=>{if(frames.Count==0){Notice.Show("至少保留一帧。");return;}var output=draft.DeepClone().AsObject();
+            if(MotionType(output)=="骨骼动画"&&frames.Select(f=>f?["res"]?.ToString()).Distinct().Count()==1)
+            {
+                output["rig"]=frames[0]!["res"]!.DeepClone();output["type"]="skeletal";
+                var keys=output["frames"]!.DeepClone().AsArray();
+                foreach(var frame in keys.OfType<JsonObject>())frame.Remove("res");
+                output["keyframes"]=keys;output.Remove("frames");
+            }
+            editor.Modes[id]=output;Changed();dialog.DialogResult=true;},true));
         var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(300),MinWidth=0});layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});layout.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
         var previewAndSettings=new StackPanel{Margin=new Thickness(0,0,10,0)};var leftScroll=new ScrollViewer{Content=previewAndSettings,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetRowSpan(leftScroll,2);layout.Children.Add(leftScroll);
         var config=new StackPanel();AnimationPreviewPanel? preview=null;
@@ -353,8 +388,8 @@ internal sealed partial class PackageEditorPage
         void Toggle(AnimationFrameRow row,bool value){if(value)list.SelectedItems.Add(row);else list.SelectedItems.Remove(row);}
         FrameworkElement DrawRow(AnimationFrameRow row)
         {
-            var f=row.Frame;var index=row.Index;var thumb=AnimationThumbnail(f,54);var labels=Ui.Caption("帧 "+(index+1)+" · "+AnimationFrameNote(f),f["res"]?.ToString()??"");var center=new DockPanel();DockPanel.SetDock(thumb,Dock.Left);center.Children.Add(thumb);center.Children.Add(labels);
-            var menu=Ui.More(("编辑",()=>{if(EditAnimationFrameProperties(new[]{f}))Refresh(changedFrames:new HashSet<JsonObject>(new[]{f},ReferenceEqualityComparer.Instance));}),("替换",()=>Replace(new[]{f})),("在上方插入",()=>Insert(frames.IndexOf(f))),("在下方插入",()=>Insert(frames.IndexOf(f)+1)),("删除",()=>Delete(new[]{f})));
+            var f=row.Frame;var index=row.Index;var thumb=AnimationThumbnail(f,54);var labels=Ui.Caption((SkeletalRigAsset.IsAsset(f["res"]?.ToString()??"")?"骨骼帧 ":"图片帧 ")+(index+1)+" · "+AnimationFrameNote(f),f["res"]?.ToString()??"");var center=new DockPanel();DockPanel.SetDock(thumb,Dock.Left);center.Children.Add(thumb);center.Children.Add(labels);
+            var menu=Ui.More(("复制帧",()=>{frames.Insert(frames.IndexOf(f)+1,f.DeepClone());Refresh();}),("编辑",()=>{if(EditAnimationFrameProperties(new[]{f}))Refresh(changedFrames:new HashSet<JsonObject>(new[]{f},ReferenceEqualityComparer.Instance));}),("替换",()=>Replace(new[]{f})),("在上方插入",()=>Insert(frames.IndexOf(f))),("在下方插入",()=>Insert(frames.IndexOf(f)+1)),("删除",()=>Delete(new[]{f})));
             var check=ResourceCheck(selected.Contains(f));check.VerticalAlignment=VerticalAlignment.Center;check.Click+=(_,_)=>Toggle(row,check.IsChecked==true);
             var grip=Ui.Light("⋮⋮",()=>{});grip.ToolTip="拖动排序";grip.PreviewMouseLeftButtonDown+=(_,e)=>{if(selected.Count>0)return;DragDrop.DoDragDrop(grip,new DataObject("CakePetFrame",f),DragDropEffects.Move);e.Handled=true;};
             var dock=new DockPanel();DockPanel.SetDock(check,Dock.Left);dock.Children.Add(check);DockPanel.SetDock(grip,Dock.Left);dock.Children.Add(grip);DockPanel.SetDock(menu,Dock.Right);dock.Children.Add(menu);dock.Children.Add(ClickableEditorBody(center,()=>{if(selected.Count>0)Toggle(row,!selected.Contains(f));else{menu.ContextMenu!.PlacementTarget=menu;menu.ContextMenu.IsOpen=true;}}));
@@ -366,7 +401,36 @@ internal sealed partial class PackageEditorPage
         var template=new DataTemplate(typeof(AnimationFrameRow));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding{Converter=new FrameRowConverter(DrawRow)});template.VisualTree=presenter;list.ItemTemplate=template;right.Children.Add(list);root.Children.Add(layout);
         void Arrange(){var narrow=layout.ActualWidth>0&&layout.ActualWidth<650;layout.ColumnDefinitions[0].Width=narrow?new GridLength(1,GridUnitType.Star):new GridLength(300);layout.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);layout.RowDefinitions[0].Height=narrow?new GridLength(180):GridLength.Auto;Grid.SetRowSpan(leftScroll,narrow?1:2);Grid.SetColumn(right,narrow?0:1);Grid.SetRow(right,narrow?1:0);Grid.SetRowSpan(right,narrow?1:2);leftScroll.Margin=narrow?new Thickness(0,0,0,6):new Thickness(0);}
         layout.SizeChanged+=(_,_)=>Arrange();
-        actions.Children.Add(Ui.Button("＋ 添加帧",()=>Insert(frames.Count),true));actions.Children.Add(Ui.Button("GIF 覆盖",()=>{if(Notice.Show("使用 GIF 全部帧替换现有帧？原有帧属性会被替换，GIF 延迟保留。","GIF 覆盖",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Safe(()=>{var gif=ReadGifFrames(id);if(gif==null||gif.Count==0)return;frames.Clear();foreach(var frame in gif)frames.Add(frame);selected.Clear();Refresh();});}));
+        int Here()=>list.SelectedIndex<0?frames.Count:list.SelectedIndex+1;
+        actions.Children.Add(Ui.Button("＋ 图片帧",()=>Insert(Here()),true));
+        actions.Children.Add(Ui.Light("＋ 骨骼帧",()=>Safe(()=>{
+            var rigs=editor.Modes.Select(m=>m.Value?["rig"]?.ToString())
+                .Concat(frames.Select(f=>f?["res"]?.ToString()))
+                .Where(r=>r!=null&&SkeletalRigAsset.IsAsset(r)).Distinct().OfType<string>().ToList();
+            if(rigs.Count==0)
+            {
+                var file=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型|*.cp3d.json"};
+                if(file.ShowDialog()!=true)return;
+                rigs.Add(editor.CopySkeletalFile(file.FileName));
+            }
+            var choose=EditorDialog("插入骨骼姿势",470,460);choose.Compact=true;
+            var fields=new StackPanel();
+            var model=new ComboBox{ItemsSource=rigs,SelectedIndex=0};
+            var pose=new ComboBox{IsEditable=true,IsTextSearchEnabled=true};
+            void Load()
+            {
+                pose.ItemsSource=SkeletalRigAsset.Model(editor.ResourcePath(rigs[model.SelectedIndex])).GetProperty("poses")
+                    .EnumerateObject().Select(pair=>pair.Name).ToArray();pose.SelectedIndex=0;
+            }
+            model.SelectionChanged+=(_,_)=>Load();Load();
+            fields.Children.Add(Ui.Pair(Ui.Caption("模型"),model));fields.Children.Add(Ui.Pair(Ui.Caption("姿势"),pose));
+            DialogBody(choose,fields,()=>{
+                if(!pose.Items.Contains(pose.Text)){Notice.Toast("请选择有效姿势");return;}
+                frames.Insert(Here(),new JsonObject{["res"]=rigs[model.SelectedIndex],["pose"]=pose.Text,["delay"]=120});
+                choose.DialogResult=true;Refresh();
+            });choose.ShowDialog();
+        })));
+        actions.Children.Add(Ui.Button("GIF 覆盖",()=>{if(Notice.Show("使用 GIF 全部帧替换现有帧？原有帧属性会被替换，GIF 延迟保留。","GIF 覆盖",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Safe(()=>{var gif=ReadGifFrames(id);if(gif==null||gif.Count==0)return;frames.Clear();foreach(var frame in gif)frames.Add(frame);selected.Clear();Refresh();});}));
         bulkActions.Children.Add(Ui.Light("全选",()=>list.SelectAll()));bulkActions.Children.Add(Ui.Light("清空",()=>list.UnselectAll()));bulkActions.Children.Add(Ui.Button("编辑属性",()=>{var targets=Selected();if(EditAnimationFrameProperties(targets))Refresh(changedFrames:new HashSet<JsonObject>(targets,ReferenceEqualityComparer.Instance));}));bulkActions.Children.Add(Ui.Button("替换",()=>Replace(Selected())));bulkActions.Children.Add(Ui.Button("删除",()=>Delete(Selected())));
         Refresh(false);dialog.Content=root;var result=dialog.ShowDialog();if(result!=true)RemoveNewImages(files);refreshAnimationList?.Invoke();
     }
