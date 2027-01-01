@@ -76,9 +76,10 @@ internal sealed partial class PackageEditorPage
             var black=CakePet.Core.AppearanceLibrary.Builtin("黑酥");
             if(black["furColor"]?.ToString()!="000000"||white["furColor"]?.ToString()!="FFFFFF")
                 throw new InvalidDataException("Invalid monochrome presets");
-            foreach(var id in new[]{"preset","still","furColor"})black[id]=white[id]!.DeepClone();
-            if(!System.Text.Json.Nodes.JsonNode.DeepEquals(white,black))
-                throw new InvalidDataException("Black variant changed more than the coat");
+            if(black["preset"]?.ToString()!="黑酥"||black["still"]?.ToString()!="黑酥"||
+               black["irisColor"]?.ToString()!="F6BD43"||black["eyeLineColor"]?.ToString()!="F6BD43"||
+               black["pupilColor"]?.ToString()!="050506"||white["eyeLineColor"]?.ToString()=="F6BD43")
+                throw new InvalidDataException("Black preset needs independent gold irises and eye lines");
             // Exercise the same minimal source as the Lite install, with no other loose portraits.
             foreach(var (key,display,food) in new[]{("黑酥","黑酥","白酥"),("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团"),("薄荷猫","薄荷猫","薄荷猫"),("谐乐小喵","谐乐小喵","谐乐小喵"),("不死途","不死喵","不死途")})
             {
@@ -105,6 +106,13 @@ internal sealed partial class PackageEditorPage
                             if(bytes[n+2]==218&&bytes[n+1]==174&&bytes[n]==129)board++;
                         }
                         if(fur<50||board<50)throw new InvalidDataException($"Black summoned pixels missing: fur {fur}, box {board}");
+                        var sitting=images.Get(loaded.Modes["静坐"].Frames[0]);
+                        var pixels=new byte[sitting.PixelWidth*sitting.PixelHeight*4];
+                        sitting.CopyPixels(pixels,sitting.PixelWidth*4,0);
+                        int goldPixels=0;
+                        for(int n=0;n<pixels.Length;n+=4)
+                            if(pixels[n+3]>230&&pixels[n+2]>210&&pixels[n+1] is >145 and <217&&pixels[n]<110)goldPixels++;
+                        if(goldPixels<8)throw new InvalidDataException("Black preset gold eyes missing from sitting pose");
                         foreach(var (mode,original) in sourcePack.Modes)
                         {
                             if(!loaded.Modes.TryGetValue(mode,out var copy)||copy.Frames.Count!=original.Frames.Count)

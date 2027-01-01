@@ -20,6 +20,14 @@ public sealed partial class PackageEditor
         Document=ArchiveIO.Read(Path.Combine(Root,"modes.jsonc"));
         PackageMigration.MoveMealReactions(Document);
         CatProfiles.UpgradeStock(Document);
+        // Bring old stock swatches in line with the renderer without changing custom eye colours.
+        if(Document["appearance"] is JsonObject form && form["preset"]?.ToString()=="黑酥" &&
+            form["eyeLineColor"]==null && form["furColor"]?.ToString()=="000000" &&
+            form["irisColor"]?.ToString()=="FFFFFF" && form["pupilColor"]?.ToString()=="050506")
+        {
+            form["irisColor"]=CatTemplates.Default("irisColor","黑酥");
+            form["eyeLineColor"]=CatTemplates.Default("eyeLineColor","黑酥");
+        }
     }
     private JsonObject Object(string key){if(Document[key] is not JsonObject o){o=new JsonObject();Document[key]=o;}return o;}
     public JsonObject Mode(string id)=>Modes[id] as JsonObject??throw new InvalidDataException("Unknown animation.");
