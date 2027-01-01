@@ -70,6 +70,7 @@ internal sealed partial class CatSurface
             if(i is 8 or 9)
             {
                 v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
+                if(look.Wolf)v.Y+=12;
                 v.Y-=42*gaze;
             }
             if(i==10)v.Y-=36*gaze;
