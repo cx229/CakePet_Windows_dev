@@ -472,6 +472,30 @@ internal static class CatSheet
                 if(ms%50==0)ReactionTile(ms/50*6+clip,sample,pack.Appearance);
             }
         }
+        // Old packages may specify only the left eye, with no strength.
+        using var tearSpec=JsonDocument.Parse("{\"left\":\"tears\"}");
+        var tears=EyeExpression.Read(tearSpec.RootElement)!;
+        var seatedEyes=Key("静坐");
+        byte[] EyesAt(EyeExpression eyes)=>CursorRig.CatSurface.Draw(
+            seatedEyes.WithEyes(eyes),pack.Appearance,1000,1,pack:pack);
+        var dry=EyesAt(tears with{Tears=0});
+        var damp=EyesAt(tears with{Tears=.5f});
+        var full=EyesAt(tears);
+        if(!dry.SequenceEqual(EyesAt(tears with{Left="round",Right="round"}))||
+           dry.SequenceEqual(damp)||damp.SequenceEqual(full))
+            throw new InvalidDataException("Tear strength must vary from round to a rippled rim");
+        // At native size the seated white cat's eye centres are (468,628)
+        // and (622,628). Check the clear centre and both outside corners.
+        foreach(int sign in new[]{-1,1})
+        {
+            int Pixel(int x,int y)=>4*((628+y)*1000+545+sign*(77+x));
+            for(int y=-30;y<=30;y++)
+            for(int x=-30;x<=30;x++)
+                if(x*x+y*y<=900&&full[Pixel(x,y)+2]<245)
+                    throw new InvalidDataException("Unexpected ink inside tearful eye");
+            if(full[Pixel(36,53)+2]>50||dry[Pixel(36,53)+2]<245)
+                throw new InvalidDataException("Missing outer eye bulge");
+        }
         var profiles=CatTemplates.Names;
         for(int profile=0;profile<profiles.Length;profile++)
         {
@@ -578,6 +602,11 @@ internal static class CatSheet
             }
             var home=Key("外出");
             Put(202,9+profile,home,doc.RootElement);
+            // Use the blank strip beside the three columns of portraits.
+            const int eyeTile=420;
+            var tearPreview=CursorRig.CatSurface.Draw(seatedEyes.WithEyes(tears),doc.RootElement,eyeTile,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(3000,rows*side+profile*eyeTile,
+                eyeTile,eyeTile),tearPreview,eyeTile*4,0);
             // Native-size transparent tiles double as the portable PNG fallbacks.
             var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
             sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);

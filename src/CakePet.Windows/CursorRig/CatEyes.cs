@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Numerics;
 using CakePet.Core;
 
 namespace CakePet.Windows.CursorRig;
@@ -102,23 +103,66 @@ internal sealed partial class CatSurface
                 PointF[] points=new PointF[10];
                 for(int i=0;i<10;i++){float r=i%2==0?54:25;points[i]=new(r*MathF.Sin(i*MathF.PI/5),-r*MathF.Cos(i*MathF.PI/5));}
                 g.FillPolygon(Brushes.Gold,points);g.DrawPolygon(line,points);break;
+            case "tears" when spec is {Tears: >0}:
+                // The outer corner is positive X in the template. Mirror it
+                // in eye space so the bulge follows the head and the eyelid.
+                g.ScaleTransform(sign,1);
+                using(var rim=new GraphicsPath())
+                {
+                    rim.AddBeziers(spec.Tears==1?FullTearRim:TearRim(spec.Tears));
+                    rim.CloseFigure();
+                    g.FillPath(Brushes.White,rim);
+                    g.DrawPath(line,rim);
+                }
+                break;
             default:
                 g.FillEllipse(Brushes.White,-47,-47,94,94);g.DrawEllipse(line,-47,-47,94,94);
                 if(style=="goofy")g.FillEllipse(dot,sign*15-18,sign*20-18,36,36);
-                if(style=="tears")
-                {
-                    using var ring=Stroke(look.Line,7);
-                    g.DrawEllipse(ring,-sign*14-12,-28,24,24);
-                    float depth=spec?.Tears??1;
-                    if(depth>0)
-                    {
-                        using var water=Stroke(Color.SkyBlue,11);
-                        g.DrawBezier(water,-32,28,0,26-depth*12,12,23-depth*8,32,28);
-                        g.DrawLine(water,sign*24,28,sign*24,28+depth*35);
-                    }
-                }
                 break;
         }
         return true;
+    }
+
+    // Cache the default contour, shared by both eyes and all coat presets.
+    private static readonly PointF[] FullTearRim=TearRim(1);
+    private static PointF[] TearRim(float strength)
+    {
+        // The two end points stay on the 47-unit circle. Interpolate the
+        // remaining radii halfway between the two preview strengths.
+        Span<Vector2> points=stackalloc Vector2[]
+        {
+            new(18.4f,43.3f),new(1,46),new(-18,48),new(-35,37),new(-46,22),
+            new(-45,4),new(-47,-13),new(-40,-30),new(-21,-48),new(-6,-49),
+            new(10,-43),new(25,-40),new(40,-29),new(44,-13),new(50,4),
+            new(46,18),new(39,26.23f)
+        };
+        const float ripple=(.43f+.88f)/2;
+        for(int i=1;i<points.Length-1;i++)
+            points[i]=Vector2.Lerp(47*Unit(points[i]),points[i],ripple*strength);
+
+        var curve=new PointF[1+3*(points.Length-1)+6];
+        int n=0;
+        curve[n++]=P(points[0]);
+        var tangent=Unit(points[1]-new Vector2(33,32));
+        for(int i=1;i<points.Length;i++)
+        {
+            var a=points[i-1];var b=points[i];
+            var next=i+1<points.Length?points[i+1]:new Vector2(27,38);
+            float handle=.343f*Vector2.Distance(a,b);
+            curve[n++]=P(a+handle*tangent);
+            tangent=Unit(next-a);
+            curve[n++]=P(b-handle*tangent);
+            curve[n++]=P(b);
+        }
+        // Replace the last circular arc with a rounded lobe. There is no
+        // interior seam or separate drop, even at low slider values.
+        PointF Lobe(Vector2 arc,Vector2 full)=>P(Vector2.Lerp(arc,full,strength));
+        curve[n++]=Lobe(new(36.46f,30),new(51.3f,32.3f));
+        curve[n++]=Lobe(new(33.45f,33.4f),new(49.2f,49.4f));
+        curve[n++]=Lobe(new(29.93f,36.25f),new(36.4f,53.3f));
+        curve[n++]=Lobe(new(26.42f,39.14f),new(28,55.8f));
+        curve[n++]=Lobe(new(22.59f,41.52f),new(20.9f,50.9f));
+        curve[n]=curve[0];
+        return curve;
     }
 }

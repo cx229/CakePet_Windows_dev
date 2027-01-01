@@ -159,7 +159,7 @@ internal sealed partial class PackageEditorPage
         SliderRow("open","开合",0,100,100);SliderRow("width","宽度",60,125,100);SliderRow("height","高度",60,125,100);
         SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
         SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
-        SliderRow("tears","泪水",0,100,100);
+        SliderRow("tears","含泪程度",0,100,100);
         list.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
         void Refresh(bool force=false)
         {
