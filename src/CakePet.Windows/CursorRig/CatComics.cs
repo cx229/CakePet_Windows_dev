@@ -84,12 +84,12 @@ internal sealed partial class CatSurface
                 g.DrawLines(halo,stroke);g.DrawLines(letter,stroke);
             }
         }
-        if(cue.Puff&&sleepFX&&(pose.RestStyle!="proneNap"||pose.Blink>.96f))
+        if(cue.Puff&&sleepFX&&(!pose.IsProneNap||pose.Blink>.96f))
         {
             float f=tick%3.54f/3.54f;
             float r=10+52*MathF.Sin(f*MathF.PI);
             var c=Offset(lip,side*(r+4),-r*.4f);
-            if(pose.RestStyle=="proneNap")
+            if(pose.IsProneNap)
             {
                 // Keep the sleeping bubble below the lids. Grow and deflate
                 // only while asleep, including long loops and custom delays.

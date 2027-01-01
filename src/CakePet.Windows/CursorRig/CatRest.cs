@@ -9,7 +9,7 @@ internal sealed partial class CatSurface
     private void RestTail(float length)
     {
         float w=pose.RestAmount;
-        if(w<=0||pose.RestStyle=="proneNap")return;
+        if(w<=0||pose.IsProneNap)return;
         Vector2[] guide=pose.RestStyle switch
         {
             "coil"=>[new(271,733),new(248,805),new(272,875),new(346,922),new(439,931),new(530,915),new(616,870)],
@@ -48,7 +48,7 @@ internal sealed partial class CatSurface
     {
         string style=pose.RestStyle;
         float w=pose.RestAmount;
-        if(w<=0||pose.RestStyle=="proneNap")return;
+        if(w<=0||pose.IsProneNap)return;
         PointF C(float x,float y)=>B(0,x-500,y-802);
         float rise=9*pose.Breath;
         Contour edge;
@@ -119,7 +119,7 @@ internal sealed partial class CatSurface
     private void SleepingPaws()
     {
         float w=pose.RestAmount;
-        if(w<.01f||pose.RestStyle is "loaf" or "coil" or "proneNap")return;
+        if(w<.01f||pose.IsProneNap||pose.RestStyle is "loaf" or "coil")return;
         if(pose.RestStyle=="stretch")
         {
             using var ink=Stroke(Fade(Detail,w*w),8);
@@ -169,19 +169,22 @@ internal sealed partial class CatSurface
         var join=M(0,15);
         // The far wrist is progressively hidden by the near shoulder.
         float far=1-tuck*tuck;
+        float sink=68*tuck;
+        // Shorten the visible part of the receding wrist as the chest turns.
+        // Both sides still share the planted toe crease.
         using var pen=Stroke(Fade(Detail,far),9);
         using var sleeve=new GraphicsPath();
         sleeve.AddBezier(join,M(9,26),R(-19,29),R(0,29));
         sleeve.AddBezier(R(0,29),R(20,29),R(34,24),R(38,7));
-        sleeve.AddBezier(R(38,7),R(45,-24),R(40,-84),R(53,-120));
+        sleeve.AddBezier(R(38,7),R(45,-24),R(40,-84+sink*.65f),R(53,-120+sink));
         if(look.Firefly)
         {
             using var mask=(GraphicsPath)sleeve.Clone();
-            mask.AddLine(R(53,-120),M(-3,-132));
+            mask.AddLine(R(53,-120+sink),M(-3,-132+sink));
             MintTip(mask,R(0,-16),far);
         }
         g.DrawPath(pen,sleeve);
-        g.DrawBezier(pen,M(-2,-132),M(0,-100),M(-2,-23),join);
+        g.DrawBezier(pen,M(-2,-132+sink),M(0,-100+sink),M(-2,-23),join);
         g.DrawBezier(pen,L(0,29),L(19,29),M(-9,26),join);
         if(w<=.99f)NapWrist();
     }

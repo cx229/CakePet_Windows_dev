@@ -49,6 +49,14 @@ internal static class CatSheet
             int ms=i*1000/fps;
             cursor.Advance(ms-cursor.ModeElapsed);
             var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException("趴着睡");
+            if(ms is >=2200 and <=9600&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
+                throw new InvalidDataException($"Missing prone contact at {ms}");
+            for(int j=24;j<=29;j++)
+            {
+                float length=sample.Joint(j).X;
+                if(!float.IsFinite(length)||length<40||length>58)
+                    throw new InvalidDataException($"Invalid projected tail link {j} at {ms}");
+            }
             Save($"prone-{i:D4}",sample);
             if(i%5==0&&(ms<2300||ms>9650))Save($"bones-{i:D4}",sample,true);
         }

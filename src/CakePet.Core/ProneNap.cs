@@ -4,6 +4,8 @@ namespace CakePet.Core;
 
 public sealed partial class CatPose
 {
+    public float TailSweep {get;private set;}
+    public bool IsProneNap=>RestStyle=="proneNap";
     private CatPose? proneKey;
     internal CatPose WithProneKey(CatPose down)
     {
@@ -73,6 +75,10 @@ public sealed partial class CatPose
         float bend=0,rest=0,last=0;
         float drop=0,maxDrop=0;
         float mid=4*sweep*(1-sweep);
+        float arc=MathF.Sin(MathF.PI*sweep);
+        // Lead with a lateral swing at the pelvis. This gives the remaining
+        // links room to swing without lifting the root up to the shoulders.
+        float lead=arc*arc*arc*arc;
         local[23]=Vector3.Lerp(sit.local[23],down.local[23],sweep);
         for(int i=0;i<6;i++)
         {
@@ -83,6 +89,7 @@ public sealed partial class CatPose
             float f=Math.Clamp(sweep*1.45f-.45f*u,0,1);
             f=f*f*(3-2*f);
             float angle=float.Lerp(bend,rest+1.8f,f)+asleep*u*u*(11*tap+1.5f*Breath);
+            angle+=lead*(i==0?30:i==1?19:i==2?8:0);
             local[j].Z=angle-last;
             last=angle;
             float length=float.Lerp(sit.local[j+1].X,down.local[j+1].X,sweep)*(1-.25f*mid);
@@ -92,11 +99,11 @@ public sealed partial class CatPose
         }
         // Clear the hip before changing depth. Leave room for the fur cap
         // on the downward arc, and let the tuft rest on the floor.
-        float arc=MathF.Sin(MathF.PI*sweep);
-        local[23].X-=46*arc*arc;
+        local[23].X-=20*arc*arc;
         local[23].Y+=14*sweep;
         float floor=939-15*arc;
         local[23].Y-=Math.Max(0,local[0].Y+local[1].Y+local[23].Y+maxDrop-floor)*Math.Min(1,sweep*9);
+        TailSweep=sweep;
         shape[5]=1-Math.Clamp((sweep-.46f)/.38f,0,1);
     }
 }

@@ -550,7 +550,7 @@ internal sealed partial class CatSurface
     // A single left paw follows joint 13 through the entire landing.
     private void Forelimbs()
     {
-        if(pose.RestStyle=="proneNap")
+        if(pose.IsProneNap)
         {
             // The lowered cheek covers only the shoulder. Continue the paw
             // edge through the short opening in the prone jaw.

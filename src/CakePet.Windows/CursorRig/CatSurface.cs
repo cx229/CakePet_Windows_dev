@@ -328,7 +328,7 @@ internal sealed partial class CatSurface
              Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
         c.To(Mix(OffsetRoot(left,29-30*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
-        if(pose.Procedural&&side>0&&pose.RestStyle!="proneNap")Fit(c.Points,StrideBody(),side);
+        if(pose.Procedural&&side>0&&!pose.IsProneNap)Fit(c.Points,StrideBody(),side);
         if(pose.Procedural&&hang>0)Fit(c.Points,CarryBody(),hang);
         float flying=Air;
         if(flat>0&&leap>0&&!pose.Has("pull")&&!pose.Has("catch"))
@@ -351,7 +351,7 @@ internal sealed partial class CatSurface
             return;
         }
         if(peek>0)PeekPaws(peek);
-        using var limbs=pulling||pose.RestStyle=="proneNap"?new GraphicsPath():LimbSkin();
+        using var limbs=pulling||pose.IsProneNap?new GraphicsPath():LimbSkin();
         if(limbs.PointCount>0)
         {
             using var border=Stroke(look.Line,look.Stroke*1.85f);
@@ -409,7 +409,7 @@ internal sealed partial class CatSurface
             bodyClip.AddPolygon(c.Points.ToArray());
             g.SetClip(bodyClip,CombineMode.Intersect);
         }
-        if(pose.RestStyle=="proneNap")NapPaws();
+        if(pose.IsProneNap)NapPaws();
         else Paws(upright*(1-pose.RestAmount),hang,curl);
         g.Restore(pawState);
         SleepingPaws();
@@ -469,7 +469,7 @@ internal sealed partial class CatSurface
         float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
         float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
         float plush=Math.Clamp(stride+seat+prone+(pose.Procedural?pose.Hang:0),0,1);
-        if(pose.RestStyle=="proneNap")plush=1;
+        if(pose.IsProneNap)plush=1;
         if(!front)
         {
             // Sink the open cross-section into the pelvis, including authored
@@ -572,7 +572,10 @@ internal sealed partial class CatSurface
         }
         if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
         {
+            float unwrap=Math.Clamp((pose.TailSweep-.06f)/.32f,0,1);
+            unwrap*=unwrap*(3-2*unwrap);
             var root=B(23,-26,8-16*seat);
+            if(unwrap>0)root=Mix(root,OffsetRoot(edgeA[3],0,-4),unwrap);
             // Join the actual haunch, carrying its tangent into the ribbon.
             var tangent=new Vector2(-.35f,1);
             if(body!=null)
@@ -586,6 +589,7 @@ internal sealed partial class CatSurface
             var outer=V(edgeA[3]);var into=Unit(V(edgeA[5])-outer);
             float arm=Vector2.Distance(V(root),outer)*.47f;
             tangent=Unit(Vector2.Lerp(tangent,new Vector2(-1,.23f),seat*.85f));
+            tangent=Unit(Vector2.Lerp(tangent,new Vector2(-1,-.16f),unwrap));
             using var join=new GraphicsPath();
             join.AddBezier(root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             join.AddLine(edgeA[3],edgeB[3]);
@@ -594,7 +598,11 @@ internal sealed partial class CatSurface
             g.DrawBezier(stroke,root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=Mix(root,edgeB[11],.46f);
-            g.DrawBezier(ink,inner,OffsetRoot(inner,17,25),OffsetRoot(edgeB[16],-36,1),edgeB[16]);
+            // Follow the inside of the bend as it turns. A fixed horizontal
+            // handle folds the outline backwards when the tip points down.
+            var lead=Mix(OffsetRoot(inner,17,25),edgeB[9],unwrap);
+            var trail=Mix(OffsetRoot(edgeB[16],-36,1),edgeB[13],unwrap);
+            g.DrawBezier(ink,Mix(inner,edgeB[6],unwrap),lead,trail,edgeB[16]);
             if(seat>.95f && edgeB.Count>29)
             {
                 Trace(edgeB,ink,16,23);
@@ -697,7 +705,7 @@ internal sealed partial class CatSurface
             jaw.To(H(102,150),H(58,150),H(0,150));
             jaw.To(H(-61,150),H(-110,150),H(-153,150));
             jaw.To(H(-205,110),H(-209,-3),edgeL);
-            float contact=(roundCheeks?.55f:1)*prone*(pose.RestStyle=="proneNap"?1:1-.66f*pose.RestAmount);
+            float contact=(roundCheeks?.55f:1)*prone*(pose.IsProneNap?1:1-.66f*pose.RestAmount);
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],contact);
         }
         // Carry the chin with the muzzle on every cheek profile, including
@@ -744,7 +752,7 @@ internal sealed partial class CatSurface
         else if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
-            if(pose.RestStyle=="proneNap")
+            if(pose.IsProneNap)
             {
                 float jaw=Math.Clamp((At(13).Y-At(5).Y-110)/28,0,1);
                 using var edge=Stroke(Fade(Detail,jaw),7.3f);
