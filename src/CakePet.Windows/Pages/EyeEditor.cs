@@ -293,7 +293,7 @@ internal sealed partial class PackageEditorPage
                         "curve"=>type is "closed" or "smile" or "sad" or "wink" or "auto",
                         "pupil"=>natural&&style!="wolf",
                         "x" or "y"=>natural,
-                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song",
+                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song" or "ranger",
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }

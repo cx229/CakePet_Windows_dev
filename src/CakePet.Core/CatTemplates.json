@@ -95,5 +95,13 @@
     "wrapColor": "FFFFFF", "pads": true, "padColor": "A2E3D5", "still": "谐乐小喵",
     "mouthColor": "FA9BB0", "foodArt": "谐乐小喵", "faceStyle": "robin", "eyeStyle": "song",
     "songHalo": true, "featherWings": true, "starCape": true, "lilacTail": true
+  },
+  "不死途": {
+    "furColor": "616178", "outlineColor": "211D31", "irisColor": "9A99AE",
+    "pupilColor": "C6528A", "markColor": "EFEDF6", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "4D4B64", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "F2A799", "still": "不死途",
+    "mouthColor": "EB929E", "foodArt": "白酥", "faceStyle": "ranger", "eyeStyle": "ranger",
+    "rangerHat": true, "crescentCollar": true, "whiteTip": true
   }
 }

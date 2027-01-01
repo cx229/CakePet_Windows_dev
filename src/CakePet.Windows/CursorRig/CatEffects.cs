@@ -35,6 +35,7 @@ internal sealed partial class CatSurface
         if(look.Coffee||look.Shades)CoffeeAccessories();
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
+        if(look.RangerHat)RangerHat();
         if(look.RubyDrop)RubyDrop();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();

@@ -65,7 +65,8 @@ internal static class CatSheet
         int moodRows=(240+2*presetCount+15)/16;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
-        const int sampleSize=500;
+        // Fit six sets of poses and the accessory checks below the PNG height limit.
+        const int sampleSize=460;
         // Landing and mirrored rolls use one column per cat on the left.
         // Keep feeding samples to the right even after the ninth preset.
         int firstPreset=Math.Max(9,presetCount);
@@ -625,7 +626,7 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵"})
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途"})
         {
             var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
@@ -722,12 +723,18 @@ internal static class CatSheet
         // Compare silhouettes on the same motion sample, with the same pale
         // marking on both. Use the unused area to the right of the portraits.
         const int proofSide=300;
-        var trial=AppearanceLibrary.Builtin("白酥");
-        trial["furColor"]="5C5D76";trial["outlineColor"]="242033";
-        trial["markColor"]="EFEDF6";trial["whiteTip"]=true;
-        trial["faceStyle"]="mint";trial["eyeStyle"]="bicolor";
-        trial["gradientEyes"]=true;trial["irisTop"]="9A4574";trial["irisColor"]="A5A4BB";
-        trial["pupilColor"]="211D31";trial["pads"]=true;trial["padColor"]="9185A2";
+        var trial=AppearanceLibrary.Builtin("不死途");
+        foreach(int facing in new[]{1,-1})
+        {
+            var dressed=CursorRig.CatSurface.Draw(seatedEyes,AppearanceLayers.Freeze(trial),side,facing,pack:pack);
+            foreach(var key in new[]{"rangerHat","crescentCollar","whiteTip"})
+            {
+                trial[key]=false;
+                var removed=CursorRig.CatSurface.Draw(seatedEyes,AppearanceLayers.Freeze(trial),side,facing,pack:pack);
+                if(removed.SequenceEqual(dressed))throw new InvalidDataException($"Missing {key} {facing}");
+                trial[key]=true;
+            }
+        }
         var round=AppearanceLayers.Freeze(trial);
         trial["brushTail"]=true;
         var brush=AppearanceLayers.Freeze(trial);

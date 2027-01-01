@@ -68,7 +68,7 @@ internal sealed partial class PackageEditorPage
             foreach(var (id,b) in styles)Ui.SelectTile(b,id==style);
         }
         if(idle!=null)
-        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼")})
+        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼")})
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;trial.Remove("attachments");

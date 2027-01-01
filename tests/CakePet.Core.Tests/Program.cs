@@ -19,6 +19,17 @@ try
         bareRobin["foodArt"]!.ToString()=="谐乐小喵","removing wings preserves coat and cake");
  foreach(var field in new[]{"songHalo","featherWings","starCape"})
   Assert(robin[field]!.GetValue<bool>()&&!AppearanceLibrary.Snapshot(bareRobin)[field]!.GetValue<bool>(),field+" removal");
+ var ranger=AppearanceLibrary.Builtin("不死途");
+ Assert(ranger["brushTail"]==null&&ranger["whiteTip"]!.GetValue<bool>(),"ranger has a round pale cat tail");
+ var bareRanger=AppearanceLibrary.Borrow(ranger,AppearanceLibrary.Builtin("白酥"),[7]);
+ Assert(!bareRanger["rangerHat"]!.GetValue<bool>()&&!bareRanger["crescentCollar"]!.GetValue<bool>()&&
+        bareRanger["whiteTip"]!.GetValue<bool>()&&bareRanger["faceStyle"]!.ToString()=="ranger","strip outfit only");
+ var brushRanger=ranger.DeepClone().AsObject();
+ brushRanger["brushTail"]=true;
+ CatTemplates.Apply(brushRanger,"不死途");
+ Assert(AppearanceLibrary.Same(brushRanger,ranger),"restore ranger cat tail");
+ CatTemplates.Apply(brushRanger,"白酥");
+ Assert(AppearanceLibrary.Same(brushRanger,AppearanceLibrary.Builtin("白酥")),"clear ranger details on preset change");
  var trialTail=AppearanceLibrary.Builtin("白酥");
  trialTail["brushTail"]=true;trialTail["whiteTip"]=true;
  var restoredTail=AppearanceLibrary.Borrow(trialTail,AppearanceLibrary.Builtin("白酥"),[6]);
