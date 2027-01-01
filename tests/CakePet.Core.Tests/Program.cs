@@ -9,6 +9,14 @@ try
  Assert(CatProfiles.Display("糯米团")=="糯米团"&&CatProfiles.Short("糯米团")=="糯","Nuomi names");
  Assert(CatProfiles.Display("月咪")=="饮月咪"&&CatProfiles.Short("月咪")=="糯"&&
         CatProfiles.Prop("月咪")==CatProfiles.Prop("糯米团")&&CatProfiles.Prop("月咪")=="云鱼","Yue shares Nuomi's fish");
+ Assert(CatProfiles.Display("薄荷猫")=="薄荷猫"&&CatProfiles.Short("薄荷猫")=="喵"&&
+        CatProfiles.Prop("薄荷猫")=="蓝色药剂"&&CatTemplates.IsFoodArt("薄荷猫"),"mint names and potion");
+ var mint=AppearanceLibrary.Builtin("薄荷猫");
+ var bareMint=AppearanceLibrary.Borrow(mint,AppearanceLibrary.Builtin("白酥"),[7]);
+ Assert(bareMint["eyeStyle"]!.ToString()=="bicolor"&&bareMint["seafoamTail"]!.GetValue<bool>()&&
+        bareMint["foodArt"]!.ToString()=="薄荷猫","outfit independent of eyes, coat and meal");
+ foreach(var field in new[]{"starPatch","rubyDrop","starCollar","brassRing"})
+  Assert(mint[field]!.GetValue<bool>()&&!AppearanceLibrary.Snapshot(bareMint)[field]!.GetValue<bool>(),field+" removal");
  var yue=AppearanceLibrary.Builtin("月咪");
  var nuomi=AppearanceLibrary.Builtin("糯米团");
  var teng=AppearanceLibrary.Builtin("腾咪");
@@ -89,7 +97,7 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
-  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒"})
+  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫"})
   {
    catForm["foodChoice"]=meal;
    foreach(string profile in CatTemplates.Names)
@@ -109,7 +117,7 @@ try
   catForm.Remove("foodChoice");
   var catDoc=System.Text.Json.Nodes.JsonNode.Parse("""{"modes":{"外出":{"frames":[{"res":"外出/白酥.png"}]}}}""")!.AsObject();
   Directory.CreateDirectory(Path.Combine(root,"外出"));
-  foreach(string name in new[]{"元咪","糯米团","腾咪","月咪","腾咪","雪花酥","狼咪","咖啡喵","萤绒绒","月咪","腾咪","糯米团","芝麻酥","元咪","白酥"})
+  foreach(string name in new[]{"元咪","糯米团","腾咪","月咪","腾咪","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","月咪","腾咪","糯米团","芝麻酥","元咪","白酥"})
   {
    CatTemplates.Apply(catForm,name);
    Assert((catForm["foodArt"]?.ToString()=="milk")==(name=="元咪"),"milk preset isolation");
@@ -136,15 +144,19 @@ try
    foreach(var field in new[]{"crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail"})
     Assert((catForm[field]?.GetValue<bool>()==true)==(name=="腾咪"),field+" isolation");
    Assert((catForm["eyeStyle"]?.ToString()=="nuomi")==(name=="腾咪"),"Teng eye style isolation");
+   Assert((catForm["faceStyle"]?.ToString()=="mint")==(name=="薄荷猫"),"mint face isolation");
+   Assert((catForm["eyeStyle"]?.ToString()=="bicolor")==(name=="薄荷猫"),"bicolor eye isolation");
+   foreach(var field in new[]{"starPatch","rubyDrop","starCollar","brassRing","seafoamTail"})
+    Assert((catForm[field]?.GetValue<bool>()==true)==(name=="薄荷猫"),field+" isolation");
    var defaultFood=name switch{"元咪"=>"milk","月咪" or "腾咪"=>"糯米团",_=>name};
    Assert(CatTemplates.Food(System.Text.Json.JsonSerializer.SerializeToElement(catForm))==defaultFood,"default food "+name);
    Assert(catForm["still"]?.ToString()==name,"preset still identity");
    var asset="外出/"+name+".png";
    using(var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name))
     Assert(stream is { Length:>0 },"embedded still "+name);
-   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪"))File.WriteAllText(Path.Combine(root,asset),"test");
+   if(name is not ("狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫"))File.WriteAllText(Path.Combine(root,asset),"test");
    CatTemplates.SelectStill(catDoc,name,root);
-   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
+   if(name is "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫")Assert(new FileInfo(Path.Combine(root,asset)).Length>0,"install missing still "+name);
    else Assert(File.ReadAllText(Path.Combine(root,asset))=="test","preserve existing still");
    Assert(catDoc["modes"]!["外出"]!["frames"]![0]!["res"]!.ToString()==asset,"switch home still");
   }

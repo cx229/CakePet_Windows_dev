@@ -79,5 +79,13 @@
     "mouthColor": "F29B91", "foodArt": "糯米团", "faceStyle": "teng", "eyeStyle": "nuomi",
     "darkEars": true, "cloudTail": true, "crownHorns": true, "cloudEarring": true,
     "tasselCollar": true, "goldGuard": true
+  },
+  "薄荷猫": {
+    "furColor": "DFEDDC", "outlineColor": "294E50", "irisColor": "ACE5F5",
+    "pupilColor": "122D39", "markColor": "A6CECA", "pattern": "plain",
+    "gradientEyes": true, "irisTop": "C41359", "wrapPaw": false, "wrapTail": false,
+    "wrapColor": "FFFFFF", "pads": true, "padColor": "BE2053", "still": "薄荷猫",
+    "mouthColor": "EB8C99", "foodArt": "薄荷猫", "faceStyle": "mint", "eyeStyle": "bicolor",
+    "starPatch": true, "rubyDrop": true, "starCollar": true, "brassRing": true, "seafoamTail": true
   }
 }

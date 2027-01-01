@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -576,7 +576,7 @@ internal static class CatSheet
                 Put(patRow+i,firstPreset+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
-            if(profiles[profile] is "元咪" or "萤绒绒")
+            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫")
             {
                 var tug=Key("扒鱼",3).Timed("扒鱼",0);
                 byte[] PullWith(string meal)
@@ -625,7 +625,7 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪","腾咪"})
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫"})
         {
             var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
@@ -649,24 +649,25 @@ internal static class CatSheet
             if(guarded.SequenceEqual(plain))throw new InvalidDataException($"Missing paw guard in roll {facing}/{k}");
             sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),guarded,sampleSize*4,0);
         }
-        var candidate=JsonNode.Parse("""
+        var mint=AppearanceLibrary.Builtin("薄荷猫");
+        var withPatch=AppearanceLayers.Freeze(mint);
+        mint["starPatch"]=false;
+        var withoutPatch=AppearanceLayers.Freeze(mint);
+        foreach(int facing in new[]{1,-1})
         {
-    "furColor": "DFEDDC", "outlineColor": "294E50", "irisColor": "ACE5F5",
-    "pupilColor": "122D39", "markColor": "A6CECA", "pattern": "plain",
-    "gradientEyes": true, "irisTop": "C41359", "wrapPaw": false, "wrapTail": false,
-    "wrapColor": "FFFFFF", "pads": true, "padColor": "BE2053", "still": "薄荷猫",
-    "mouthColor": "EB8C99", "foodArt": "薄荷猫", "faceStyle": "mint", "eyeStyle": "bicolor",
-    "starPatch": true, "rubyDrop": true, "starCollar": true, "brassRing": true, "seafoamTail": true
+            var seat=Key("静坐");
+            var covered=CursorRig.CatSurface.Draw(seat,withPatch,sampleSize,facing,pack:pack);
+            var uncovered=CursorRig.CatSurface.Draw(seat,withoutPatch,sampleSize,facing,pack:pack);
+            if(covered.SequenceEqual(uncovered))throw new InvalidDataException($"Missing eye patch {facing}");
+            foreach(var frame in new[]{covered,uncovered})
+                sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),frame,sampleSize*4,0);
         }
-    """)!.AsObject();
-        var mint=AppearanceLayers.Freeze(candidate);
-        var fallback=CursorRig.CatSurface.Draw(Key("外出"),mint,1000,1,pack:pack);
-        sheet.WritePixels(new System.Windows.Int32Rect(1000,rows*side+3000,1000,1000),fallback,4000,0);
-        foreach(var (mode,frame) in shots.Concat(new[]{("投食",0),("投食",2),("投食",3)}))
+        foreach(string mode in new[]{"投食","投食-探头"})
+        for(int k=0;k<6;k++)
         {
-            var key=Key(mode,frame).Timed(mode,0);
-            var rendered=CursorRig.CatSurface.Draw(key,mint,sampleSize,1,pack:pack);
-            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),rendered,sampleSize*4,0);
+            var key=Key(mode,k).Timed(mode,0);
+            var sip=CursorRig.CatSurface.Draw(key,withPatch,sampleSize,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),sip,sampleSize*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

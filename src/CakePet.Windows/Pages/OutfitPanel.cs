@@ -29,11 +29,13 @@ internal sealed partial class PackageEditorPage
         var teng=CatProfiles.Display("腾咪");
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),
+            ("头部","starPatch","星纹眼罩","薄荷猫"),
             ("头部","dragonHorns","小龙角",yue),("头部","crownHorns","金色龙角",teng),
             ("耳部","earTag","红色耳饰","雪花酥"),("耳部","fireflyClip","青紫耳结","萤绒绒"),
-            ("耳部","cloudEarring","青蓝耳饰",teng),
+            ("耳部","cloudEarring","青蓝耳饰",teng),("耳部","rubyDrop","红宝石耳坠","薄荷猫"),
             ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","咖啡喵"),
             ("颈部","goldRibbon","金黄领结","萤绒绒"),("颈部","tasselCollar","金扣流苏项圈",teng),
+            ("颈部","starCollar","蓝星领饰","薄荷猫"),("尾巴","brassRing","黄铜尾环","薄荷猫"),
             ("前爪","goldGuard","金色护手",teng),
             ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
 

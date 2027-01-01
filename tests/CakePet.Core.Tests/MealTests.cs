@@ -72,6 +72,19 @@ internal static class MealTests
         var rollDrop=world.Spawn(wolf,area,requestedFood:"f022",appearances:rollSettings.FoodAppearances)!;
         Check(rollDrop.Art=="萤绒绒"&&restored.FoodAppearances["f022"]=="milk","oak roll override isolation");
         world.Remove(rollDrop);
+        // Alternating and repeated jaw keys must still drain a drink monotonically.
+        foreach(var mode in new[]{"投食","投食-探头"})
+        {
+            var cursor=new AnimationCursor(shared,mode,new Random(1)){Meal=new ConsumedFood(Guid.Empty,"薄荷猫")};
+            var track=new CatTransition();
+            for(int i=0;i<6;i++)
+            {
+                cursor.Advance(cursor.FrameDuration-1);
+                var pose=track.Sample(shared,cursor,cursor.ModeElapsed)!;
+                Check(pose.MealArt=="薄荷猫"&&pose.SwallowStep==Math.Max(0,i-1),$"potion {mode} frame {i}");
+                cursor.Advance(1);
+            }
+        }
         var tea=Feed(yuan,wolf);
         var sip=new CatTransition().Sample(shared,wolf.Role.Animation,0);
         Check(sip is {MealArt:"milk",Eyes:{Left:"smile",Right:"round"}},"drink erased edited eyes");
