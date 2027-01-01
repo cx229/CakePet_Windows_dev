@@ -32,6 +32,18 @@ internal static class CatSheet
         void Save(string name,CatPose sample,bool overlay=false)
         {
             var pixels=CursorRig.CatSurface.Draw(sample,form,side,1,overlay,pack,useTrack:false);
+            if(sample.LongStretch&&!overlay)
+            {
+                // At this scale the exposed shoulder is left of the white
+                // muzzle. A projected chest marking here looks like a hole.
+                for(int y=side*65/100;y<side*90/100;y++)
+                for(int x=side*45/100;x<side*60/100;x++)
+                {
+                    int offset=(y*side+x)*4;
+                    if(pixels[offset]==255&&pixels[offset+1]==255&&pixels[offset+2]==255)
+                        throw new InvalidDataException($"White shoulder patch in {name}");
+                }
+            }
             var bmp=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
             using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);

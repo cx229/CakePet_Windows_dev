@@ -7,15 +7,16 @@ internal sealed partial class CatSurface
 {
     private void RestCoat(Contour edge,params int[] tips)
     {
-        // The white chest patch rotates out of sight under the upper arm.
-        if(look.Firefly&&pose.Reclining)g.FillPolygon(fur,edge.Points.ToArray());
-        else Coat(edge.Points,2);
-        if(look.Firefly)
+        // The breast faces the ground during a stretch and is hidden by
+        // the upper arm when reclining. Keep the chin patch on the head.
+        if(look.Firefly&&(pose.LongStretch||pose.Reclining))
         {
             using var mask=new GraphicsPath();
             mask.AddPolygon(edge.Points.ToArray());
+            g.FillPath(fur,mask);
             foreach(int j in tips)MintTip(mask,B(j,7,8));
         }
+        else Coat(edge.Points,2);
         Trace(edge.Points,line,0,edge.Points.Count-1);
     }
 
