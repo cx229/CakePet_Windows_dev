@@ -5,24 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  preset-preview:
-    if: github.ref_name == 'feature/cat-trio' && contains(github.event.head_commit.message, '[preset-preview]')
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Render selected presets
-        run: dotnet run --project src/CakePet.Windows -c Release -- --cat-preview assets/baishu-rig "@presets=魈,流浪者,童话猫" trio
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cat-trio
-          path: trio/
-          if-no-files-found: error
-          retention-days: 3
   build:
-    if: github.ref_name != 'feature/cat-trio' || !contains(github.event.head_commit.message, '[preset-preview]')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
