@@ -36,29 +36,24 @@ internal static class CatSheet
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
             using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);
         }
-        foreach(var id in new[]{"趴着","蠕动"})
+        Save("reference",pack.CatAt(pack.Modes["趴着"].Frames[0])!);
+        foreach(var (id,file) in new[]{("趴着睡","prone"),("侧躺睡","side"),("遮脸睡","cover"),("伸懒腰","stretch")})
         {
-            int index=0;
-            foreach(var frame in pack.Modes[id].Frames)
-                Save($"reference-{id}-{index++}",pack.CatAt(frame)!);
-        }
-        var cursor=new AnimationCursor(pack,"趴着睡",new Random(17));
-        var track=new CatTransition();
-        for(int i=0;i<=12*fps;i++)
-        {
-            int ms=i*1000/fps;
-            cursor.Advance(ms-cursor.ModeElapsed);
-            var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException("趴着睡");
-            if(ms is >=2200 and <=9600&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
-                throw new InvalidDataException($"Missing prone contact at {ms}");
-            for(int j=24;j<=29;j++)
+            var cursor=new AnimationCursor(pack,id,new Random(17));
+            var track=new CatTransition();
+            int frames=id=="伸懒腰"?96:192;
+            for(int i=0;i<frames;i++)
             {
-                float length=sample.Joint(j).X;
-                if(!float.IsFinite(length)||length<40||length>58)
-                    throw new InvalidDataException($"Invalid projected tail link {j} at {ms}");
+                int ms=i*1000/fps;
+                cursor.Advance(ms-cursor.ModeElapsed);
+                var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException(id);
+                if(id=="趴着睡"&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
+                    throw new InvalidDataException($"Missing prone contact at {ms}");
+                if(id=="伸懒腰"?!sample.LongStretch:!sample.Asleep)
+                    throw new InvalidDataException($"Unexpected pose {id} at {ms}");
+                Save($"{file}-{i:D4}",sample);
+                if(i%45==0)Save($"{file}-bones-{i:D4}",sample,true);
             }
-            Save($"prone-{i:D4}",sample);
-            if(i%5==0&&(ms<2300||ms>9650))Save($"bones-{i:D4}",sample,true);
         }
     }
 

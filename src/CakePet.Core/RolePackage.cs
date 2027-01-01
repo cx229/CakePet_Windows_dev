@@ -125,6 +125,10 @@ public sealed partial class RolePackage
                         var model=SkeletalRigAsset.Model(path);
                         if (CatPose.IsCat(model))
                         {
+                            // Old packages stored the sleep cue on idle. Resolve it to
+                            // the same rig key used by 趴着, before applying frame edits.
+                            if(comic?.Gesture=="prone"&&pose=="idle"&&model.GetProperty("poses").TryGetProperty("蠕动·1",out _))
+                                pose="蠕动·1";
                             if(!catKeys.TryGetValue((path,pose),out var key))
                                 catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
                             if(HasCatAttachments||entry.Name is "生气" or "炸毛" or "外出")
@@ -136,12 +140,6 @@ public sealed partial class RolePackage
                             if(comic!=null&&key.HasBody&&!key.Has("outing"))
                             {
                                 key=key.WithComic(comic);
-                                if(comic.Gesture=="prone"&&model.GetProperty("poses").TryGetProperty("蠕动·1",out var down))
-                                {
-                                    if(!catKeys.TryGetValue((path,"蠕动·1"),out var proneKey))
-                                        catKeys[(path,"蠕动·1")]=proneKey=CatPose.Read(down);
-                                    key=key.WithProneKey(proneKey);
-                                }
                                 frame=frame with {LayerMode=entry.Name,EyeKey=++eyeKey};
                                 timedModes.Add(entry.Name);
                             }

@@ -1,0 +1,106 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+
+namespace CakePet.Windows.CursorRig;
+
+internal sealed partial class CatSurface
+{
+    private void RestCoat(Contour edge,params int[] tips)
+    {
+        Coat(edge.Points,2);
+        if(look.Firefly)
+        {
+            using var mask=new GraphicsPath();
+            mask.AddPolygon(edge.Points.ToArray());
+            foreach(int j in tips)MintTip(mask,B(j,7,8));
+        }
+        Trace(edge.Points,line,0,edge.Points.Count-1);
+    }
+
+    // A side sleeper rests on one flank. The knee rounds forward into a
+    // folded foot, while the lower forearm supports the flattened cheek.
+    private void SideSkin()
+    {
+        var back=B(2,-8,-131);
+        var c=new Contour(back);
+        c.To(B(2,104,-135),B(3,66,-103),B(3,103,-24));
+        c.To(B(3,128,7),B(15,55,-33),B(16,17,-29));
+        c.To(B(16,57,-17),B(16,41,31),B(16,7,32));
+        c.To(B(16,-54,36),B(22,42,27),B(22,-14,28));
+        c.To(B(19,-117,41),B(1,-124,141),B(1,-145,39));
+        c.To(B(1,-170,-74),B(2,-133,-129),back);
+        RestCoat(c,16,19);
+        using var leg=new GraphicsPath();
+        leg.AddBezier(B(18,-109,4),B(18,-103,-69),B(18,-12,-86),B(18,8,-14));
+        leg.AddBezier(B(18,8,-14),B(18,25,25),B(19,52,-29),B(19,38,14));
+        leg.AddBezier(B(19,38,14),B(19,34,32),B(19,13,34),B(19,-6,33));
+        g.FillPath(fur,leg);
+        if(look.Firefly)MintTip(leg,B(19,10,9));
+        using var crease=Stroke(Detail,8);
+        g.DrawPath(crease,leg);
+    }
+
+    // An open shoulder merges into the coat. Both edges travel through
+    // the bent elbow, with the marked toes always at the wrist end.
+    private void SideArm()
+    {
+        bool cover=pose.RestStyle=="cover";
+        PointF S(float x,float y)=>B(11,x,y);
+        PointF E(float x,float y)=>B(12,x,y);
+        PointF F(float x,float y)=>B(13,x*paw,y*paw);
+        using var arm=new GraphicsPath();
+        if(cover)
+        {
+            arm.AddBezier(S(-28,-34),E(-39,-57),F(-65,-23),F(-20,-40));
+            arm.AddBezier(F(-20,-40),F(23,-58),F(62,3),F(21,32));
+            arm.AddBezier(F(21,32),F(-20,64),E(42,41),E(-19,64));
+            arm.AddBezier(E(-19,64),E(-42,72),S(-26,59),S(-37,38));
+        }
+        else
+        {
+            arm.AddBezier(S(4,-20),E(11,-31),F(-66,-56),F(-7,-43));
+            arm.AddBezier(F(-7,-43),F(49,-34),F(50,38),F(-6,40));
+            arm.AddBezier(F(-6,40),E(20,78),E(-47,44),S(-27,31));
+        }
+        g.FillPath(fur,arm);
+        if(look.Firefly)MintTip(arm,F(1,0));
+        PointF Cuff(float x,float y)=>F(-y,cover?x+.46f*y:x-.32f*y);
+        if(look.GoldGuard)GoldGuard(arm,Cuff,1,46);
+        else if(look.WrapPaw)Wrap(arm,(x,y)=>Cuff(x,y+46),1);
+        else if(look.FineStripes||look.Wolf)WolfSock(arm,Cuff,1,true);
+        using var ink=Stroke(Detail,9);
+        g.DrawPath(ink,arm);
+    }
+
+    private void StretchSkin()
+    {
+        // The far forefoot and far hock stay behind the load-bearing side.
+        var back=B(1,-12,-126);
+        var heel=new Contour(B(20,-27,3));
+        heel.To(B(21,46,-43),B(22,13,-58),B(22,39,-19));
+        heel.To(B(22,70,32),B(22,15,44),B(22,-36,26));
+        heel.To(B(21,-57,11),B(20,-44,74),B(20,-27,3));
+        RestCoat(heel,22);
+        var other=new Contour(B(14,-38,-24));
+        other.To(B(15,28,-18),B(16,13,-50),B(16,41,-20));
+        other.To(B(16,75,24),B(16,22,42),B(16,-46,26));
+        other.To(B(15,-29,99),B(14,-83,47),B(14,-38,-24));
+        RestCoat(other,16);
+        var c=new Contour(back);
+        c.To(B(2,13,-135),B(3,-76,-91),B(3,36,-66));
+        c.To(B(3,111,-43),B(12,24,-24),B(13,-2,-43));
+        c.To(B(13,50,-39),B(13,62,29),B(13,4,31));
+        c.To(B(13,-104,38),B(12,-75,57),B(3,-67,81));
+        c.To(B(3,-152,30),B(1,95,73),B(1,67,89));
+        c.To(B(18,43,47),B(19,47,-34),B(19,58,-9));
+        c.To(B(19,80,43),B(19,-48,46),B(19,-53,9));
+        c.To(B(18,-50,15),B(1,-185,-117),back);
+        RestCoat(c,13,19);
+        using var pawShape=new GraphicsPath();
+        pawShape.AddPolygon(c.Points.ToArray());
+        PointF Band(float x,float y)=>B(13,y-42,x);
+        if(look.GoldGuard)GoldGuard(pawShape,Band,1,0);
+        else if(look.WrapPaw)Wrap(pawShape,Band,1);
+        else if(look.Wolf||look.FineStripes)WolfSock(pawShape,Band,1,true);
+    }
+}
