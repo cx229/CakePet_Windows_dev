@@ -19,6 +19,7 @@
       "default": 0
     },
     "mood": {
+      "min": -10, "max": 10, "idlePools": [{"from": 7, "to": 10, "modes": ["高兴", "高兴", "摇头", "静坐"]}, {"from": 3, "to": 6, "modes": ["侧尾", "高兴", "摇头", "静坐", "趴着"]}, {"from": -6, "to": -3, "modes": ["摸头低落", "不满", "拍尾", "无语", "趴着"]}, {"from": -10, "to": -7, "modes": ["闹脾气", "很生气", "气得发抖", "赌气", "生气", "生气", "暴怒", "尖叫"]}],
       "name": "心情值",
       "type": "number",
       "default": 0
@@ -484,7 +485,7 @@
         {
           "type": "animation.set",
           "modes": [
-            "抬头回应"
+            "高兴"
           ]
         }
       ]
@@ -501,7 +502,7 @@
         {
           "type": "animation.set",
           "modes": [
-            "短暂趴下"
+            "摸头低落"
           ]
         }
       ]
@@ -2221,7 +2222,6 @@
             "香箱睡",
             "趴着睡",
             "盘成一团",
-            "摊平睡",
             "瘫了",
             "醒来",
             "伸懒腰"
@@ -2358,6 +2358,7 @@
       "actions": []
     },
     "f_role_encounter": {
+      "pairGreeting": true,
       "name": "遇到其他角色",
       "groups": [
         "角色互动"
@@ -2635,6 +2636,8 @@
       ]
     }
   },
+  "interactionEdition": 1,
+  "hiddenModes": {"摊平睡": {"type": "skeletal", "rig": "skeletal/baisu.cp3d.json", "loopMode": "off", "groups": ["睡眠与休息"], "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}], "comic": {"gesture": "sprawl", "zzz": true}, "defaultComic": {"gesture": "sprawl", "zzz": true}}},
   "tailAnchorEdition": 1,
   "comicEdition": 1,
   "restEdition": 1,
@@ -4466,15 +4469,6 @@
       ],
       "comic": {"gesture": "boxNap", "zzz": true},
       "defaultComic": {"gesture": "boxNap", "zzz": true}
-    },
-    "摊平睡": {
-      "type": "skeletal",
-      "rig": "skeletal/baisu.cp3d.json",
-      "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "sprawl", "zzz": true},
-      "defaultComic": {"gesture": "sprawl", "zzz": true}
     },
     "瘫了": {
       "type": "skeletal",

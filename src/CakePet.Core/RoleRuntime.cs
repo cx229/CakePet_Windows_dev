@@ -77,6 +77,20 @@ public sealed class RoleRuntime
                 if(!explicitEvent&&PresentationProtected)return false;
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
+                // The package owns weights (repeated entries) and thresholds.
+                // Keep locomotion, edge poses and authored one-shots independent.
+                if(id=="f001"&&!explicitEvent&&!Snapped&&candidates.Contains("静坐")&&
+                    Package.Authored!.Variables.TryGetValue("mood",out var definition)&&
+                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var mood))
+                    foreach(var band in Items(Field(definition,"idlePools")))
+                    {
+                        if(Field(band,"from") is not {ValueKind:JsonValueKind.Number} min||
+                           Field(band,"to") is not {ValueKind:JsonValueKind.Number} max||
+                           mood<min.GetDouble()||mood>max.GetDouble())continue;
+                        var pool=Items(Field(band,"modes")).Select(Text).Where(Package.IsPlayable).ToArray();
+                        if(pool.Length>0&&random.NextDouble()<.55)candidates=pool;
+                        break;
+                    }
                 var mode=candidates[random.Next(candidates.Length)];
                 var meal=Functions.CurrentEvent is "food.consumed" or "food.eaten"
                     ?MealFor(Functions.EventValue("food")):null;

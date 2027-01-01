@@ -74,14 +74,18 @@ internal static class MouseTests
         Check(a.MouseParked&&Equals(a.Role.ReadDebugValue("self.mouseParked"),true),"park condition");
         Check(pack.Authored!.HasMouseButtons&&pack.Authored.HasMouseWheel,"stock mappings registered");
         foreach(var (cue,mode) in new[]{(MouseCue.Left,"轻轻低头"),(MouseCue.Right,"轻轻摇头"),
-            (MouseCue.WheelUp,"抬头回应"),(MouseCue.WheelDown,"短暂趴下")})
+            (MouseCue.WheelUp,"高兴"),(MouseCue.WheelDown,"摸头低落")})
         {
             a.SampleMouse(pointer,cue);a.Step(16);
             Check(a.Role.Animation.Mode.Id==mode&&a.Role.PresentationProtected,"default "+mode);
             for(int i=0;i<10;i++){a.SampleMouse(pointer,cue);a.Step(16);}
-            RunFor(a,20,pointer);
+            RunFor(a,230,pointer);
             Check(a.Role.Animation.Mode.Id=="静坐"&&a.Center==rest&&!a.Role.QueuedModes.Any(),"short reaction without backlog");
         }
+        RunFor(a,250,new Point(1234,770));
+        Check(a.FollowingMouse&&a.Center.Y<=720&&a.Center.X>990,"taskbar target projected");
+        RunFor(a,250,pointer);rest=a.Center;
+        Check(!(settings with{MouseFollow=true}).Effective(pack,new(){MouseFollow=false}).MouseFollow,"global mouse gate");
         var legacy=(settings with{MouseClicks=false}).Normalize();
         Check(!legacy.MouseLeft&&!legacy.MouseRight&&legacy.MouseClicks==null,"old input opt out");
         var copied=SettingLimits.ApplyGroup(new(),settings with{MouseLeft=false,PreferMouse=false},"鼠标交互");
@@ -99,7 +103,7 @@ internal static class MouseTests
             world.Advance(16);RunFor(a,1,pointer);RunFor(b,1,pointer);
             Check(a.Role.Animation.Mode.Id!="高兴"&&b.Role.Animation.Mode.Id!="高兴","greet without stopping");
         }
-        Check(Convert.ToDouble(a.Role.Functions.Values["mood"])>mood,"encounter still dispatched");
+        Check(Convert.ToDouble(a.Role.Functions.Values["mood"])==mood,"suppressed encounter must not raise mood");
         Check((a.Center-b.Center).Length>120&&!a.WalkingToMouse&&!b.WalkingToMouse,"separate parking");
         a.SetForagePath("track");a.SetAutoForage(true);
         var distant=world.Spawn(a,area)!;
@@ -170,9 +174,10 @@ internal static class MouseTests
         draft.RenameMode("静坐","自定义等待");
         draft.Function("f_mouse_walk")["actions"]![0]!["modes"]=new JsonArray("蠕动");
         draft.Function("f_mouse_park")["actions"]![0]!["modes"]=new JsonArray("趴着");
+        draft.Document["variables"]!["probeCount"]=new JsonObject{["type"]="number",["default"]=0,["name"]="测试次数"};
         foreach(var (id,amount) in new[]{("leftDown",1),("rightDown",2),("wheelUp",4),("wheelDown",8)})
             draft.Function("f_mouse_"+id)["actions"]=new JsonArray(new JsonObject{
-                ["type"]="variable.set",["variable"]="mood",["operation"]="add",["value"]=amount});
+                ["type"]="variable.set",["variable"]="probeCount",["operation"]="add",["value"]=amount});
         foreach(var id in new[]{"followStarted","walkStarted","arrived"})
             draft.Functions["test_"+id]=new JsonObject{
                 ["conditions"]=new JsonObject{["event"]="mouse."+id},
@@ -187,14 +192,14 @@ internal static class MouseTests
         Check(custom.Role.Animation.Mode.Id=="趴着"&&custom.MouseParked,"custom rest");
         double Value(string key)=>Convert.ToDouble(custom.Role.Functions!.Values[key]);
         Check(Value("pat_count")==3,"follow, walk, arrive once each");
-        var count=Value("mood");
+        var count=Value("probeCount");
         foreach(var cue in new[]{MouseCue.Left,MouseCue.Right,MouseCue.WheelUp,MouseCue.WheelDown})
         {
             custom.SampleMouse(pointer,cue);custom.Step(16);custom.Step(16);
         }
-        Check(Value("mood")==count+15,"four independent inputs, once each");
+        Check(Value("probeCount")==count+15,"four independent inputs, once each");
         custom.SampleMouse(pointer,MouseCue.Right,true);custom.Step(16);
-        Check(Value("mood")==count+15,"direct input excluded");
+        Check(Value("probeCount")==count+15,"direct input excluded");
         world.Remove(custom);
         draft.Function("f_mouse_leftDown")["actions"]=new JsonArray(
             new JsonObject{["type"]="animation.set",["modes"]=new JsonArray("摇头")},

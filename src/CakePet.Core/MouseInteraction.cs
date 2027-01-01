@@ -18,6 +18,7 @@ public sealed partial class PetEngine
     internal bool SuppressAutoForage=>pointer.HasValue&&(pointerHeld||PreferMouse)&&
         !Role.Snapped&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
         (FollowingMouse||CanInteract&&Body.MaxSpeed>0&&(Space==null||Space.Contains(pointer.Value)));
+    internal Func<bool>? HeldTarget;
     private MouseCue pendingCue;
     public bool FollowingMouse=>parking.HasValue;
     public bool WalkingToMouse=>walking;
@@ -30,6 +31,8 @@ public sealed partial class PetEngine
     public void SampleMouse(Point? position,MouseCue input=MouseCue.None,bool hold=false)
     {
         if(hold&&FollowingMouse)position=pointer;
+        if(position is Point p&&Space!=null&&double.IsFinite(p.X)&&double.IsFinite(p.Y)&&!Space.Contains(p))
+            position=Space.Clamp(p);
         pointer=position;
         pointerHeld=hold;
         if(position==null){StopFollowing();return;}
@@ -157,6 +160,9 @@ public sealed partial class PetEngine
     private bool AdvanceMouse(long ms)
     {
         if(!FollowingMouse&&pointer==null)return false;
+        // An active drag of real food outranks the cursor. Passive food does not.
+        if(PreferMouse&&pointer!=null&&!pointerHeld&&CanInteract&&!Role.PresentationProtected&&
+           !Role.Snapped&&!Role.StaticStandby&&Foraging&&HeldTarget?.Invoke()!=true)StopForage();
         if(pointer is not Point cursor||!double.IsFinite(cursor.X)||!double.IsFinite(cursor.Y)||!CanInteract||Role.StaticStandby||
            Role.Snapped||Body.SnappedEdge!=Edge.None||movementTarget!=null||forageTarget.HasValue||
            IsLuring||Body.MaxSpeed<=0||Space!=null&&!Space.Contains(cursor))

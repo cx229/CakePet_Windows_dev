@@ -172,7 +172,7 @@ internal static class CatSheet
 
     private static BitmapSource EmotionSheet(RolePackage pack,bool rest)
     {
-        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","摊平睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
+        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","纸箱睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
         const int side=200;
         var presets=CatTemplates.Names;
         var canvas=new WriteableBitmap(side*names.Length,side*(presets.Length+3),96,96,PixelFormats.Pbgra32,null);

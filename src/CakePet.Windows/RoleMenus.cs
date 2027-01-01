@@ -9,6 +9,7 @@ internal static class RoleMenus
         new("点击穿透",s=>s.ClickThrough,(s,v)=>s with{ClickThrough=v},_=>true,g=>g.ClickThrough,(g,v)=>g with{ClickThrough=v}),
         new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},_=>true,g=>g.Feed,(g,v)=>g with{Feed=v}),
         new("移动",s=>s.Move,(s,v)=>s with{Move=v},_=>true,g=>g.Move,(g,v)=>g with{Move=v}),
+        new("鼠标跟随",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v},_=>true,g=>g.MouseFollow,(g,v)=>g with{MouseFollow=v}),
         new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v}),
         new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v})
     };
@@ -57,10 +58,11 @@ internal static class RoleMenus
             bool supported=feature.Supported(pack);
             bool on=feature.Get(settings);
             bool allowed=feature.Allowed(limits);
-            bool parentAllowed=feature.Name switch{"自动攀爬"=>limits.Move,"飞跃"=>limits.Move&&limits.Climb,_=>true};
+            bool parentAllowed=feature.Name switch{"自动攀爬" or "鼠标跟随"=>limits.Move,"飞跃"=>limits.Move&&limits.Climb,_=>true};
             string label=feature.Name+(!allowed||!parentAllowed?"（全局限制）":"");
             quick.Add(new(label,()=>change(s=>feature.Set(s,!on)),supported&&allowed&&parentAllowed,on));
         }
+        quick.Add(new("自动觅食",()=>change(s=>s with{Forage=!s.Forage}),limits.Move,settings.Forage));
         quick.Add(new(thinkingAllowed?"碎碎念":"碎碎念（全局限制）",()=>change(s=>s with{Thinking=!s.Thinking}),thinkingAllowed,settings.Thinking));
         items.Add(new("快捷开关",Children:quick,Icon:Symbol.Switch));
         if(active)

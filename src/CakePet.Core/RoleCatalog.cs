@@ -109,7 +109,7 @@ public sealed record RoleSettings
         bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
         bool feed=g.Feed&&s.Feed;
-        return s with{Move=move,MouseFollow=move&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
+        return s with{Move=move,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
             Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage,
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
@@ -118,6 +118,7 @@ public sealed record RoleSettings
 // True means permitted, never forced on. Persist independently of every role.
 public sealed record GlobalFeatureLimits
 {
+    public bool MouseFollow {get;init;}=true;
     public bool ClickThrough {get;init;}=true;
     public bool Feed {get;init;}=true;
     public bool Move {get;init;}=true;

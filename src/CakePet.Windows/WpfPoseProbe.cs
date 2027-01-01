@@ -42,7 +42,7 @@ internal sealed partial class CatSurface
             }
         }
         foreach(var (id,age) in new[]{("盘成一团",3000),("睡觉",8100),("纸箱睡",3800),
-            ("香箱睡",3000),("摊平睡",3200),("伸懒腰",1530)})
+            ("香箱睡",3000),("伸懒腰",1530)})
         {
             var cat=Sample(id,age,1);
             if(!cat.BackVisible||cat.BackFrame().M11<=0)throw new InvalidDataException("Rest back "+id);

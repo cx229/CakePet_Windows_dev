@@ -19,7 +19,8 @@ internal sealed class ThinkingPresenter:IDisposable
     private ThinkingDisplayPolicy previousPolicy=ThinkingDisplayPolicy.None;
     private long lastLayout;
     private int oldWidth,oldHeight;
-    private double paintedHeight,oldDpi;
+    private double paintedHeight,paintedWidth,oldDpi;
+    private bool above;
     private Bounds oldWork;
     internal bool Empty=>items.Count==0;
     internal static (double X,double Y) Follow(Bounds b,Bounds work,double width,double height,double gap)
@@ -64,7 +65,20 @@ internal sealed class ThinkingPresenter:IDisposable
         var anchor=owner?.ThoughtAnchor();
         var work=anchor?.Work??DesktopPlatform.Primary.Work;
         var offset=items.Values.Max(i=>i.Message.Style.Offset);
-        (double X,double Y) Position()=>Follow(anchor!.Value.Body,work,oldWidth,paintedHeight,Math.Max(0,8+offset)*oldDpi);
+        (double X,double Y) Position()
+        {
+            var b=anchor!.Value.Body;
+            double gap=Math.Max(0,8+offset)*oldDpi;
+            double spare=work.Bottom-b.Bottom-gap-paintedHeight;
+            if(owner!.ThoughtEdge==Edge.Bottom)above=true;
+            else if(owner.ThoughtEdge==Edge.Top)above=false;
+            else if(spare<0)above=true;
+            else if(spare>12*oldDpi)above=false;
+            double width=Math.Min(oldWidth,paintedWidth);
+            double x0=Math.Clamp((b.Left+b.Right-width)/2,work.Left,Math.Max(work.Left,work.Right-width));
+            double y0=above?b.Top-gap-paintedHeight:b.Bottom+gap;
+            return (Math.Round(x0-(oldWidth-width)/2),Math.Round(Math.Clamp(y0,work.Top,Math.Max(work.Top,work.Bottom-paintedHeight))));
+        }
         if(!changed&&!animated&&now-lastLayout<500&&oldWork.Equals(work)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
         {
             if(anchor!=null)
@@ -78,7 +92,7 @@ internal sealed class ThinkingPresenter:IDisposable
         if(token==0){var start=new Gdi.StartupInput{Version=1};Gdi.Check(Gdi.GdiplusStartup(out token,ref start,0));}
         if(layer==null){layer=new NativeLayer();layer.Pass(true);}
         var dpi=anchor?.Scale??layer.Dpi;
-        oldDpi=dpi;oldWork=work;paintedHeight=0;
+        oldDpi=dpi;oldWork=work;paintedWidth=paintedHeight=0;
         var taskbar=anchor!=null||location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
         bool onBar=false;double x=0,y=0;int w=1,h=1;
         if(taskbar is {} data&&data.Bar.Right-data.Bar.Left>data.Bar.Bottom-data.Bar.Top&&data.Bar.Bottom-data.Bar.Top>=20&&(location!=ThinkingLocation.TrayLeft||data.Tray.HasValue))
@@ -127,7 +141,7 @@ internal sealed class ThinkingPresenter:IDisposable
         if(anchor!=null){var spot=Position();x=spot.X;y=spot.Y-(h-paintedHeight)/2;}
         layer.Paint(pixels,w,h,x,y,1);if(!visible){layer.Show();visible=true;}
     }
-    private static float DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
+    private float DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
     {
         nint font=0,format=0,brush=0,background=0;
         try
@@ -141,6 +155,7 @@ internal sealed class ThinkingPresenter:IDisposable
             var box=new RectF{Width=available,Height=Math.Max(1,h-vertical*2)};
             Gdi.Check(GdipMeasureString(graphics,text,text.Length,font,ref box,format,out var measured,out _,out _));
             float bw=Math.Min(available+2*pad,Math.Max(1,measured.Width+2*pad));
+            paintedWidth=Math.Max(paintedWidth,bw);
             float bh=Math.Min(h,Math.Max((float)(style.Size*dpi+2*vertical),measured.Height+2*vertical));
             float bx=onBar?(location==ThinkingLocation.TrayLeft?w-offset-bw:offset):(w-bw)/2;
             float by=onBar||location==ThinkingLocation.BelowPet?(h-bh)/2:Math.Max(0,h-bh-offset);

@@ -79,6 +79,11 @@ public sealed class PhysicsBody
     private Point Limit(Point p)=>new(Math.Clamp(p.X,-MaxSpeed,MaxSpeed),Math.Clamp(p.Y,-MaxSpeed,MaxSpeed));
     public void SetPosition(Point point)=>worldPosition=point+originOffset;
     public void Place(Point point,Bounds? bounds=null){worldPosition=(bounds is Bounds b?Clamp(point,b):point)+originOffset;Velocity=default;}
+    internal void BeginGravityRoll()
+    {
+        if(State!=PhysicalState.Free||SnappedEdge!=Edge.None||GravitySurface==Edge.None)return;
+        Velocity=default;State=PhysicalState.Throwing;
+    }
     public void StopMotion(){Velocity=default;}
     private void ClearPhysicalState()
     {

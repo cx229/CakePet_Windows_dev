@@ -162,9 +162,19 @@ internal sealed partial class RoleSettingsPage:UserControl
         var clickSwitch=Ui.Switch(s.ClickThrough);clickSwitch.Click+=(_,_)=>{if(Limits().ClickThrough)Set(r=>r with{ClickThrough=clickSwitch.IsChecked==true});};
         appearance.Add(Ui.Pair(clickNote,clickSwitch));Number(appearance,"召唤数量","同时出现在桌面上的实例数。",s.Count,1,30,1,"个",(r,v)=>r with{Count=(int)v},"Count",1);
         Number(input,"透明度","「"+petName+"」的可见程度",s.Opacity*100,5,100,1,"%",(r,v)=>r with{Opacity=v/100},"Opacity",100);
+        void LinkFunctions(StackPanel owner,string title,string ids)
+        {
+            if(defaults||pack?.Authored==null||editFood==null)return;
+            var keys=ids.Split(' ').Where(pack.Authored.Functions.ContainsKey).ToArray();
+            if(keys.Length==0)return;
+            var entry=Ui.Light("编辑功能 ›",()=>editFood("link:"+title,string.Join(" ",keys)));
+            entry.ToolTip=title+"相关功能";
+            owner.Children.Add(Ui.Pair(Ui.Caption(title),entry));
+        }
         var motion=Section("移动","「"+petName+"」的运动行为轨迹学");Summary(()=>!Limits().Move?"全局关闭":MoveOn()?"已开启":"已关闭");Group(motion,"动动动");
         var move=Card(motion,"移动","关闭后，「"+petName+"」将会静悄悄地",s.Move,(r,v)=>r with{Move=v});
         Number(move,"最大速度","「"+petName+"」能跑多快",s.MaxSpeed,100,10000,50,"px/s",(r,v)=>r with{MaxSpeed=v},"MaxSpeed",1);
+        LinkFunctions(motion,"拖动角色","f003");
         var movementDetails=new StackPanel();motion.Children.Add(movementDetails);move.AttachFollowing(movementDetails);Group(movementDetails,"重重重");
         var gravity=Card(movementDetails,"重力","万有引力，来自地心的吸引",s.GravityEnabled,(r,v)=>r with{GravityEnabled=v});
         Number(gravity,"重力强度","重力越大，下坠越快",s.Gravity,0,10000,50,"px/s²",(r,v)=>r with{Gravity=v},"Gravity",1);Directions(gravity,"四边重力","上下互斥，左右互斥",s.GravityEdges,(r,v)=>r with{GravityEdges=v},true);
@@ -173,10 +183,12 @@ internal sealed partial class RoleSettingsPage:UserControl
         Group(movementDetails,"抛抛抛");
         var thr=Card(movementDetails,"抛掷","拖动「"+petName+"」，抛出去！",s.Throw,(r,v)=>r with{Throw=v});
         Number(thr,"抛掷系数","抛出去的速度倍率",s.ThrowCoefficient,0,5,.05,"倍",(r,v)=>r with{ThrowCoefficient=v},"ThrowCoefficient",1);
+        LinkFunctions(movementDetails,"滚动与落地","f008 f_roll_wind f_roll_speed f009");
         Group(movementDetails,"攀攀攀");
         var climb=Card(movementDetails,"攀岩走壁","无视重力，踏壁而行，如履平地！",s.Climb,(r,v)=>r with{Climb=v});
         var leap=Card(movementDetails,"飞跃","起跳，起飞！",s.Leap,(r,v)=>r with{Leap=v});
         movementDetails.Children.Remove(leap);climb.AddChild(leap);
+        LinkFunctions(movementDetails,"飞跃与落地","f016 f017");
         var forage=Section("觅食","选择角色寻找食物的方式");
         Summary(()=>!MoveOn()?"移动已关闭":current().Settings.Forage?"已开启":"已关闭");
         Group(forage,"觅食");var forageMaster=Card(forage,"自动觅食","「"+petName+"」会自己找吃的",s.Forage,(r,v)=>r with{Forage=v});
@@ -190,9 +202,11 @@ internal sealed partial class RoleSettingsPage:UserControl
         Number(forageMaster,"觅食速度加成","「"+petName+"」将飞速奔向「"+foodName+"」",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
         dependencies.Add(()=>{forageMaster.SetMasterState(current().Settings.Forage,Limits().Move,"「"+petName+"」会自己找吃的",!MoveOn()?"移动总开关已关闭，此功能暂不生效":null);forageLeap.SetMasterState(current().Settings.ForageLeap,Limits().Climb,"攀岩开启时，允许飞跃接近不同边缘的食物",!ClimbOn()?"需开启移动与攀岩走壁":null);});
         Number(leap,"飞跃概率","概率越高，次次起飞",s.LeapProbability*100,0,100,1,"%",(r,v)=>r with{LeapProbability=v/100},"LeapProbability",100);Number(leap,"飞跃速度","飞向目标边缘的速度。",s.LeapSpeed,100,5000,25,"px/s",(r,v)=>r with{LeapSpeed=v},"LeapSpeed",1);
+        LinkFunctions(forage,"觅食移动与飞跃","f018 f016 f017");LinkFunctions(forage,"食物够不着","f_food_unreachable");LinkFunctions(forage,"吸引与落空","f020 f021");LinkFunctions(forage,"进食与后续动作","f023");
         var climbing=Section("吸附边缘","贴在边缘休息一会儿");Summary(()=>current().Settings.Snap?"已开启":"已关闭");
         Group(climbing,"吸附边缘");var snap=Card(climbing,"吸附边缘","拖到屏幕边缘松手时吸附，拖出时解除。",s.Snap,(r,v)=>r with{Snap=v});
         Directions(snap,"四边吸附","",s.SnapEdges,(r,v)=>r with{SnapEdges=v});Number(snap,"吸附距离","拖拽松手时，数值越大，越容易被吸附在边缘",s.SnapDistance,0,500,5,"px",(r,v)=>r with{SnapDistance=v},"SnapDistance",1);Number(snap,"吸附速度","允许吸附的松手速度上限。",s.SnapSpeed,0,5000,25,"px/s",(r,v)=>r with{SnapSpeed=v},"SnapSpeed",1);
+        LinkFunctions(climbing,"吸附与探头","f010 f001 f019 f_pat_simple f020 f021 f023");
         var feeding=Section("投食","给「"+petName+"」喂点吃的");bool foodSupported=true;Func<bool> foodOn=FoodOn;Summary(()=>!Limits().Feed?"全局关闭":!foodSupported?"强制关闭":FoodOn()?"已开启":"已关闭");Group(feeding,"投食");
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
         var food=feedMaster;

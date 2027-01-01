@@ -76,7 +76,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
             UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
@@ -140,6 +140,36 @@ public static class PresetUpgrade
                pool.Select(n=>n?.ToString()).SequenceEqual(stock))
                 foreach(string id in additions)pool.Add(id);
             changed=missingActions||doc["mousePresetVersion"]!=null;
+        }
+        if(bundled!=null&&doc["interactionEdition"]==null)
+        {
+            var template=new PackageEditor(bundled);
+            foreach(var (id,was,next) in new[]{("wheelUp","抬头回应","高兴"),("wheelDown","短暂趴下","摸头低落")})
+                if(editor.Functions["f_mouse_"+id]?["actions"] is JsonArray {Count:1} cmds&&
+                   cmds[0]?["modes"] is JsonArray {Count:1} list&&list[0]?.ToString()==was&&modes[next]!=null)
+                    list[0]=next;
+            if(modes["摊平睡"]?["comic"]?["gesture"]?.ToString()=="sprawl")
+            {
+                (doc["hiddenModes"]??=new JsonObject())["摊平睡"]=modes["摊平睡"]!.DeepClone();
+                void RemoveReference(JsonNode? node)
+                {
+                    if(node is JsonObject obj)
+                    {
+                        if(obj["modes"] is JsonArray ids)
+                            for(int i=ids.Count-1;i>=0;i--)if(ids[i]?.ToString()=="摊平睡")ids.RemoveAt(i);
+                        foreach(var item in obj)RemoveReference(item.Value);
+                    }
+                    else if(node is JsonArray array)foreach(var child in array)RemoveReference(child);
+                }
+                RemoveReference(editor.Functions);modes.Remove("摊平睡");
+            }
+            if(doc["variables"]?["mood"] is JsonObject mood&&template.Document["variables"]?["mood"] is JsonObject bounded)
+                foreach(string key in new[]{"min","max","idlePools"})mood[key]??=bounded[key]?.DeepClone();
+            if(editor.Functions["f_role_encounter"] is JsonObject encounter&&
+                JsonNode.DeepEquals(encounter["conditions"],template.Functions["f_role_encounter"]?["conditions"]))
+                encounter["pairGreeting"]=true;
+            doc["interactionEdition"]=1;
+            changed=true;
         }
         if(modes["炸毛"]?["keyframes"] is JsonArray {Count:4} keys&&keys[2]?["pose"]?.ToString()=="炸毛·3"&&
            modes["炸毛-立毛"]?["keyframes"]?[0]?["pose"]?.ToString()=="炸毛-立毛·1"&&modes["生气"]==null)

@@ -277,7 +277,8 @@ internal sealed partial class PackageEditorPage
         {
             await PrepareDraft();
             if(!editor.IsAuthored){PackageInfo();return;}
-            if(command!="mouse")section=4;
+            bool related=command=="mouse"||command.StartsWith("link:",StringComparison.Ordinal);
+            if(!related)section=4;
             if(command=="props"&&feedSettings!=null){feedSettings.DialogResult=true;return;}
             if(command=="props"){appearanceTab=PropTab;SelectTab("形象");return;}
             if(command is "delete" or "toggle")
@@ -294,8 +295,8 @@ internal sealed partial class PackageEditorPage
             else
             {
                 EnsureFiles();
-                var dialog=EditorDialog(command=="mouse"?"鼠标交互 · 功能":"投食 · 功能",1120,720);
-                var child=new PackageEditorPage(editor.Root,()=>{pending=true;MarkPage("功能");},()=>dialog.DialogResult=true,otherPacks,command=="mouse"?"role":"food",id,command);
+                var dialog=EditorDialog(related?(command=="mouse"?"鼠标交互":command[5..])+" · 功能":"投食 · 功能",1120,720);
+                var child=new PackageEditorPage(editor.Root,()=>{pending=true;MarkPage("功能");},()=>dialog.DialogResult=true,otherPacks,related?"role":"food",command=="mouse"?null:id,command);
                 dialog.CanClose=child.ConfirmDiscard;
                 dialog.Content=child;dialog.ShowDialog();
                 editor=new PackageEditor(editor.Root);
@@ -304,10 +305,10 @@ internal sealed partial class PackageEditorPage
             {
                 MarkPage("功能");
                 if(feedSettings!=null){feedSettings.DialogResult=true;BaiSuAppearance();}
-                else if(command!="mouse")ShowSettings();
+                else if(!related)ShowSettings();
             }
             RefreshUsage();
         }
-        catch(Exception ex){Notice.Show(ex.Message,command=="mouse"?"鼠标交互":"投食");}
+        catch(Exception ex){Notice.Show(ex.Message,command.StartsWith("link:")?command[5..]:command=="mouse"?"鼠标交互":"投食");}
     }
 }

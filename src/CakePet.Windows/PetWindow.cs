@@ -125,21 +125,32 @@ internal sealed class PetWindow
     private Bounds? thoughtBox;
     internal (Bounds Body,Bounds Work,double Scale) ThoughtAnchor()
     {
+        var center=engine.Center;
+        var screen=DesktopPlatform.At(center).Work;
+        var area=ActivityArea;
+        var work=new Bounds(Math.Max(screen.Left,area.Left),Math.Max(screen.Top,area.Top),
+            Math.Min(screen.Right,area.Right),Math.Min(screen.Bottom,area.Bottom));
+        if(work.Right<=work.Left||work.Bottom<=work.Top)work=screen;
+        double half=engine.DisplaySize*.5;
+        return (new Bounds(center.X-half,center.Y-half,center.X+half,center.Y+half),work,layer.Dpi);
+    }
+    internal Edge ThoughtEdge=>engine.Body.SnappedEdge;
+    private P KeepAboveTaskbar(P origin,byte[] pixels,int size)
+    {
+        if(engine.Body.SnappedEdge!=Edge.Bottom)return origin;
         if(thoughtBox==null)
         {
-            int size=(int)renderedSize,left=size,top=size,right=0,bottom=0;
-            if(displayedPixels is {} pixels&&pixels.Length>=size*size*4)
-                for(int y=0;y<size;y++)
-                for(int x=0;x<size;x++)
-                {
-                    if(pixels[(y*size+x)*4+3]<=12)continue;
-                    left=Math.Min(left,x);right=Math.Max(right,x+1);top=Math.Min(top,y);bottom=Math.Max(bottom,y+1);
-                }
-            thoughtBox=right>left?new Bounds(left,top,right,bottom):new Bounds(0,0,size,size);
+            int y=size-1;
+            for(;y>=0;y--)
+            {
+                int x=0;
+                for(;x<size&&pixels[(y*size+x)*4+3]<=12;x++){}
+                if(x<size)break;
+            }
+            thoughtBox=new Bounds(0,0,size,y+1);
         }
-        var b=thoughtBox.Value;
-        var worldBox=new Bounds(paintedOrigin.X+b.Left,paintedOrigin.Y+b.Top,paintedOrigin.X+b.Right,paintedOrigin.Y+b.Bottom);
-        return (worldBox,DesktopPlatform.At(new P((worldBox.Left+worldBox.Right)/2,(worldBox.Top+worldBox.Bottom)/2)).Work,layer.Dpi);
+        var limit=Math.Min(Monitor.Work.Bottom,ActivityArea.Bottom);
+        return new P(origin.X,Math.Min(origin.Y,Math.Floor(limit-thoughtBox.Value.Bottom)));
     }
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
@@ -417,10 +428,15 @@ internal sealed class PetWindow
             var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
             displayedPixels=renderedPixels;thoughtBox=null;
             displayedCat=sample;catPixels=sample==null?null:renderedPixels;
+            paintedOrigin=origin=KeepAboveTaskbar(origin,renderedPixels,size);
             layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
-        else layer.Place(origin.X,origin.Y,opacity);
+        else
+        {
+            if(displayedPixels!=null)paintedOrigin=origin=KeepAboveTaskbar(origin,displayedPixels,size);
+            layer.Place(origin.X,origin.Y,opacity);
+        }
         ApplyInputStyle();
     }
 }

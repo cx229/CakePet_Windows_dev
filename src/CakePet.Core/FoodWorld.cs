@@ -100,9 +100,40 @@ public sealed class FoodWorld
         var data=RoleData(a,b);data["range"]=range.Distance;data["unit"]=range.Unit;
         a.Role.Dispatch(entering?"role.nearEntered":"role.nearLeft",data);
     }
+    private long clockMs;
+    private readonly HashSet<(PetEngine A,PetEngine B)> encounters=[];
+    private readonly Dictionary<(PetEngine A,PetEngine B),long> pairReady=new();
+    private readonly Dictionary<PetEngine,long> petReady=new();
+    private static bool Greets(PetEngine p)=>p.Role.Package.Authored is {} program&&
+        program.Functions.TryGetValue("f_role_encounter",out var f)&&program.Enabled(f)&&
+        Field(f,"pairGreeting").ValueKind==JsonValueKind.True&&
+        Nodes(Field(f,"actions")).Any(n=>Text(Field(n,"type"))=="animation.set"&&Items(Field(n,"modes")).Select(Text).Any(p.Role.Package.IsPlayable));
+    private void Greet(PetEngine a,PetEngine b)
+    {
+        var pair=(a,b);
+        double gap=Gap(a,b.Center,b.DisplaySize,b.DisplaySize)/Math.Max(1,Math.Min(a.DisplaySize,b.DisplaySize));
+        if(gap>1.25){encounters.Remove(pair);return;}
+        if(gap>1||!encounters.Add(pair)||clockMs<pairReady.GetValueOrDefault(pair))return;
+        bool first=Greets(a),second=Greets(b);
+        bool Ready(PetEngine p)=>p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
+            !p.FollowingMouse&&clockMs>=petReady.GetValueOrDefault(p);
+        if(!first&&!second||first&&!Ready(a)||second&&!Ready(b)||random.NextDouble()>=.25)return;
+        void Send(PetEngine self,PetEngine other)
+        {
+            var data=RoleData(self,other);
+            data["range"]=1d;data["unit"]="rw";data["pairedGreeting"]=true;
+            self.Role.Dispatch("role.nearEntered",data);
+            petReady[self]=clockMs+5000;
+        }
+        pairReady[pair]=clockMs+60000;
+        if(first)Send(a,b);
+        if(second)Send(b,a);
+    }
     private void UpdateNearby()
     {
-        foreach(var a in pets.ToArray())foreach(var b in pets.ToArray())
+        var live=pets.ToArray();
+        for(int i=0;i<live.Length;i++)for(int j=i+1;j<live.Length;j++)Greet(live[i],live[j]);
+        foreach(var a in live)foreach(var b in live)
         {
             if(a==b||!pets.Contains(a)||!pets.Contains(b))continue;
             foreach(var range in proximityRanges.GetValueOrDefault(a)??Array.Empty<ProximityRange>())
@@ -152,6 +183,7 @@ public sealed class FoodWorld
         pet.QueryObjects=source=>Query(pet,source);
         pet.ResolveObject=raw=>Live(pet,raw);
         pet.AbandonForage=()=>Abandon(pet);
+        pet.HeldTarget=()=>forage.TryGetValue(pet,out var target)&&target.Held;
         pet.ForageAvailable=()=>foods.Count!=0&&BestForage(pet)!=null;
         if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=raw=>Live(pet,raw);
     }
@@ -217,10 +249,13 @@ public sealed class FoodWorld
     {
         if(!pets.Remove(pet))return;
         pet.Neighbours=null;
+        encounters.RemoveWhere(x=>x.A==pet||x.B==pet);
+        foreach(var key in pairReady.Keys.Where(x=>x.A==pet||x.B==pet).ToArray())pairReady.Remove(key);
+        petReady.Remove(pet);
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
         proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
-        pet.QueryObjects=null;pet.ResolveObject=null;pet.AbandonForage=null;pet.ForageAvailable=null;if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=null;
+        pet.QueryObjects=null;pet.ResolveObject=null;pet.AbandonForage=null;pet.ForageAvailable=null;pet.HeldTarget=null;if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=null;
         schedules.Remove(pet);owners.Remove(pet);foreach(var set in contacts.Values)set.Remove(pet);pet.ChooseForage=null;lures.Remove(pet);forage.Remove(pet);pet.EndLure(false);pet.StopForage();
         foreach(var food in foods.Where(f=>f.Owner==pet).ToArray())Remove(food);foreach(var other in pets)other.Role.Functions?.ForgetObject(pet);foreach(var food in foods)food.Functions?.ForgetObject(pet);
     }
@@ -385,6 +420,7 @@ public sealed class FoodWorld
     public void Advance(long milliseconds)
     {
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
+        clockMs+=milliseconds;
         foreach(var pet in schedules.Keys.ToArray())
         {
             if(!schedules.TryGetValue(pet,out var s))continue;
