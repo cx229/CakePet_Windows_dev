@@ -102,6 +102,7 @@ internal sealed partial class Launcher
         try
         {
             var doc=ArchiveIO.Read(path);name=doc["name"]?.ToString()??name;
+            CatProfiles.UpgradeStock(doc);
             if(doc["authors"] is System.Text.Json.Nodes.JsonArray array)authors=string.Join(", ",array.Select(x=>x is System.Text.Json.Nodes.JsonObject o?o["name"]?.ToString():x?.ToString()).Where(x=>!string.IsNullOrWhiteSpace(x)));
             else authors=doc["author"]?.ToString()??"";
         }catch{}

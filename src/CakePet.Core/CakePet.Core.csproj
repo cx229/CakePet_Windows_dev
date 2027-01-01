@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>  <ItemGroup>
     <EmbeddedResource Include="../../assets/baishu-rig/skeletal/baisu.cp3d.json" LogicalName="CakePet.CatRig" />
     <EmbeddedResource Include="CatTemplates.json" LogicalName="CakePet.CatTemplates" />
+    <EmbeddedResource Include="CatProfiles.json" LogicalName="CakePet.CatProfiles" />
     <EmbeddedResource Include="../../assets/default/风滚草/roll-*.png" LogicalName="CakePet.Wind.%(Filename)" />
     <EmbeddedResource Include="../../assets/baishu-rig/外出/*.png" LogicalName="CakePet.Still.%(Filename)" />
     <EmbeddedResource Include="../../assets/baishu-rig/支鱼/芝麻酥.png" LogicalName="CakePet.Food.Sesame" />
