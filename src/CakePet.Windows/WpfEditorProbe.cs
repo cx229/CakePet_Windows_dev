@@ -1,0 +1,63 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace CakePet.Windows;
+
+internal sealed partial class PackageEditorPage
+{
+    // Run only from the bundled pose-sheet validation on a Windows runner.
+    // Work on the editor's in-memory document, without invoking Save.
+    internal static void ValidateEyePanel(string root)
+    {
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        Ui.EnsureTheme();
+        var page=new PackageEditorPage(root,()=>{},()=>{},initialTab:"形象");
+        var window=new Window{Content=page,Width=1100,Height=740,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
+        static IEnumerable<T> Find<T>(DependencyObject parent) where T:DependencyObject
+        {
+            if(parent is T match)yield return match;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+                foreach(var item in Find<T>(VisualTreeHelper.GetChild(parent,i)))yield return item;
+        }
+        static void Check(bool ok,string message)
+        {
+            if(!ok)throw new InvalidOperationException(message);
+        }
+        try
+        {
+            window.Show();window.UpdateLayout();
+            var player=Find<CatPlayer>(page.host).Single();
+            player.Seek(0);
+            var tabs=Find<TabControl>(page.host).First();
+            void Tab(string name)
+            {
+                tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(x=>Equals(x.Header,name));
+                window.UpdateLayout();
+            }
+            void Click(string name)
+            {
+                var button=Find<Button>(tabs).Single(x=>Equals(x.ToolTip,name)||Equals(x.Content,name));
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            }
+            Tab("表情");
+            var scope=Find<ComboBox>(tabs).Single(x=>x.Items.Contains("整个动作"));
+            scope.SelectedIndex=1;Click("微笑");
+            Check(player.Pose?.Eyes?.Left=="smile","action eye preview");
+            scope.SelectedIndex=0;Click("疑惑");
+            Check(player.Pose?.Eyes?.Left=="round","frame eye preview");
+            var points=Find<Expander>(tabs).First(x=>x.Header?.ToString()?.StartsWith("帧内表情点")==true);
+            points.IsExpanded=true;window.UpdateLayout();
+            Click("添加表情点");Click("含泪");
+            Check(player.Pose?.HasEyeCues==true&&player.Time.Age>0,"expression cue");
+            var position=player.Time.Position;
+            Tab("装扮");Tab("比例");Tab("表情");
+            Check(player.Paused&&player.Time.Position==position,"playhead reset after tab change");
+            Click("恢复继承");
+            Check(player.Pose?.HasEyeCues==false,"cue removal");
+            Click("恢复继承");
+            Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
+        }
+        finally{window.Close();app.Shutdown();}
+    }
+}

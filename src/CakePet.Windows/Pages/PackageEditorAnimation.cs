@@ -190,8 +190,13 @@ internal sealed partial class PackageEditorPage
         var draft=(JsonObject)original.DeepClone();draft["type"]="skeletal";draft["rig"]=tempRel;draft["keyframes"]=keys.DeepClone();draft.Remove("frames");
         var dialog=EditorDialog("骨骼动画编辑器 · "+id,980,720);
         var root=new Grid{Margin=new Thickness(14)};root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.2,GridUnitType.Star)});root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});dialog.Content=root;
-        var preview=AnimationLivePreview(id,()=>draft,_=>{});preview.Margin=new Thickness(0,0,12,0);Grid.SetColumn(preview,0);root.Children.Add(preview);
-        var side=new StackPanel();Grid.SetColumn(side,1);root.Children.Add(new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var preview=AnimationLivePreview(id,()=>draft,_=>{});preview.Margin=new Thickness(0,0,12,0);
+        var left=new ContentControl{Content=preview,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
+        root.Children.Add(left);
+        var side=new StackPanel();
+        var sections=new TabControl{Background=Ui.Brush("Sidebar"),BorderBrush=Ui.Brush("Line")};
+        Grid.SetColumn(sections,1);root.Children.Add(sections);
+        sections.Items.Add(new TabItem{Header="姿态",Content=new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}});
         side.Children.Add(Ui.Caption("骨骼动画", "在这里编辑骨骼姿态、动画关键姿态与播放顺序。"));
         var poseBox=new ComboBox{ItemsSource=poseNames,MinWidth=160,SelectedIndex=Array.IndexOf(poseNames,"idle") is var pi&&pi>=0?pi:0};
         var keyIndex=new ComboBox{MinWidth=100};
@@ -199,6 +204,7 @@ internal sealed partial class PackageEditorPage
         var xBox=new TextBox{Width=70};var yBox=new TextBox{Width=70};var zBox=new TextBox{Width=70};
         var keysPanel=new StackPanel();
         var status=Ui.Text("",11,true);
+        TabItem eyes=null!;
         var rigLabel=Ui.Text(rig,11,true);side.Children.Add(Ui.Pair(Ui.Caption("骨骼模型"),Ui.Light("更换模型",()=>{
             var picker=new OpenFileDialog{Title="选择骨骼模型",Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json"};
             if(picker.ShowDialog()!=true)return;try{rig=editor.CopySkeletalFile(picker.FileName);sourcePath=editor.ResourcePath(rig);rigDoc=JsonNode.Parse(SkeletalRigAsset.Model(sourcePath).GetRawText())!.AsObject();planar=rigDoc["renderer"]?.ToString() is "baisu/1" or "baisu/2";jointChanged=false;poses=rigDoc["poses"]!.AsObject();poseNames=poses.Select(x=>x.Key).ToArray();poseBox.ItemsSource=poseNames;poseBox.SelectedIndex=Array.IndexOf(poseNames,"idle") is var i&&i>=0?i:0;rigLabel.Text=rig;WriteTemp();RefreshKeyframes();}catch(Exception ex){Notice.Show(ex.Message,"导入骨骼模型");}
@@ -207,6 +213,7 @@ internal sealed partial class PackageEditorPage
         void WriteTemp(){File.WriteAllText(tempPath,rigDoc.ToJsonString(new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));SkeletalRigRenderer.Invalidate(tempPath);preview.Reload();}
         void RefreshKeyframes()
         {
+            eyes.IsEnabled=keys.Count>0&&rigDoc["renderer"]?.ToString()==CatPose.Renderer;
             keyIndex.ItemsSource=null;keyIndex.ItemsSource=Enumerable.Range(1,keys.Count).Select(n=>"关键姿态 "+n).ToArray();
             if(keys.Count>0)keyIndex.SelectedIndex=Math.Clamp(keyIndex.SelectedIndex,0,keys.Count-1);
             keysPanel.Children.Clear();for(int i=0;i<keys.Count;i++){var ix=i;var k=(JsonObject)keys[i]!;keysPanel.Children.Add(Ui.Pair(Ui.Text((i+1)+". "+(k["pose"]?.ToString()??"idle")+" · "+(k["delay"]?.ToString()??"120")+" ms",12),Ui.Light("移除",()=>{keys.RemoveAt(ix);RefreshKeyframes();WriteTemp();})));}
@@ -234,14 +241,32 @@ internal sealed partial class PackageEditorPage
         SelectPose();
         side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
         side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
-        if(rigDoc["renderer"]?.ToString()==CatPose.Renderer)
-            side.Children.Add(Ui.Light("编辑表情与时间点",()=>Safe(()=>{
-                int at=Math.Max(0,keyIndex.SelectedIndex);
-                draft["keyframes"]=keys.DeepClone();
-                if(!EditEyes(id,draft,at))return;
-                keys=draft["keyframes"]!.DeepClone().AsArray();RefreshKeyframes();
-                keyIndex.SelectedIndex=at;preview.Reload();
-            })));
+        var player=new CatPlayer(()=>editor.Document["appearance"] as JsonObject??new JsonObject(),true){Margin=new Thickness(0,0,12,0)};
+        eyes=new TabItem{Header="表情",Content=EyePanel(player,()=>{
+            keys=draft["keyframes"]!.DeepClone().AsArray();
+            thumbnailCache.Clear();
+        })};
+        sections.Items.Add(eyes);
+        sections.SelectionChanged+=(_,e)=>{
+            if(e.Source!=sections)return;
+            if(sections.SelectedItem==eyes)
+            {
+                try
+                {
+                    draft["keyframes"]=keys.DeepClone();
+                    var pack=AnimationPreviewPack(id,draft);
+                    player.SetPaused(true);player.LoadClip(pack,id,draft);
+                    player.Seek(player.Time.At(Math.Clamp(keyIndex.SelectedIndex,0,player.Time.Count-1)));
+                    left.Content=player;
+                }
+                catch(Exception ex){System.Diagnostics.Trace.TraceError(ex.ToString());sections.SelectedIndex=0;Notice.Toast("当前动作无法预览");}
+            }
+            else if(left.Content==player)
+            {
+                keyIndex.SelectedIndex=player.Index;
+                left.Content=preview;preview.Reload();
+            }
+        };
         var keyActions=new WrapPanel();keyActions.Children.Add(Ui.Light("添加当前姿态",()=>{keys.Add(new JsonObject{["pose"]=poseBox.SelectedItem?.ToString()??"idle",["delay"]=120});RefreshKeyframes();WriteTemp();}));
         keyActions.Children.Add(Ui.Light("上移",()=>{var i=keyIndex.SelectedIndex;if(i>0){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i-1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i-1;WriteTemp();}}));
         keyActions.Children.Add(Ui.Light("下移",()=>{var i=keyIndex.SelectedIndex;if(i>=0&&i<keys.Count-1){var moving=keys[i];keys.RemoveAt(i);keys.Insert(i+1,moving);RefreshKeyframes();keyIndex.SelectedIndex=i+1;WriteTemp();}}));

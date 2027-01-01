@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 
 namespace CakePet.Windows;
 
@@ -23,192 +22,222 @@ internal sealed partial class PackageEditorPage
         image.Freeze();return image;
     }
 
-    // The entire sub-editor works on a detached mode, including the timing points.
-    private bool EditEyes(string id,JsonObject mode,int initial)
+    // Keep the controls parented for the lifetime of the tab. Only values and
+    // transient frame/point buttons change when the playhead moves.
+    private FrameworkElement EyePanel(CatPlayer player,Action changed)
     {
-        var work=mode.DeepClone().AsObject();
-        if(work["keyframes"] is not JsonArray frames||frames.Count==0)return false;
-        RolePackage Load()=>AnimationPreviewPack(id,work);
-        var pack=Load();
-        if(!pack.Modes.TryGetValue(id,out var clip)||pack.CatAt(clip.Frames[0]) is not {HasBody:true} first)
-        {Notice.Show("该动画没有可编辑的猫形眼睛。");return false;}
-        var d=EditorDialog("表情 · "+id,980,690);
-        var root=new Grid{Margin=new Thickness(16,0,16,14)};
-        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(365)});
-        var left=new DockPanel{Margin=new Thickness(0,0,16,0)};
-        var bottom=new StackPanel();
-        var stage=new Image{Stretch=Stretch.Uniform};
-        DockPanel.SetDock(bottom,Dock.Bottom);left.Children.Add(bottom);left.Children.Add(stage);
-        var panel=new StackPanel{Margin=new Thickness(3,3,10,8)};
-        var scroller=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        Grid.SetColumn(scroller,1);root.Children.Add(left);root.Children.Add(scroller);
-        var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
-        var outer=new DockPanel();DockPanel.SetDock(actions,Dock.Bottom);outer.Children.Add(actions);outer.Children.Add(root);
-        d.Content=outer;
-        int index=Math.Clamp(initial,0,frames.Count-1),point=0;
-        var chosen=new HashSet<int>();
-        var thumbs=new Dictionary<string,BitmapSource>();
-        var timeline=new WrapPanel();
-        var caption=Ui.Text("",13,true);
-        var scope=new ComboBox{ItemsSource=new[]{"当前帧","整个动作","选中的帧"},SelectedIndex=0,Width=132};
-        var play=Ui.Light("播放",()=>{});
-        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(24)};
-        long entered=0;
-        var motion=new CatTransition();
-        int delay=100;
-        void Pause(){timer.Stop();play.Content="播放";}
-        void Toggle()
+        var root=new DockPanel{Margin=new Thickness(6)};
+        var top=new StackPanel();
+        DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
+        var list=new StackPanel();
+        var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        root.Children.Add(scroll);
+        var heading=Ui.CompactText("",13);
+        var scope=new ComboBox{ItemsSource=new[]{"当前帧","整个动作","选中的帧"},SelectedIndex=0,Width=112};
+        top.Children.Add(Ui.Pair(heading,scope));
+        var split=Ui.Switch(false);
+        var side=new ComboBox{ItemsSource=new[]{"左眼","右眼"},SelectedIndex=0,Width=72};
+        var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
+        var pair=new StackPanel{Orientation=Orientation.Horizontal,Children={Ui.Text("分眼",12),split,side}};
+        split.ToolTip="左右眼独立";split.Margin=new Thickness(6,0,6,0);
+        top.Children.Add(Ui.Pair(pair,transition));
+        var tools=new WrapPanel();top.Children.Add(tools);
+        Button remove=null!;
+        var selected=new HashSet<int>();
+        var chosen=new WrapPanel();
+        var selection=new ScrollViewer{MaxHeight=78,Content=chosen,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        top.Children.Add(selection);
+        var note=Ui.Text("",12,true);top.Children.Add(note);
+        var cues=new WrapPanel();
+        var points=new Expander{Header="帧内表情点",Margin=new Thickness(0,5,0,5)};
+        list.Children.Add(points);
+        var tiles=new Dictionary<string,Button>();
+        var previews=new Dictionary<string,Image>();
+        var sliders=new Dictionary<string,(Slider Slider,int Initial)>();
+        string[] transitions=["auto","cut","smooth"];
+        int frame=-1,point=0;
+        string lastId="";
+        bool syncing=false,writing=false;
+        JsonObject Mode()=>player.ModeData;
+        JsonArray Frames()=>Mode()["keyframes"]!.AsArray();
+        JsonObject Key(int n)=>Frames()[n]!.AsObject();
+        JsonObject? Cue()=> (Key(frame)["eyeCues"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x=>ReadInt(x["at"],0)==point);
+        JsonObject? Effective(int n)
         {
-            if(timer.IsEnabled){Pause();Refresh();return;}
-            point=0;pack=Load();clip=pack.Modes[id];motion=new();
-            entered=Environment.TickCount64;delay=clip.Frames[index].Delay.Sample(Random.Shared);
-            play.Content="暂停";timer.Start();
+            if(scope.SelectedIndex==0&&point>0&&Cue()?["eyes"] is JsonObject data)return data;
+            if(scope.SelectedIndex!=1&&Key(n)["eyes"] is JsonObject key)return key;
+            return Mode()["eyes"] as JsonObject;
         }
-        timer.Tick+=(_,_)=>{
-            var now=Environment.TickCount64;
-            if(now-entered>=delay){entered=now;index=(index+1)%frames.Count;delay=clip.Frames[index].Delay.Sample(Random.Shared);}
-            var sample=motion.Sample(pack.CatAt(clip.Frames[index]),id,delay,now-entered,now);
-            if(sample!=null)stage.Source=DrawCat(sample.Timed(id,now-entered),pack.Appearance,pack,420);
-            caption.Text=$"第 {index+1} / {frames.Count} 帧";
-        };
-        JsonObject Key(int n)=>frames[n]!.AsObject();
-        JsonObject? Point()=> (Key(index)["eyeCues"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x=>ReadInt(x["at"],0)==point);
-        JsonObject Target()=>scope.SelectedIndex==1?work:point>0?Point()!:Key(index);
-        JsonObject? Effective()=>Target()["eyes"] as JsonObject??(point>0?Key(index)["eyes"] as JsonObject:null)??work["eyes"] as JsonObject;
-        void Draw()
+        void Commit()
         {
-            var pose=pack.CatAt(clip.Frames[index])!;
-            var settings=(point>0?Point()?["eyes"]:null)??Key(index)["eyes"]??work["eyes"];
-            var eye=settings==null?null:EyeExpression.Read(JsonSerializer.SerializeToElement(settings));
-            stage.Source=DrawCat(pose.WithEyes(eye).Timed(id,0),pack.Appearance,pack,480);
-            caption.Text=$"第 {index+1} / {frames.Count} 帧   ·   {Key(index)["pose"]}   ·   {Key(index)["delay"]} ms";
+            changed();
+            player.RefreshEyes(AnimationPreviewPack(player.Id,Mode()));
         }
-        void Go(int n)
+        void Write(Action<JsonObject,JsonObject?> put,bool refresh=true)
         {
-            Pause();index=(n+frames.Count)%frames.Count;point=0;Refresh();
-        }
-        void Write(JsonObject? eyes)
-        {
-            Pause();
-            void Put(JsonObject holder)
+            if(syncing||writing||frame<0)return;
+            writing=true;
+            try
             {
-                if(eyes==null)holder.Remove("eyes");else holder["eyes"]=eyes.DeepClone();
+                player.SetPaused(true);
+                if(scope.SelectedIndex==2)
+                {
+                    if(selected.Count==0){Notice.Toast("请先选择帧");return;}
+                    foreach(int n in selected)put(Key(n),Effective(n));
+                }
+                else put(scope.SelectedIndex==1?Mode():Cue()??Key(frame),Effective(frame));
+                Commit();
             }
-            if(scope.SelectedIndex==2)
+            catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());Notice.Toast("无法更新表情，请检查当前动作");}
+            finally{writing=false;}
+            if(refresh)Refresh(true);
+        }
+        void Change(string field,JsonNode? value,bool refresh=true)=>Write((holder,previous)=>{
+            var data=previous?.DeepClone().AsObject()??new JsonObject();
+            if(field=="right"&&value==null)data.Remove("right");
+            else if(field=="split")data["right"]=data["left"]?.ToString()??"auto";
+            else data[field]=value?.DeepClone();
+            holder["eyes"]=data;
+        },refresh);
+        Button Small(string text,Action click)
+        {
+            var button=Ui.Light(text,click);button.Padding=new Thickness(7,4,7,4);button.Margin=new Thickness(2);
+            button.Background=Ui.Brush("Sidebar");return button;
+        }
+        tools.Children.Add(Small("复制",()=>{eyeClipboard=Effective(frame)?.DeepClone().AsObject()??new JsonObject();Notice.Toast("已复制表情");}));
+        tools.Children.Add(Small("粘贴",()=>{if(eyeClipboard!=null)Write((holder,_)=>holder["eyes"]=eyeClipboard.DeepClone());else Notice.Toast("请先复制表情");}));
+        tools.Children.Add(Small("恢复继承",()=>Write((holder,_)=>{
+            if(holder==Cue())RemovePoint();else holder.Remove("eyes");
+        })));
+        void RemovePoint()
+        {
+            if(point<1||Cue() is not {} cue)return;
+            var key=Key(frame);var array=key["eyeCues"]!.AsArray();
+            array.Remove(cue);if(array.Count==0)key.Remove("eyeCues");point=0;
+        }
+        void Go(int n,int percent=0)
+        {
+            player.Seek(player.Time.At(n,percent));
+            Refresh(true);
+        }
+        var atBox=new TextBox{Text="50",Width=46,ToolTip="帧内位置（1～99%）"};
+        var add=Small("添加表情点",()=>{
+            if(!int.TryParse(atBox.Text,out int at)||at<1||at>99){Notice.Toast("请输入 1～99");return;}
+            long offset=player.Time.At(frame,at)-player.Time.At(frame);
+            if(offset*100<at*(long)player.Time.Length(frame))
+            {Notice.Toast("该帧过短，请选择靠前的位置");return;}
+            Write((_,previous)=>{
+                var array=(Key(frame)["eyeCues"]??=new JsonArray()).AsArray();
+                if(!array.Any(x=>ReadInt(x?["at"],0)==at))
+                    array.Add(new JsonObject{["at"]=at,["eyes"]=previous?.DeepClone()??new JsonObject()});
+            });
+            Go(frame,at);
+        });
+        remove=Small("移除",()=>Write((_,_)=>RemovePoint()));
+        points.Content=new StackPanel{Children={cues,new WrapPanel{Children={atBox,Ui.Text(" % ",12),add,remove}}}};
+        foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
+        {
+            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);list.Children.Add(label);
+            var grid=new WrapPanel();list.Children.Add(grid);
+            for(int i=start;i<end;i++)
             {
-                if(chosen.Count==0){Notice.Toast("请勾选时间轴中的帧");return;}
-                foreach(int i in chosen)Put(Key(i));
+                string type=EyeExpression.Types[i];
+                var image=new Image{Height=53};previews[type]=image;
+                var tile=Ui.PreviewTile(image,eyeNames[i],66,()=>Change(split.IsChecked==true&&side.SelectedIndex==1?"right":"left",type));
+                tiles[type]=tile;grid.Children.Add(tile);
             }
-            else Put(Target());
-            Draw();
         }
-        void Change(string key,JsonNode? value)
+        var extra=new StackPanel();
+        void SliderRow(string key,string label,int min,int max,int initial)
         {
-            var data=Effective()?.DeepClone().AsObject()??new JsonObject();
-            if(value==null)data.Remove(key);else data[key]=value;
-            Write(data);
+            var s=new Slider{Minimum=min,Maximum=max,Value=initial,Width=154,IsSnapToTickEnabled=true,TickFrequency=1};
+            sliders[key]=(s,initial);
+            var text=Ui.Text(label+"  "+initial,12);
+            s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
+            extra.Children.Add(Ui.Pair(text,s));
         }
-        var tools=new WrapPanel{Children={Ui.Light("上一帧",()=>Go(index-1)),play,Ui.Light("下一帧",()=>Go(index+1))}};
-        bottom.Children.Add(caption);bottom.Children.Add(tools);
-        bottom.Children.Add(new ScrollViewer{MaxHeight=138,Content=timeline,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        play.Click+=(_,_)=>Toggle();
-        foreach(var type in EyeExpression.Types)
+        SliderRow("open","开合",0,100,100);SliderRow("width","宽度",60,125,100);SliderRow("height","高度",60,125,100);
+        SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
+        SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
+        SliderRow("tears","泪水",0,100,100);
+        list.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
+        void Refresh(bool force=false)
         {
-            var spec=EyeExpression.Read(JsonSerializer.SerializeToElement(new {left=type}));
-            var source=DrawCat(first.WithEyes(spec),pack.Appearance,pack,180);
-            thumbs[type]=source;
-        }
-        void Refresh()
-        {
-            timeline.Children.Clear();
-            for(int i=0;i<frames.Count;i++)
+            if(writing||syncing||!root.IsVisible||player.Id=="")return;
+            syncing=true;
+            try
             {
-                int n=i;
-                var button=Ui.Light((i+1)+(Key(i)["eyes"]!=null||Key(i)["eyeCues"]!=null?" •":""),()=>Go(n));
-                button.Padding=new Thickness(6,3,6,3);button.MinWidth=36;button.ToolTip=Key(i)["pose"]?.ToString();
-                if(n==index)button.Background=Ui.Brush("AccentSoft");
-                var check=new CheckBox{IsChecked=chosen.Contains(n),VerticalAlignment=VerticalAlignment.Center,ToolTip="加入多帧选择"};
-                check.Click+=(_,_)=>{if(check.IsChecked==true)chosen.Add(n);else chosen.Remove(n);scope.SelectedIndex=chosen.Count>0?2:0;};
-                timeline.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={check,button}});
-            }
-            panel.Children.Clear();
-            panel.Children.Add(Ui.Pair(Ui.Caption("作用范围"),scope));
-            if(scope.SelectedIndex==1)panel.Children.Add(Ui.Text("单帧和帧内表情优先。",12,true));
-            if(scope.SelectedIndex==0)
-            {
-                var points=new WrapPanel();
-                void Pick(int at){point=at;Pause();Refresh();}
-                var start=Ui.Light("起始",()=>Pick(0));points.Children.Add(start);
-                if(point==0)start.Background=Ui.Brush("AccentSoft");
-                if(Key(index)["eyeCues"] is JsonArray list)
-                    foreach(var item in list.OfType<JsonObject>().OrderBy(x=>ReadInt(x["at"],0)))
+                int n=player.Index;
+                if(lastId!=player.Id)
+                {
+                    lastId=player.Id;selected.Clear();scope.SelectedIndex=0;frame=-1;
+                }
+                bool supported=Mode()["keyframes"] is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
+                if(force||frame!=n){heading.Text=player.Id+" · 第 "+(n+1)+" 帧";heading.ToolTip=player.Id;}
+                scroll.Visibility=supported?Visibility.Visible:Visibility.Collapsed;
+                tools.IsEnabled=pair.IsEnabled=transition.IsEnabled=scope.IsEnabled=supported;
+                selection.Visibility=supported&&scope.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
+                note.Text=!supported?"当前帧不支持表情编辑":scope.SelectedIndex==1?"单帧与帧内表情优先":"";
+                note.Visibility=note.Text==""?Visibility.Collapsed:Visibility.Visible;
+                if(!supported){frame=-1;return;}
+                int active=scope.SelectedIndex==0&&Key(n)["eyeCues"] is JsonArray pts?
+                    pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
+                if(!force&&frame==n&&point==active)return;
+                frame=n;point=active;
+                if(scope.SelectedIndex==2&&(force||chosen.Children.Count!=Frames().Count))
+                {
+                    selected.RemoveWhere(i=>i>=Frames().Count);
+                    chosen.Children.Clear();
+                    for(int i=0;i<Frames().Count;i++)
                     {
-                        int at=ReadInt(item["at"],0);
-                        var b=Ui.Light(at+"%",()=>Pick(at));if(point==at)b.Background=Ui.Brush("AccentSoft");points.Children.Add(b);
+                        int k=i;
+                        var check=new CheckBox{Content=(k+1).ToString(),IsChecked=selected.Contains(k),Margin=new Thickness(5),Foreground=Ui.Brush("Ink")};
+                        check.Click+=(_,_)=>{if(check.IsChecked==true){selected.Add(k);Go(k);}else selected.Remove(k);};
+                        chosen.Children.Add(check);
                     }
-                panel.Children.Add(points);
-                var atBox=new TextBox{Width=44,Text="50",ToolTip="当前帧内的时间百分比（1～99）"};
-                var row=new WrapPanel{Children={atBox,Ui.Text(" %  "),Ui.Light("＋ 表情点",()=>{
-                    if(!int.TryParse(atBox.Text,out int at)||at<1||at>99){Notice.Toast("请输入 1～99");return;}
-                    var parent=Key(index);var data=Effective()?.DeepClone()??new JsonObject();
-                    var cues=(parent["eyeCues"]??=new JsonArray()).AsArray();
-                    if(!cues.Any(x=>ReadInt(x?["at"],0)==at))cues.Add(new JsonObject{["at"]=at,["eyes"]=data});
-                    Pick(at);
-                })}};
-                if(point>0)row.Children.Add(Ui.Light("移除点",()=>{
-                    var list=Key(index)["eyeCues"]!.AsArray();list.Remove(Point());if(list.Count==0)Key(index).Remove("eyeCues");Pick(0);
-                }));
-                panel.Children.Add(row);
+                }
+                points.Visibility=scope.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;
+                points.Header=point==0?"帧内表情点":"帧内表情点 · "+point+"%";
+                remove.IsEnabled=point!=0;
+                cues.Children.Clear();
+                void Mark(int at)
+                {
+                    var b=Small(at==0?"起始":at+"%",()=>Go(frame,at));
+                    if(at==point)b.Background=Ui.Brush("AccentSoft");
+                    cues.Children.Add(b);
+                }
+                Mark(0);
+                if(Key(n)["eyeCues"] is JsonArray array)
+                    foreach(var at in array.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(x=>x>0&&x<100).Order())Mark(at);
+                var settings=Effective(frame)??new JsonObject();
+                bool independent=settings["right"]!=null;
+                split.IsChecked=independent;side.Visibility=independent?Visibility.Visible:Visibility.Collapsed;
+                if(!independent)side.SelectedIndex=0;
+                transition.SelectedIndex=Math.Max(0,Array.IndexOf(transitions,settings["transition"]?.ToString()));
+                var type=settings[side.SelectedIndex==1?"right":"left"]?.ToString()??"auto";
+                foreach(var tile in tiles)Ui.SelectTile(tile.Value,tile.Key==type);
+                foreach(var (key,(s,initial)) in sliders)s.Value=ReadInt(settings[key],initial);
             }
-            var settings=Effective()??new JsonObject();
-            var split=Ui.Switch(settings["right"]!=null);
-            panel.Children.Add(Ui.Pair(Ui.Caption("左右眼独立"),split));
-            split.Click+=(_,_)=>{Change("right",split.IsChecked==true?settings["left"]?.ToString()??"auto":null);Refresh();};
-            var grid=new WrapPanel();
-            foreach(var type in EyeExpression.Types)
-            {
-                int n=Array.IndexOf(EyeExpression.Types,type);
-                var tile=Ui.Light("",()=>{Change("left",type);Refresh();});
-                tile.Width=73;tile.Padding=new Thickness(1);tile.Margin=new Thickness(2);
-                if((settings["left"]?.ToString()??"auto")==type)tile.Background=Ui.Brush("AccentSoft");
-                tile.Content=new StackPanel{Children={new Image{Source=thumbs[type],Height=58},Ui.Text(eyeNames[n],11)}};
-                grid.Children.Add(tile);
-            }
-            if(split.IsChecked==true)panel.Children.Add(Ui.Text("左眼",12,true));
-            panel.Children.Add(grid);
-            void Choice(string key,string title,string[] values,string[] names)
-            {
-                var box=new ComboBox{Width=134,ItemsSource=names,SelectedIndex=Math.Max(0,Array.IndexOf(values,settings[key]?.ToString()))};
-                box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0)Change(key,values[box.SelectedIndex]);};
-                panel.Children.Add(Ui.Pair(Ui.Text(title),box));
-            }
-            if(split.IsChecked==true)Choice("right","右眼",EyeExpression.Types,eyeNames);
-            Choice("transition","过渡",["auto","cut","smooth"],["自动","瞬间","平滑"]);
-            var extra=new StackPanel();
-            void SliderRow(string key,string label,int min,int max,int fallback)
-            {
-                var s=new Slider{Minimum=min,Maximum=max,Value=ReadInt(settings[key],fallback),Width=160,IsSnapToTickEnabled=true};
-                var title=Ui.Text(label+"  "+s.Value,12);
-                s.ValueChanged+=(_,_)=>{title.Text=label+"  "+s.Value;Change(key,(int)s.Value);};
-                extra.Children.Add(Ui.Pair(title,s));
-            }
-            SliderRow("open","开合",0,100,100);SliderRow("width","宽度",60,125,100);SliderRow("height","高度",60,125,100);
-            SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
-            SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
-            SliderRow("tears","泪水",0,100,100);
-            panel.Children.Add(new Expander{Header="高级设置",Content=extra});
-            Draw();
+            finally{syncing=false;}
         }
-        scope.SelectionChanged+=(_,_)=>{Pause();point=0;Refresh();};
-        actions.Children.Add(Ui.Light("复制表情",()=>{eyeClipboard=Effective()?.DeepClone().AsObject()??new JsonObject();Notice.Toast("已复制表情");}));
-        actions.Children.Add(Ui.Light("粘贴",()=>{if(eyeClipboard!=null){Write(eyeClipboard);Refresh();}else Notice.Toast("请先复制表情");}));
-        actions.Children.Add(Ui.Light("恢复继承",()=>{Write(null);Refresh();}));
-        actions.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));
-        actions.Children.Add(Ui.Button("应用表情",()=>d.DialogResult=true,true));
-        Refresh();
-        try{if(d.ShowDialog()!=true)return false;}finally{timer.Stop();}
-        if(work["eyes"]==null)mode.Remove("eyes");else mode["eyes"]=work["eyes"]!.DeepClone();
-        mode["keyframes"]=frames.DeepClone();thumbnailCache.Clear();return true;
+        scope.SelectionChanged+=(_,_)=>{if(!syncing){player.SetPaused(true);Refresh(true);}};
+        side.SelectionChanged+=(_,_)=>{if(!syncing){player.SetPaused(true);Refresh(true);}};
+        split.Click+=(_,_)=>Change(split.IsChecked==true?"split":"right",null);
+        transition.SelectionChanged+=(_,_)=>{if(!syncing&&transition.SelectedIndex>=0)Change("transition",transitions[transition.SelectedIndex]);};
+        player.PositionChanged+=()=>Refresh();
+        root.IsVisibleChanged+=(_,_)=>{
+            if(!root.IsVisible||player.Id=="")return;
+            Refresh(true);
+            var pack=player.Pack;
+            var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
+            if(pose==null)return;
+            var form=JsonSerializer.SerializeToElement(editor.Document["appearance"]);
+            foreach(var (type,image) in previews)
+            {
+                var spec=EyeExpression.Read(JsonSerializer.SerializeToElement(new {left=type}));
+                image.Source=DrawCat(pose.WithEyes(spec),form,pack,144);
+            }
+        };
+        return root;
     }
 }

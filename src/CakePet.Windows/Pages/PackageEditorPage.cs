@@ -45,7 +45,16 @@ internal sealed partial class PackageEditorPage:UserControl
         return Notice.Show("离开后，未保存的修改将丢失。\n"+status.Text,"无法保存素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
     }
     private void Changed(){editorRevision++;dirty=true;status.Text="有未保存的修改";}
-    private void Safe(Action a){try{a();}catch(Exception e){Notice.Show(e.Message,"素材包编辑");}}
+    private void Safe(Action a)
+    {
+        try{a();}
+        catch(InvalidOperationException e)
+        {
+            System.Diagnostics.Trace.TraceError(e.ToString());
+            Notice.Show("暂时无法完成此操作，请重新选择后再试。","素材包编辑");
+        }
+        catch(Exception e){Notice.Show(e.Message,"素材包编辑");}
+    }
     private bool CommitChanges(bool notify=true){if(!dirty)return true;try{var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(role!=null){pending=true;status.Text="素材包有未应用的修改";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
     private void Save()=>CommitChanges();
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);

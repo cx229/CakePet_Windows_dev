@@ -60,9 +60,28 @@ public sealed class AppearanceLibrary
         store=File.Exists(path)?ArchiveIO.Read(path):new JsonObject();
     }
     public void Save()=>ArchiveIO.Write(path,store.ToJsonString());
+    // Compare effective appearance values, independent of UI metadata and how
+    // the preset serialized omitted switches or 100% scale factors.
+    private static JsonObject Comparable(JsonObject form)
+    {
+        var value=Snapshot(form);
+        foreach(string key in new[]{"preset","skinName","foodChoice"})value.Remove(key);
+        foreach(string key in new[]{"bow","earTag","visor","shades","scarf"})value[key]??=false;
+        foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeSpacing","pawSize","tailLength"})
+            value[key]??=1;
+        if(value["attachments"] is JsonArray {Count:0})value.Remove("attachments");
+        foreach(string key in value.Select(x=>x.Key).Where(x=>x.EndsWith("Color")||x=="irisTop").ToArray())
+            value[key]=value[key]?.ToString().TrimStart('#').ToUpperInvariant();
+        return value;
+    }
+    public static bool Same(JsonObject a,JsonObject b)=>Name(a)==Name(b)&&JsonNode.DeepEquals(Comparable(a),Comparable(b));
+    public JsonObject Original(string name)=>Personal[name] is JsonObject saved?saved.DeepClone().AsObject():
+        Builtin(CatTemplates.Names.Contains(name)?name:"白酥");
+    public bool Modified(JsonObject data)=>!Same(data,Original(Name(data)));
     public void Remember(JsonObject data)
     {
-        Drafts[Name(data)]=Snapshot(data);
+        if(Modified(data))Drafts[Name(data)]=Snapshot(data);
+        else Drafts.Remove(Name(data));
         Save();
     }
     public void SaveAs(string name,JsonObject data)

@@ -38,10 +38,20 @@ internal sealed partial class PackageEditorPage
         Changed();thumbnailCache.Clear();AppearancePage();
     }
 
+    private FrameworkElement SkeletonSwitch(bool enabled)
+    {
+        var toggle=Ui.Switch(enabled);
+        toggle.ToolTip="使用骨骼形象";
+        toggle.Click+=(_,_)=>Safe(()=>SetSkeleton(toggle.IsChecked==true));
+        var label=Ui.Text(enabled?"已启用":"已禁用",12,true);
+        label.VerticalAlignment=VerticalAlignment.Center;label.Margin=new Thickness(0,0,7,0);
+        return new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Children={label,toggle}};
+    }
+
     private FrameworkElement AppearanceTools(string title)
     {
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
-        tools.Children.Add(Ui.Light("禁用",()=>Safe(()=>SetSkeleton(false))));
+        tools.Children.Add(SkeletonSwitch(true));
         if(role==null)tools.Children.Add(Ui.Button("保存",Save,true));
         return Ui.Pair(Ui.Caption(title),tools);
     }
@@ -67,8 +77,7 @@ internal sealed partial class PackageEditorPage
         center.Children.Add(line);
         if(!pack.SkeletonEnabled)
         {
-            var enable=Ui.Button("启用骨骼形象",()=>Safe(()=>SetSkeleton(true)),true);
-            enable.HorizontalAlignment=HorizontalAlignment.Center;center.Children.Add(enable);
+
             var used=editor.AuthoredActions().Where(pair=>pair.Action["type"]?.ToString()=="animation.set"&&
                 pair.Action["modes"] is JsonArray modes&&modes.Any(id=>pack.Modes.TryGetValue(id?.ToString()??"",out var mode)&&RolePackage.IsSkeletal(mode)))
                 .Select(pair=>editor.Function(pair.Id)["name"]?.ToString()??pair.Id).Distinct().ToArray();
@@ -87,10 +96,19 @@ internal sealed partial class PackageEditorPage
             add.Children.Add(Ui.Light("添加内置动作骨骼",()=>Safe(()=>{AddMotionSet();AppearancePage();})));
             center.Children.Add(add);
         }
-        host.Content=new ScrollViewer{Content=center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var body=new DockPanel();
+        if(!pack.SkeletonEnabled)
+        {
+            var commands=new StackPanel{Orientation=Orientation.Horizontal,Children={SkeletonSwitch(false)}};
+            if(role==null){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
+            var row=Ui.Pair(Ui.Caption("骨骼形象"),commands);
+            DockPanel.SetDock(row,Dock.Top);body.Children.Add(row);
+        }
+        body.Children.Add(new ScrollViewer{Content=center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        host.Content=body;
     }
 
-    private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play)
+    private FrameworkElement MotionPicker(RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null)
     {
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
         var bar=new DockPanel();
@@ -104,15 +122,14 @@ internal sealed partial class PackageEditorPage
         string Group(string key)=>key.Contains("探头")?"探头":key.Contains("提起")||key.Contains("落地")||key.Contains("翻滚")?"提起与落地":
             key.Contains("投食")||key.Contains("吸引")||key.Contains("扒鱼")||key=="食物"?"投食":"日常";
         var groups=new Dictionary<string,Button>();var cards=new Dictionary<string,Button>();
-        string category="全部",current=keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
+        string category="全部",current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
         void Refresh()
         {
             foreach(var (name,b) in groups)b.Background=Ui.Brush(name==category?"AccentSoft":"Surface");
             foreach(var (key,b) in cards)
             {
                 b.Visibility=(category=="全部"||category==Group(key))&&key.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)?Visibility.Visible:Visibility.Collapsed;
-                b.Background=Ui.Brush(key==current?"AccentSoft":"Surface");
-                b.BorderBrush=Ui.Brush(key==current?"Accent":"Line");
+                Ui.SelectTile(b,key==current);
             }
         }
         foreach(var categoryName in new[]{"全部","日常","探头","提起与落地","投食"})
@@ -126,9 +143,8 @@ internal sealed partial class PackageEditorPage
         area.Unloaded+=(_,_)=>cache.Clear();
         foreach(var key in keys.OrderBy(k=>k==current?0:k.StartsWith("骨骼")?2:1))
         {
-            var button=Ui.Light("",()=>{current=key;Refresh();play(key);});
-            button.Padding=new Thickness(3);button.Margin=new Thickness(2);button.BorderThickness=new Thickness(1);button.Width=90;button.ToolTip=key;
-            var art=new Image{Height=46,Stretch=Stretch.Uniform};
+            var art=new Image{Height=46};
+            var button=Ui.PreviewTile(art,key,90,()=>{current=key;Refresh();play(key);});
             art.Loaded+=(_,_)=>{
                 if(art.Source!=null)return;
                 try
@@ -136,10 +152,9 @@ internal sealed partial class PackageEditorPage
                     var frames=pack.Modes[key].Frames;
                     art.Source=cache.Get(frames[frames.Count/2]);
                 }
-                catch(Exception ex){art.Visibility=Visibility.Collapsed;button.ToolTip=ex.Message;}
+                catch(Exception){button.ToolTip="该动作暂时无法预览";}
             };
-            var title=Ui.CompactText(key,11);title.TextAlignment=TextAlignment.Center;
-            button.Content=new StackPanel{Width=82,Children={art,title}};cards[key]=button;tiles.Children.Add(button);
+            cards[key]=button;tiles.Children.Add(button);
         }
         Refresh();return area;
     }

@@ -1,0 +1,198 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using CakePet.Core;
+using CakePet.Windows.CursorRig;
+
+namespace CakePet.Windows;
+
+internal sealed partial class PackageEditorPage
+{
+    // Both editors use this playhead. Tab changes never recreate the clock or the pose.
+    private sealed class CatPlayer : Grid
+    {
+        private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
+        private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
+        private readonly TextBlock counter=Ui.Text("",12,true);
+        private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22};
+        private readonly Canvas marks=new(){Height=7,Margin=new Thickness(8,0,8,0),IsHitTestVisible=false};
+        private readonly Button play;
+        private readonly TextBlock error=Ui.Text("",13,true);
+        private readonly Func<JsonObject> form;
+        private long last,elapsed;
+        private double speed=1,remainder;
+        private bool updating,loop=true;
+        private CatTransition track=new();
+        private RolePackage? editedTrack;
+        private JsonElement appearance;
+        public bool Paused {get;private set;}
+        public bool Mirror {get;private set;}
+        public bool Bones {get;private set;}
+        public readonly StackPanel Corner=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left};
+        public PreviewTimeline Time {get;private set;}=new([1]);
+        public RolePackage Pack {get;private set;}=null!;
+        public string Id {get;private set;}="";
+        public JsonObject ModeData {get;private set;}=new();
+        public int Index=>Time.Index;
+        public CatPose? Pose
+        {
+            get
+            {
+                var source=editedTrack??Pack;
+                return source.CatAt(source.Modes[Id].Frames[Index]);
+            }
+        }
+        public event Action? PositionChanged;
+        public CatPlayer(Func<JsonObject> form,bool paused=false,bool mirror=false,bool bones=false)
+        {
+            this.form=form;Paused=paused;Mirror=mirror;Bones=bones;
+            RowDefinitions.Add(new());
+            RowDefinitions.Add(new(){Height=GridLength.Auto});
+            var stage=new Grid{ClipToBounds=true};
+            stage.Children.Add(new Image{Source=bitmap,Stretch=Stretch.Uniform});
+            stage.Children.Add(Corner);
+            var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right};
+            stage.Children.Add(tools);
+            var canvas=Ui.Card(stage);canvas.Padding=new Thickness(5);canvas.Margin=new Thickness(0);Children.Add(canvas);
+            error.HorizontalAlignment=HorizontalAlignment.Center;error.VerticalAlignment=VerticalAlignment.Center;stage.Children.Add(error);
+            void Toggle(string label,string tip,Func<bool> get,Action<bool> set)
+            {
+                var b=Ui.Light(label,()=>{});b.ToolTip=tip;b.Padding=new Thickness(9,5,9,5);b.Margin=new Thickness(2);
+                void Paint()=>b.Background=Ui.Brush(get()?"AccentSoft":"Sidebar");
+                b.Click+=(_,_)=>{set(!get());Paint();Render();};Paint();tools.Children.Add(b);
+            }
+            Toggle("镜像","水平翻转预览",()=>Mirror,v=>Mirror=v);
+            Toggle("骨骼","显示骨骼辅助线",()=>Bones,v=>Bones=v);
+            var bar=new DockPanel{Margin=new Thickness(2,4,2,1)};
+            Grid.SetRow(bar,1);Children.Add(bar);
+            var transport=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            DockPanel.SetDock(transport,Dock.Left);bar.Children.Add(transport);
+            Button Tool(string label,string tip,Action click)
+            {
+                var b=Ui.Light(label,click);b.Margin=new Thickness(1);b.Padding=new Thickness(5,4,5,4);b.ToolTip=tip;
+                b.MinWidth=29;b.Height=30;transport.Children.Add(b);return b;
+            }
+            void Step(int direction)=>Seek(Time.At((Index+Time.Count+direction)%Time.Count));
+            Tool("","上一帧",()=>Step(-1)).Content=Ui.Glyph("M4,4 L4,16 M16,4 L7,10 L16,16 Z",13);
+            play=Tool("","播放",()=>SetPaused(!Paused));
+            play.Background=Ui.Brush("AccentSoft");
+            Tool("","下一帧",()=>Step(1)).Content=Ui.Glyph("M16,4 L16,16 M4,4 L13,10 L4,16 Z",13);
+            var rate=Tool("1×","播放速度",()=>{});
+            var menu=new ContextMenu{PlacementTarget=rate};
+            foreach(double value in new[]{.25,.5,1,1.5,2})
+            {
+                var item=new MenuItem{Header=value+"×"};
+                item.Click+=(_,_)=>{speed=value;rate.Content=item.Header;};menu.Items.Add(item);
+            }
+            rate.Click+=(_,_)=>menu.IsOpen=true;
+            var repeat=Tool("↻","循环播放",()=>{});repeat.FontSize=17;repeat.Background=Ui.Brush("AccentSoft");
+            repeat.Click+=(_,_)=>{loop=!loop;repeat.Background=loop?Ui.Brush("AccentSoft"):Brushes.Transparent;};
+            counter.VerticalAlignment=VerticalAlignment.Center;counter.Margin=new Thickness(6,0,2,0);
+            DockPanel.SetDock(counter,Dock.Right);bar.Children.Add(counter);
+            var lane=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
+            lane.Children.Add(progress);lane.Children.Add(marks);bar.Children.Add(lane);
+            marks.SizeChanged+=(_,_)=>Markers();
+            progress.PreviewMouseLeftButtonDown+=(_,_)=>SetPaused(true);
+            progress.ValueChanged+=(_,_)=>{if(!updating)Seek((long)Math.Round(progress.Value));};
+            timer.Tick+=(_,_)=>{
+                long now=Environment.TickCount64;
+                double delta=(now-last)*speed+remainder;last=now;remainder=delta-(long)delta;
+                elapsed+=(long)delta;
+                int old=Index;
+                if(!Time.Advance((long)delta,loop)){SetPaused(true);return;}
+                // Keep the scrubber moving without redrawing an idle 400px bitmap.
+                if(old!=Index||track.Moving||CatTemplates.NeedsClock(appearance,Id))Render();
+                else UpdateProgress();
+            };
+            Loaded+=(_,_)=>{Render();Sync();};Unloaded+=(_,_)=>timer.Stop();
+            IsVisibleChanged+=(_,_)=>Sync();IsEnabledChanged+=(_,_)=>Sync();
+            Sync();
+        }
+        private void Sync()
+        {
+            timer.Stop();last=Environment.TickCount64;
+            if(!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
+            play.Content=Ui.Glyph(Paused?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
+            play.ToolTip=Paused?"播放":"暂停";
+        }
+        public void SetPaused(bool pause)
+        {
+            if(Paused==pause)return;
+            Paused=pause;
+            if(!pause&&Time.Position==Time.Total-1){Time.Seek(0);track=new();elapsed=0;}
+            Sync();Render();
+        }
+        public void Seek(long ms)
+        {
+            Paused=true;Sync();Time.Seek(ms);elapsed=Time.Position;track=new();Render();
+        }
+        public void LoadClip(RolePackage pack,string id,JsonObject mode,long position=0)
+        {
+            Pack=pack;editedTrack=null;ModeData=mode;Id=id;
+            Time=new(pack.Modes[id].Frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))));
+            Time.Seek(position);elapsed=Time.Position;track=new();remainder=0;
+            updating=true;progress.Maximum=Time.Total-1;updating=false;
+            progress.ToolTip=id;Markers();RefreshForm();Sync();
+        }
+        public void RefreshForm(){appearance=JsonSerializer.SerializeToElement(form());Render();}
+        public void RefreshEyes(RolePackage pack)
+        {
+            // Keep the full package available for accessory clips and companion poses.
+            if(!pack.Modes.TryGetValue(Id,out var mode)||mode.Frames.Count!=Time.Count)
+                throw new InvalidOperationException("表情帧与动作不匹配");
+            editedTrack=pack;track=new();Markers();Render();
+        }
+        private void Markers()
+        {
+            marks.Children.Clear();
+            if(ModeData["keyframes"] is not JsonArray frames||marks.ActualWidth<=0)return;
+            void Mark(long ms,bool eye)
+            {
+                var dot=new Border{Width=eye?5:1,Height=5,CornerRadius=new CornerRadius(eye?3:0),Background=Ui.Brush(eye?"Accent":"Line")};
+                Canvas.SetLeft(dot,marks.ActualWidth*ms/Time.Total-(eye?2:0));marks.Children.Add(dot);
+            }
+            for(int i=0;i<Math.Min(frames.Count,Time.Count);i++)
+            {
+                Mark(Time.At(i),frames[i]?["eyes"]!=null);
+                if(frames[i]?["eyeCues"] is JsonArray points)
+                    foreach(var cue in points.OfType<JsonObject>())Mark(Time.At(i,ReadInt(cue["at"],0)),true);
+            }
+        }
+        private void UpdateProgress()
+        {
+            updating=true;progress.Value=Time.Position;updating=false;
+        }
+        private void Render()
+        {
+            if(Id=="")return;
+            UpdateProgress();
+            counter.Text=$"{Index+1} / {Time.Count}";
+            try
+            {
+                var frame=Pack.Modes[Id].Frames[Index];
+                var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(appearance,Id));
+                byte[] pixels;
+                if(sample!=null)
+                {
+                    if(Paused)sample=sample.WithEyes(sample.Eyes);
+                    if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
+                    pixels=CatSurface.Draw(sample,appearance,400,Mirror?-1:1,Bones,Pack);
+                }
+                else
+                {
+                    var model=SkeletalRigAsset.Model(Pack.ResolveAsset(frame.Resource));
+                    var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
+                    pixels=BaiSuSkin.Draw(model,pose,appearance,400,Mirror?-1:1,Bones);
+                }
+                bitmap.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
+                error.Text="";
+            }
+            catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());timer.Stop();error.Text="当前帧无法预览";}
+            PositionChanged?.Invoke();
+        }
+    }
+}

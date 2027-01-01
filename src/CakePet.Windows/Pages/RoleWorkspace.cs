@@ -59,7 +59,11 @@ internal sealed partial class PackageEditorPage
             var commands=new StackPanel{Orientation=Orientation.Horizontal};
             var apply=Ui.Button("覆盖当前素材包",()=>Publish(false),true);
             var more=Ui.Button("▾",()=>{},true);
-            apply.Margin=new Thickness(0);more.Margin=new Thickness(2,0,0,0);
+            foreach(var part in new[]{apply,more})
+            {
+                part.Margin=new Thickness(0);part.BorderThickness=new Thickness(0);
+                part.Background=System.Windows.Media.Brushes.Transparent;
+            }
             more.Padding=new Thickness(8,0,8,0);more.MinWidth=30;more.ToolTip="素材包操作";
             var menu=new ContextMenu{PlacementTarget=apply,Placement=PlacementMode.Bottom};
             foreach(var copy in new[]{false,true})
@@ -68,9 +72,11 @@ internal sealed partial class PackageEditorPage
                 item.Click+=(_,_)=>Publish(copy);menu.Items.Add(item);
             }
             more.Click+=(_,_)=>menu.IsOpen=true;
-            commands.Children.Add(apply);commands.Children.Add(more);
+            commands.Children.Add(apply);
+            commands.Children.Add(new Border{Width=1,Background=Ui.Brush("OnPrimary"),Opacity=.35,Margin=new Thickness(0,6,0,6)});
+            commands.Children.Add(more);
             commands.HorizontalAlignment=HorizontalAlignment.Center;
-            publishPanel.Children.Add(commands);
+            publishPanel.Children.Add(new Border{Child=commands,Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(8),HorizontalAlignment=HorizontalAlignment.Center});
             usage.Margin=new Thickness(0,4,0,0);usage.TextAlignment=TextAlignment.Center;
             publishPanel.Children.Add(usage);
             publishPanel.VerticalAlignment=VerticalAlignment.Center;

@@ -21,6 +21,31 @@ internal static class Ui
     public static Brush Brush(string key){EnsureTheme();return (Brush)Application.Current.FindResource(key);}
     public static TextBlock Text(string text,double size=14,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap};
     public static TextBlock CompactText(string text,double size=12,bool muted=false)=>Ellipsis(text,size,muted);
+    public static void SelectTile(Button button,bool selected)
+    {
+        button.BorderThickness=new Thickness(1);
+        button.Background=Brush(selected?"AccentSoft":"Surface");
+        button.BorderBrush=Brush(selected?"Accent":"Line");
+    }
+    public static Button PreviewTile(Image preview,string title,double width,Action select,string? detail=null)
+    {
+        var button=Light("",select);
+        button.Width=width;button.Padding=new Thickness(3);button.Margin=new Thickness(3);
+        button.ToolTip=title;SelectTile(button,false);
+        var stack=new StackPanel{Width=width-8};
+        preview.Stretch=Stretch.Uniform;preview.HorizontalAlignment=HorizontalAlignment.Center;
+        stack.Children.Add(preview);
+        void Label(string text,bool muted)
+        {
+            var label=CompactText(text,muted?11:12,muted);
+            label.TextAlignment=TextAlignment.Center;label.Margin=new Thickness(0,2,0,2);
+            stack.Children.Add(label);
+        }
+        Label(title,false);
+        if(detail!=null)Label(detail,true);
+        button.Content=stack;
+        return button;
+    }
     public static Button BackButton(Action action){var button=Light("< 返回",action);button.MinHeight=34;button.Padding=new Thickness(8,4,8,4);return button;}
     public static TextBlock Ellipsis(string value,double size=12,bool muted=true)
     {var text=Text(value,size,muted);text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;text.ToolTip=value;return text;}

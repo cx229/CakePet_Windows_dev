@@ -79,87 +79,53 @@ internal sealed partial class PackageEditorPage
             Paint("wrapColor","绷带颜色");
     }
 
-    private void CatExtras(StackPanel panel,JsonObject form,string[] modes,Action update)
+    private void CatExtras(StackPanel panel,StackPanel pinned,JsonObject form,string[] modes,Action update)
     {
         var items=form["attachments"] as JsonArray??new JsonArray();
+        var add=new WrapPanel();pinned.Children.Add(add);
+        var search=new TextBox();
+        pinned.Children.Add(Ui.Search(search,"搜索装扮或来源形象"));
+        var outfits=new (string Group,string Key,string Name,string Origin)[]{
+            ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),("耳部","earTag","红色耳饰","雪花酥"),
+            ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","咖啡喵"),
+            ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
+        bool Worn(string key)=>form[key] is {} val?val.ToString()=="true":
+            key=="bell"&&form["faceStyle"]?.ToString()=="yuan"||key=="stars"&&form["faceStyle"]?.ToString()=="nuomi";
         void Redraw(int expanded=-1)
         {
             panel.Children.Clear();
-            var outfits=new (string Key,string Name,string Origin)[]{
-                ("bell","铃铛项圈","元咪"),("bow","银灰蝴蝶结","糯米团"),("earTag","红色耳饰","雪花酥"),
-                ("visor","反光护目镜","狼咪"),("shades","圆墨镜","咖啡喵"),("scarf","黑色三角围巾","咖啡喵"),
-                ("wrapPaw","前爪绷带","芝麻酥"),("wrapTail","尾巴绷带","芝麻酥"),("stars","尾巴星座","糯米团")};
-            bool Worn(string key)=>form[key] is {} val?val.ToString()=="true":
-                key=="bell"&&form["faceStyle"]?.ToString()=="yuan"||key=="stars"&&form["faceStyle"]?.ToString()=="nuomi";
-            void Wear(string key,bool on)
+            var pack=editor.Preview();
+            var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
+            foreach(var group in outfits.Where(x=>(x.Group+x.Name+x.Origin).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)).GroupBy(x=>x.Group))
             {
-                if(on)
+                var label=Ui.Text(group.Key,12,true);label.Margin=new Thickness(3,8,0,3);panel.Children.Add(label);
+                var grid=new WrapPanel();panel.Children.Add(grid);
+                foreach(var item in group)
                 {
-                    if(key=="visor")form["shades"]=false;
-                    if(key=="shades")form["visor"]=false;
-                    if(key=="stars")form["wrapTail"]=false;
-                    if(key=="wrapTail")form["stars"]=false;
-                    if(key=="bell"&&Worn("scarf")||key=="scarf"&&Worn("bell"))Notice.Toast("围巾可能遮住部分铃铛");
+                    var trial=AppearanceLibrary.Snapshot(form);
+                    trial.Remove("attachments");
+                    foreach(var option in outfits)trial[option.Key]=option.Key==item.Key;
+                    var image=new Image{Height=65};
+                    if(pose!=null)image.Source=DrawCat(pose,System.Text.Json.JsonSerializer.SerializeToElement(trial),pack,158);
+                    var card=Ui.PreviewTile(image,item.Name,91,()=>{
+                        bool enable=!Worn(item.Key);
+                        if(enable)foreach(var other in outfits.Where(x=>x.Group==item.Group))form[other.Key]=false;
+                        form[item.Key]=enable;update();Redraw();
+                    });
+                    card.ToolTip=item.Name+" · "+item.Origin;
+                    Ui.SelectTile(card,Worn(item.Key));
+                    card.IsEnabled=item.Key!="bell"||Worn("bell")||!items.Any(i=>i?["kind"]?.ToString()=="bell");
+                    grid.Children.Add(card);
                 }
-                form[key]=on;Redraw();update();
             }
-            void Browse()
-            {
-                var dialog=EditorDialog("添加装扮",600,500);
-                var section=new DockPanel{Margin=new Thickness(16)};
-                var search=new TextBox();var field=Ui.Search(search,"搜索装扮或来源形象");
-                DockPanel.SetDock(field,Dock.Top);section.Children.Add(field);
-                var grid=new WrapPanel();section.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-                dialog.Content=section;
-                var pack=editor.Preview();
-                var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").Select(m=>pack.CatAt(m.Frames[0])).FirstOrDefault(x=>x?.HasBody==true);
-                void Draw()
-                {
-                    grid.Children.Clear();
-                    foreach(var item in outfits.Where(o=>(o.Name+o.Origin).Contains(search.Text,StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var card=Ui.Light("",()=>{Wear(item.Key,true);dialog.DialogResult=true;});
-                        var details=new StackPanel{Width=132};
-                        var trial=AppearanceLibrary.Snapshot(form);trial[item.Key]=true;
-                        if(item.Key=="visor")trial["shades"]=false;
-                        if(item.Key=="shades")trial["visor"]=false;
-                        if(item.Key=="stars")trial["wrapTail"]=false;
-                        if(pose!=null)details.Children.Add(new Image{Height=90,Source=DrawCat(pose,System.Text.Json.JsonSerializer.SerializeToElement(trial),pack,190)});
-                        details.Children.Add(Ui.Caption(item.Name,Worn(item.Key)?"已佩戴":item.Origin));
-                        card.Content=details;card.IsEnabled=!Worn(item.Key)&&!(item.Key=="bell"&&items.Any(i=>i?["kind"]?.ToString()=="bell"));
-                        card.Margin=new Thickness(4);grid.Children.Add(card);
-                    }
-                }
-                search.TextChanged+=(_,_)=>Draw();Draw();dialog.ShowDialog();
-            }
-            panel.Children.Add(Ui.Pair(Ui.Caption("当前佩戴"),Ui.Light("＋ 添加装扮",()=>Safe(Browse))));
-            foreach(var item in outfits.Where(o=>Worn(o.Key)))
-                panel.Children.Add(Ui.Pair(Ui.Caption(item.Name,item.Origin),Ui.Light("移除",()=>Wear(item.Key,false))));
+            if(panel.Children.Count==0)panel.Children.Add(Ui.Text("没有匹配的装扮",12,true));
             if(Worn("wrapTail")||Worn("wrapPaw"))
                 panel.Children.Add(Ui.Light("调整绷带颜色",()=>{
                     uint.TryParse(form["wrapColor"]?.ToString()??"FFFFFF",NumberStyles.HexNumber,null,out var color);
                     if(NativeColorDialog.TryChoose(Window.GetWindow(panel),color,out var chosen)){form["wrapColor"]=(chosen&0xffffff).ToString("X6");update();}
                 }));
-            panel.Children.Add(Ui.Caption("自定义挂件","从图片页导入 PNG、GIF，或直接使用素材包里的动画。"));
+            if(items.Count>0)panel.Children.Add(Ui.Caption("自定义挂件"));
             var list=new StackPanel();
-            void Add(JsonObject item)
-            {
-                if(items.Count>=24){status.Text="最多可同时添加 24 个挂件。";return;}
-                if(form["attachments"]!=items)form["attachments"]=items;
-                items.Add(item);
-                Redraw(items.Count-1);update();
-            }
-            var add=new WrapPanel();
-
-            void From(bool clip)
-            {
-                var selected=PickResources(clip?"动画":"图片",Array.Empty<string>(),false)?.FirstOrDefault();
-                if(selected==null)return;
-                Add(new JsonObject{[clip?"clip":"res"]=selected,["mount"]="头顶",["y"]=-28,["width"]=clip?220:128,["z"]=1});
-            }
-            add.Children.Add(Ui.Light("＋ 图片",()=>From(false)));
-            add.Children.Add(Ui.Light("＋ 动画",()=>From(true)));
-            panel.Children.Add(add);
             panel.Children.Add(list);
             for(int i=0;i<items.Count;i++)
             {
@@ -169,6 +135,7 @@ internal sealed partial class PackageEditorPage
                 var title=item["clip"]?.ToString()??System.IO.Path.GetFileName(item["res"]?.ToString())??"铃铛";
                 var fold=new Expander{Header=title,Content=options,IsExpanded=index==expanded,Margin=new Thickness(0,8,0,0)};
                 list.Children.Add(fold);
+                if(index==expanded)fold.Loaded+=(_,_)=>fold.BringIntoView();
                 void Select(string label,string key,string[] values,string[] labels,string fallback)
                 {
                     var box=new ComboBox{ItemsSource=labels,SelectedIndex=Math.Max(0,Array.IndexOf(values,item[key]?.ToString()??fallback)),Width=140};
@@ -217,6 +184,19 @@ internal sealed partial class PackageEditorPage
                 options.Children.Add(Ui.Light("移除挂件",()=>{items.RemoveAt(index);Redraw();update();}));
             }
         }
-        Redraw();
+        void From(bool clip)
+        {
+            if(items.Count>=24){status.Text="最多可同时添加 24 个挂件。";return;}
+            var selected=PickResources(clip?"动画":"图片",Array.Empty<string>(),false)?.FirstOrDefault();
+            if(selected==null)return;
+            if(form["attachments"]!=items)form["attachments"]=items;
+            items.Add(new JsonObject{[clip?"clip":"res"]=selected,["mount"]="头顶",["y"]=-28,["width"]=clip?220:128,["z"]=1});
+            Redraw(items.Count-1);update();
+        }
+        add.Children.Add(Ui.Button("＋ 图片",()=>Safe(()=>From(false))));
+        add.Children.Add(Ui.Button("＋ 动画",()=>Safe(()=>From(true))));
+        add.Margin=new Thickness(0,0,0,7);
+        search.TextChanged+=(_,_)=>Redraw();
+        panel.IsVisibleChanged+=(_,_)=>{if(panel.IsVisible)Redraw();};
     }
 }

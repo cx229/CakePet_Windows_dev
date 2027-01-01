@@ -105,9 +105,29 @@ internal static class WorkspaceTests
         Check(source.Functions.ToJsonString()==originalBindings,"expressions changed functions");
 
         var dir=Path.Combine(temp,"looks");
+        var clock=new PreviewTimeline([100,300,120]);
+        Check(clock.At(1,50)==250&&clock.Total==520,"cue time");
+        clock.Seek(100);
+        Check(clock.Index==1&&clock.Age==0,"frame boundary");
+        clock.Seek(399);
+        Check(clock.Index==1&&clock.Age==299,"uneven seek");
+        Check(!clock.Advance(130,false)&&clock.Position==519,"one shot");
+        Check(clock.Advance(3,true)&&clock.Position==2&&clock.Index==0,"repeat");
         var store=new AppearanceLibrary(dir,rig.Root);
+        foreach(string look in CatTemplates.Names)
+        {
+            var normal=AppearanceLibrary.Builtin(look);
+            Check(!store.Modified(normal),"new "+look);
+            normal["skeletonEnabled"]=false;normal.Remove("preset");
+            normal["headSize"]=1.05;Check(store.Modified(normal),"edited "+look);
+            normal["headSize"]=1d;normal["attachments"]=new JsonArray();
+            normal["visor"]??=false;
+            Check(!store.Modified(normal),"restored "+look);
+            store.Remember(normal);Check(store.Drafts[look]==null,"unchanged draft "+look);
+        }
         var pink=AppearanceLibrary.Builtin("白酥");pink["furColor"]="FFB6C1";pink["headSize"]=1.08;
         store.Remember(pink);store.SaveAs("粉团",pink);
+        Check(!store.Modified(store.Personal["粉团"]!.AsObject()),"personal template baseline");
         var another=new AppearanceLibrary(dir,src);
         Check(another.Drafts.Count==0&&another.Personal.ContainsKey("粉团"),"draft escaped its pack");
         store=new AppearanceLibrary(dir,rig.Root);
