@@ -154,8 +154,9 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false,Action<int,float[],float,float>? geometry=null,bool useTrack=true)
     {
+        if(useTrack&&pose.FrameLook.ValueKind==JsonValueKind.Object)form=pose.FrameLook;
         var buffer=new byte[checked(side*side*4)];
         fixed(byte* ptr=buffer)
         {
@@ -840,9 +841,9 @@ internal sealed partial class CatSurface
             using var eyeTransform=g.Transform;
             geometry(j-10,eyeTransform.Elements,126,144);
         }
-        var style=Expression(j,pose.Eyes);
-        float open=OpenAmount(style,pose.Eyes);
-        var settings=pose.Eyes;
+        var settings=pose.Eyes?.ForJoint(j);
+        var style=Expression(j,settings);
+        float open=OpenAmount(style,settings);
         if(settings!=null)
         {
             g.ScaleTransform(settings.Width,settings.Height);

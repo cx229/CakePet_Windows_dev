@@ -128,6 +128,35 @@ internal static class WorkspaceTests
         Check(Key("宕机",0).Eyes?.Left=="dot"&&Key("吸引落空",0).Eyes?.Left=="round"&&Key("摸头低落",0).Eyes==null,"shared pose leaked");
         Check(source.Functions.ToJsonString()==originalBindings,"expressions changed functions");
 
+        using(var layered=new PackageDraft(rigRoot))
+        {
+            var edit=new PackageEditor(layered.Root);
+            var mode=edit.Mode("扒鱼");
+            var repeat=mode["keyframes"]!.AsArray();
+            edit.Document["wardrobe"]=new JsonArray(new JsonObject{["uid"]="hat",["name"]="帽子",["mount"]="头顶",["width"]=120});
+            mode["look"]=new JsonObject{["headSize"]=1.04,["bell"]=false,["wear"]=new JsonObject{["hat"]=new JsonObject{["hidden"]=false}}};
+            repeat[5]!["look"]=new JsonObject{["headSize"]=.97,["wear"]=new JsonObject{["hat"]=new JsonObject{["angle"]=23}}};
+            mode["eyes"]=new JsonObject{["left"]="half",["pupil"]=80};
+            var eyes=new JsonObject();
+            AppearanceLayers.SetEye(eyes,true,false,"type","tears");
+            AppearanceLayers.SetEye(eyes,false,true,"pupil",110);
+            AppearanceLayers.SetEye(eyes,true,true,"shine",40);
+            repeat[5]!["eyes"]=eyes;
+            edit.Document["appearance"]!["furColor"]="FFABCD";
+            edit.Save();
+            var loaded=RolePackage.Load(layered.Root);
+            var a=loaded.CatAt(loaded.Modes["扒鱼"].Frames[5])!;
+            var b=loaded.CatAt(loaded.Modes["扒鱼"].Frames[6])!;
+            Check(a.FrameLook.GetProperty("headSize").GetDouble()==.97&&b.FrameLook.GetProperty("headSize").GetDouble()==1.04,"repeated pose appearance");
+            Check(!a.FrameLook.GetProperty("bell").GetBoolean()&&a.FrameLook.GetProperty("furColor").GetString()=="FFABCD","sparse look merge");
+            Check(a.FrameLook.GetProperty("attachments")[0].GetProperty("angle").GetInt32()==23&&!b.FrameLook.GetProperty("attachments")[0].TryGetProperty("angle",out _),"wearable leaked");
+            Check(a.Eyes is {Left:"tears",Right:"half",Pupil:.8f,Shine:.4f}&&a.Eyes.ForJoint(9).Pupil==1.1f,"left/right inheritance");
+            Check(b.Eyes?.Left=="half"&&b.Eyes.Right=="half","old eye shorthand");
+            AppearanceLayers.ClearEye(eyes,true,false);
+            Check(eyes["left"]==null&&eyes["rightValues"]?["pupil"]?.ToString()=="110","single eye reset");
+            var sampled=new CatTransition().Sample(a,"扒鱼",100,10,10);
+            Check(sampled!.FrameLook.Equals(a.FrameLook),"pose sampling lost outfit");
+        }
         var dir=Path.Combine(temp,"looks");
         var clock=new PreviewTimeline([100,300,120]);
         Check(clock.At(1,50)==250&&clock.Total==520,"cue time");

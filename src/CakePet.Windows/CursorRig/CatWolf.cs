@@ -146,8 +146,8 @@ internal sealed partial class CatSurface
         g.SetClip(socket,CombineMode.Intersect);
         g.FillEllipse(light,-50,h*.09f,100,h*1.6f);
         float offset=8*pose.Gaze-sign*8*pose.Hang;
-        var delta=OffsetEye(Expression(joint,pose.Eyes));
-        float shine=pose.Eyes?.Shine??1;
+        var delta=OffsetEye(joint,Expression(joint,pose.Eyes));
+        float shine=pose.Eyes?.ForJoint(joint).Shine??1;
         g.FillEllipse(cyan,offset+delta.X-12*shine,delta.Y-h,24*shine,h*.58f*shine);
         g.Restore(state);
         g.DrawPath(edge,socket);

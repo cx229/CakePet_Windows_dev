@@ -100,8 +100,8 @@ internal sealed partial class CatSurface
         g.SetClip(eye,CombineMode.Intersect);
         float x=12*pose.Gaze-6*sign*pose.Hang;
         float y=-(.06f+.16f*pose.Gaze+.1f*pose.Hang)*h;
-        var delta=OffsetEye(Expression(joint,pose.Eyes));x+=delta.X;y+=delta.Y;
-        float radius=pose.Eyes?.Pupil??1,shine=pose.Eyes?.Shine??1;
+        var delta=OffsetEye(joint,Expression(joint,pose.Eyes));x+=delta.X;y+=delta.Y;
+        float radius=pose.Eyes?.ForJoint(joint).Pupil??1,shine=pose.Eyes?.ForJoint(joint).Shine??1;
         g.FillEllipse(pupil,x-34*radius,y-.69f*h*radius,68*radius,1.38f*h*radius);
         g.FillEllipse(Brushes.White,x+1,y-.44f*h,21*shine,21*open*shine);
         g.Restore(state);

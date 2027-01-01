@@ -79,7 +79,8 @@ public sealed partial class PackageEditor
         else foreach(var path in FunctionPaths().ToArray())Clean(Function(path));
     }
     private static IEnumerable<JsonObject> Wearables(JsonObject doc)=>
-        ((doc["appearance"] as JsonObject)?["attachments"] as JsonArray??new JsonArray()).OfType<JsonObject>();
+        ((doc["appearance"] as JsonObject)?["attachments"] as JsonArray??new JsonArray()).OfType<JsonObject>()
+            .Concat((doc["wardrobe"] as JsonArray??new JsonArray()).OfType<JsonObject>());
     private static bool MatchesAttachment(JsonObject item,string path)=>
         string.Equals(item["res"]?.ToString().Replace((char)92,'/'),path.Replace((char)92,'/'),StringComparison.OrdinalIgnoreCase);
     public bool ImageReferenced(string path)

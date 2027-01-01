@@ -25,18 +25,18 @@ internal sealed partial class CatSurface
         _=>value?.Open??1
     };
     private static bool Natural(string type)=>type is "normal" or "auto" or "half" or "closed" or "smile" or "sad" or "yuan" or "up" or "down" or "left" or "right";
-    private PointF OffsetEye(string style)=>new((pose.Eyes?.X??0)+(style switch{"left"=>-24,"right"=>24,_=>0}),
-        (pose.Eyes?.Y??0)+(style switch{"up"=>-26,"down"=>26,_=>0}));
+    private PointF OffsetEye(int joint,string style)=>new((pose.Eyes?.ForJoint(joint).X??0)+(style switch{"left"=>-24,"right"=>24,_=>0}),
+        (pose.Eyes?.ForJoint(joint).Y??0)+(style switch{"up"=>-26,"down"=>26,_=>0}));
 
     private bool PaintExpression(int joint,string style,bool accent,ref float open)
     {
-        var spec=pose.Eyes;
+        var spec=pose.Eyes?.ForJoint(joint);
         float sign=joint==8?-1:1;
         bool yuan=look.EyeStyle=="yuan";
         float t=pose.EyeProgress;
         string old=t<1?Expression(joint,pose.PreviousEyes):style;
         if(t<1&&Natural(style)&&Natural(old))
-            open=open*t+OpenAmount(old,pose.PreviousEyes)*(1-t);
+            open=open*t+OpenAmount(old,pose.PreviousEyes?.ForJoint(joint))*(1-t);
         else if(t<1&&spec?.Transition=="smooth")g.ScaleTransform(1,.35f+.65f*t);
         if(Natural(style))
         {

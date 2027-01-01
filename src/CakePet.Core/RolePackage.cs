@@ -69,6 +69,8 @@ public sealed class RolePackage
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
+        var wardrobe=Prop(doc,"wardrobe") is {ValueKind:JsonValueKind.Array} closet?
+            System.Text.Json.Nodes.JsonNode.Parse(closet.GetRawText())!.AsArray():null;
         int eyeKey=0;
         var catKeys=new Dictionary<(string,string),CatPose>();
         var modes = new Dictionary<string, Mode>(StringComparer.Ordinal);
@@ -119,7 +121,13 @@ public sealed class RolePackage
                                 frame=frame with {LayerMode=entry.Name};
                                 key=key.Timed(entry.Name,0);
                             }
-                            key=key.SetTrack(m,f);
+                            key=key.SetTrack(m,f,Appearance,wardrobe);
+                            if(key.FrameLook.ValueKind==JsonValueKind.Object)
+                            {
+                                key=key.Timed(entry.Name,0);
+                                frame=frame with{LayerMode=entry.Name,EyeKey=++eyeKey};
+                                if(CatTemplates.NeedsClock(key.FrameLook,entry.Name))timedModes.Add(entry.Name);
+                            }
                             if(key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
                             catFrames[frame]=key;
                         }
@@ -146,7 +154,8 @@ public sealed class RolePackage
                 CatPose.Read(portrait) is {HasBody:true} key && key.Has("outing"))
             {
                 var frame=still with {Resource=rigFrame.Resource,Pose="外出·1",LayerMode=away.Id};
-                catFrames[frame]=key.Timed(away.Id,0);
+                var raw=Prop(Prop(doc,"modes"),away.Id);
+                catFrames[frame]=key.Timed(away.Id,0).SetTrack(raw,Prop(raw,"frames")[0],Appearance,wardrobe);
                 modes[away.Id]=away with {Frames=[frame],Type="skeletal"};
                 timedModes.Remove(away.Id);
             }
