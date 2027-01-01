@@ -152,6 +152,7 @@ internal sealed partial class CatSurface
             using var bitmap=new Bitmap(side,side,side*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);
             using var graphics=Graphics.FromImage(bitmap);
             var look=CatLook.Read(form);
+            if(pose.MealArt is {} art)look=look with { Food=art };
             // Yuan's tug prop is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
             if(look.Yuan&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
@@ -728,7 +729,7 @@ internal sealed partial class CatSurface
         {
             // Keep the straw at the jaw through the two alternating swallow
             // keys. During a blend the feed layer may already own the cup.
-            if(!pose.Has("feed")&&!pose.Has("joy")&&Math.Abs(pose.Chew)>.01f)
+            if(!pose.Has("feed")&&!pose.Has("joy")&&(pose.MealArt!=null||Math.Abs(pose.Chew)>.01f))
             {
                 SipTea(P(Mount("嘴巴").Translation),1,false);
                 return;

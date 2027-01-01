@@ -446,8 +446,20 @@ internal static class CatSheet
             {
                 preset["foodChoice"]=meals[meal];
                 using var chosen=JsonDocument.Parse(preset.ToJsonString());
-                Put(mealRow+meal,9+profile,Key("投食",1),chosen.RootElement);
-                Put(mealRow+meals.Length+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
+                // Render an incoming meal without touching the receiving appearance.
+                // The result must match explicitly choosing this prop in the editor.
+                void Incoming(string mode,int row)
+                {
+                    var cursor=new AnimationCursor(pack,mode,new Random(1)){Meal=new ConsumedFood(Guid.Empty,meals[meal])};
+                    cursor.Advance(cursor.FrameDuration);
+                    var sample=new CatTransition().Sample(pack,cursor,100)!;
+                    var actual=CursorRig.CatSurface.Draw(sample,doc.RootElement,side,1,pack:pack);
+                    var expected=CursorRig.CatSurface.Draw(Key(mode,1),chosen.RootElement,side,1,pack:pack);
+                    if(!actual.SequenceEqual(expected))throw new InvalidDataException($"Incoming {meals[meal]} on {profiles[profile]} / {mode}");
+                    Put(row,9+profile,sample,doc.RootElement);
+                }
+                Incoming("投食",mealRow+meal);
+                Incoming("投食-探头",mealRow+meals.Length+meal);
                 Put(mealRow+2*meals.Length+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
             }
             var touchdownTrack=new CatTransition();

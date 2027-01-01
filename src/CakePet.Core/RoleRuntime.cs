@@ -20,7 +20,9 @@ public sealed class RoleRuntime
     private bool eventReaction;
     public bool PresentationProtected=>eventReaction&&!Animation.Ended;
     public bool StateAnimationActive=>stateAnimationOwned&&!PresentationProtected;
-    private readonly Queue<(string Id,string Mode)> pendingAnimations=new();
+    private readonly Queue<(string Id,string Mode,ConsumedFood? Meal)> pendingAnimations=new();
+    public IEnumerable<string> QueuedModes=>pendingAnimations.Select(item=>item.Mode);
+    private static ConsumedFood? MealFor(object? food)=>(Identity(food) as FoodInstance)?.Snapshot;
     public bool UsesFallback {get;private set;}
     public ThinkingTimeline Thoughts { get; }
     public AnimationCursor Animation { get; private set; } = null!;
@@ -76,9 +78,19 @@ public sealed class RoleRuntime
                 if(!explicitEvent&&!refresh&&FunctionPath==id&&!Animation.Ended&&candidates.Contains(Animation.Mode.Id))return true;
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
                 var mode=candidates[random.Next(candidates.Length)];
-                if(animationDispatch==Functions.DispatchSerial){pendingAnimations.Enqueue((id,mode));return true;}
+                var meal=Functions.CurrentEvent is "food.consumed" or "food.eaten"
+                    ?MealFor(Functions.EventValue("food")):null;
+                // food.eaten runs as a separate dispatch after the eater's own
+                // function. Append same-meal actions, never overwrite its bite.
+                if(animationDispatch==Functions.DispatchSerial ||
+                    (Functions.CurrentEvent=="food.eaten" && meal is {} eaten &&
+                     Animation.Meal?.Id==eaten.Id && PresentationProtected))
+                {
+                    pendingAnimations.Enqueue((id,mode,meal));
+                    return true;
+                }
                 animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=explicitEvent;stateAnimationOwned=!explicitEvent;
-                return Play(id,mode);
+                return Play(id,mode,meal:meal);
             case "thinking.set":
                 var next=RolePackage.ReadThinking(action,new List<string>(),"cycle")??Thinking.Empty;
                 if(thinkingDispatch==Functions!.DispatchSerial&&authoredThinking is {} previous&&next.Policy!="off")
@@ -99,18 +111,18 @@ public sealed class RoleRuntime
         Play("",mode,true);
     }
     private void PublishContext(){Thoughts.Apply(CurrentThinking);ContextChanged?.Invoke();}
-    private bool Select(string path,string? exclude=null)
+    private bool Select(string path,string? exclude=null,ConsumedFood? meal=null)
     {
         var candidates=Package.Candidates(path);
         if(candidates.Count==0)return false;
         var alternatives=exclude==null?candidates:candidates.Where(x=>x!=exclude).ToArray();
         if(alternatives.Count==0)alternatives=candidates;
-        return Play(path,alternatives[random.Next(alternatives.Count)]);
+        return Play(path,alternatives[random.Next(alternatives.Count)],meal:meal);
     }
-    private bool Play(string path,string mode,bool fallback=false)
+    private bool Play(string path,string mode,bool fallback=false,ConsumedFood? meal=null)
     {
         UsesFallback=fallback;FunctionPath=path;
-        Animation=new AnimationCursor(Package,mode,random);
+        Animation=new AnimationCursor(Package,mode,random){Meal=meal};
         Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);
         Animation.ModeEntered+=_=>PublishContext();
         Animation.TimeAdvanced+=Thoughts.Advance;
@@ -119,7 +131,7 @@ public sealed class RoleRuntime
     }
     private void Resume(bool natural=false)
     {
-        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
+        if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode,meal:pending.Meal);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
         if(StateFunction is string state&&Select(state))return;
         if(Snapped&&Select("snap/pool"))return;
         if(natural&&StateFunction==null&&ChooseAutomaticFunction?.Invoke()==true)return;
@@ -186,14 +198,14 @@ public sealed class RoleRuntime
     {
         var old=StateFunction;EndSustained(false);
         if(Functions!=null){RefreshFunctions();return Trigger(path,data);}
-        if(CanTrigger(path)&&Select(path))return true;
+        if(CanTrigger(path)&&Select(path,meal:MealFor(data?.GetValueOrDefault("food"))))return true;
         if(old!=null&&FunctionPath==old)Resume();return false;
     }
     public bool IsNaturalStandby=>Functions!=null?StateFunction==null&&Physics is PhysicalState.Free or PhysicalState.Climbing:FunctionPath.StartsWith("standby/",StringComparison.Ordinal);
     public bool Trigger(string path,IReadOnlyDictionary<string,object?>? data=null)
     {
         if(!CanTrigger(path))return false;
-        if(Functions==null)return Select(path);
+        if(Functions==null)return Select(path,meal:MealFor(data?.GetValueOrDefault("food")));
         if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
         else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
         else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);

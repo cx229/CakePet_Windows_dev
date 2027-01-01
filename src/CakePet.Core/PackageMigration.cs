@@ -10,6 +10,36 @@ public static class PackageMigration
     private static JsonObject C(string key,string op,object value)=>new(){["compare"]=new JsonArray(JsonValue.Create("["+key+"]"),JsonValue.Create(op),value switch{bool b=>JsonValue.Create(b),double n=>JsonValue.Create(n),int n=>JsonValue.Create(n),string t=>JsonValue.Create(t),_=>null})};
     private static JsonObject E(string name)=>new(){["event"]=name};
     private static JsonObject Signal(string name,string key,object value)=>new(){["signal"]=new JsonObject{["event"]=name,["filters"]=new JsonArray(C("event."+key,"==",value))}};
+    // Only move the original two stock links in an editor draft. Loading a
+    // package never writes it back, and customized animation chains stay intact.
+    internal static void MoveMealReactions(JsonObject root)
+    {
+        if(root["id"]?.ToString() is not ("baisu-rig" or "baiasu") ||
+           root["modes"] is not JsonObject modes || root["functions"] is not JsonObject functions ||
+           functions["f023"] is not JsonObject eat || !JsonNode.DeepEquals(eat["conditions"],E("food.consumed")) ||
+           eat["actions"] is not JsonArray {Count:4} actions ||
+           actions[0] is not JsonObject mood || mood["variable"]?.ToString()!="mood" ||
+           actions[3] is not JsonObject thoughts || thoughts["type"]?.ToString()!="thinking.set")return;
+
+        JsonObject Play(string mode,bool snapped)=>new()
+        {
+            ["type"]="animation.set",["modes"]=new JsonArray(JsonValue.Create(mode)),
+            ["conditions"]=C("self.snapped","==",snapped)
+        };
+        bool Stock(string suffix,bool snapped,int index)
+        {
+            var bite=Play("投食"+suffix,snapped);
+            bite["interrupt"]=true;
+            return modes["投食"+suffix] is JsonObject mode && mode["nextMode"]?.ToString()=="高兴"+suffix &&
+                modes["高兴"+suffix] is JsonObject && JsonNode.DeepEquals(actions[index],bite);
+        }
+        if(!Stock("",false,1)||!Stock("-探头",true,2))return;
+        modes["投食"]!.AsObject().Remove("nextMode");
+        modes["投食-探头"]!.AsObject().Remove("nextMode");
+        actions.Insert(3,Play("高兴-探头",true));
+        actions.Insert(2,Play("高兴",false));
+    }
+
     public static bool Upgrade(JsonObject root)
     {
         if(root["version"]?.ToString()=="1.12")return Upgrade112(root);

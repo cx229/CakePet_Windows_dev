@@ -139,6 +139,15 @@ public sealed partial class CatPose
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
+    public string? MealArt {get;private set;}
+    internal CatPose WithMeal(string art)
+    {
+        // The shared key and motor output stay pristine. This render-only
+        // sample also bypasses the cache of poses shared by all instances.
+        var sample=(CatPose)MemberwiseClone();
+        sample.MealArt=art;
+        return sample;
+    }
     public float Dizzy=>shape[4];
     public float TailFront=>shape[5];
     public float Squash=>shape[6];
@@ -358,6 +367,8 @@ public sealed class CatTransition
         key=ResolveFacing(package,key,cursor.Mode.Id,facing);
         var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
         sample=Follow(sample,body,now,facing);
+        if(cursor.Meal?.Art is {} art && sample!=null && key!=null && (key.Has("feed")||Math.Abs(key.Chew)>.01f))
+            sample=sample.WithMeal(art);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
         float land=Math.Clamp(1-(float)seconds/.14f,0,1);

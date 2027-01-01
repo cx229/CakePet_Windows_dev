@@ -56,6 +56,7 @@ internal static class WorkspaceTests
 
         var rigRoot=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!Directory.Exists(rigRoot))return;
+        MealTests.Run(rigRoot,bundled);
         using var rig=new PackageDraft(rigRoot);
         var source=new PackageEditor(rig.Root);
         var originalBindings=source.Functions.ToJsonString();
