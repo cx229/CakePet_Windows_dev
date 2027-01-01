@@ -14,12 +14,44 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        if(mode=="@prone-frames"){ProneFrames(pack,output);return;}
         if(mode=="@rest-frames"){RestFrames(pack,output);return;}
         var canvas=mode is "@emotions" or "@rest"?EmotionSheet(pack,mode=="@rest"):PreviewImage(pack,mode);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
+    }
+
+    private static void ProneFrames(RolePackage pack,string directory)
+    {
+        const int side=600,fps=30;
+        Directory.CreateDirectory(directory);
+        var data=new JsonObject();CatTemplates.Apply(data,"萤绒绒");
+        var form=AppearanceLayers.Freeze(data);
+        void Save(string name,CatPose sample,bool overlay=false)
+        {
+            var pixels=CursorRig.CatSurface.Draw(sample,form,side,1,overlay,pack,useTrack:false);
+            var bmp=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);
+        }
+        foreach(var id in new[]{"趴着","蠕动"})
+        {
+            int index=0;
+            foreach(var frame in pack.Modes[id].Frames)
+                Save($"reference-{id}-{index++}",pack.CatAt(frame)!);
+        }
+        var cursor=new AnimationCursor(pack,"趴着睡",new Random(17));
+        var track=new CatTransition();
+        for(int i=0;i<=12*fps;i++)
+        {
+            int ms=i*1000/fps;
+            cursor.Advance(ms-cursor.ModeElapsed);
+            var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException("趴着睡");
+            Save($"prone-{i:D4}",sample);
+            if(i%5==0&&(ms<2300||ms>9650))Save($"bones-{i:D4}",sample,true);
+        }
     }
 
     // Render real cursor samples for side-by-side motion review. Kept out of Lite assets.

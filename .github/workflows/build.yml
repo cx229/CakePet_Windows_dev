@@ -5,7 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  prone-preview:
+    if: github.ref_name == 'experiment/emotion-comics' && contains(github.event.head_commit.message, '[prone-preview]')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Render Firefly prone motion
+        run: dotnet run --project src/CakePet.Windows -c Release -- --cat-preview "assets/baishu-rig" "@prone-frames" "prone-frames"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prone-frames
+          path: prone-frames/
+          retention-days: 2
   build:
+    if: github.ref_name != 'experiment/emotion-comics' || !contains(github.event.head_commit.message, '[prone-preview]')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
