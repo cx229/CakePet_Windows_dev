@@ -146,20 +146,20 @@ internal sealed partial class CatSurface
 
             // B uses the root rotation, including the full roll, but not the
             // independent rotation of the head or the swing of either foreleg.
-            var shoulder=B(3,sign*113,-20+31*pose.Hang);
-            var reach=new Vector2(sign*193,-138);
+            var shoulder=B(3,sign*112,6+34*pose.Hang);
+            var reach=new Vector2(sign*203,-135);
             float width=1;
             if(peek>0)
             {
                 shoulder=Mix(shoulder,B(3,near?-101:154,-6),peek);
-                reach=Vector2.Lerp(reach,new(sign*140,-146),peek);
+                reach=Vector2.Lerp(reach,new(sign*163,-146),peek);
                 width-=.19f*peek;
             }
             if(side>0)
             {
                 // A shorter, more upright far wing clears the back on low strides.
                 float lift=Math.Clamp(pose.Flat,0,1);
-                shoulder=Mix(shoulder,B(3,near?-39:-22,near?-70:-113),side);
+                shoulder=Mix(shoulder,B(3,near?-54:-22,near?-70:-113),side);
                 reach=Vector2.Lerp(reach,near?new(-151,-161+42*lift):new(-63,-183+44*lift),side);
                 width-=(near?.06f:.26f)*side;
             }
