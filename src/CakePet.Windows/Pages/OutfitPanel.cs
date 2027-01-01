@@ -27,6 +27,7 @@ internal sealed partial class PackageEditorPage
     {
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),
+            ("头部","dragonHorns","小龙角","月咪"),
             ("耳部","earTag","红色耳饰","雪花酥"),("耳部","fireflyClip","青紫耳结","萤绒绒"),
             ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","咖啡喵"),
             ("颈部","goldRibbon","金黄领结","萤绒绒"),
