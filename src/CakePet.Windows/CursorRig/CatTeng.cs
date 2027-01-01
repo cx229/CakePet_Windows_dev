@@ -81,9 +81,11 @@ internal sealed partial class CatSurface
         g.FillPolygon(white,new[]{Q(34,0),Q(59,0),Q(42,27),Q(16,27)});
         g.DrawPath(edge,band);
         // The clasp follows the neckline. Only the fabric below it swings.
-        float offset=25-25*side;
+        float offset=pose.Has("outing")?-34:25-25*side-24*pose.Hang;
         var clasp=V(Q(offset,21));
-        float swing=(Math.Clamp(pose.CollarSwing,-24,24)+9-20*side)*MathF.PI/180;
+        float swing=(Math.Clamp(pose.CollarSwing,-24,24)+9-13*side)*MathF.PI/180;
+        if(pose.Has("outing"))swing=-.24f;
+        if(pose.Landing>=0)drop*=.49f;
         var axis=Vector2.Lerp(down,Vector2.UnitY,.64f);
         var fall=Vector2.TransformNormal(axis,Matrix3x2.CreateRotation(-swing));
         var normal=new Vector2(fall.Y,-fall.X);
@@ -121,7 +123,7 @@ internal sealed partial class CatSurface
 
     // Coordinates are distances along the same sixty sections that form the
     // cat tail, plus the fraction across each section. No extra tail joints.
-    private void CloudTail(List<PointF> a,List<PointF> b,List<PointF> cap,int begin,PointF[] shell)
+    private void CloudTail(List<PointF> a,List<PointF> b,List<PointF> cap,int begin,PointF[] shell,bool front)
     {
         using var blue=new SolidBrush(TailBlue);
         g.FillPolygon(blue,shell);
@@ -130,14 +132,26 @@ internal sealed partial class CatSurface
         clip.AddPolygon(shell);
         g.SetClip(clip,CombineMode.Intersect);
         PointF S(int i,float t)=>Mix(a[Math.Clamp(i-begin,0,a.Count-1)],b[Math.Clamp(i-begin,0,b.Count-1)],t);
+        // Keep the lap join in body colour and let the blue begin on the
+        // rounded part of the tail, below the crease separating it from the paw.
+        if(front&&begin<20)
+        {
+            using var root=new GraphicsPath();
+            root.AddLines(a.Take(6).ToArray());
+            root.AddBezier(a[5],S(begin+12,.28f),S(begin+6,.75f),b[14]);
+            root.AddLines(b.Take(15).Reverse().ToArray());
+            g.FillPath(fur,root);
+        }
         if(begin<47)
         {
+            int first=front&&begin<20?begin+14:begin;
             var stripe=new List<PointF>();
-            for(int i=begin;i<=49;i++)stripe.Add(S(i,1));
-            for(int i=49;i>=begin;i--)
+            for(int i=first;i<=49;i++)stripe.Add(S(i,1));
+            for(int i=49;i>=first;i--)
             {
                 float u=Math.Clamp((i-22)/27f,0,1);
-                stripe.Add(S(i,.67f+.33f*u*u));
+                float start=front?Math.Clamp((i-first)/8f,0,1):1;
+                stripe.Add(S(i,1-.33f*(1-u*u)*start));
             }
             g.FillPolygon(Brushes.White,stripe.ToArray());
         }

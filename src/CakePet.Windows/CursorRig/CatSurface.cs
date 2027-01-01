@@ -354,6 +354,15 @@ internal sealed partial class CatSurface
         if(pose.Has("pull")||pose.Has("catch"))
         {
             var notch=PullNotch;
+            if(look.GoldGuard)
+            {
+                // Use the exact curved toes from PullBody, stopping at the shared notch.
+                using var toe=new GraphicsPath();
+                toe.AddBezier(notch,B(13,27,46),B(13,-36,47),B(13,-49,-13));
+                toe.AddLine(B(13,-49,-13),B(13,27,-37));
+                GoldGuard(toe,(x,y)=>B(13,x,y),1,-9);
+                Trace(c.Points,line,40,60);
+            }
             using var seam=Stroke(Detail,8);
             g.DrawBezier(seam,notch,OffsetRoot(notch,2,-10),OffsetRoot(notch,1,-21),OffsetRoot(notch,-3,-32));
         }
@@ -512,7 +521,7 @@ internal sealed partial class CatSurface
         }
         var shell=edgeA.Concat(cap.Points).Concat(edgeB.AsEnumerable().Reverse()).ToArray();
         g.FillPolygon(fur,shell);
-        if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell);
+        if(look.CloudTail)CloudTail(edgeA,edgeB,cap.Points,begin,shell,front);
         else if(look.JadeTail||look.Firefly)MintTail(edgeA,edgeB,shell);
         if(look.WrapTail)TailWrap(edgeA,edgeB,begin,shell);
         else if(look.Wolf&&look.Pattern=="tabby"&&!look.Stars)WolfTail(edgeA,edgeB,begin,shell);
@@ -548,12 +557,7 @@ internal sealed partial class CatSurface
             join.AddBezier(root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             join.AddLine(edgeA[3],edgeB[3]);
             join.AddLine(edgeB[3],Mix(root,B(1,0,0),.32f));
-            if(look.CloudTail)
-            {
-                using var blue=new SolidBrush(TailBlue);
-                g.FillPath(blue,join);
-            }
-            else g.FillPath(fur,join);
+            g.FillPath(fur,join);
             g.DrawBezier(stroke,root,P(V(root)+tangent*arm),P(outer-into*arm),edgeA[3]);
             Trace(edgeA,stroke,3,edgeA.Count-1);
             var inner=Mix(root,edgeB[11],.46f);
