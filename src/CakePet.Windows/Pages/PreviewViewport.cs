@@ -32,7 +32,7 @@ internal sealed partial class PackageEditorPage
         public Action<int>? SelectAccessory;
         public Action<int,string,int>? MoveAccessory;
         private int selectedItem=-99,eyeIndex=-99;
-        public void HighlightItem(int item){selectedItem=item;DrawSelection();}
+        public void HighlightItem(int item){selectedItem=item<0?-99:item;DrawSelection();}
         public void HighlightEye(int index){eyeIndex=index<0?-99:index-2;DrawSelection();}
         private void TrackGeometry(int index,float[] m,float width,float height)
             =>hits.Add(new(index,new Matrix(m[0],m[1],m[2],m[3],m[4],m[5]),width,height));
@@ -50,7 +50,8 @@ internal sealed partial class PackageEditorPage
         public void SetView(double scale,double x,double y)
         {
             zoom=Math.Clamp(scale,1,6);
-            var limit=Math.Max(0,(zoom-1)*Math.Min(zoomBox.ActualWidth,zoomBox.ActualHeight)/2);
+            double size=Math.Min(zoomBox.ActualWidth,zoomBox.ActualHeight);
+            var limit=size>0?(zoom-1)*size/2:double.PositiveInfinity;
             panX=Math.Clamp(x,-limit,limit);panY=Math.Clamp(y,-limit,limit);
             zoomBox.RenderTransform=new MatrixTransform(zoom,0,0,zoom,panX,panY);
             fit.Content=zoom.ToString("P0");
@@ -85,7 +86,7 @@ internal sealed partial class PackageEditorPage
                 controls.Children.Add(b);
             }
             fit.Click+=(_,_)=>SetView(1,0,0);
-            surface.SizeChanged+=(_,_)=>SetView(zoom,panX,panY);
+            zoomBox.SizeChanged+=(_,_)=>SetView(zoom,panX,panY);
             surface.MouseWheel+=(_,e)=>{
                 double next=Math.Clamp(zoom*(e.Delta>0?1.2:1/1.2),1,6);
                 var delta=e.GetPosition(surface)-new Point(surface.ActualWidth/2,surface.ActualHeight/2);

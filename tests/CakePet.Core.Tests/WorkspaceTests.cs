@@ -164,6 +164,34 @@ internal static class WorkspaceTests
         Check(borrowed["shades"]!.GetValue<bool>()&&borrowed["furColor"]?.ToString()=="FFB6C1"&&back["shades"]==null,"borrow replaced base");
         borrowed["furColor"]="123456";
         Check(store.Drafts["白酥"]!["furColor"]!.ToString()=="FFB6C1"&&store.Personal["粉团"]!["furColor"]!.ToString()=="FFB6C1","shared storage");
+        var staged=new AppearanceLibrary(dir,rig.Root);
+        var fresh=pink.DeepClone().AsObject();
+        fresh["headSize"]=.97;
+        var pendingLooks=new JsonObject{["白酥"]=fresh};
+        staged.MergeSession(pendingLooks,new JsonObject());
+        using(var unsaved=new PackageDraft(rig.Root))
+        {
+            var scratch=new PackageEditor(unsaved.Root);
+            staged.Apply(scratch,AppearanceLibrary.Builtin("元咪"),"元咪",false);
+            scratch.Save();
+            var preferences=new AppearanceLibrary(dir,rig.Root);
+            preferences.Favorites["元咪"]=true;
+            preferences.SaveAs("新模板",fresh);
+        }
+        var original=new AppearanceLibrary(dir,rig.Root);
+        Check(original.Drafts["白酥"]!["headSize"]!.GetValue<double>()==1.08&&original.Recent["元咪"]==null,
+            "discard persisted draft or recent");
+        Check(original.Personal.ContainsKey("新模板")&&original.Favorites.ContainsKey("元咪"),"explicit preferences lost");
+        var destination=new AppearanceLibrary(dir,src);
+        destination.MergeSession(pendingLooks,staged.Recent,original);
+        destination.Save();
+        Check(new AppearanceLibrary(dir,src).Drafts["白酥"]!["headSize"]!.GetValue<double>()==.97,"fork missing new draft");
+        original=new AppearanceLibrary(dir,rig.Root);
+        Check(original.Drafts["白酥"]!["headSize"]!.GetValue<double>()==1.08,"fork altered source drafts");
+        original.MergeSession(new JsonObject{["白酥"]=null},new JsonObject());
+        original.Save();
+        Check(!new AppearanceLibrary(dir,rig.Root).Drafts.ContainsKey("白酥")&&
+            new AppearanceLibrary(dir,src).Drafts.ContainsKey("白酥"),"draft deletion crossed package boundary");
         Console.WriteLine("Role workspace, preview, expression and wardrobe tests passed.");
     }
 }

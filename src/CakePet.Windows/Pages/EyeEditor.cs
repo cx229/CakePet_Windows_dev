@@ -283,7 +283,12 @@ internal sealed partial class PackageEditorPage
                 selection.Visibility=supported&&scope.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
                 player.Filmstrip.Visibility=hasKeys?Visibility.Visible:Visibility.Collapsed;
                 if(hasKeys&&(newClip||frameButtons.Count!=Frames().Count))BuildFrames();
-                if(!supported){frame=-1;player.HighlightEye(-1);note.Text="当前帧不支持表情编辑";return;}
+                if(!supported)
+                {
+                    frame=-1;player.HighlightEye(-1);note.Text="当前帧不支持表情编辑";
+                    if(hasKeys)for(int i=0;i<frameButtons.Count;i++)Ui.SelectTile(frameButtons[i],i==n);
+                    return;
+                }
                 int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
                 int target=scope.SelectedIndex==0?active:0;
@@ -344,6 +349,7 @@ internal sealed partial class PackageEditorPage
         scope.SelectionChanged+=(_,_)=>{
             if(syncing)return;
             if(scope.SelectedIndex!=2)selected.Clear();
+            else if(frame>=0&&selected.Count==0)selected.Add(frame);
             anchor=Math.Max(0,frame);player.SetPaused(true);Refresh(true);
         };
         side.SelectionChanged+=(_,_)=>{if(!syncing){player.SetPaused(true);Refresh(true);}};

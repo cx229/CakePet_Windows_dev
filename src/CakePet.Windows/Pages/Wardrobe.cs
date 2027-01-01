@@ -45,7 +45,7 @@ internal sealed partial class PackageEditorPage
         var list=new DockPanel();root.Children.Add(list);
         var header=new WrapPanel{Margin=new Thickness(0,0,0,9)};
         DockPanel.SetDock(header,Dock.Top);list.Children.Add(header);
-        var filter=new ComboBox{ItemsSource=new[]{"全部","最近使用","我的形象","内置形象","收藏","本包草稿"},SelectedIndex=0,Width=115,Margin=new Thickness(0,0,8,0)};
+        var filter=new ComboBox{ItemsSource=new[]{"全部","最近使用","我的形象","内置形象","收藏","本包草稿","已归档"},SelectedIndex=0,Width=115,Margin=new Thickness(0,0,8,0)};
         header.Children.Add(filter);
         var search=new TextBox{Width=170};header.Children.Add(Ui.Search(search,"搜索形象"));
         var cards=new WrapPanel();list.Children.Add(new ScrollViewer{Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -77,6 +77,17 @@ internal sealed partial class PackageEditorPage
             if(selected==name)filter.SelectedIndex=0;
             Refresh();
         }
+        void Archive(string name)
+        {
+            var preferences=Library();
+            if(!preferences.Personal.ContainsKey(name))return;
+            bool restore=preferences.Archived.Remove(name);
+            if(!restore)preferences.Archived[name]=true;
+            preferences.Save();
+            lib=SessionLibrary();
+            Refresh();
+            Notice.Toast(restore?"已恢复到我的形象":"已移至「已归档」");
+        }
         void Refresh()
         {
             cards.Children.Clear();
@@ -85,8 +96,10 @@ internal sealed partial class PackageEditorPage
                 1=>lib.Recent.OrderByDescending(x=>x.Value?.GetValue<long>()).Select(x=>x.Key),
                 2=>lib.Personal.Select(x=>x.Key),3=>CatTemplates.Names,
                 4=>lib.Favorites.Select(x=>x.Key),5=>lib.Drafts.Select(x=>x.Key),
+                6=>lib.Archived.Select(x=>x.Key),
                 _=>CatTemplates.Names.Concat(lib.Personal.Select(x=>x.Key))
             };
+            if(filter.SelectedIndex is not (5 or 6))names=names.Where(n=>!lib.Archived.ContainsKey(n));
             var visible=names.Distinct().Where(n=>n.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
             if(!visible.Contains(selected))selected=visible.FirstOrDefault()??"";
             if(selected=="")
@@ -122,9 +135,13 @@ internal sealed partial class PackageEditorPage
                 star.Margin=new Thickness(6);star.Padding=new Thickness(4,1,4,1);
                 star.HorizontalAlignment=HorizontalAlignment.Right;star.VerticalAlignment=VerticalAlignment.Top;
                 container.Children.Add(star);
-                if(lib.Drafts.ContainsKey(name))
+                var actions=new List<(string Label,Action Run)>();
+                if(lib.Drafts.ContainsKey(name))actions.Add(("删除草稿",()=>Safe(()=>Delete(name))));
+                if(lib.Personal.ContainsKey(name))
+                    actions.Add((lib.Archived.ContainsKey(name)?"恢复到我的形象":"归档形象",()=>Safe(()=>Archive(name))));
+                if(actions.Count>0)
                 {
-                    var more=Ui.More(("删除草稿",()=>Safe(()=>Delete(name))));
+                    var more=Ui.More(actions.ToArray());
                     more.HorizontalAlignment=HorizontalAlignment.Left;more.VerticalAlignment=VerticalAlignment.Top;more.Margin=new Thickness(5);
                     container.Children.Add(more);
                 }

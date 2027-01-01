@@ -49,6 +49,7 @@ public sealed class AppearanceLibrary
     private JsonObject Map(string key)=>(store[key]??=new JsonObject()).AsObject();
     public JsonObject Bundles=>Map("bundles");
     public JsonObject Personal=>Map("personal");
+    public JsonObject Archived=>Map("archived");
     public JsonObject Drafts=>(Map("drafts")[packKey]??=new JsonObject()).AsObject();
     public JsonObject Favorites=>Map("favorites");
     public JsonObject Recent=>Map("recent");
@@ -78,6 +79,16 @@ public sealed class AppearanceLibrary
     public JsonObject Original(string name)=>Personal[name] is JsonObject saved?saved.DeepClone().AsObject():
         Builtin(CatTemplates.Names.Contains(name)?name:"白酥");
     public bool Modified(JsonObject data)=>!Same(data,Original(Name(data)));
+    // Merge only this editor's pending changes into a freshly opened library.
+    // A fork starts with the source pack's drafts, leaving its entries untouched.
+    public void MergeSession(JsonObject looks,JsonObject recent,AppearanceLibrary? source=null)
+    {
+        if(source!=null)
+            foreach(var (name,draft) in source.Drafts)Drafts[name]=draft?.DeepClone();
+        foreach(var (name,value) in looks)
+            if(value is JsonObject form)Stage(form);else Drafts.Remove(name);
+        foreach(var (name,value) in recent)Recent[name]=value?.DeepClone();
+    }
     public void Remember(JsonObject data)
     {
         Stage(data);
@@ -92,7 +103,7 @@ public sealed class AppearanceLibrary
     {
         if(string.IsNullOrWhiteSpace(name)||CatTemplates.Names.Contains(name))throw new InvalidDataException("请使用新的形象名称。");
         var snapshot=Snapshot(data);snapshot["skinName"]=name;
-        Personal[name]=snapshot;Drafts.Remove(name);Save();
+        Personal[name]=snapshot;Archived.Remove(name);Drafts.Remove(name);Save();
     }
     public void Apply(PackageEditor editor,JsonObject form,string name,bool persist=true)
     {

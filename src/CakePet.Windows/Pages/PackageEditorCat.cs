@@ -144,6 +144,7 @@ internal sealed partial class PackageEditorPage
         int active=-1;
         void ChooseItem(int index)
         {
+            if(folds.TryGetValue(index,out var match)&&match.Visibility==Visibility.Collapsed)search.Clear();
             active=index;player.HighlightItem(index);
             if(folds.TryGetValue(index,out var row)&&!row.IsExpanded)
             {row.IsExpanded=true;row.BringIntoView();}

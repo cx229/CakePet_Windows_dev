@@ -185,13 +185,13 @@ internal sealed partial class PackageEditorPage
             if(copy)destination=await role!.SaveAs(draft.Root,name!.Trim());
             else { await Task.Run(draft.Overwrite);saved(); }
             pending=false;
-            ResetAppearanceHistory();
             try { PublishLooks(destination,copy); }
             catch(Exception error)
             {
                 System.Diagnostics.Trace.TraceError(error.ToString());
                 Notice.Show("素材包已保存，但形象草稿未能同步。","形象草稿");
             }
+            ResetAppearanceHistory();
             Notice.Toast(copy?"已创建新素材包":"素材包已更新");
             status.Text=copy?"已创建新素材包":"素材包已更新";
             RefreshUsage();

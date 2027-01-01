@@ -254,7 +254,7 @@ internal sealed partial class CatSurface
     }
     private static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
 
-    private void Body(bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
+    private void Body(bool tailOnly=false)
     {
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
@@ -909,7 +909,7 @@ internal sealed partial class CatSurface
         g.Restore(state);
     }
 
-    private void Overlay(bool tailOnly=false,Action<int,float[],float,float>? geometry=null)
+    private void Overlay(bool tailOnly=false)
     {
         using var link=Stroke(Color.FromArgb(220,0,145,192),6);
         using var dot=new SolidBrush(Color.FromArgb(255,101,48));

@@ -569,6 +569,7 @@ internal sealed partial class Launcher : IDisposable
     private void ImportRole(RoleEntry role,Action? completed=null)=>Safe(()=>{var d=new OpenFileDialog{Filter="角色设置|*.json"};if(d.ShowDialog(window!)!=true)return;var next=storage.ImportRole(catalog.Roles.Single(x=>x.Id==role.Id),d.FileName);catalog.Update(next);QueueSave();StartSave();RefreshCards();completed?.Invoke();});
     private void EditPack(PackEntry p,Action? returnTo=null)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
         if(packages.Remove(storage.Resolve(p),out var old))old.Images.Clear();
+        materialMetadata.Remove(storage.Resolve(p));
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
     },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),packageUsage:()=>catalog.Roles.Count(r=>r.PackId==p.Id));});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});

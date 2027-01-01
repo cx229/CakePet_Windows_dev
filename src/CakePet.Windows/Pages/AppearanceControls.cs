@@ -176,6 +176,7 @@ internal sealed partial class PackageEditorPage
             if(recentClips.Count>12)recentClips.RemoveAt(12);
             foreach(var (id,entry) in cards)Ui.SelectTile(entry.Button,key==id);
             play(key);
+            if(category.SelectedIndex==1)Refresh(false);
         }
         foreach(var key in keys)
         {
@@ -196,7 +197,8 @@ internal sealed partial class PackageEditorPage
                 card.Image.Source=null;
                 card.Mark.Visibility=Edited(key)?Visibility.Visible:Visibility.Collapsed;
             }
-            if(category.SelectedIndex==2)Refresh(false);else DrawVisible();
+            if(category.SelectedIndex==2)Refresh(false);
+            else scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         };
         area.Unloaded+=(_,_)=>cache.Clear();
         scroll.ScrollChanged+=(_,_)=>DrawVisible();

@@ -73,11 +73,7 @@ internal sealed partial class CatSurface
                 g.TranslateTransform(Math.Clamp(Value("x"),-1500,1500),Math.Clamp(Value("y"),-1500,1500));
                 g.RotateTransform(Value("angle")%360);
                 float width=Math.Clamp(Value("width",120),5,1500);
-                if(geometry!=null)
-                {
-                    using var placement=g.Transform;
-                    geometry(count-1,placement.Elements,width,width);
-                }
+                float height=width;
                 string clip=Text("clip");
                 if(clip!=""&&pack.Modes.TryGetValue(clip,out var mode)&&mode.Frames.Count>0)
                 {
@@ -91,12 +87,26 @@ internal sealed partial class CatSurface
                         if((pos-=Math.Max(1,frame.Delay.Min))>=0)continue;
                         if(SkeletalRigAsset.IsAsset(frame.Resource))
                             DrawChild(pack,frame,width,form);
-                        else DrawPicture(pack,frame.Resource,width,elapsed);
+                        else height=DrawPicture(pack,frame.Resource,width,elapsed);
                         break;
                     }
                 }
-                else if(Text("res") is {Length:>0} res)DrawPicture(pack,res,width,elapsed);
-                else if(Text("kind")=="bell")Bell(width);
+                else if(Text("res") is {Length:>0} res)height=DrawPicture(pack,res,width,elapsed);
+                else if(Text("kind")=="bell")
+                {
+                    if(geometry!=null)
+                    {
+                        using var placement=g.Transform;
+                        geometry(count-1,placement.Elements,width,width);
+                    }
+                    Bell(width);continue;
+                }
+                else continue;
+                if(geometry!=null)
+                {
+                    using var placement=g.Transform;
+                    geometry(count-1,placement.Elements,width,height);
+                }
             }
             catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or
                 ArgumentException or ExternalException or OutOfMemoryException or NotSupportedException)
@@ -169,7 +179,7 @@ internal sealed partial class CatSurface
     }
     // Keep source streams alive for GDI+, never keep the user's files open.
     private static readonly Dictionary<string,(long Stamp,Picture File)> Pictures=new(StringComparer.OrdinalIgnoreCase);
-    private void DrawPicture(RolePackage pack,string resource,float width,long elapsed)
+    private float DrawPicture(RolePackage pack,string resource,float width,long elapsed)
     {
         var path=pack.ResolveAsset(resource);
         var version=File.GetLastWriteTimeUtc(path).Ticks;
@@ -191,6 +201,7 @@ internal sealed partial class CatSurface
             var image=cached.File.Source;
             float height=width*image.Height/image.Width;
             g.DrawImage(image,-width/2,-height/2,width,height);
+            return height;
         }
     }
 }

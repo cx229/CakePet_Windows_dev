@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Threading;
+using System.IO;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -12,7 +14,19 @@ internal sealed partial class PackageEditorPage
     {
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         Ui.EnsureTheme();
-        var page=new PackageEditorPage(root,()=>{},()=>{},initialTab:"形象");
+        var manifest=Path.Combine(root,"modes.jsonc");
+        var before=File.ReadAllText(manifest);
+        bool published=false;
+        var page=new PackageEditorPage(root,()=>published=true,()=>{},initialTab:"",packageUsage:()=>3);
+        // Run the material editor preparation on the WPF dispatcher as in production.
+        var loop=new DispatcherFrame();
+        var ready=page.Dispatcher.InvokeAsync(async ()=>{
+            try{await page.PrepareDraft();}
+            finally{loop.Continue=false;}
+        }).Task.Unwrap();
+        Dispatcher.PushFrame(loop);
+        ready.GetAwaiter().GetResult();
+        page.SelectTab("形象");
         var window=new Window{Content=page,Width=1100,Height=740,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
         static IEnumerable<T> Find<T>(DependencyObject parent) where T:DependencyObject
         {
@@ -27,6 +41,7 @@ internal sealed partial class PackageEditorPage
         try
         {
             window.Show();window.UpdateLayout();
+            Check(page.editor.Root!=root&&page.usage.Text.Contains("3 个角色"),"material draft or usage missing");
             var player=Find<CatPlayer>(page.host).Single();
             player.Seek(0);
             var tabs=Find<TabControl>(page.host).First();
@@ -73,7 +88,10 @@ internal sealed partial class PackageEditorPage
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]==null),"batch undo");
             page.NavigateEdit(true);window.UpdateLayout();
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["eyes"]?["left"]?.ToString()=="round"),"batch redo");
+            Check(Find<CatPlayer>(page.host).Single().View.Item1==2,"undo lost viewport");
+            page.SelectTab("基本信息");window.UpdateLayout();
+            Check(page.pending&&!published&&before==File.ReadAllText(manifest),"switching tabs published the draft");
         }
-        finally{window.Close();app.Shutdown();}
+        finally{window.Close();page.draft?.Dispose();app.Shutdown();}
     }
 }

@@ -141,6 +141,8 @@ internal sealed partial class PackageEditorPage
 
     private bool IsBaiSu => editor.Document["appearance"]?["model"]?.ToString() is "baisu/1" or "baisu/2";
 
+    private bool pickerFolded;
+    private GridLength previewHeight=new(.94,GridUnitType.Star),pickerHeight=new(1,GridUnitType.Star);
     private void BaiSuAppearance()
     {
         var pack=editor.Preview();
@@ -157,9 +159,9 @@ internal sealed partial class PackageEditorPage
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(340)});
         var left=new Grid{Margin=new Thickness(0,0,16,0)};
         left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(.94,GridUnitType.Star),MinHeight=155});
+        left.RowDefinitions.Add(new RowDefinition{Height=previewHeight,MinHeight=155});
         left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(6)});
-        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star),MinHeight=153});
+        left.RowDefinitions.Add(new RowDefinition{Height=pickerHeight,MinHeight=153});
         var right=new DockPanel();
         layout.Children.Add(left);
         Grid.SetColumn(right,1);layout.Children.Add(right);
@@ -207,16 +209,27 @@ internal sealed partial class PackageEditorPage
         Grid.SetRow(split,2);left.Children.Add(split);
         var fold=Ui.Light("收起动作",()=>{});
         fold.Padding=new Thickness(6,3,6,3);fold.Margin=new Thickness(0,0,8,0);commands.Children.Insert(0,fold);
-        var lastHeight=left.RowDefinitions[3].Height;
-        void ResizePicker()=>left.RowDefinitions[3].MinHeight=picker.Visibility==Visibility.Collapsed?0:Math.Clamp((left.ActualHeight-45)*.43,115,220);
-        fold.Click+=(_,_)=>{
-            bool hide=picker.Visibility==Visibility.Visible;
-            if(hide)lastHeight=left.RowDefinitions[3].Height;
-            picker.Visibility=split.Visibility=hide?Visibility.Collapsed:Visibility.Visible;
-            left.RowDefinitions[3].Height=hide?new GridLength(0):lastHeight;
-            fold.Content=hide?"展开动作":"收起动作";ResizePicker();
+        split.DragCompleted+=(_,_)=>{
+            previewHeight=left.RowDefinitions[1].Height;pickerHeight=left.RowDefinitions[3].Height;
         };
-        left.SizeChanged+=(_,_)=>ResizePicker();
+        void ResizePicker()=>left.RowDefinitions[3].MinHeight=picker.Visibility==Visibility.Collapsed?0:Math.Clamp((left.ActualHeight-45)*.43,115,220);
+        void Fold(bool hide)
+        {
+            pickerFolded=hide;left.RowDefinitions[2].Height=new GridLength(hide?0:6);
+            picker.Visibility=split.Visibility=hide?Visibility.Collapsed:Visibility.Visible;
+            left.RowDefinitions[3].Height=hide?new GridLength(0):pickerHeight;
+            fold.Content=hide?"展开动作":"收起动作";ResizePicker();
+        }
+        fold.Click+=(_,_)=>Fold(!pickerFolded);
+        Fold(pickerFolded);
+        void FitPreview()
+        {
+            ResizePicker();
+            double space=Math.Max(155,left.ActualHeight-53-left.RowDefinitions[3].MinHeight);
+            left.RowDefinitions[1].MinHeight=player.Filmstrip.IsVisible?Math.Min(space,268):155;
+        }
+        left.SizeChanged+=(_,_)=>FitPreview();
+        player.Filmstrip.IsVisibleChanged+=(_,_)=>FitPreview();
         Grid.SetRow(picker,3);left.Children.Add(picker);
         right.Children.Add(tabs);
         StackPanel Section(string title,out StackPanel pinned)

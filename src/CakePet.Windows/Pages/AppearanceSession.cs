@@ -12,29 +12,22 @@ internal sealed partial class PackageEditorPage
     // Only touched looks participate in the transaction. Favorites and explicit
     // personal templates have their own lifetime and must survive cancellation.
     private JsonObject lookChanges=new(),recentChanges=new();
-    private void ApplyChanges(AppearanceLibrary lib)
-    {
-        foreach(var (name,value) in lookChanges)
-            if(value is JsonObject form)lib.Stage(form);else lib.Drafts.Remove(name);
-        foreach(var (name,value) in recentChanges)lib.Recent[name]=value?.DeepClone();
-    }
     private AppearanceLibrary SessionLibrary()
     {
-        var lib=Library();ApplyChanges(lib);return lib;
+        var lib=Library();lib.MergeSession(lookChanges,recentChanges);return lib;
     }
     private void PublishLooks(string destination,bool copy)
     {
         if(!copy&&lookChanges.Count==0&&recentChanges.Count==0)return;
         var lib=new AppearanceLibrary(LibraryRoot,destination);
-        if(copy)
-            foreach(var (name,draft) in Library().Drafts)lib.Drafts[name]=draft?.DeepClone();
-        ApplyChanges(lib);lib.Save();lookChanges.Clear();recentChanges.Clear();
+        lib.MergeSession(lookChanges,recentChanges,copy?Library():null);
+        lib.Save();lookChanges.Clear();recentChanges.Clear();
     }
 
     private sealed record EditState(string Document,string Looks,string Recent);
     private sealed record EditStep(EditState State,string Clip,long Position,int Tab);
     private readonly List<EditStep> undoLooks=[],redoLooks=[];
-    private EditState? lastState;
+    private EditState? lastState,cleanState;
     private long historyRevision=-1;
     private bool mergingGesture;
     private Action? updateHistoryTools;
@@ -43,7 +36,7 @@ internal sealed partial class PackageEditorPage
     private void ResetAppearanceHistory()
     {
         undoLooks.Clear();redoLooks.Clear();mergingGesture=false;
-        lastState=SnapshotEdit();historyRevision=editorRevision;updateHistoryTools?.Invoke();
+        lastState=SnapshotEdit();cleanState=HasUnsavedChanges?null:lastState;historyRevision=editorRevision;updateHistoryTools?.Invoke();
     }
     private void BeginAppearanceHistory()
     {
@@ -78,6 +71,7 @@ internal sealed partial class PackageEditorPage
         lastState=step.State;mergingGesture=false;
         appearanceClip=step.Clip;appearancePosition=step.Position;appearanceTab=step.Tab;appearancePaused=true;
         thumbnailCache.Clear();Changed();historyRevision=editorRevision;
+        if(!pending&&lastState==cleanState){dirty=false;status.Text="";}
         BaiSuAppearance();
     }
     private void HistoryControls(Panel bar,Grid layout,CatPlayer player)
@@ -90,10 +84,10 @@ internal sealed partial class PackageEditorPage
             button.Padding=new Thickness(6,3,6,3);button.Margin=new Thickness(0,0,5,0);
             bar.Children.Add(button);
         }
-        updateHistoryTools=()=>{undo.IsEnabled=undoLooks.Count>0;redo.IsEnabled=redoLooks.Count>0;};
-        updateHistoryTools();
+        void Update(){undo.IsEnabled=undoLooks.Count>0;redo.IsEnabled=redoLooks.Count>0;}
+        updateHistoryTools=Update;Update();
         layout.PreviewMouseDown+=(_,_)=>mergingGesture=false;
-        layout.Unloaded+=(_,_)=>{if(!ReferenceEquals(host.Content,layout)&&host.Content is not Grid)updateHistoryTools=null;};
+        layout.Unloaded+=(_,_)=>{if(updateHistoryTools==Update)updateHistoryTools=null;};
         void Keys(object sender,KeyEventArgs e)
         {
             if(e.Handled||busy||editorLayers.Children.Count!=1||!ReferenceEquals(host.Content,layout)||
