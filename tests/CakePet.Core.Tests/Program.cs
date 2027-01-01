@@ -537,6 +537,7 @@ try
   var rigEditor=new PackageEditor(Path.GetFullPath(Path.Combine(args[0],"..","baishu-rig")));
   var links=rigEditor.MotionLinks(rigEditor.Preview());
   IdleTests.Run(rigEditor.Preview());
+  EdgeTests.Run(rigEditor.Preview());
   Assert(links.Any(l=>l.Motion=="趴着"&&l.Entry=="扒鱼")&&links.Any(l=>l.Motion=="走动短距离"&&l.Entry=="落地"),"unrelated preset chains retained");
   Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).Distinct().Count()==5,"shared animation references including mouse wheel");
   Assert(!links.Any(l=>l.Motion=="生气"&&(l.Entry is "摇头" or "摸摸头")),"a normal pat must not end in anger");

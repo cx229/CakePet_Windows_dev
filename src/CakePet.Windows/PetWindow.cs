@@ -122,35 +122,12 @@ internal sealed class PetWindow
     internal ThinkingLocation ThoughtLocation=>settings.ThoughtLocation;
     private byte[]? displayedPixels;
     internal (byte[]? Pixels,int Size) MenuPortrait=>(displayedPixels,(int)renderedSize);
-    private Bounds? thoughtBox;
-    internal (Bounds Body,Bounds Work,double Scale) ThoughtAnchor()
+    internal (Bounds Body,Bounds Screen,double Scale) ThoughtAnchor()
     {
         var center=engine.Center;
-        var screen=DesktopPlatform.At(center).Work;
-        var area=ActivityArea;
-        var work=new Bounds(Math.Max(screen.Left,area.Left),Math.Max(screen.Top,area.Top),
-            Math.Min(screen.Right,area.Right),Math.Min(screen.Bottom,area.Bottom));
-        if(work.Right<=work.Left||work.Bottom<=work.Top)work=screen;
         double half=engine.DisplaySize*.5;
-        return (new Bounds(center.X-half,center.Y-half,center.X+half,center.Y+half),work,layer.Dpi);
-    }
-    internal Edge ThoughtEdge=>engine.Body.SnappedEdge;
-    private P KeepAboveTaskbar(P origin,byte[] pixels,int size)
-    {
-        if(engine.Body.SnappedEdge!=Edge.Bottom)return origin;
-        if(thoughtBox==null)
-        {
-            int y=size-1;
-            for(;y>=0;y--)
-            {
-                int x=0;
-                for(;x<size&&pixels[(y*size+x)*4+3]<=12;x++){}
-                if(x<size)break;
-            }
-            thoughtBox=new Bounds(0,0,size,y+1);
-        }
-        var limit=Math.Min(Monitor.Work.Bottom,ActivityArea.Bottom);
-        return new P(origin.X,Math.Min(origin.Y,Math.Floor(limit-thoughtBox.Value.Bottom)));
+        return (new Bounds(center.X-half,center.Y-half,center.X+half,center.Y+half),
+            DesktopPlatform.At(center).Full,layer.Dpi);
     }
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
@@ -426,15 +403,13 @@ internal sealed class PetWindow
         if(sample!=displayedCat||rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
         {
             var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
-            displayedPixels=renderedPixels;thoughtBox=null;
+            displayedPixels=renderedPixels;
             displayedCat=sample;catPixels=sample==null?null:renderedPixels;
-            paintedOrigin=origin=KeepAboveTaskbar(origin,renderedPixels,size);
             layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
         else
         {
-            if(displayedPixels!=null)paintedOrigin=origin=KeepAboveTaskbar(origin,displayedPixels,size);
             layer.Place(origin.X,origin.Y,opacity);
         }
         ApplyInputStyle();

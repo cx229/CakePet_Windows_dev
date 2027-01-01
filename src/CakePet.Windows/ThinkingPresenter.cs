@@ -20,16 +20,8 @@ internal sealed class ThinkingPresenter:IDisposable
     private long lastLayout;
     private int oldWidth,oldHeight;
     private double paintedHeight,paintedWidth,oldDpi;
-    private bool above;
-    private Bounds oldWork;
+    private Bounds oldArea;
     internal bool Empty=>items.Count==0;
-    internal static (double X,double Y) Follow(Bounds b,Bounds work,double width,double height,double gap)
-    {
-        var x=Math.Clamp((b.Left+b.Right-width)/2,work.Left,Math.Max(work.Left,work.Right-width));
-        double y=b.Bottom+gap;
-        if(y+height>work.Bottom)y=b.Top-height-gap;
-        return (x,Math.Clamp(y,work.Top,Math.Max(work.Top,work.Bottom-height)));
-    }
     private bool visible,disposed;
     public void Clear()
     {
@@ -63,23 +55,17 @@ internal sealed class ThinkingPresenter:IDisposable
         if(items.Count==0){if(visible)Clear();return;}
         bool animated=items.Values.Any(i=>i.Removed.HasValue||i.Message.Style.FlashIn&&now-i.Born<180);
         var anchor=owner?.ThoughtAnchor();
-        var work=anchor?.Work??DesktopPlatform.Primary.Work;
+        var area=anchor?.Screen??DesktopPlatform.Primary.Work;
         var offset=items.Values.Max(i=>i.Message.Style.Offset);
         (double X,double Y) Position()
         {
             var b=anchor!.Value.Body;
             double gap=Math.Max(0,8+offset)*oldDpi;
-            double spare=work.Bottom-b.Bottom-gap-paintedHeight;
-            if(owner!.ThoughtEdge==Edge.Bottom)above=true;
-            else if(owner.ThoughtEdge==Edge.Top)above=false;
-            else if(spare<0)above=true;
-            else if(spare>12*oldDpi)above=false;
             double width=Math.Min(oldWidth,paintedWidth);
-            double x0=Math.Clamp((b.Left+b.Right-width)/2,work.Left,Math.Max(work.Left,work.Right-width));
-            double y0=above?b.Top-gap-paintedHeight:b.Bottom+gap;
-            return (Math.Round(x0-(oldWidth-width)/2),Math.Round(Math.Clamp(y0,work.Top,Math.Max(work.Top,work.Bottom-paintedHeight))));
+            var spot=ThoughtPlacement.Follow(b,area,width,paintedHeight,gap);
+            return (Math.Round(spot.X-(oldWidth-width)/2),Math.Round(spot.Y));
         }
-        if(!changed&&!animated&&now-lastLayout<500&&oldWork.Equals(work)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
+        if(!changed&&!animated&&now-lastLayout<500&&oldArea.Equals(area)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
         {
             if(anchor!=null)
             {
@@ -92,7 +78,7 @@ internal sealed class ThinkingPresenter:IDisposable
         if(token==0){var start=new Gdi.StartupInput{Version=1};Gdi.Check(Gdi.GdiplusStartup(out token,ref start,0));}
         if(layer==null){layer=new NativeLayer();layer.Pass(true);}
         var dpi=anchor?.Scale??layer.Dpi;
-        oldDpi=dpi;oldWork=work;paintedWidth=paintedHeight=0;
+        oldDpi=dpi;oldArea=area;paintedWidth=paintedHeight=0;
         var taskbar=anchor!=null||location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
         bool onBar=false;double x=0,y=0;int w=1,h=1;
         if(taskbar is {} data&&data.Bar.Right-data.Bar.Left>data.Bar.Bottom-data.Bar.Top&&data.Bar.Bottom-data.Bar.Top>=20&&(location!=ThinkingLocation.TrayLeft||data.Tray.HasValue))
@@ -103,15 +89,15 @@ internal sealed class ThinkingPresenter:IDisposable
         }
         if(anchor!=null)
         {
-            w=(int)Math.Max(1,Math.Min(work.Right-work.Left-12,380*dpi));
-            h=(int)Math.Max(1,Math.Min(work.Bottom-work.Top,Math.Max(52,items.Values.Max(i=>i.Message.Style.Size)*4+14)*dpi));
+            w=(int)Math.Max(1,Math.Min(area.Right-area.Left-12,380*dpi));
+            h=(int)Math.Max(1,Math.Min(area.Bottom-area.Top,Math.Max(52,items.Values.Max(i=>i.Message.Style.Size)*4+14)*dpi));
         }
         else if(!onBar)
         {
-            w=Math.Max(1,(int)Math.Min(work.Right-work.Left-16,740*dpi));
-            double limit=Math.Max(1,(work.Bottom-work.Top)*.6);
+            w=Math.Max(1,(int)Math.Min(area.Right-area.Left-16,740*dpi));
+            double limit=Math.Max(1,(area.Bottom-area.Top)*.6);
             h=Math.Max(1,(int)Math.Min(limit,Math.Max(44,items.Values.Max(i=>(Math.Max(0,i.Message.Style.Offset)+i.Message.Style.Size*3+12)*dpi))));
-            x=work.Left+(work.Right-work.Left-w)/2;y=work.Bottom-h-6;
+            x=area.Left+(area.Right-area.Left-w)/2;y=area.Bottom-h-6;
         }
         var pixels=new byte[checked(w*h*4)];var pinned=GCHandle.Alloc(pixels,GCHandleType.Pinned);
         nint bitmap=0,graphics=0,family=0;

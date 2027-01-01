@@ -1,5 +1,18 @@
 namespace CakePet.Core;
 
+// Use the painted message bounds, independent of the pet's allowed movement area.
+public static class ThoughtPlacement
+{
+    public static Point Follow(Bounds body,Bounds screen,double width,double height,double gap)
+    {
+        var left=(body.Left+body.Right-width)/2;
+        var top=body.Bottom+gap;
+        if(top+height>screen.Bottom)top=body.Top-gap-height;
+        return new(Math.Clamp(left,screen.Left,Math.Max(screen.Left,screen.Right-width)),
+            Math.Clamp(top,screen.Top,Math.Max(screen.Top,screen.Bottom-height)));
+    }
+}
+
 // A single role timeline. Suppression only affects presentation, never its phase.
 public sealed class ThinkingTimeline:IThinkingSource
 {

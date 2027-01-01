@@ -61,7 +61,15 @@ internal sealed class NativeLayer:IDisposable
         }
         return DefWindowProc(h,msg,w,l);
     }
-    public void Show(){if(hwnd!=0)ShowWindow(hwnd,4);}
+    private long nextOrderCheck;
+    private void CheckOrder()
+    {
+        var now=Environment.TickCount64;
+        if(now<nextOrderCheck||hwnd==0||dc==0)return;
+        nextOrderCheck=now+150;
+        DesktopPlatform.KeepAboveTaskbars(hwnd,x,y,width,height,now);
+    }
+    public void Show(){if(hwnd!=0){ShowWindow(hwnd,4);nextOrderCheck=0;CheckOrder();}}
     public void Hide(){if(hwnd!=0)ShowWindow(hwnd,0);}
     public bool Capture(){if(hwnd==0)return false;SetCapture(hwnd);return IsCaptured;}
     public void Release(){if(IsCaptured)ReleaseCapture();}
@@ -97,14 +105,15 @@ internal sealed class NativeLayer:IDisposable
         if(hwnd==0||dc==0)return;
         var destination=new Point{X=x,Y=y};var source=new Point();var size=new Size{Width=width,Height=height};var blend=new Blend{Alpha=opacity,Format=1};
         if(!UpdateLayeredWindow(hwnd,0,ref destination,ref size,dc,ref source,0,ref blend,2))throw new Win32Exception(Marshal.GetLastWin32Error());
+        CheckOrder();
     }
     public void Place(double left,double top,double alpha)
     {
         if(closed||dc==0)return;
         var nx=(int)Math.Round(left);var ny=(int)Math.Round(top);var a=(byte)Math.Round(Math.Clamp(alpha,0,1)*255);
         if(a!=opacity){opacity=a;x=nx;y=ny;Upload();return;}
-        if(nx==x&&ny==y)return;
-        if(SetWindowPos(hwnd,0,nx,ny,0,0,0x10|0x4|0x200|1)){x=nx;y=ny;}
+        if((nx!=x||ny!=y)&&SetWindowPos(hwnd,0,nx,ny,0,0,0x10|0x4|0x200|1)){x=nx;y=ny;}
+        CheckOrder();
     }
     private void FreeSurface()
     {

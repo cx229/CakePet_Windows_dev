@@ -78,6 +78,39 @@ internal static class DesktopPlatform
     public static DesktopScreen Primary{get{var all=Screens;foreach(var s in all)if(s.Primary)return s;return all[0];}}
     public static DesktopScreen At(P p)=>DesktopGeometry.Nearest(Screens,p);
     public static DesktopScreen Resolve(string id,P fallback){var all=Screens;foreach(var s in all)if(s.Id==id)return s;return DesktopGeometry.Nearest(all,fallback);}
+    // Explorer can put a taskbar back above an existing WS_EX_TOPMOST sprite.
+    // Only repair an actual overlap in Z order. Never move or activate either window.
+    [DllImport("user32.dll")]private static extern nint GetWindow(nint hwnd,uint command);
+    private static readonly List<(nint Handle,Bounds Rect)> bars=new();
+    private static long nextBarScan;
+    public static void KeepAboveTaskbars(nint hwnd,int x,int y,int width,int height,long now)
+    {
+        if(now>=nextBarScan)
+        {
+            nextBarScan=now+250;
+            bars.Clear();
+            void Add(nint bar)
+            {
+                if(bar!=0&&IsWindowVisible(bar)&&GetWindowRect(bar,out var rect))bars.Add((bar,rect.Bounds));
+            }
+            Add(FindWindow("Shell_TrayWnd",null));
+            nint secondary=0;
+            while((secondary=FindWindowEx(0,secondary,"Shell_SecondaryTrayWnd",null))!=0)Add(secondary);
+        }
+        foreach(var (bar,rect) in bars)
+        {
+            if(x>=rect.Right||x+width<=rect.Left||y>=rect.Bottom||y+height<=rect.Top)continue;
+            const uint GW_HWNDPREV=3;
+            var above=hwnd;
+            for(int i=0;i<256&&(above=GetWindow(above,GW_HWNDPREV))!=0;i++)
+            {
+                if(above!=bar)continue;
+                const uint SWP_NOSIZE=1,SWP_NOMOVE=2,SWP_NOACTIVATE=0x10,SWP_NOOWNERZORDER=0x200;
+                SetWindowPos(hwnd,(nint)(-1),0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+                return;
+            }
+        }
+    }
     private static long taskbarRead=-1000;
     private static (Bounds Bar,Bounds? Tray)? taskbar;
     public static (Bounds Bar,Bounds? Tray)? Taskbar()

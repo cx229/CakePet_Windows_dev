@@ -224,6 +224,7 @@ public sealed class FoodWorld
     private readonly List<FoodInstance> foods=new();
     private readonly Dictionary<PetEngine,FoodInstance> lures=new();
     private readonly Dictionary<PetEngine,FoodInstance> forage=new();
+    private readonly Dictionary<PetEngine,(FoodInstance Food,Dictionary<string,object?> Data)> flightMeals=new();
     private readonly Dictionary<FoodInstance,HashSet<PetEngine>> contacts=new();
     public IReadOnlyList<FoodInstance> Foods=>foods.AsReadOnly();
     private readonly Dictionary<PetEngine,SpawnSchedule> schedules=new();
@@ -251,7 +252,7 @@ public sealed class FoodWorld
         pet.Neighbours=null;
         encounters.RemoveWhere(x=>x.A==pet||x.B==pet);
         foreach(var key in pairReady.Keys.Where(x=>x.A==pet||x.B==pet).ToArray())pairReady.Remove(key);
-        petReady.Remove(pet);
+        petReady.Remove(pet);flightMeals.Remove(pet);
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
         proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
@@ -356,10 +357,22 @@ public sealed class FoodWorld
     {
         // Success clears lure/forage before the next state-pool selection, without a failure event.
         lures.Remove(pet);forage.Remove(pet);unreachable.Remove(pet);
-        pet.Eat(food.Center,FoodData(pet,food));pet.StopForage(false);pet.EndLure(false);
+        var facts=FoodData(pet,food);
+        if(pet.ForageFlying)
+        {
+            // Claim now. The flight owns the pose until physical contact with the wall.
+            flightMeals[pet]=(food,facts);
+            pet.StopForage(false);
+        }
+        else DeliverMeal(food,pet,facts);
+        Remove(food);
+    }
+    private void DeliverMeal(FoodInstance food,PetEngine pet,Dictionary<string,object?> facts)
+    {
+        pet.Eat(food.Center,facts);pet.StopForage(false);pet.EndLure(false);
         if(food.Functions!=null&&food.DefinitionId!=null&&food.Owner.Role.Package.Authored?.HasFoodConsumption(food.DefinitionId)==true)
         {
-            var data=RoleData(food.Owner,pet);foreach(var p in FoodData(pet,food))data[p.Key]=p.Value;
+            var data=RoleData(food.Owner,pet);foreach(var p in facts)data[p.Key]=p.Value;
             var source=food.Owner.Role.Package.Authored!;
             var definition=source.Functions[food.DefinitionId];
             var eaten=Items(Field(definition,"actions")).FirstOrDefault(a=>Text(Field(a,"foodPhase"))=="food.eaten");
@@ -373,7 +386,6 @@ public sealed class FoodWorld
         }
         else if(food.Owner.GrowOnFeed)pet.Grow(pet.Role.Package.AnchorRes*food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes);
         pet.CompleteFoodConsumption();
-        Remove(food);
     }
     private static bool InRange(PetEngine pet,FoodInstance f)
     {
@@ -384,7 +396,7 @@ public sealed class FoodWorld
     private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>(f.Held||!pet.SuppressAutoForage)&&!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
-        if(!pet.CanForage)return false;
+        if(!pet.CanForage||flightMeals.ContainsKey(pet))return false;
         if(pet.SuppressAutoForage&&preferred?.Held!=true&&!foods.Any(f=>f.Held))return false;
         pet.Role.Dispatch("food.forageRequested");
         var target=preferred!=null&&!Ignored(pet,preferred)&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
@@ -395,8 +407,21 @@ public sealed class FoodWorld
     {
         foreach(var pet in pets.ToArray())
         {
+            if(pet.CanInteract&&flightMeals.Remove(pet,out var meal))
+            {
+                DeliverMeal(meal.Food,pet,meal.Data);
+                continue;
+            }
             if(forage.TryGetValue(pet,out var locked))
             {
+                // A landing event can protect its animation and clear Foraging in this same tick.
+                var hit=pet.TakeFlightContact(locked.Center)||pet.ForageFlying&&pet.Contains(locked.Center);
+                if(hit&&(pet.CanInteract||pet.ForageFlying)&&pet.AutoForageEnabled&&!locked.Held&&
+                   pet.Role.Functions?.IsRestricted("food.forageSuppress")!=true&&foods.Contains(locked)&&InRange(pet,locked))
+                {
+                    Consume(locked,pet);
+                    continue;
+                }
                 if(pet.ForageFlying&&foods.Contains(locked)&&pet.AutoForageEnabled){pet.SetForageTarget(locked.Center);continue;}
                 var target=pet.CanForage&&pet.Foraging&&foods.Contains(locked)&&InRange(pet,locked)?locked:null;
                 if(target==null){forage.Remove(pet);unreachable.Remove(pet);pet.StopForage();}

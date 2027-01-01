@@ -61,7 +61,14 @@ public sealed partial class PetEngine : IDisposable
     private SpaceMotion ProjectSpace(Point from,Point next)
     {
         var flying=Body.State==PhysicalState.Flying;
-        return Space!.Move(from,next-from,HorizontalWrap,stopAtHit:flying,ignoreStopAt:flying?q=>LaunchContactAt(q)&Body.LeapLaunchEdges:null);
+        var motion=Space!.Move(from,next-from,HorizontalWrap,stopAtHit:flying,ignoreStopAt:flying?q=>LaunchContactAt(q)&Body.LeapLaunchEdges:null);
+        if(flying&&forageTarget is Point food&&HeldTarget?.Invoke()!=true)
+        {
+            // Use the actual travel segment, including the final step before the sprite rotates.
+            var center=RenderOrigin+new Point(RenderSize/2d,RenderSize/2d);
+            if(SweepsFood(center,motion.Position-from,food,RenderSize/2d))flightContact=food;
+        }
+        return motion;
     }
     private void ReconcileSpace()
     {
@@ -154,6 +161,28 @@ public sealed partial class PetEngine : IDisposable
     public void SetForagePath(string path){path=path=="track"?"track":"edge";if(ForagePathSetting==path)return;StopForage();ForagePathSetting=path;Role.RefreshFunctions();}
     public bool ForageLeapEnabled {get;set;}=true;
     public double ForageLeapProbability {get;set;}=.9;
+    private Point? flightContact;
+    internal bool TakeFlightContact(Point food)
+    {
+        var hit=flightContact==food;
+        flightContact=null;
+        return hit;
+    }
+    // Clip both axes to the same time interval so a diagonal near miss stays a miss.
+    private static bool SweepsFood(Point center,Point delta,Point food,double half)
+    {
+        double start=0,end=1;
+        bool Clip(double distance,double speed)
+        {
+            if(Math.Abs(speed)<1e-9)return Math.Abs(distance)<=half;
+            var a=(distance-half)/speed;
+            var b=(distance+half)/speed;
+            start=Math.Max(start,Math.Min(a,b));
+            end=Math.Min(end,Math.Max(a,b));
+            return start<=end;
+        }
+        return Clip(food.X-center.X,delta.X)&&Clip(food.Y-center.Y,delta.Y);
+    }
     public bool ForageFlying=>forageTarget.HasValue&&Body.State==PhysicalState.Flying;
     public double ForageMultiplier { get; set; }=1;
     public bool CanForage=>AutoForageEnabled&&Role.Functions?.IsRestricted("food.forageSuppress")!=true&&(ClimbEnabled||ForagePathSetting=="track")&&!Role.StaticStandby&&CanInteract&&Body.SnappedEdge==Edge.None&&movementTarget==null;
@@ -361,14 +390,14 @@ public sealed partial class PetEngine : IDisposable
         if(selected is not {} choice)return false;
         var delta=choice.Target-start;
         if(!Body.BeginLeapDirection(choice.Side,choice.Target,delta,launch,LeapSpeed))return false;
-        forageTarget=food;surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
+        flightContact=null;forageTarget=food;surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
         if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
         startingLeap=true;try{Role.SetEnvironment(false,PhysicalState.Flying);PlaceAnchor(start);}finally{startingLeap=false;}
         RefreshGeometry();return true;
     }
     public void SetForageTarget(Point target){forageTarget=target;if(ForageDriving)UpdateForageFacing();}
     public void StopForage(bool resume=true)
-    {var was=forageTarget.HasValue;forageTarget=null;if(Role.StateFunction==ForagePath)Role.EndSustained(resume);else if(was&&resume&&Role.Functions!=null)Role.RefreshFunctions();}
+    {flightContact=null;var was=forageTarget.HasValue;forageTarget=null;if(Role.StateFunction==ForagePath)Role.EndSustained(resume);else if(was&&resume&&Role.Functions!=null)Role.RefreshFunctions();}
     public bool StartLure(Point target)
     {
         if(!CanInteract||movementTarget!=null||(Role.PresentationProtected&&Role.Animation.Meal!=null)||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
@@ -643,9 +672,11 @@ public sealed partial class PetEngine : IDisposable
             if(Space!=null){var contact=Space.Nearest(impactAnchor??AnchorWorld,impact==Edge.None?Edge.All:impact,wrap:HorizontalWrap);if(contact is BoundaryContact c&&c.Distance<2)AttachSpace(c);}
             else Body.TryAttach(impact,Bounds);
         }
+        if(previous==PhysicalState.Flying&&forageTarget is Point meal&&Contains(meal)&&HeldTarget?.Invoke()!=true)
+            flightContact=meal;
         flightLaunchAnchor=null;
         Role.CompletePhysicalMotion(previous==PhysicalState.Flying?"climb/leap/landing":"touch/jump_down",Body.State);
-        if(previous==PhysicalState.Flying&&forageTarget is Point target&&!StartForage(target,false))forageTarget=null;
+        if(previous==PhysicalState.Flying&&forageTarget is Point target&&flightContact==null&&!StartForage(target,false))forageTarget=null;
     }
     public void Dispose()
     {
