@@ -121,6 +121,7 @@ internal sealed class PetWindow
     internal string RoleName {get=>engine.InstanceName;set=>engine.InstanceName=string.IsNullOrWhiteSpace(value)?role.Package.Name:value;}
     internal ThinkingLocation ThoughtLocation=>settings.ThoughtLocation;
     private byte[]? displayedPixels;
+    internal (byte[]? Pixels,int Size) MenuPortrait=>(displayedPixels,(int)renderedSize);
     private Bounds? thoughtBox;
     internal (Bounds Body,Bounds Work,double Scale) ThoughtAnchor()
     {

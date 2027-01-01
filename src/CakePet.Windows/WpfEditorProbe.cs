@@ -36,8 +36,15 @@ internal sealed partial class PackageEditorPage
             storage.Save();
             if(Directory.GetDirectories(Path.Combine(data.FullName,"packs")).Length!=1)
                 throw new InvalidDataException("Shared role duplicated files");
+            var white=CakePet.Core.AppearanceLibrary.Builtin("白酥");
+            var black=CakePet.Core.AppearanceLibrary.Builtin("黑酥");
+            if(black["furColor"]?.ToString()!="000000"||white["furColor"]?.ToString()!="FFFFFF")
+                throw new InvalidDataException("Invalid monochrome presets");
+            foreach(var id in new[]{"preset","still","furColor"})black[id]=white[id]!.DeepClone();
+            if(!System.Text.Json.Nodes.JsonNode.DeepEquals(white,black))
+                throw new InvalidDataException("Black variant changed more than the coat");
             // Exercise the same minimal source as the Lite install, with no other loose portraits.
-            foreach(var (key,display,food) in new[]{("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团")})
+            foreach(var (key,display,food) in new[]{("黑酥","黑酥","白酥"),("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团")})
             {
                 var dest=Path.Combine(data.FullName,"builtin",key);
                 CakePet.Core.CatTemplates.CopyPreset(storage.Resolve(first),dest,key,display,WpfImageCache.IsReadable);
@@ -160,6 +167,19 @@ internal sealed partial class PackageEditorPage
             }
             foreach(float dpiScale in new[]{1f,1.25f,1.5f,2f,3f})
                 Check(NativeMenu.MenuWidth(dpiScale,10)>=220*dpiScale&&NativeMenu.MenuWidth(dpiScale,2000)==360*dpiScale,"native menu measurement");
+            foreach(float zoom in new[]{1f,1.25f,1.5f,2f,3f})
+            {
+                int width=NativeMenu.MenuWidth(zoom,10);
+                using var image=new System.Drawing.Bitmap(width,(int)Math.Ceiling(37*zoom));
+                using var canvas=System.Drawing.Graphics.FromImage(image);
+                using var font=new System.Drawing.Font("Microsoft YaHei UI",14*zoom,System.Drawing.GraphicsUnit.Pixel);
+                foreach(var icon in Enum.GetValues<NativeMenu.Symbol>())
+                {
+                    var item=new NativeMenu.Item("长名称测试 · 角色设置与软件设置",Heading:icon==NativeMenu.Symbol.Pet,Icon:icon);
+                    NativeMenu.PaintRow(canvas,new System.Drawing.Rectangle(0,0,width,image.Height),item,true,zoom,false,font);
+                    NativeMenu.PaintRow(canvas,new System.Drawing.Rectangle(0,0,width,image.Height),item,false,zoom,true,font);
+                }
+            }
             Tab("表情");
             Check(new[]{"落地","扒鱼","生气"}.All(id=>page.MotionBadge(id)==Badge.None),"preset badges");
             Check(player.Scope.Kind==RangeKind.Action,"expression scope must open on this action");
@@ -379,7 +399,7 @@ internal sealed partial class Launcher
         var catalog=new CakePet.Core.RoleCatalog();catalog.Packs.AddRange([preset,copy]);
         var order=Sources(catalog,false);
         var templates=CakePet.Core.RolePackage.Load(root);
-        foreach(string key in new[]{"萤绒绒","月咪","腾咪"})
+        foreach(string key in new[]{"黑酥","萤绒绒","月咪","腾咪"})
         {
             if(!order.Contains(key)||!Sources(catalog,true).Contains(key))
                 throw new InvalidDataException("Preset missing from creation dialog: "+key);

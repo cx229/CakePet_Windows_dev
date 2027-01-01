@@ -48,12 +48,31 @@ internal sealed partial class PackageEditorPage
     internal bool ConfirmLeave(bool quit)
     {
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
-        var d=EditorDialog(quit?"退出前是否更新素材包？":"是否将修改写入素材包？",490,268);d.Compact=true;
+        var d=EditorDialog(quit?"退出前是否更新素材包？":"是否将修改写入素材包？",510,332);d.Compact=true;
         var body=new StackPanel{Margin=new Thickness(16,0,16,16)};
         var chips=new WrapPanel();
         body.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(12),
             Padding=new Thickness(10,8,10,8),Margin=new Thickness(0,3,0,13),Child=chips});
-        body.Children.Insert(0,Ui.Text("当前配置与素材包中的内容不同。",13));
+        int count=role?.Usage()??packageUsage?.Invoke()??0;
+        string impact=count switch
+        {
+            0=>"还没有角色使用此素材包。覆盖后，新建角色将使用修改后的内容。",
+            1=>"覆盖后，使用此素材包的 1 个角色将同步更新。",
+            _=>$"覆盖后，共用此素材包的 {count} 个角色都会同步更新。"
+        };
+        var details=Ui.Text("当前配置与素材包中的内容不同，请确认本次修改的影响范围。",13);
+        details.TextWrapping=TextWrapping.Wrap;
+        body.Children.Insert(0,details);
+        var notice=Ui.Text(impact,13);
+        notice.TextWrapping=TextWrapping.Wrap;notice.Margin=new Thickness(0,8,0,6);
+        body.Children.Insert(1,notice);
+        if(role!=null||saveCopy!=null)
+        {
+            var hint=Ui.Text(role!=null?"若只想修改当前角色，请另存为新素材包，当前角色会自动关联新包。":
+                "另存为只会创建新素材包，已有角色仍使用原包。",12,true);
+            hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,0,0,8);
+            body.Children.Insert(3,hint);
+        }
         string? navigate=null;
         foreach(var label in modifiedPages.Order())
             if(label=="素材包信息"||tabs.ContainsKey(label))

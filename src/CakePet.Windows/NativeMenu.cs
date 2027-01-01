@@ -6,7 +6,8 @@ namespace CakePet.Windows;
 
 internal sealed class NativeMenu
 {
-    public sealed record Item(string? Label,Action? Run=null,bool Enabled=true,bool Checked=false,IReadOnlyList<Item>? Children=null,bool Heading=false,Func<IReadOnlyList<Item>>? Lazy=null);
+    internal enum Symbol { None,Pet,Pat,Fish,Play,Camera,Home,Size,Switch,Clean,Gear,Moon,Sun,Pointer,Exit }
+    public sealed record Item(string? Label,Action? Run=null,bool Enabled=true,bool Checked=false,IReadOnlyList<Item>? Children=null,bool Heading=false,Func<IReadOnlyList<Item>>? Lazy=null,Symbol Icon=Symbol.None,(byte[]? Pixels,int Size) Portrait=default);
     private static nint activeOwner;
     internal static bool IsOpen=>Interlocked.CompareExchange(ref activeOwner,0,0)!=0;
     internal static void CancelForRequest(){var owner=Interlocked.CompareExchange(ref activeOwner,0,0);if(owner!=0)PostMessage(owner,0x001F,0,0);}
@@ -90,7 +91,7 @@ internal sealed class NativeMenu
         catch{failed=true;}
     }
     internal static int MenuWidth(float dpiScale,float textWidth)=>
-        (int)Math.Ceiling(Math.Clamp(textWidth+64*dpiScale,220*dpiScale,360*dpiScale));
+        (int)Math.Ceiling(Math.Clamp(textWidth+76*dpiScale,220*dpiScale,360*dpiScale));
 
     // Both the tray window and every pet window own popup menus. Windows
     // sends measurement to the owner, including during submenu expansion.
@@ -116,6 +117,7 @@ internal sealed class NativeMenu
                     using var canvas=Graphics.FromHwnd(0);
                     var label=rows[(int)size.Data-1].Label;
                     size.Width=(uint)MenuWidth(scale,canvas.MeasureString(label,font).Width);
+                    if(rows[(int)size.Data-1].Heading)size.Height=(uint)Math.Ceiling(48*scale);
                     Marshal.StructureToPtr(size,l,false);
                 }
                 return true;
@@ -126,29 +128,125 @@ internal sealed class NativeMenu
             bool hover=(draw.State&1)!=0&&row.Enabled;
             using var g=Graphics.FromHdc(draw.DC);
             var area=Rectangle.FromLTRB(draw.Left,draw.Top,draw.Right,draw.Bottom);
-            using var bg=new SolidBrush(dark?Color.FromArgb(38,39,44):Color.FromArgb(255,253,251));
-            g.FillRectangle(bg,area);
-            g.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
-            if(hover||row.Heading)
-            {
-                using var fill=new SolidBrush(dark?Color.FromArgb(65,58,77):Color.FromArgb(245,235,255));
-                g.FillRectangle(fill,Rectangle.Inflate(area,-(int)(3*scale),-(int)(2*scale)));
-            }
-            using var ink=new SolidBrush(row.Heading?(dark?Color.Plum:Color.Indigo):
-                !row.Enabled?(dark?Color.Gray:Color.DimGray):dark?Color.WhiteSmoke:Color.FromArgb(46,41,57));
-            using var format=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
-            g.DrawString(row.Label,font,ink,new RectangleF(area.Left+32*scale,area.Top,area.Width-58*scale,area.Height),format);
-            if(row.Checked)
-            {
-                g.SmoothingMode=SmoothingMode.AntiAlias;
-                using var pen=new Pen(ink,2*scale);
-                float x=area.Left+10*scale,y=area.Top+area.Height/2;
-                g.DrawLines(pen,new PointF[]{new(x,y),new(x+4*scale,y+4*scale),new(x+12*scale,y-5*scale)});
-            }
+            PaintRow(g,area,row,hover,scale,dark,font);
             return true;
         }
         catch(Exception e){failed=true;IpcLog.Write("menu",null,"layout",0,e);return msg==0x2c;}
     }
+    private static GraphicsPath Rounded(RectangleF r,float radius)
+    {
+        float d=2*radius;
+        var path=new GraphicsPath();
+        path.AddArc(r.Left,r.Top,d,d,180,90);path.AddArc(r.Right-d,r.Top,d,d,270,90);
+        path.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);path.AddArc(r.Left,r.Bottom-d,d,d,90,90);
+        path.CloseFigure();return path;
+    }
+
+    internal static void PaintRow(Graphics g,Rectangle area,Item row,bool hover,float zoom,bool night,Font face)
+    {
+        var paper=night?Color.FromArgb(36,35,44):Color.FromArgb(255,253,251);
+        var tint=row.Icon switch
+        {
+            Symbol.Pat=>Color.FromArgb(199,63,121),
+            Symbol.Moon or Symbol.Fish or Symbol.Sun=>Color.FromArgb(195,97,24),
+            Symbol.Home or Symbol.Pointer=>Color.FromArgb(13,135,107),
+            Symbol.Camera or Symbol.Gear or Symbol.Size=>Color.FromArgb(51,110,193),
+            Symbol.Clean=>Color.FromArgb(97,106,130),
+            Symbol.Exit=>Color.FromArgb(200,50,65),
+            _=>Color.FromArgb(119,79,196)
+        };
+        if(night)tint=Color.FromArgb(115+tint.R/2,115+tint.G/2,115+tint.B/2);
+        if(!row.Enabled&&!row.Heading)tint=night?Color.Gray:Color.DarkGray;
+        using var bg=new SolidBrush(paper);
+        g.FillRectangle(bg,area);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
+        if(hover||row.Heading)
+        {
+            var box=new RectangleF(area.X+4*zoom,area.Y+2*zoom,area.Width-8*zoom,area.Height-4*zoom);
+            using var shape=Rounded(box,8*zoom);
+            using var fill=new LinearGradientBrush(box,Color.FromArgb(night?52:34,tint),
+                row.Heading?Color.FromArgb(34,246,142,177):Color.FromArgb(night?38:21,tint),0f);
+            g.FillPath(fill,shape);
+        }
+        float cy=area.Top+area.Height*.5f,cx=area.Left+23*zoom;
+        if(row.Icon!=Symbol.None||row.Checked)
+        {
+            float radius=(row.Heading?17:12)*zoom;
+            var iconBox=new RectangleF(cx-radius,cy-radius,2*radius,2*radius);
+            using var tile=Rounded(iconBox,8*zoom);
+            using var shade=new SolidBrush(row.Heading?Color.FromArgb(205,255,255,255):Color.FromArgb(night?42:29,tint));
+            g.FillPath(shade,tile);
+            if(!row.Heading||!DrawPortrait(g,row,iconBox))
+            {
+                var old=g.Save();
+                g.TranslateTransform(cx-10*zoom,cy-10*zoom);g.ScaleTransform(zoom,zoom);
+                using var pen=new Pen(tint,1.65f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+                DrawSymbol(g,pen,row.Icon,row.Checked);
+                g.Restore(old);
+            }
+        }
+        using var ink=new SolidBrush(row.Heading||row.Icon==Symbol.Exit?tint:
+            !row.Enabled?(night?Color.Gray:Color.DimGray):night?Color.WhiteSmoke:Color.FromArgb(46,41,57));
+        using var format=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
+        g.DrawString(row.Label,face,ink,new RectangleF(area.Left+46*zoom,area.Top,Math.Max(1,area.Width-70*zoom),area.Height),format);
+    }
+
+    private static unsafe bool DrawPortrait(Graphics g,Item item,RectangleF bounds)
+    {
+        var (pixels,n)=item.Portrait;
+        if(pixels==null||n<=0||pixels.Length!=4L*n*n)return false;
+        // Use the already rendered instance, pinned only for this paint call.
+        fixed(byte* p=pixels)
+        {
+            using var image=new Bitmap(n,n,n*4,System.Drawing.Imaging.PixelFormat.Format32bppPArgb,(nint)p);
+            g.DrawImage(image,bounds);
+        }
+        return true;
+    }
+
+    private static void DrawSymbol(Graphics g,Pen p,Symbol icon,bool check)
+    {
+        void Line(params PointF[] points)=>g.DrawLines(p,points);
+        if(check){Line(new(4,10),new(8,14),new(16,6));return;}
+        switch(icon)
+        {
+            case Symbol.Pet:
+                Line(new(3,10),new(3,3),new(7,6),new(13,6),new(17,3),new(17,10));
+                g.DrawArc(p,3,5,14,12,0,180);g.DrawLine(p,7,10,7,11);g.DrawLine(p,13,10,13,11);break;
+            case Symbol.Pat:
+                g.DrawBezier(p,4,10,0,15,5,18,10,14);g.DrawBezier(p,10,14,15,18,20,15,16,10);
+                g.DrawBezier(p,4,10,8,5,12,5,16,10);
+                foreach(var x in new[]{3,8,13,18})g.DrawLine(p,x,x is 3 or 18?6:3,x,x is 3 or 18?7:4);break;
+            case Symbol.Fish:
+                g.DrawEllipse(p,2,5,12,10);Line(new(14,9),new(18,6),new(18,14),new(14,11));g.DrawLine(p,6,9,6,9.5f);break;
+            case Symbol.Play:Line(new(5,3),new(16,10),new(5,17),new(5,3));break;
+            case Symbol.Camera:
+                Line(new(2,7),new(6,7),new(8,4),new(12,4),new(14,7),new(18,7),new(18,16),new(2,16),new(2,7));g.DrawEllipse(p,7,8,6,6);break;
+            case Symbol.Home:
+                Line(new(2,9),new(10,2),new(18,9));Line(new(4,8),new(4,17),new(8,17),new(8,12),new(12,12),new(12,17),new(16,17),new(16,8));break;
+            case Symbol.Size:
+                Line(new(4,10),new(4,16),new(10,16));Line(new(10,4),new(16,4),new(16,10));g.DrawLine(p,5,15,15,5);break;
+            case Symbol.Switch:
+                g.DrawLine(p,3,6,17,6);g.DrawLine(p,3,14,17,14);g.DrawLine(p,7,4,7,8);g.DrawLine(p,13,12,13,16);break;
+            case Symbol.Clean:
+                Line(new(2,15),new(7,9),new(13,12),new(11,17),new(2,15));g.DrawLine(p,10,10,16,3);break;
+            case Symbol.Gear:case Symbol.Sun:
+                g.DrawEllipse(p,5,5,10,10);
+                if(icon==Symbol.Gear)g.DrawEllipse(p,8,8,4,4);
+                for(int i=0;i<8;i++)
+                {
+                    float a=i*MathF.PI/4,x=MathF.Cos(a),y=MathF.Sin(a),r=icon==Symbol.Sun?7:5;
+                    g.DrawLine(p,10+r*x,10+r*y,10+8*x,10+8*y);
+                }
+                break;
+            case Symbol.Moon:
+                g.DrawBezier(p,8,3,-2,7,5,23,17,12);g.DrawBezier(p,17,12,10,14,6,8,8,3);break;
+            case Symbol.Pointer:Line(new(3,3),new(7,17),new(10,11),new(17,9),new(3,3));g.DrawLine(p,11,12,16,17);break;
+            case Symbol.Exit:g.DrawArc(p,3,3,14,14,-55,290);g.DrawLine(p,10,2,10,9);break;
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]private struct MenuInfo
     {
         public uint Size,Mask,Type,State,Id;

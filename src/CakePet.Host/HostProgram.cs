@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json;
 using CakePet.Core;
+using MenuIcon=CakePet.Windows.NativeMenu.Symbol;
 namespace CakePet.Windows;
 
 internal static class HostProgram
@@ -168,23 +169,23 @@ internal sealed partial class ResidentHost:IDisposable
         {
             var group=roles.Where(r=>counts.ContainsKey(r.Id)==active).Select(r=>{
                 int n=counts.GetValueOrDefault(r.Id);
-                return new NativeMenu.Item(r.Name+(n>1?$"  × {n}":""),Lazy:()=>BuildRoleMenu(r.Id));
+                return new NativeMenu.Item(r.Name+(n>1?$"  × {n}":""),Lazy:()=>BuildRoleMenu(r.Id),Icon:MenuIcon.Pet);
             }).ToArray();
-            return new($"{title}  {group.Length}",Enabled:group.Length>0,Children:group);
+            return new($"{title}  {group.Length}",Enabled:group.Length>0,Children:group,Icon:active?MenuIcon.Sun:MenuIcon.Moon);
         }
         var items=new List<NativeMenu.Item>{
-            new("打开首页",()=>OpenSettings()),new("软件设置",()=>OpenSettings(global:true)),new(null),
+            new("打开首页",()=>OpenSettings(),Icon:MenuIcon.Home),new("软件设置",()=>OpenSettings(global:true),Icon:MenuIcon.Gear),new(null),
             Group("已召唤",true),Group("未召唤",false),new(null),
-            new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0),
-            new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0),
-            new("召回全部",()=>Recall(null),pets.Count>0),new(null)};
+            new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0,Icon:MenuIcon.Sun),
+            new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0,Icon:MenuIcon.Home),
+            new("召回全部",()=>Recall(null),pets.Count>0,Icon:MenuIcon.Moon),new(null)};
         var gates=new List<NativeMenu.Item>();
         foreach(var feature in RoleMenus.Switches)
         {
             bool allowed=feature.Allowed(catalog.FeatureLimits);
             gates.Add(new(feature.Name,()=>SetGlobalLimit(feature,!allowed),true,allowed));
         }
-        items.Add(new("功能总开关",Children:gates));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough));items.Add(new("清理桌面",Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出 CakePet",RequestExit));return items;
+        items.Add(new("功能总开关",Children:gates,Icon:MenuIcon.Switch));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough,Icon:MenuIcon.Pointer));items.Add(new("清理桌面",Icon:MenuIcon.Clean,Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出 CakePet",RequestExit,Icon:MenuIcon.Exit));return items;
     }
     private void Recall(Guid? id){foreach(var pet in pets.Where(p=>id==null||p.RoleId==id).ToArray())pet.Close();ReleaseUnused();}
     private void Summon(RoleEntry entry)

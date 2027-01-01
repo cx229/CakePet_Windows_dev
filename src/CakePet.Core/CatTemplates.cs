@@ -9,7 +9,13 @@ public static class CatTemplates
     private static JsonObject Load()
     {
         using var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.CatTemplates")!;
-        return JsonNode.Parse(stream)!.AsObject();
+        var palettes=JsonNode.Parse(stream)!.AsObject();
+        // Derive the colour variant directly so all other defaults stay in sync.
+        var black=palettes["白酥"]!.DeepClone().AsObject();
+        black["furColor"]="000000";
+        black["still"]="黑酥";
+        palettes.Insert(1,"黑酥",black);
+        return palettes;
     }
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
     public static string Default(string field)=>Default(field,null);

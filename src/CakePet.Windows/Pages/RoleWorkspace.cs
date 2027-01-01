@@ -25,7 +25,7 @@ internal sealed partial class PackageEditorPage
 
     private Button? summonBadge,packLink;
     private readonly ContentControl skeletonSlot=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,12,0)};
-    private readonly TextBlock modified=Ui.Text("与素材包不同",11);
+    private readonly TextBlock modified=Ui.Text("",11);
     private readonly HashSet<string> modifiedPages=new();
     private void MarkPage(string name)
     {
@@ -66,11 +66,15 @@ internal sealed partial class PackageEditorPage
         var top=new DockPanel{Margin=new Thickness(0,0,0,12)};
         DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
         var backArea=Ui.BackButton(()=>{if(ConfirmDiscard())back();});
-        backArea.Width=116;backArea.Height=64;backArea.Padding=new Thickness(5,4,5,4);
+        backArea.Width=116;backArea.Height=72;backArea.Padding=new Thickness(5,4,5,4);
         backArea.VerticalAlignment=VerticalAlignment.Top;
         var caption=Ui.Text("‹  返回",17);caption.FontWeight=FontWeights.SemiBold;
         caption.TextAlignment=modified.TextAlignment=TextAlignment.Center;
-        modified.Foreground=Ui.Brush("Berry");modified.Margin=new Thickness(0,2,0,0);
+        modified.Inlines.Clear();
+        modified.Inlines.Add(new System.Windows.Documents.Run("有过修改"){Foreground=Ui.Brush("ApricotInk"),FontWeight=FontWeights.SemiBold});
+        modified.Inlines.Add(new System.Windows.Documents.LineBreak());
+        modified.Inlines.Add(new System.Windows.Documents.Run("与素材包不同"){Foreground=Ui.Brush("Muted")});
+        modified.Margin=new Thickness(0,2,0,0);
         backArea.Content=new StackPanel{Children={caption,modified}};
         DockPanel.SetDock(backArea,Dock.Left);top.Children.Add(backArea);RefreshMarks();
         var area=new StackPanel();
