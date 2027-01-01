@@ -480,7 +480,6 @@ internal sealed partial class PackageEditorPage
             mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
             Check(Find<Button>(linked.SettingsPage!).Any(b=>b.IsVisible&&Equals(b.Content,"编辑功能 ›")),"missing mouse shortcut");
-            linked.RefreshSettings(4);window.UpdateLayout();
             void Press(DependencyObject parent,string name)
             {
                 var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&x.IsEnabled&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);
@@ -492,6 +491,19 @@ internal sealed partial class PackageEditorPage
                 finally{frame.Continue=false;}
             }).Task.Unwrap();
             Dispatcher.PushFrame(frame);prepared.GetAwaiter().GetResult();
+            var previousSettings=linked.SettingsPage;
+            var mouseDialog=window.Dispatcher.InvokeAsync(()=>{
+                var dialog=(InlineEditorDialog)((Grid)linked.DialogRoot.Children[1]).Tag;
+                try
+                {
+                    Check(dialog.Title=="鼠标交互 · 功能"&&Find<TextBox>(linked.DialogRoot).Any(x=>x.IsVisible&&x.Text=="鼠标左键按下"),
+                        "mouse editor did not open the bound function");
+                }
+                finally{dialog.DialogResult=false;}
+            },DispatcherPriority.Loaded);
+            Press(linked,"编辑功能 ›");mouseDialog.Task.GetAwaiter().GetResult();
+            Check(linked.SettingsPage==previousSettings&&!published,"mouse shortcut replaced settings or published");
+            linked.RefreshSettings(4);window.UpdateLayout();
             Press(linked,"编辑角色食物 ›");
             Check(linked.activeTab=="形象"&&Find<TabControl>(linked.host).First().SelectedIndex==PropTab,"missing feed to props link");
             Press(linked,"快乐茶");

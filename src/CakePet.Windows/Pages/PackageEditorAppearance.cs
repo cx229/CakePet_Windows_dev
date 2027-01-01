@@ -277,7 +277,7 @@ internal sealed partial class PackageEditorPage
         }
         void ChangedLook()
         {
-            if(player.Scope.Kind==RangeKind.Whole)lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
+            if(player.Scope.Kind==RangeKind.Whole)TrackAppearance(data);
             Record();
         }
         var palette=Section("外观",out var colors);
@@ -349,7 +349,7 @@ internal sealed partial class PackageEditorPage
             {
                 props.Children.Clear();propHeader.Children.Clear();
                 PropPanel(props,propHeader,data,()=>{
-                    lookChanges[AppearanceLibrary.Name(data)]=data.DeepClone();
+                    TrackAppearance(data);
                     Record();
                 });
             }

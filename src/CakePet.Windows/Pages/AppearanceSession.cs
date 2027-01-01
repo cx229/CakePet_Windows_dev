@@ -98,9 +98,19 @@ internal sealed partial class PackageEditorPage
             if(Process(true))done();
         });
     }
+    private void TrackAppearance(JsonObject data)
+    {
+        string name=AppearanceLibrary.Name(data);
+        if(JsonNode.DeepEquals(data,resetSource?["appearance"])&&cleanState!=null)
+            lookChanges.Remove(name);
+        else lookChanges[name]=data.DeepClone();
+    }
     private void ResetAppearanceHistory()
     {
-        resetSource=editor.Document.DeepClone().AsObject();
+        resetSource=new JsonObject {
+            ["appearance"]=editor.Document["appearance"]?.DeepClone(),
+            ["modes"]=editor.Modes.DeepClone()
+        };
         undoLooks.Clear();redoLooks.Clear();mergingGesture=false;
         lastState=SnapshotEdit();cleanState=HasUnsavedChanges?null:lastState;historyRevision=editorRevision;updateHistoryTools?.Invoke();
     }
