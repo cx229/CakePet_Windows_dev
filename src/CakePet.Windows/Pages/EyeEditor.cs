@@ -324,7 +324,7 @@ internal sealed partial class PackageEditorPage
         root.IsVisibleChanged+=(_,_)=>{
             if(!root.IsVisible)
             {
-                player.CopyPaste=null;player.EyePicked=null;player.HighlightEye(-1);
+                player.EyePicked=null;player.HighlightEye(-1);
                 return;
             }
             player.SetPaused(true);

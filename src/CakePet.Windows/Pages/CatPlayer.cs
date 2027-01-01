@@ -29,7 +29,6 @@ internal sealed partial class PackageEditorPage
         private readonly TextBlock error=Ui.Text("",13,true);
         private readonly Func<JsonObject> form;
         private readonly Dictionary<string,int[]> lengths;
-        public Action<bool>? CopyPaste;
         public readonly StackPanel Filmstrip=new(){Visibility=Visibility.Collapsed};
         private long last,elapsed;
         private double speed=1,remainder;

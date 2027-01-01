@@ -19,7 +19,6 @@ internal sealed partial class PackageEditorPage
         public HashSet<int> Selected=[];
         public HashSet<string> Motions=[];
         public bool Expressions;
-        public bool Left=true,Right=true;
     }
     private readonly ScopeState appearanceScope=new();
     private readonly ScopeState expressionScope=new(){Kind=RangeKind.Action,Expressions=true};

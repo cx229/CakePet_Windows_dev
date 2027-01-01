@@ -98,7 +98,6 @@ internal sealed partial class PackageEditorPage
             {
                 if(e.Key==Key.Z||e.Key==Key.Y)Safe(()=>NavigateEdit(e.Key==Key.Y));
                 else if(e.Key==Key.S)Save();
-                else if(e.Key is Key.C or Key.V && player.CopyPaste!=null)player.CopyPaste(e.Key==Key.V);
                 else return;
             }
             else if(Keyboard.Modifiers==ModifierKeys.None&&Keyboard.FocusedElement is not Slider)

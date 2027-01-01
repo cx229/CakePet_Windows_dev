@@ -49,9 +49,9 @@ internal sealed partial class PackageEditorPage:UserControl
         if(Staged)return !HasUnsavedChanges||ConfirmLeave(false);
         if(!FinishFunctionEdit())return false;
         if(!dirty||CommitChanges(false))return true;
-        return Notice.Show("离开后，未保存的修改将丢失。\n"+status.Text,"无法保存素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+        return Notice.Show("离开后将放弃本次素材包修改。\n"+status.Text,"无法保存素材包",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
     }
-    private void Changed(){editorRevision++;dirty=true;if(Staged)MarkPage(activeTab);else status.Text="有未保存的修改";}
+    private void Changed(){editorRevision++;dirty=true;if(Staged)MarkPage(activeTab);else status.Text="素材包已修改";}
     private void Safe(Action a)
     {
         try{a();}
