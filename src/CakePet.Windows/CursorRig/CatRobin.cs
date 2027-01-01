@@ -133,8 +133,10 @@ internal sealed partial class CatSurface
         using var lilac=Stroke(Fade(Color.FromArgb(194,195,231),show),7);
         for(int sign=-1;sign<=1;sign+=2)
         {
-            float span=fold*(1-(sign==1?.68f:.08f)*side);
-            PointF W(float x,float y)=>At(2,sign*x*span,y*fold-10-40*side+28*pose.Hang);
+            // In profile the far wing tucks behind the shoulder.
+            float span=fold*(1-(sign==1?.72f:.08f)*side);
+            float lift=sign==1?1-.93f*side:1;
+            PointF W(float x,float y)=>At(2,sign*x*span,y*fold*lift-10-40*side+28*pose.Hang);
             using var wing=new GraphicsPath();
             wing.AddBezier(W(73,-26),W(182,-75),W(304,-228),W(303,-138));
             wing.AddBezier(W(303,-138),W(302,-103),W(283,-70),W(258,-47));

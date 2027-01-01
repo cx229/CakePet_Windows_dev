@@ -686,6 +686,9 @@ internal static class CatSheet
         {
             var key=Key(mode,frame).Timed(mode,0);
             var rendered=CursorRig.CatSurface.Draw(key,robin,sampleSize,1,pack:pack);
+            if(mode=="静坐"&&!Enumerable.Range(0,sampleSize*sampleSize).Any(i=>
+                rendered[4*i+3]>200&&rendered[4*i+1]>145&&rendered[4*i]<205&&rendered[4*i+2]<95))
+                throw new InvalidDataException("Robin eye colour missing in upright pose");
             sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),rendered,sampleSize*4,0);
         }
         var preview=PreviewImage(pack,"吸引");
