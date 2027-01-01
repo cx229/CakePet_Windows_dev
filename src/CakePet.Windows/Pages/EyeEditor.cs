@@ -51,7 +51,6 @@ internal sealed partial class PackageEditorPage
         root.Children.Add(scroll);
         var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=127};
         var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
-        top.Children.Add(Ui.Pair(pair,transition));
         var note=Ui.Text("",11,true);
         top.Children.Add(note);
         Button remove=null!;
@@ -107,6 +106,60 @@ internal sealed partial class PackageEditorPage
             AppearanceLayers.SetEye(AppearanceLayers.Ensure(holder,"eyes"),side!="right",side!="left",field,value);
             if(holder["defaultEyes"] is JsonObject original&&Difference(holder,"eyes")==null)holder["eyes"]=original.DeepClone();
         },refresh);
+        Button ResetEye(string field,string label,string? side=null)
+        {
+            // A legacy left-only type also supplies the right type. Expand it
+            // for comparison but retain its exact spelling after the last reset.
+            static JsonNode? TypeOf(JsonObject? eyes,string which)=>
+                eyes?[which]??(which=="right"&&eyes?["independent"]==null?eyes?["left"]:null);
+            bool Restore(JsonObject holder,bool write)
+            {
+                var old=BeforeEdit(holder)?["eyes"] as JsonObject;
+                var now=holder["eyes"] as JsonObject;
+                bool differs=false;
+                if(field=="transition")
+                {
+                    differs=DifferentField(now,old,field);
+                    if(write&&differs)PutBack(now??=AppearanceLayers.Ensure(holder,"eyes"),old,field);
+                }
+                else foreach(string which in new[]{"left","right"})
+                {
+                    if(side!=null&&which!=side)continue;
+                    string values=which+"Values";
+                    bool type=field=="type";
+                    if(type?JsonNode.DeepEquals(TypeOf(now,which),TypeOf(old,which)):
+                        !DifferentField(now?[values] as JsonObject,old?[values] as JsonObject,field))continue;
+                    differs=true;
+                    if(!write)return true;
+                    now??=AppearanceLayers.Ensure(holder,"eyes");
+                    if(type)
+                    {
+                        if(now["right"]==null&&now["independent"]==null&&now["left"]!=null)
+                            now["right"]=now["left"]!.DeepClone();
+                        now["independent"]=true;
+                        if(TypeOf(old,which) is {} value)now[which]=value.DeepClone();
+                        else now.Remove(which);
+                    }
+                    else
+                    {
+                        var part=AppearanceLayers.Ensure(now,values);
+                        PutBack(part,old?[values] as JsonObject,field);
+                        if(part.Count==0&&old?[values]==null)now.Remove(values);
+                    }
+                }
+                if(write&&differs&&now!=null&&JsonNode.DeepEquals(TypeOf(now,"left"),TypeOf(old,"left"))&&
+                    JsonNode.DeepEquals(TypeOf(now,"right"),TypeOf(old,"right")))
+                {
+                    PutBack(now,old,"independent");PutBack(now,old,"right");
+                    if(now.Count==0&&old==null)holder.Remove("eyes");
+                }
+                return differs;
+            }
+            bool Modified()=>frame>=0&&player.Scope.Expressions&&
+                (Single()&&point>0?Cue() is {} c&&Restore(c,false):player.Targets().Any(t=>Restore(t,false)));
+            return ItemReset(label,Modified,()=>Write((holder,_)=>Restore(holder,true)));
+        }
+        top.Children.Insert(0,Ui.Pair(pair,Beside(transition,ResetEye("transition","表情过渡"))));
         Button Small(string text,Action click)
         {
             var button=Ui.Light(text,click);button.Padding=new Thickness(7,4,7,4);button.Margin=new Thickness(2);
@@ -149,7 +202,8 @@ internal sealed partial class PackageEditorPage
         {
             foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
             {
-                var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);parent.Children.Add(label);
+                var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);if(side==null&&start==0)parent.Children.Add(Ui.Pair(label,ResetEye("type","双眼表情")));
+                else parent.Children.Add(label);
                 var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=side==null?4:2};
                 grid.SizeChanged+=(_,e)=>{
                     if(!e.WidthChanged||e.NewSize.Width<=0)return;
@@ -181,7 +235,7 @@ internal sealed partial class PackageEditorPage
             var column=new StackPanel{Margin=new Thickness(2,8,2,0)};
             Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
             column.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(8),
-                Padding=new Thickness(6,4,6,4),Child=Ui.Text(title,13)});
+                Padding=new Thickness(6,4,6,4),Child=Ui.Pair(Ui.Text(title,13),ResetEye("type",title+"表情",side))});
             var buttons=new Dictionary<string,Button>();
             AddTiles(column,side,buttons);
             var advanced=new StackPanel();
@@ -200,13 +254,13 @@ internal sealed partial class PackageEditorPage
 
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
-            sharedRows[key]=Ui.Pair(text,s);
+            sharedRows[key]=Ui.Pair(text,Beside(s,ResetEye(key,label)));
             extra.Children.Add(sharedRows[key]);
             foreach(var (side,column) in columns)
             {
                 var slider=new Slider{Minimum=min,Maximum=max,Value=initial,IsSnapToTickEnabled=true,TickFrequency=1};
                 var caption=Ui.Text(label,12);
-                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={caption,slider}};
+                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={Ui.Pair(caption,ResetEye(key,(side=="left"?"左眼":"右眼")+label,side)),slider}};
                 column.Advanced.Children.Add(row);rows.Add((side,key,slider,caption,row));
                 slider.ValueChanged+=(_,_)=>{if(!syncing){caption.Text=label+"  "+slider.Value;Change(key,(int)slider.Value,false,side);}};
             }
@@ -306,7 +360,7 @@ internal sealed partial class PackageEditorPage
                     s.Value=values[0];text.Text=label+"  "+(values.Length>1?"不同":values[0].ToString());
                 }
             }
-            finally{syncing=false;}
+            finally{syncing=false;if(force||player.FrameEditing)refreshResets?.Invoke();}
         }
         bool Different(JsonObject look)=>!JsonNode.DeepEquals(look["left"],look["right"])||
             !JsonNode.DeepEquals(look["leftValues"],look["rightValues"]);

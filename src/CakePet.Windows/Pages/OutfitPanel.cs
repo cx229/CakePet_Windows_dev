@@ -103,7 +103,9 @@ internal sealed partial class PackageEditorPage
                 if(query!=""&&builtins.Length+custom.Length==0)continue;
                 var add=Ui.Light("＋",()=>Open(group,null));add.ToolTip="新建"+group+"装扮";
                 add.Background=Ui.Brush("AccentSoft");add.Margin=new Thickness(0);add.Padding=new Thickness(7,3,7,3);
-                var body=FoldGroup(panel,group,add);
+                var slotKeys=outfits.Where(x=>x.Group==group).Select(x=>x.Key).ToArray();
+                var body=FoldGroup(panel,group,slotKeys.Length==0?add:
+                    Beside(add,LookReset(player,group+"装扮",Update,slotKeys)));
                 var cards=new WrapPanel();body.Children.Add(cards);
                 Button Tile(JsonObject trial,string title,bool active,Action click)
                 {
@@ -147,15 +149,51 @@ internal sealed partial class PackageEditorPage
                     var menu=Ui.More(("编辑装扮",()=>Open(group,item)),("删除装扮",()=>Delete(item)));
                     menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Top;
                     menu.Width=24;menu.Height=24;menu.ToolTip="管理"+TitleOf(item);
-                    cards.Children.Add(new Grid{Children={card,menu}});
+                    var tile=new Grid{Children={card,menu}};
+                    if(id!=null)
+                    {
+                        bool RestoreWear(bool write)
+                        {
+                            if(player.Scope.Kind==RangeKind.Whole)
+                            {
+                                var old=BeforeEdit(form)?["attachments"] as JsonArray;
+                                var previous=ById(old,id);var now=ById(form["attachments"],id);
+                                if(JsonNode.DeepEquals(previous,now))return false;
+                                if(!write)return true;
+                                var list=Items(form,"attachments");
+                                if(now!=null)list.Remove(now);
+                                if(previous!=null)list.Insert(Math.Min(old!.IndexOf(previous),list.Count),previous.DeepClone());
+                                if(list.Count==0&&old==null)form.Remove("attachments");
+                                return true;
+                            }
+                            bool changed=false;
+                            foreach(var owner in player.Targets())
+                            {
+                                var prior=BeforeEdit(owner)?["look"] as JsonObject;
+                                var old=prior?["wear"] as JsonObject;
+                                if(!DifferentField(owner["look"]?["wear"] as JsonObject,old,id))continue;
+                                if(!write)return true;
+                                var patch=player.Patch(owner);
+                                var wear=AppearanceLayers.Ensure(patch,"wear");
+                                PutBack(wear,old,id);changed=true;
+                                if(wear.Count==0&&old==null)patch.Remove("wear");
+                                if(patch.Count==0&&prior==null)owner.Remove("look");
+                            }
+                            return changed;
+                        }
+                        var reset=ItemReset(TitleOf(item),()=>RestoreWear(false),()=>{if(RestoreWear(true))Update();});
+                        reset.HorizontalAlignment=HorizontalAlignment.Left;reset.VerticalAlignment=VerticalAlignment.Top;
+                        tile.Children.Add(reset);
+                    }
+                    cards.Children.Add(tile);
                 }
                 if(group=="前爪"&&Worn("wrapPaw")||group=="尾巴"&&Worn("wrapTail"))
-                    body.Children.Add(Ui.Light("调整绷带颜色",()=>{
+                    body.Children.Add(Beside(Ui.Light("调整绷带颜色",()=>{
                         uint.TryParse(current["wrapColor"]?.ToString()??"FFFFFF",System.Globalization.NumberStyles.HexNumber,null,out var color);
                         if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),color,out var chosen))return;
                         foreach(var owner in player.Targets())player.Patch(owner)["wrapColor"]=(chosen&0xffffff).ToString("X6");
                         Update();
-                    }));
+                    }),LookReset(player,"绷带颜色",Update,"wrapColor")));
             }
             if(panel.Children.Count==0)panel.Children.Add(Ui.Caption("没有匹配的装扮"));
         }
@@ -182,6 +220,8 @@ internal sealed partial class PackageEditorPage
             item=original?.DeepClone().AsObject()??new JsonObject{["mount"]=bodySlots.First(x=>x.Name==group).Mounts[0],["width"]=128,["z"]=group=="背部"?-1:group=="颈部"?0:1,["y"]=group=="头部"?-28:0};
             item["uid"]=id;wardrobe.Add(item);
         }
+        var entered=item.DeepClone().AsObject();
+        var priorWear=ById(equipped,id)?.DeepClone() as JsonObject;
         var drafts=new Dictionary<JsonObject,JsonObject>();
         JsonObject? Patch(JsonObject? owner)=>owner!=null&&drafts.TryGetValue(owner,out var patch)?patch:AppearanceLayers.Layer(owner);
         JsonObject View(int i,bool playback)
@@ -208,7 +248,8 @@ internal sealed partial class PackageEditorPage
                 if(!drafts.TryGetValue(owner,out var patch))
                     drafts[owner]=patch=AppearanceLayers.Layer(owner)?.DeepClone().AsObject()??new JsonObject();
                 var delta=AppearanceLayers.Ensure(AppearanceLayers.Ensure(patch,"wear"),id);
-                delta["hidden"]=false;delta[field]=value.DeepClone();
+                if(field=="hidden"||delta["hidden"]?.ToString()=="true")delta["hidden"]=false;
+                delta[field]=value.DeepClone();
             }
         }
         if(original!=null&&ById(View(player.Index,false)["attachments"],id)==null)
@@ -242,7 +283,7 @@ internal sealed partial class PackageEditorPage
             var shown=View(player.Index,true)["attachments"] as JsonArray;
             player.HighlightItem(ById(shown,id) is {} a?shown!.IndexOf(a):-1);
         }
-        void Refresh(){player.RefreshForm();Highlight();}
+        void Refresh(){player.RefreshForm();Highlight();refreshResets?.Invoke();}
         void Write(string key,JsonNode value)
         {
             if(player.FrameEditing)player.SetPaused(true);
@@ -251,7 +292,7 @@ internal sealed partial class PackageEditorPage
         void Bind()
         {
             index=player.Index;clip=player.Id;
-            scope.Text=player.Scope.Kind switch{RangeKind.Whole=>"整体形象",RangeKind.Action=>clip,_=>clip+(player.Scope.Selected.Count>1?" · "+player.Scope.Selected.Count+" 帧":" · 第 "+(index+1)+" 帧")};
+            scope.Text=player.Scope.Kind switch{RangeKind.Whole=>"整体形象",RangeKind.Action=>clip,RangeKind.Multiple=>$"已选 {player.Scope.Motions.Count} 个动作",_=>clip+(player.Scope.Selected.Count>1?" · "+player.Scope.Selected.Count+" 帧":" · 第 "+(index+1)+" 帧")};
             controls.Children.Clear();sliders.Clear();
             var view=View(index,false);
             var active=ById(view["attachments"],id);
@@ -264,7 +305,48 @@ internal sealed partial class PackageEditorPage
                 else Set("hidden",wear.IsChecked!=true);
                 Refresh();Bind();
             };
-            controls.Children.Add(Ui.Pair(Ui.Caption("佩戴"),wear));
+            Button Restore(string key,string label)
+            {
+                bool Process(bool write)
+                {
+                    if(player.Scope.Kind==RangeKind.Whole)
+                    {
+                        if(key=="hidden")
+                        {
+                            var current=ById(equipped,id);
+                            if((current==null)==(priorWear==null))return false;
+                            if(!write)return true;
+                            if(current!=null)equipped.Remove(current);else equipped.Add(item.DeepClone());
+                        }
+                        else
+                        {
+                            if(!DifferentField(item,entered,key))return false;
+                            if(!write)return true;
+                            PutBack(item,entered,key);SyncItem();
+                        }
+                        return true;
+                    }
+                    bool any=false;
+                    foreach(var owner in player.Targets())
+                    {
+                        if(!drafts.TryGetValue(owner,out var patch))continue;
+                        var originalPatch=AppearanceLayers.Layer(owner);
+                        var old=originalPatch?["wear"]?[id] as JsonObject;
+                        var now=patch["wear"]?[id] as JsonObject;
+                        if(!DifferentField(now,old,key))continue;
+                        if(!write)return true;
+                        var entries=AppearanceLayers.Ensure(patch,"wear");
+                        now??=AppearanceLayers.Ensure(entries,id);
+                        PutBack(now,old,key);any=true;
+                        if(now.Count==0&&old==null)entries.Remove(id);
+                        if(entries.Count==0&&originalPatch?["wear"]==null)patch.Remove("wear");
+                        if(JsonNode.DeepEquals(patch,originalPatch)||patch.Count==0&&originalPatch==null)drafts.Remove(owner);
+                    }
+                    return any;
+                }
+                return ItemReset(label,()=>Process(false),()=>{if(Process(true)){Refresh();Bind();}});
+            }
+            controls.Children.Add(Ui.Pair(Ui.Caption("佩戴"),Beside(wear,Restore("hidden","佩戴"))));
             var options=new StackPanel{IsEnabled=active!=null};controls.Children.Add(options);
             void Choose(string label,string key,string[] ids,string[] labels,string initial)
             {
@@ -274,20 +356,20 @@ internal sealed partial class PackageEditorPage
                     string val=ids[combo.SelectedIndex];
                     if(key=="z")Write(key,int.Parse(val));else Write(key,val);
                 };
-                options.Children.Add(Ui.Pair(Ui.Caption(label),combo));
+                options.Children.Add(Ui.Pair(Ui.Caption(label),Beside(combo,Restore(key,label))));
             }
             Choose("挂点","mount",CatLayer.Mounts,CatLayer.Mounts,"头顶");
             Choose("层级","z",["-1","0","1"],["身体后方","身体与头之间","前景"],"1");
             var follow=Ui.Switch(values["follow"]?.ToString()!="false");
             follow.Click+=(_,_)=>Write("follow",follow.IsChecked==true);
-            options.Children.Add(Ui.Pair(Ui.Caption("跟随挂点旋转"),follow));
+            options.Children.Add(Ui.Pair(Ui.Caption("跟随挂点旋转"),Beside(follow,Restore("follow","跟随挂点旋转"))));
             void Slide(string key,string label,int min,int max,int initial)
             {
                 int value=Math.Clamp(ReadInt(values[key],initial),min,max);
                 var s=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=1,IsSnapToTickEnabled=true};
                 sliders[key]=s;
                 var number=Ui.Text(value.ToString(),12,true);
-                options.Children.Add(Ui.Pair(Ui.Caption(label),number));options.Children.Add(Ui.ResetSlider(s,initial));
+                options.Children.Add(Ui.Pair(Ui.Caption(label),Beside(number,Restore(key,label))));options.Children.Add(s);
                 s.ValueChanged+=(_,_)=>{number.Text=s.Value.ToString();Write(key,(int)s.Value);};
             }
             Slide("width","宽度",10,1000,120);Slide("x","水平偏移",-500,500,0);Slide("y","垂直偏移",-500,500,0);

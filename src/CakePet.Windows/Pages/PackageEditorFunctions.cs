@@ -28,7 +28,11 @@ internal sealed partial class PackageEditorPage
         var query=new TextBox();detail.Content=Welcome();var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(Ui.Light("＋",()=>Create(null)));
         tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
-        var header=Ui.Pair(Ui.Caption(linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);
+        bool mouseEditor=linkedCommand=="mouse";
+        bool MouseBinding(string id)=>(editor.Function(id)["groups"] as JsonArray)?.Any(g=>g?.ToString()=="鼠标交互")==true||
+            editor.Function(id)["conditions"]?.ToJsonString().Contains("mouse.",StringComparison.Ordinal)==true;
+        if(mouseEditor)expandedFolders.Add("authored:鼠标交互");
+        var header=Ui.Pair(Ui.Caption(mouseEditor?"鼠标事件":linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);
         var field=Ui.Search(query,"搜索功能");DockPanel.SetDock(field,Dock.Top);left.Children.Add(field);left.Children.Add(scroll);
         query.TextChanged+=(_,_)=>RefreshList();
         void Manage(Func<bool> edit){if(!FinishFunctionEdit())return;if(edit())CommitChanges();RefreshList();}
@@ -80,9 +84,14 @@ internal sealed partial class PackageEditorPage
             var ids=editor.FunctionPaths().Where(id=>(editor.Function(id)["name"]?.ToString()??id).Contains(query.Text,StringComparison.OrdinalIgnoreCase)).Where(id=>linkedScope==null||(editor.Function(id)["scope"]?.ToString()??"role")==linkedScope).ToArray();
             var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);
             var groups=new[]{"全部"}.Concat(declared).Concat(ids.SelectMany(id=>(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()??""))).Append("未分组").Where(x=>x.Length>0).Distinct();
+            if(mouseEditor)
+            {
+                ids=ids.Where(MouseBinding).ToArray();
+                groups=new[]{"鼠标交互"};
+            }
             foreach(var group in groups)
             {
-                var members=ids.Where(id=>{var gs=(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()).ToArray();return group=="全部"||(group=="未分组"?gs.Length==0:gs.Contains(group));}).ToArray();
+                var members=mouseEditor?ids:ids.Where(id=>{var gs=(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()).ToArray();return group=="全部"||(group=="未分组"?gs.Length==0:gs.Contains(group));}).ToArray();
                 var body=new StackPanel();
                 void Populate(){foreach(var id in members)
                 {
@@ -104,7 +113,7 @@ internal sealed partial class PackageEditorPage
                 }}
                 var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>{expandedFolders.Add("authored:"+group);Create(group is "全部" or "未分组"?null:group);});add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
                 bool groupDisabled=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(x=>x?.ToString()==group);
-                if(group is not ("全部" or "未分组")){var groupMore=Ui.More(("重命名分组",()=>GroupOperation(group,"rename")),(groupDisabled?"启用":"禁用",()=>GroupOperation(group,"toggle")),("删除分组",()=>GroupOperation(group,"delete")));groupMore.Width=28;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);}
+                if(!mouseEditor&&group is not ("全部" or "未分组")){var groupMore=Ui.More(("重命名分组",()=>GroupOperation(group,"rename")),(groupDisabled?"启用":"禁用",()=>GroupOperation(group,"toggle")),("删除分组",()=>GroupOperation(group,"delete")));groupMore.Width=28;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);}
                 var folder=ResourceFolder("authored:"+group,group,members.Length+"项",body,groupActions,search:query.Text.Length>0,titleAccessory:groupDisabled?Ui.DisabledBadge(()=>GroupOperation(group,"toggle")):null);LoadOnExpand(folder,Populate);list.Children.Add(folder);
             }
             scroll.ScrollToVerticalOffset(offset);
@@ -191,6 +200,13 @@ internal sealed partial class PackageEditorPage
         RefreshList();
         if(creating)Create(null,linkedCommand=="copy"?selected:null);
         else if(selected!=null&&editor.FunctionPaths().Contains(selected))Open(selected);
+        else if(mouseEditor)
+        {
+            var candidate=editor.FunctionPaths().Where(id=>(editor.Function(id)["scope"]?.ToString()??"role")=="role")
+                .Where(MouseBinding).OrderByDescending(id=>editor.Function(id)["conditions"]?.ToJsonString().Contains("mouse.leftDown")==true)
+                .FirstOrDefault();
+            if(candidate!=null)Open(candidate);
+        }
         else if(linkedScope=="preview")
         {
             var candidate=editor.FunctionPaths().Where(id=>editor.Function(id)["scope"]?.ToString()=="preview").FirstOrDefault(id=>{

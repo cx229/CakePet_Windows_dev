@@ -11,7 +11,7 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"];
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild)
+    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
@@ -24,17 +24,17 @@ internal sealed partial class PackageEditorPage
             _=>CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null)};
         void Set(string key,JsonNode value)
         {
-            form[key]=value;form.Remove("preset");update(key);rebuild();
+            form[key]=value;update(key);rebuild();
         }
-        void Row(string label,FrameworkElement control)
+        void Row(string key,string label,FrameworkElement control)
         {
-            panel.Children.Add(Ui.Pair(Ui.Caption(label),control));
+            panel.Children.Add(Ui.Pair(Ui.Caption(label),Beside(control,reset(key,label))));
         }
         void Options(string key,string label,string[] ids,string[] titles,string initial)
         {
             var list=new ComboBox{ItemsSource=titles,SelectedIndex=Math.Max(0,Array.IndexOf(ids,Read(key,initial))),MinWidth=116,ToolTip=label};
             list.SelectionChanged+=(_,_)=>{if(list.SelectedIndex>=0)Set(key,ids[list.SelectedIndex]);};
-            Row(label,list);
+            Row(key,label,list);
         }
         void Paint(string key,string label)
         {
@@ -56,11 +56,10 @@ internal sealed partial class PackageEditorPage
                     .Select(x=>uint.TryParse(x.Value?.ToString()?.TrimStart('#'),NumberStyles.HexNumber,null,out var n)?n:0u);
                 if(!NativeColorDialog.TryChoose(Window.GetWindow(buttonOwner),0xff000000u|Convert.ToUInt32(value,16),out var argb,colors))return;
                 form[key]=value=(argb&0xffffff).ToString("X6");
-                form.Remove("preset");
                 Display();update(key);
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
-            Row(label,button);
+            Row(key,label,button);
         }
         if(!facial)
         {
@@ -80,14 +79,14 @@ internal sealed partial class PackageEditorPage
             Group("肉垫");
             var pads=Ui.Switch(Read("pads")=="true");
             pads.Click+=(_,_)=>Set("pads",pads.IsChecked==true);
-            Row("露出肉垫",pads);
+            Row("pads","露出肉垫",pads);
             if(pads.IsChecked==true){Indent();Paint("padColor","肉垫颜色");}
             if(Read("wrapPaw")=="true"||Read("wrapTail")=="true"){Group("绷带");Paint("wrapColor","绷带颜色");}
             return panel;
         }
         Group("眼睛");
         var eyePanel=panel;
-        panel.Children.Add(Ui.Caption("基础眼型"));
+        panel.Children.Add(Ui.Pair(Ui.Caption("基础眼型"),reset("eyeStyle","基础眼型")));
         var eyes=new WrapPanel();panel.Children.Add(eyes);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         var styles=new Dictionary<string,Button>();

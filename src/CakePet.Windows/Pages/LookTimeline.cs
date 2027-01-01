@@ -199,7 +199,7 @@ internal sealed partial class PackageEditorPage
             if(allowWhole)
             {
                 buttons[RangeKind.Whole].Visibility=expressions?Visibility.Collapsed:Visibility.Visible;
-                buttons[RangeKind.Multiple].Visibility=expressions?Visibility.Visible:Visibility.Collapsed;
+                buttons[RangeKind.Multiple].Visibility=Visibility.Visible;
             }
             bool wide=expressions&&player.Scope.Kind==RangeKind.Whole;
             card.Background=Ui.Brush(wide?"Apricot":"AccentSoft");

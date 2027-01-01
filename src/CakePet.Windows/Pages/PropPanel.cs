@@ -158,6 +158,12 @@ internal sealed partial class PackageEditorPage
         add.ContextMenu.Opened+=(_,_)=>restore.Visibility=data["foodChoices"]!=null||data["foodChoice"]!=null
             ?Visibility.Visible:Visibility.Collapsed;
         add.Click+=(_,_)=>add.ContextMenu.IsOpen=true;
+        var old=BeforeEdit(data) as JsonObject;
+        string[] foodFields=["foodChoice","foodChoices"];
+        tools.Children.Add(ItemReset("角色食物",()=>foodFields.Any(k=>DifferentField(data,old,k)),()=>{
+            foreach(string k in foodFields)PutBack(data,old,k);
+            record();body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
+        }));
         tools.Children.Add(add);if(role!=null)tools.Children.Add(Ui.Light("投食设置 ›",OpenFeedSettings));
         body.Children.Add(PropStage(pack,mode,()=>value,136,out var redraw));
         var count=Ui.Text("",12,true);count.ToolTip=caption.ToolTip;

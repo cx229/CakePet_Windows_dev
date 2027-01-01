@@ -304,7 +304,9 @@ internal sealed partial class PackageEditorPage
             Check(page.MotionBadge("翻滚")==Badge.Saved,"missing saved badge");
             page.savedModes=beforeSave;
             Check(page.editor.Mode("翻滚")["eyes"]?["left"]?.ToString()=="smile"&&page.editor.Document["appearance"]?["eyes"]==null,"batch expression isolation");
-            RestoreEyes();Scope("指定帧");
+            Click("重置双眼表情");
+            Check(page.MotionBadge("翻滚")==Badge.None&&page.MotionBadge("静坐")==Badge.None,"batch reset leaked eye overrides");
+            Click("微笑");RestoreEyes();Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
             var accent=(SolidColorBrush)Ui.Brush("Primary");
@@ -398,10 +400,18 @@ internal sealed partial class PackageEditorPage
             Scope("指定帧");Click("椭圆眼");
             Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
                 player.LookAt(1).GetProperty("eyeStyle").GetString()=="yuan","isolated frame appearance");
+            Click("重置基础眼型");
+            Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="yuan"&&
+                page.editor.Mode("静坐")["keyframes"]![0]?["look"]?["eyeStyle"]==null,"reset wrote an inherited eye style");
+            Click("椭圆眼");
             Tab("比例");Scope("全选");
             var scale=Find<Slider>(tabs).First(s=>s.Maximum==1.1);
             scale.Value=1.07;
             Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["look"]?["headSize"]!=null),"batch proportions");
+            Click("重置头部大小");
+            Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["look"]?["headSize"]==null)&&
+                player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee","frame reset damaged other properties");
+            Find<Slider>(tabs).First(s=>s.Maximum==1.1).Value=1.07;
             player.SetView(1.6,15,-10);
             var beforeProps=(player.Id,player.Time.Position,player.Paused,player.View);
             var selection=player.Scope.Selected.ToArray();
@@ -468,6 +478,7 @@ internal sealed partial class PackageEditorPage
             var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="鼠标交互"));
             mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
+            Check(Find<Button>(linked.SettingsPage!).Any(b=>b.IsVisible&&Equals(b.Content,"编辑功能 ›")),"missing mouse shortcut");
             linked.RefreshSettings(4);window.UpdateLayout();
             void Press(DependencyObject parent,string name)
             {

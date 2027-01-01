@@ -168,6 +168,7 @@ internal sealed partial class PackageEditorPage
         var name=Ui.CompactText(key,15);name.FontWeight=FontWeights.SemiBold;
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
         var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones,previewLengths){Scope=appearanceScope};
+        appearanceScope.Motions.RemoveWhere(id=>!clips.ContainsKey(id));
         expressionScope.Motions.RemoveWhere(id=>!clips.ContainsKey(id));
         player.ResolveMode=id=>editor.Mode(id);
         player.FrameBadge=i=>MotionBadge(player.Id,i);
@@ -374,7 +375,6 @@ internal sealed partial class PackageEditorPage
                 foreach(var owner in player.Targets())
                 {
                     var patch=player.Patch(owner);
-                    if(whole&&view["preset"]==null)patch.Remove("preset");
                     foreach(var field in fields)
                     {
                         if(whole&&view[field]==null)patch.Remove(field);
@@ -383,10 +383,13 @@ internal sealed partial class PackageEditorPage
                 }
                 ChangedLook();player.RefreshForm();
             }
+            Button ResetField(string field,string label)=>LookReset(player,label,()=>{
+                ChangedLook();player.RefreshForm();BindProperties();
+            },field);
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties);
+                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties,ResetField);
                 if(tabs.SelectedIndex!=1)return;
             }
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
@@ -419,6 +422,8 @@ internal sealed partial class PackageEditorPage
                     if(e.Key==System.Windows.Input.Key.Enter){ReadNumber();slider.Focus();e.Handled=true;}
                     if(e.Key==System.Windows.Input.Key.Escape){ShowNumber();slider.Focus();e.Handled=true;}
                 };
+                var restore=ResetField(field,label);
+                DockPanel.SetDock(restore,Dock.Right);row.Children.Add(restore);
                 DockPanel.SetDock(amount,Dock.Right);row.Children.Add(amount);
                 var lane=new Grid{Children={slider}};
                 var mark=new Border{Width=1,Height=5,Background=Ui.Brush("Muted"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};

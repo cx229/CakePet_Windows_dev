@@ -209,12 +209,12 @@ internal sealed partial class PackageEditorPage
         string[] VisibleKeys()=>cards.Where(c=>c.Value.Button.Parent==tiles).OrderBy(c=>tiles.Children.IndexOf(c.Value.Button)).Select(c=>c.Key).ToArray();
         void Sync()
         {
-            total.Text=$"已选 {expressionScope.Motions.Count} 个";
+            total.Text=$"已选 {player.Scope.Motions.Count} 个";
             bulkBar.Visibility=Bulk()?Visibility.Visible:Visibility.Collapsed;
             foreach(var (id,check) in checks)
             {
                 check.Visibility=bulkBar.Visibility;
-                bool active=expressionScope.Motions.Contains(id);
+                bool active=player.Scope.Motions.Contains(id);
                 check.Content=active?"✓":"";
                 check.Background=Ui.Brush(active?"Primary":"Surface");
                 check.Foreground=Ui.Brush(active?"OnPrimary":"Ink");
@@ -222,7 +222,7 @@ internal sealed partial class PackageEditorPage
         }
         void Toggle(string key)
         {
-            var selected=expressionScope.Motions;
+            var selected=player.Scope.Motions;
             var visible=VisibleKeys();
             int start=Array.IndexOf(visible,anchor),end=Array.IndexOf(visible,key);
             if(System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift)&&start>=0&&end>=0)
@@ -231,9 +231,9 @@ internal sealed partial class PackageEditorPage
             anchor=key;player.ScopeChanged?.Invoke();
         }
         bulkBar.Children.Add(Ui.Light("选中筛选结果",()=>{
-            expressionScope.Motions.UnionWith(VisibleKeys());player.ScopeChanged?.Invoke();
+            player.Scope.Motions.UnionWith(VisibleKeys());player.ScopeChanged?.Invoke();
         }));
-        bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;expressionScope.Motions.Clear();player.ScopeChanged?.Invoke();}));
+        bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;player.Scope.Motions.Clear();player.ScopeChanged?.Invoke();}));
         bulkBar.Children.Add(total);
         player.ScopeChanged+=Sync;
         void Pick(string key)

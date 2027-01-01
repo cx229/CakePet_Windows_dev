@@ -263,7 +263,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         mouseIndex=sections.Count;
-        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+entry.Name+"」会跟随鼠标指针。";
+        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+petName+"」会跟随鼠标指针。";
         var mouse=Section("鼠标交互",mouseNote);
         bool canReact=pack==null||pack.Authored!=null;
         Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
@@ -274,7 +274,10 @@ internal sealed partial class RoleSettingsPage:UserControl
         Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
         dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
             followNote,!MoveOn()?"请先开启移动。":null));
-        var reactions=Card(mouse,"鼠标事件","在「功能」中修改对应动作。直接点击角色时，仍使用原有交互。",details:true);
+        var captionMouse=Ui.Caption("鼠标事件","根据鼠标按键和滚轮操作做出反应。");
+        mouse.Children.Add(canReact&&pack!=null&&editFood!=null&&!defaults
+            ?Ui.Pair(captionMouse,Ui.Light("编辑功能 ›",()=>editFood("mouse",null))):captionMouse);
+        var reactions=Card(mouse,"","",details:false,plain:true);
         Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
         Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
         Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});

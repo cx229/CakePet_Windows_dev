@@ -33,8 +33,74 @@ internal sealed partial class PackageEditorPage
     private Action? updateHistoryTools;
     private readonly Dictionary<string,int[]> previewLengths=new();
     private EditState SnapshotEdit()=>new(editor.Document.ToJsonString(),lookChanges.ToJsonString(),recentChanges.ToJsonString());
+    // Keep the saved values independent of undo/redo and of whichever
+    // action happens to be previewed when a range is selected.
+    private JsonObject? resetSource;
+    private event Action? refreshResets;
+    private JsonNode? BeforeEdit(JsonNode node)
+    {
+        if(node==editor.Document)return resetSource;
+        if(node.Parent is not {} parent)return null;
+        var before=BeforeEdit(parent);
+        if(parent is JsonObject)return (before as JsonObject)?[node.GetPropertyName()];
+        if(before is not JsonArray items)return null;
+        if(node is JsonObject cue&&cue["at"] is {} at&&parent.Parent is JsonObject&&parent.GetPropertyName()=="eyeCues")
+            return items.OfType<JsonObject>().FirstOrDefault(x=>JsonNode.DeepEquals(x["at"],at));
+        int i=node.GetElementIndex();
+        return i<items.Count?items[i]:null;
+    }
+    private static bool DifferentField(JsonObject? now,JsonObject? old,string key)=>
+        (now?.ContainsKey(key)==true)!=(old?.ContainsKey(key)==true)||!JsonNode.DeepEquals(now?[key],old?[key]);
+    private static void PutBack(JsonObject dest,JsonObject? old,string key)
+    {
+        if(old?.ContainsKey(key)==true)dest[key]=old[key]?.DeepClone();
+        else dest.Remove(key);
+    }
+    private Button ItemReset(string label,Func<bool> changed,Action apply)
+    {
+        var button=Ui.Light("↺",()=>{if(changed())apply();});
+        button.Width=button.Height=22;button.MinWidth=button.MinHeight=0;
+        button.FontSize=15;button.Padding=new Thickness(0);button.Margin=new Thickness(4,0,0,0);
+        button.ToolTip="重置"+label;
+        System.Windows.Automation.AutomationProperties.SetName(button,"重置"+label);
+        void Check(){if(button.IsVisible)button.IsEnabled=changed();}
+        button.IsVisibleChanged+=(_,_)=>Check();
+        button.Loaded+=(_,_)=>{refreshResets+=Check;Check();};
+        button.Unloaded+=(_,_)=>refreshResets-=Check;
+        return button;
+    }
+    private static StackPanel Beside(FrameworkElement control,Button reset)=>
+        new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Children={control,reset}};
+    private Button LookReset(CatPlayer player,string label,Action done,params string[] fields)
+    {
+        bool Process(bool write)
+        {
+            bool whole=player.Scope.Kind==RangeKind.Whole;
+            bool any=false;
+            foreach(var owner in player.Targets())
+            {
+                var original=BeforeEdit(owner) as JsonObject;
+                var old=whole?original:original?["look"] as JsonObject;
+                var now=whole?owner:owner["look"] as JsonObject;
+                foreach(string key in fields)
+                {
+                    if(!DifferentField(now,old,key))continue;
+                    if(!write)return true;
+                    now??=player.Patch(owner);
+                    PutBack(now,old,key);any=true;
+                }
+                if(write&&!whole&&now?.Count==0&&old==null)owner.Remove("look");
+            }
+            return any;
+        }
+        return ItemReset(label,()=>Process(false),()=>{
+            if(player.FrameEditing)player.SetPaused(true);
+            if(Process(true))done();
+        });
+    }
     private void ResetAppearanceHistory()
     {
+        resetSource=editor.Document.DeepClone().AsObject();
         undoLooks.Clear();redoLooks.Clear();mergingGesture=false;
         lastState=SnapshotEdit();cleanState=HasUnsavedChanges?null:lastState;historyRevision=editorRevision;updateHistoryTools?.Invoke();
     }
@@ -53,7 +119,7 @@ internal sealed partial class PackageEditorPage
             if(undoLooks.Count>48)undoLooks.RemoveAt(0);
         }
         mergingGesture=dragging;
-        lastState=state;redoLooks.Clear();
+        lastState=state;redoLooks.Clear();refreshResets?.Invoke();
         Changed();historyRevision=editorRevision;
         if(!pending&&state==cleanState){dirty=false;status.Text="";RefreshMarks();}
         updateHistoryTools?.Invoke();
