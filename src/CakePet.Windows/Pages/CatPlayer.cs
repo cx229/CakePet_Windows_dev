@@ -17,7 +17,7 @@ internal sealed partial class PackageEditorPage
     {
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
         private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
-        private readonly Image surface=new(){Width=400,Height=400,Stretch=Stretch.Uniform,RenderTransformOrigin=new Point(.5,.5)};
+        private readonly Image frameView=new(){Width=400,Height=400,Stretch=Stretch.Uniform,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
         private WpfImageCache? stills;
         public BitmapSource Still(CakePet.Core.Frame frame)=>(stills??=new WpfImageCache(Pack)).Get(frame);
         private readonly TextBlock counter=Ui.Text("",12,true);
@@ -215,12 +215,12 @@ internal sealed partial class PackageEditorPage
                 if(!SkeletalRigAsset.IsAsset(frame.Resource))
                 {
                     hits.Clear();track=new();
-                    surface.Source=Still(frame);
-                    surface.RenderTransform=Mirror?new ScaleTransform(-1,1):Transform.Identity;
+                    frameView.Source=Still(frame);
+                    frameView.RenderTransform=Mirror?new ScaleTransform(-1,1):Transform.Identity;
                 }
                 else
                 {
-                    surface.Source=bitmap;surface.RenderTransform=Transform.Identity;
+                    frameView.Source=bitmap;frameView.RenderTransform=Transform.Identity;
                     var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id),elapsed);
                     byte[] pixels;hits.Clear();
                     if(sample!=null)

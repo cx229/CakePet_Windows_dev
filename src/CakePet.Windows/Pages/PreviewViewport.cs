@@ -73,7 +73,7 @@ internal sealed partial class PackageEditorPage
         }
         private void BuildViewport(Grid stage)
         {
-            surface.Source=bitmap;world.Children.Add(surface);
+            frameView.Source=bitmap;world.Children.Add(frameView);
             world.Children.Add(outlines);zoomBox.Child=world;
             var surface=new Grid{Background=Brushes.Transparent,ClipToBounds=true,Children={zoomBox}};
             void UpdateCursor()
