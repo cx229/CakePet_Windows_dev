@@ -52,16 +52,18 @@ internal sealed partial class CatSurface
 
     private void JadeScales(GraphicsPath skin)
     {
-        if(pose.Peek>=.99f||pose.Has("outing"))return;
+        // In a frontal seat the flank turns behind the lap and tail.
+        float visible=1-Math.Clamp(pose.TailFront+pose.Peek,0,1);
+        if(visible<.01f||pose.Has("outing"))return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         // The rump follows the pelvis, including turns and rolling. The tail and
         // foreground legs are drawn later, so they can hide the scales naturally.
         float sit=Math.Clamp(pose.TailFront,0,1);
-        float x=-35-80*sit+132*pose.Hang;
-        float y=-23+31*sit+23*pose.Hang-20*pose.Flat;
+        float x=-35-120*sit+132*pose.Hang;
+        float y=-23+92*sit+23*pose.Hang-20*pose.Flat;
         PointF S(float dx,float dy)=>B(1,x+dx,y+dy);
-        using var fill=new LinearGradientBrush(S(0,-38),S(0,35),JadeTip,Color.FromArgb(80,177,169));
+        using var fill=new LinearGradientBrush(S(0,-38),S(0,35),Fade(JadeTip,visible),Fade(Color.FromArgb(80,177,169),visible));
         void Scale(float dx,float dy)
         {
             PointF Q(float a,float b)=>S(dx+a,dy+b);

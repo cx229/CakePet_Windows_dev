@@ -617,19 +617,20 @@ internal static class CatSheet
             sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);
         }
         // Full alpha samples for spotting contact and clipping problems at desktop scale.
-        var moon=JsonSerializer.SerializeToElement(JsonNode.Parse("""{"furColor": "414047", "outlineColor": "08080A", "irisColor": "9DE3EA", "pupilColor": "030305", "markColor": "DB4749", "pattern": "plain", "gradientEyes": false, "irisTop": "91BABB", "wrapPaw": false, "wrapTail": false, "wrapColor": "FFFFFF", "pads": true, "padColor": "FAC2BE", "still": "月咪", "mouthColor": "F29B91", "foodArt": "糯米团", "faceStyle": "yue", "dragonHorns": true, "jadeEars": true, "jadeScales": true, "jadeTail": true}"""));
-        var moonPortrait=CursorRig.CatSurface.Draw(Key("外出"),moon,1000,1,pack:pack);
-        sheet.WritePixels(new System.Windows.Int32Rect(2000,rows*side+2000,1000,1000),moonPortrait,4000,0);
         var shots=new (string Mode,int Frame)[]{
             ("静坐",0),("走路",1),("轻晃提起",0),("探头",0),("趴着",0),("翻滚",2),
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
-        for(int i=0;i<shots.Length;i++)
+        int sampleRow=0;
+        foreach(var name in new[]{"萤绒绒","月咪"})
         {
-            var (mode,frame)=shots[i];
-            var pose=Key(mode,frame).Timed(mode,0);
-            var sample=CursorRig.CatSurface.Draw(pose,moon,sampleSize,1,pack:pack);
-            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,i*sampleSize,sampleSize,sampleSize),sample,sampleSize*4,0);
+            var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
+            foreach(var (mode,frame) in shots)
+            {
+                var pose=Key(mode,frame).Timed(mode,0);
+                var sample=CursorRig.CatSurface.Draw(pose,appearance,sampleSize,1,pack:pack);
+                sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),sample,sampleSize*4,0);
+            }
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

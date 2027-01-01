@@ -7,13 +7,13 @@ public sealed class AppearanceLibrary
 {
     public static readonly (string Name,string Keys)[] Parts=[
         ("毛色与描边","furColor outlineColor"),
-        ("身体花纹","pattern markColor"),
+        ("身体花纹","pattern markColor jadeScales"),
         ("眼睛配色","irisColor pupilColor irisTop gradientEyes"),
         ("眼型","eyeStyle"),
         ("脸型与嘴巴","faceStyle mouthColor"),
-        ("耳朵","earSize earTag fireflyClip"),
-        ("尾巴","tailLength tailWidths stars wrapTail"),
-        ("装扮","bow bell earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
+        ("耳朵","earSize earTag fireflyClip jadeEars"),
+        ("尾巴","tailLength tailWidths stars wrapTail jadeTail"),
+        ("装扮","bow bell dragonHorns earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
         ("肉垫","pads padColor"),
         ("食物","foodChoice foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
@@ -28,6 +28,8 @@ public sealed class AppearanceLibrary
         foreach(var (field,value) in source)copy[field]=value?.DeepClone();
         copy.Remove("skeletonEnabled");
         copy["eyeStyle"]??=copy["faceStyle"]?.ToString()??"";
+        // Keep omitted switches explicit when borrowing from other palettes.
+        foreach(string key in new[]{"dragonHorns","jadeEars","jadeScales","jadeTail"})copy[key]??=false;
         copy["stars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["bell"]??=copy["faceStyle"]?.ToString()=="yuan";
         return copy;
