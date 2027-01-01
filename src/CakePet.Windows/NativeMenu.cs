@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 namespace CakePet.Windows;
 
-internal sealed class NativeMenu
+internal sealed partial class NativeMenu
 {
     internal enum Symbol { None,Pet,Pat,Fish,Play,Camera,Home,Size,Switch,Clean,Gear,Moon,Sun,Pointer,Exit }
     public sealed record Item(string? Label,Action? Run=null,bool Enabled=true,bool Checked=false,IReadOnlyList<Item>? Children=null,bool Heading=false,Func<IReadOnlyList<Item>>? Lazy=null,Symbol Icon=Symbol.None,(byte[]? Pixels,int Size) Portrait=default);
@@ -31,7 +31,11 @@ internal sealed class NativeMenu
         {
             foreach(var item in list)
             {
-                if(item.Label==null){AppendMenu(menu,0x800,0,null);continue;}
+                if(item.Label==null)
+                {
+                    if(AppendMenu(menu,0x800,0,null)&&font!=null)StyleLastItem(menu,item,0x800);
+                    continue;
+                }
                 uint flags=(item.Enabled?0u:1u)|(item.Checked?8u:0u);
                 nuint value;
                 if(item.Lazy is {} lazy)
@@ -52,13 +56,15 @@ internal sealed class NativeMenu
                     if((flags&0x10)!=0)DestroyMenu((nint)value);
                     throw new System.ComponentModel.Win32Exception();
                 }
-                if(font!=null)
-                {
-                    rows.Add(item);
-                    var info=new MenuInfo{Size=(uint)Marshal.SizeOf<MenuInfo>(),Mask=0x120,Type=0x100,Data=(nuint)rows.Count};
-                    SetMenuItemInfoW(menu,(uint)(GetMenuItemCount(menu)-1),true,ref info);
-                }
+                if(font!=null)StyleLastItem(menu,item,0);
             }
+        }
+        static void StyleLastItem(nint menu,Item item,uint type)
+        {
+            // Keep the native separator flag and native text. If the owner-draw
+            // request fails Windows can still measure and draw the original row.
+            var info=new MenuInfo{Size=(uint)Marshal.SizeOf<MenuInfo>(),Mask=0x120,Type=type|0x100,Data=(nuint)(rows.Count+1)};
+            if(SetMenuItemInfoW(menu,(uint)(GetMenuItemCount(menu)-1),true,ref info))rows.Add(item);
         }
         nint root=0;uint chosen=0;
         try
@@ -114,10 +120,14 @@ internal sealed class NativeMenu
                 Marshal.StructureToPtr(size,l,false);
                 if(size.Data>0&&size.Data<=(nuint)rows.Count)
                 {
-                    using var canvas=Graphics.FromHwnd(0);
-                    var label=rows[(int)size.Data-1].Label;
-                    size.Width=(uint)MenuWidth(scale,canvas.MeasureString(label,font).Width);
-                    if(rows[(int)size.Data-1].Heading)size.Height=(uint)Math.Ceiling(48*scale);
+                    var entry=rows[(int)size.Data-1];
+                    if(entry.Label==null)size.Height=(uint)Math.Ceiling(9*scale);
+                    else
+                    {
+                        using var canvas=Graphics.FromHwnd(0);
+                        size.Width=(uint)MenuWidth(scale,canvas.MeasureString(entry.Label,font).Width);
+                        if(entry.Heading)size.Height=(uint)Math.Ceiling(48*scale);
+                    }
                     Marshal.StructureToPtr(size,l,false);
                 }
                 return true;
@@ -159,6 +169,13 @@ internal sealed class NativeMenu
         if(!row.Enabled&&!row.Heading)tint=night?Color.Gray:Color.DarkGray;
         using var bg=new SolidBrush(paper);
         g.FillRectangle(bg,area);
+        if(row.Label==null)
+        {
+            using var rule=new Pen(night?Color.FromArgb(69,67,80):Color.FromArgb(235,231,237),Math.Max(1,zoom));
+            float y=area.Top+area.Height/2;
+            g.DrawLine(rule,area.Left+14*zoom,y,area.Right-14*zoom,y);
+            return;
+        }
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
         if(hover||row.Heading)

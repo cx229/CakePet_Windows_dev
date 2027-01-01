@@ -1,10 +1,40 @@
 using System.Windows;
+using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using System.IO;
 using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace CakePet.Windows;
+
+internal sealed partial class NativeMenu
+{
+    // The rendering probe runs in its own process. Exercise the exact callback
+    // and Win32 structure layout without entering TrackPopupMenu's modal loop.
+    internal static void VerifyMeasurement(float zoom,System.Drawing.Font face)
+    {
+        if(IsOpen||font!=null||rows.Count!=0)throw new InvalidOperationException("unexpected active menu");
+        nint buffer=Marshal.AllocHGlobal(Marshal.SizeOf<Measure>());
+        try
+        {
+            scale=zoom;font=face;activeOwner=1;
+            rows.AddRange(new Item[]{new("归位"),new(null),new("黑酥 · #1",Heading:true),new(new string('宽',120))});
+            for(int i=0;i<=rows.Count;i++)
+            {
+                Marshal.StructureToPtr(new Measure{Type=1,Data=(nuint)i},buffer,false);
+                if(!Handle(1,0x2c,0,buffer))throw new InvalidOperationException("WM_MEASUREITEM skipped");
+                var result=Marshal.PtrToStructure<Measure>(buffer);
+                if(failed||result.Width<220*zoom||result.Width>Math.Ceiling(360*zoom)||
+                    result.Height!=Math.Ceiling((i==2?9:i==3?48:37)*zoom))
+                    throw new InvalidOperationException($"Bad menu dimensions at {zoom:P0}, item {i}, {result.Width} x {result.Height}");
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);rows.Clear();activeOwner=0;font=null;scale=1;
+        }
+    }
+}
 
 internal sealed partial class PackageEditorPage
 {
@@ -177,6 +207,7 @@ internal sealed partial class PackageEditorPage
                 using var image=new System.Drawing.Bitmap(width,(int)Math.Ceiling(37*zoom));
                 using var canvas=System.Drawing.Graphics.FromImage(image);
                 using var font=new System.Drawing.Font("Microsoft YaHei UI",14*zoom,System.Drawing.GraphicsUnit.Pixel);
+                NativeMenu.VerifyMeasurement(zoom,font);
                 foreach(var icon in Enum.GetValues<NativeMenu.Symbol>())
                 {
                     var item=new NativeMenu.Item("长名称测试 · 角色设置与软件设置",Heading:icon==NativeMenu.Symbol.Pet,Icon:icon);

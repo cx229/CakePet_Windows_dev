@@ -118,10 +118,11 @@ internal sealed partial class PackageEditorPage
             data["foodChoice"]=selected.Contains(value)?value:selected[0];
             record();
         }
-        tools.Children.Add(Ui.More(("恢复角色食物",()=>{
+        void RestoreFood()
+        {
             data.Remove("foodChoices");data.Remove("foodChoice");record();
             body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
-        })));
+        }
         void Import(bool local)
         {
             string? path;
@@ -151,6 +152,11 @@ internal sealed partial class PackageEditorPage
             var item=new MenuItem{Header=title};
             item.Click+=(_,_)=>Safe(()=>Import(local));add.ContextMenu.Items.Add(item);
         }
+        var restore=new MenuItem{Header="恢复角色食物"};
+        restore.Click+=(_,_)=>RestoreFood();
+        add.ContextMenu.Items.Add(restore);
+        add.ContextMenu.Opened+=(_,_)=>restore.Visibility=data["foodChoices"]!=null||data["foodChoice"]!=null
+            ?Visibility.Visible:Visibility.Collapsed;
         add.Click+=(_,_)=>add.ContextMenu.IsOpen=true;
         tools.Children.Add(add);if(role!=null)tools.Children.Add(Ui.Light("投食设置 ›",OpenFeedSettings));
         body.Children.Add(PropStage(pack,mode,()=>value,136,out var redraw));

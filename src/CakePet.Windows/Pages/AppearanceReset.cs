@@ -13,6 +13,7 @@ internal sealed partial class PackageEditorPage
         string section,JsonObject basis,Action completed)
     {
         bool expression=section=="表情";
+        bool InSection(string key)=>Category(key)==section||section=="外观"&&key=="wrapColor";
         void Option(string label,Action run)
         {
             var item=new MenuItem{Header=label};
@@ -26,7 +27,7 @@ internal sealed partial class PackageEditorPage
         {
             var original=SessionLibrary().Original(AppearanceLibrary.Name(basis));
             var keys=AppearanceLibrary.Parts.SelectMany(part=>part.Keys.Split(' '))
-                .Where(key=>Category(key)==section&&key!="faceStyle").Distinct().ToArray();
+                .Where(key=>InSection(key)&&key!="faceStyle").Distinct().ToArray();
             if(keys.Any(key=>!JsonNode.DeepEquals(basis[key],original[key])))
                 Option("恢复默认"+section,()=>{
                     if(Notice.Show($"恢复当前形象的默认{section}？各动作和帧的单独设置会保留。","恢复默认"+section,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
@@ -47,7 +48,7 @@ internal sealed partial class PackageEditorPage
 
         bool Has(JsonObject owner)=>expression
             ?owner["eyeCues"] is JsonArray {Count:>0}||Difference(owner,"eyes")!=null
-            :AppearanceLayers.Layer(owner)?.Any(p=>Category(p.Key)==section)==true;
+            :AppearanceLayers.Layer(owner)?.Any(p=>InSection(p.Key))==true;
         IEnumerable<JsonObject> Family(JsonObject mode)
         {
             yield return mode;
@@ -72,7 +73,7 @@ internal sealed partial class PackageEditorPage
                     }
                     else if(AppearanceLayers.Layer(owner) is {} patch)
                     {
-                        foreach(string key in patch.Select(p=>p.Key).Where(k=>Category(k)==section).ToArray())patch.Remove(key);
+                        foreach(string key in patch.Select(p=>p.Key).Where(InSection).ToArray())patch.Remove(key);
                         if(patch.Count==0)owner.Remove("look");
                     }
                 }

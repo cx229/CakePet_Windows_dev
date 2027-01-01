@@ -120,6 +120,7 @@ internal sealed partial class PackageEditorPage
         }));
         var global=(MenuItem)more.ContextMenu!.Items[0];
         more.ContextMenu.Opened+=(_,_)=>{
+            if(player.FrameEditing)player.SetPaused(true);
             var menu=more.ContextMenu;
             menu.Items.Clear();
             player.FillMenu?.Invoke(menu);

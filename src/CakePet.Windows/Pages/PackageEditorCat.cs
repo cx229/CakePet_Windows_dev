@@ -26,7 +26,7 @@ internal sealed partial class PackageEditorPage
         {
             form[key]=value;form.Remove("preset");update(key);rebuild();
         }
-        void Row(string key,string label,FrameworkElement control)
+        void Row(string label,FrameworkElement control)
         {
             panel.Children.Add(Ui.Pair(Ui.Caption(label),control));
         }
@@ -34,7 +34,7 @@ internal sealed partial class PackageEditorPage
         {
             var list=new ComboBox{ItemsSource=titles,SelectedIndex=Math.Max(0,Array.IndexOf(ids,Read(key,initial))),MinWidth=116,ToolTip=label};
             list.SelectionChanged+=(_,_)=>{if(list.SelectedIndex>=0)Set(key,ids[list.SelectedIndex]);};
-            Row(key,label,list);
+            Row(label,list);
         }
         void Paint(string key,string label)
         {
@@ -60,7 +60,7 @@ internal sealed partial class PackageEditorPage
                 Display();update(key);
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
-            Row(key,label,button);
+            Row(label,button);
         }
         if(!facial)
         {
@@ -80,14 +80,14 @@ internal sealed partial class PackageEditorPage
             Group("肉垫");
             var pads=Ui.Switch(Read("pads")=="true");
             pads.Click+=(_,_)=>Set("pads",pads.IsChecked==true);
-            Row("pads","露出肉垫",pads);
+            Row("露出肉垫",pads);
             if(pads.IsChecked==true){Indent();Paint("padColor","肉垫颜色");}
             if(Read("wrapPaw")=="true"||Read("wrapTail")=="true"){Group("绷带");Paint("wrapColor","绷带颜色");}
             return panel;
         }
         Group("眼睛");
         var eyePanel=panel;
-        Row("eyeStyle","基础眼型",new Border());
+        panel.Children.Add(Ui.Caption("基础眼型"));
         var eyes=new WrapPanel();panel.Children.Add(eyes);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         var styles=new Dictionary<string,Button>();
