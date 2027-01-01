@@ -29,7 +29,7 @@ internal sealed partial class CatalogStorage
         {
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
             if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
-            var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,RolePackage.Load(source).ShortName);Save();
+            var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,"");Save();
         }
         else if(Catalog.Packs.Count>0&&!Catalog.Packs.Any(p=>p.Builtin=="白酥"))
         {
@@ -142,9 +142,9 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null)
     {
-        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin));
+        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin,shortName));
         bool uncertain=false;
         try
         {
@@ -205,7 +205,7 @@ internal sealed partial class CatalogStorage
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
-    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin)
+    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin,string? shortName)
     {
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
         var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N")){Builtin=builtin?preset:null};var dest=Resolve(entry);
@@ -222,6 +222,12 @@ internal sealed partial class CatalogStorage
                     editor.Document["name"]=name;
                     editor.Save(GdiImageCache.IsReadable);
                 }
+            }
+            if(shortName!=null)
+            {
+                var fields=new PackageEditor(dest);
+                fields.Document["shortName"]=shortName.Trim();
+                fields.Save(GdiImageCache.IsReadable);
             }
             RolePackage.Load(dest);
             return entry;

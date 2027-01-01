@@ -119,6 +119,27 @@ internal sealed class PetWindow
     internal int InstanceNumber {get;}
     internal double CurrentScale=>engine.DisplaySize/role.Package.AnchorRes;
     internal string RoleName {get=>engine.InstanceName;set=>engine.InstanceName=string.IsNullOrWhiteSpace(value)?role.Package.Name:value;}
+    internal ThinkingLocation ThoughtLocation=>settings.ThoughtLocation;
+    private byte[]? displayedPixels;
+    private Bounds? thoughtBox;
+    internal (Bounds Body,Bounds Work,double Scale) ThoughtAnchor()
+    {
+        if(thoughtBox==null)
+        {
+            int size=(int)renderedSize,left=size,top=size,right=0,bottom=0;
+            if(displayedPixels is {} pixels&&pixels.Length>=size*size*4)
+                for(int y=0;y<size;y++)
+                for(int x=0;x<size;x++)
+                {
+                    if(pixels[(y*size+x)*4+3]<=12)continue;
+                    left=Math.Min(left,x);right=Math.Max(right,x+1);top=Math.Min(top,y);bottom=Math.Max(bottom,y+1);
+                }
+            thoughtBox=right>left?new Bounds(left,top,right,bottom):new Bounds(0,0,size,size);
+        }
+        var b=thoughtBox.Value;
+        var worldBox=new Bounds(paintedOrigin.X+b.Left,paintedOrigin.Y+b.Top,paintedOrigin.X+b.Right,paintedOrigin.Y+b.Bottom);
+        return (worldBox,DesktopPlatform.At(new P((worldBox.Left+worldBox.Right)/2,(worldBox.Top+worldBox.Bottom)/2)).Work,layer.Dpi);
+    }
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
     internal bool IsAutomatic=>foodWorld.IsAutomatic(engine);
@@ -370,6 +391,7 @@ internal sealed class PetWindow
         if(sample!=displayedCat||rendered!=frame||renderedSize!=size||renderedFacing!=facing||renderedEdge!=edge||renderedCanvas!=canvasHit)
         {
             var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
+            displayedPixels=renderedPixels;thoughtBox=null;
             displayedCat=sample;catPixels=sample==null?null:renderedPixels;
             layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;

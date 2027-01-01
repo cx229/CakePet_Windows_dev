@@ -69,7 +69,6 @@ internal sealed partial class CatalogStorage
             }
             if(data["Typing"] is JsonObject typing){try{merged.Typing=(typing.Deserialize<TypingSettings>(ArchiveIO.Options)??merged.Typing).Normalize();}catch(JsonException){}}
             if(data["TypingDay"] is JsonValue day&&day.TryGetValue<string>(out var date)&&data["TypingToday"] is JsonValue count&&count.TryGetValue<long>(out var total)&&date==DateTime.Now.ToString("yyyy-MM-dd")){merged.TypingDay=date;merged.TypingToday=Math.Max(merged.TypingDay==original.TypingDay?original.TypingToday:0,total);}
-            if(data["ThinkingLocation"] is JsonValue location&&location.TryGetValue<int>(out var loc)&&Enum.IsDefined(typeof(ThinkingLocation),loc))merged.ThinkingLocation=(ThinkingLocation)loc;
             if(data["ThinkingPolicy"] is JsonValue policy&&policy.TryGetValue<int>(out var pol)&&Enum.IsDefined(typeof(ThinkingDisplayPolicy),pol))merged.ThinkingPolicy=(ThinkingDisplayPolicy)pol;
             else if(data["SingleThinking"] is JsonValue single&&single.TryGetValue<bool>(out var st))merged.ThinkingPolicy=st?ThinkingDisplayPolicy.Latest:ThinkingDisplayPolicy.Overlap;
             if(data["RefreshIntervalMs"] is JsonValue refresh&&refresh.TryGetValue<int>(out var interval))merged.RefreshIntervalMs=Math.Clamp(interval,1,50);
@@ -92,7 +91,7 @@ internal sealed partial class CatalogStorage
         try{var pack=RolePackage.Load(source,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);
             if(source==rig)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
             var p=new PackEntry(Guid.NewGuid(),pack.Name,folder){Builtin=source==rig?"白酥":null};
-            fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name,pack.ShortName);committing=true;Commit(fresh);}
+            fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name,"");committing=true;Commit(fresh);}
         catch(Exception e){if((!remote||!committing||e is HostRejectedException)&&Directory.Exists(dest))Directory.Delete(dest,true);throw;}
         foreach(var p in old.Packs.Where(p=>!Catalog.Packs.Any(x=>x.Directory==p.Directory)))try{Directory.Delete(Resolve(p),true);}catch(IOException){}catch(UnauthorizedAccessException){}
     }

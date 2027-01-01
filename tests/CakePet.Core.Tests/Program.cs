@@ -353,6 +353,17 @@ try
  typing.Advance(5999);Assert(typing.CurrentText!=null,"typing refresh extends duration");typing.Advance(6000);Assert(typing.CurrentText==null&&speaker.Suppressed,"no interrupted replay");
  typing.Press(62000,"2026-11-18",typingConfig);Assert(typing.Today==1&&typing.CurrentText!.Contains("1 次/分钟"),"rolling count and new day");
  typing.Stop();typing.Press(63000,"2026-11-18",typingConfig with{Enabled=false});Assert(typing.Today==1&&typing.CurrentText==null,"disabled no counting");
+ Assert(new RoleSettings().ThoughtLocation==ThinkingLocation.BelowPet&&new TypingSettings() is {Enabled:true,Location:ThinkingLocation.TrayLeft},"thought defaults");
+ var areasCheck=new ThinkingCoordinator{Policy=ThinkingDisplayPolicy.Latest};
+ var underOne=new TypingThinking();var underTwo=new TypingThinking();var atTray=new TypingThinking();
+ var whereOne=ThinkingLocation.BelowPet;
+ areasCheck.Add(underOne,Guid.NewGuid(),()=>whereOne);
+ areasCheck.Add(underTwo,Guid.NewGuid(),()=>ThinkingLocation.BelowPet);
+ areasCheck.Add(atTray,location:()=>ThinkingLocation.TrayLeft);
+ foreach(var itemSource in new[]{underOne,underTwo,atTray})itemSource.Press(0,"2026-11-17",typingConfig);
+ Assert(!underOne.Suppressed&&!underTwo.Suppressed&&!atTray.Suppressed,"independent notifications");
+ whereOne=ThinkingLocation.TrayLeft;areasCheck.Reconcile();
+ Assert(underOne.Suppressed&&!underTwo.Suppressed&&!atTray.Suppressed,"only same location superseded");
  var layered=new ThinkingCoordinator{Policy=ThinkingDisplayPolicy.Overlap};var x1=new TypingThinking();var x2=new TypingThinking();var sameGroup=Guid.NewGuid();layered.Add(x1,sameGroup);layered.Add(x2,sameGroup);
  x1.Press(0,"2026-11-17",typingConfig);x2.Press(1,"2026-11-17",typingConfig);Assert(!x1.Suppressed&&!x2.Suppressed&&layered.Order(x2)>layered.Order(x1),"overlap ordering");
  layered.Policy=ThinkingDisplayPolicy.Latest;Assert(x1.Suppressed&&!x2.Suppressed,"latest one even same group");

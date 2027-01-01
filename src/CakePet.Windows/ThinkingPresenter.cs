@@ -3,7 +3,7 @@ using CakePet.Core;
 namespace CakePet.Windows;
 internal sealed record ThoughtMessage(string Key,string Name,string Text,ThinkingStyle Style,long Order);
 
-// One click-through layered HWND for all messages, with GDI+ text and alpha.
+// One click-through window per occupied display area. Reposition cached text during movement.
 // No WPF visual tree or text layout is needed while pets are running.
 internal sealed class ThinkingPresenter:IDisposable
 {
@@ -18,6 +18,17 @@ internal sealed class ThinkingPresenter:IDisposable
     private ThinkingLocation previousLocation=(ThinkingLocation)(-1);
     private ThinkingDisplayPolicy previousPolicy=ThinkingDisplayPolicy.None;
     private long lastLayout;
+    private int oldWidth,oldHeight;
+    private double paintedHeight,oldDpi;
+    private Bounds oldWork;
+    internal bool Empty=>items.Count==0;
+    internal static (double X,double Y) Follow(Bounds b,Bounds work,double width,double height,double gap)
+    {
+        var x=Math.Clamp((b.Left+b.Right-width)/2,work.Left,Math.Max(work.Left,work.Right-width));
+        double y=b.Bottom+gap;
+        if(y+height>work.Bottom)y=b.Top-height-gap;
+        return (x,Math.Clamp(y,work.Top,Math.Max(work.Top,work.Bottom-height)));
+    }
     private bool visible,disposed;
     public void Clear()
     {
@@ -26,7 +37,7 @@ internal sealed class ThinkingPresenter:IDisposable
         if(token!=0){Gdi.GdiplusShutdown(token);token=0;}
     }
     private static uint Alpha(uint color,double alpha)=>((uint)Math.Round(Math.Clamp(alpha,0,1)*255)<<24)|(color&0xffffff);
-    public void Render(IEnumerable<ThoughtMessage> thoughts,ThinkingLocation location,ThinkingDisplayPolicy policy)
+    public void Render(IEnumerable<ThoughtMessage> thoughts,ThinkingLocation location,ThinkingDisplayPolicy policy,PetWindow? owner=null)
     {
         if(disposed)return;
         if(policy==ThinkingDisplayPolicy.None){if(items.Count>0||visible)Clear();previousPolicy=policy;return;}
@@ -50,12 +61,25 @@ internal sealed class ThinkingPresenter:IDisposable
         previous=entries;previousLocation=location;previousPolicy=policy;
         if(items.Count==0){if(visible)Clear();return;}
         bool animated=items.Values.Any(i=>i.Removed.HasValue||i.Message.Style.FlashIn&&now-i.Born<180);
-        if(!changed&&!animated&&now-lastLayout<500)return;
+        var anchor=owner?.ThoughtAnchor();
+        var work=anchor?.Work??DesktopPlatform.Primary.Work;
+        var offset=items.Values.Max(i=>i.Message.Style.Offset);
+        (double X,double Y) Position()=>Follow(anchor!.Value.Body,work,oldWidth,paintedHeight,Math.Max(0,8+offset)*oldDpi);
+        if(!changed&&!animated&&now-lastLayout<500&&oldWork.Equals(work)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
+        {
+            if(anchor!=null)
+            {
+                var spot=Position();
+                layer.Place(spot.X,spot.Y-(oldHeight-paintedHeight)/2,1);
+            }
+            return;
+        }
         lastLayout=now;
         if(token==0){var start=new Gdi.StartupInput{Version=1};Gdi.Check(Gdi.GdiplusStartup(out token,ref start,0));}
         if(layer==null){layer=new NativeLayer();layer.Pass(true);}
-        var dpi=layer.Dpi;var work=DesktopPlatform.Primary.Work;
-        var taskbar=location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
+        var dpi=anchor?.Scale??layer.Dpi;
+        oldDpi=dpi;oldWork=work;paintedHeight=0;
+        var taskbar=anchor!=null||location==ThinkingLocation.PrimaryBottom?null:DesktopPlatform.Taskbar();
         bool onBar=false;double x=0,y=0;int w=1,h=1;
         if(taskbar is {} data&&data.Bar.Right-data.Bar.Left>data.Bar.Bottom-data.Bar.Top&&data.Bar.Bottom-data.Bar.Top>=20&&(location!=ThinkingLocation.TrayLeft||data.Tray.HasValue))
         {
@@ -63,7 +87,12 @@ internal sealed class ThinkingPresenter:IDisposable
             var left=bar.Left+8;var available=right-left;
             if(available>=120){onBar=true;w=Math.Max(1,(int)Math.Min(available,740*dpi));h=Math.Max(1,(int)(bar.Bottom-bar.Top-4));x=location==ThinkingLocation.TrayLeft?right-w:left;y=bar.Top+2;}
         }
-        if(!onBar)
+        if(anchor!=null)
+        {
+            w=(int)Math.Max(1,Math.Min(work.Right-work.Left-12,380*dpi));
+            h=(int)Math.Max(1,Math.Min(work.Bottom-work.Top,Math.Max(52,items.Values.Max(i=>i.Message.Style.Size)*4+14)*dpi));
+        }
+        else if(!onBar)
         {
             w=Math.Max(1,(int)Math.Min(work.Right-work.Left-16,740*dpi));
             double limit=Math.Max(1,(work.Bottom-work.Top)*.6);
@@ -83,7 +112,7 @@ internal sealed class ThinkingPresenter:IDisposable
             {
                 var style=item.Message.Style.Normalize();
                 var fade=item.Removed is long removed?Math.Clamp(1-(now-removed)/160.0,0,1):style.FlashIn?Math.Clamp((now-item.Born)/160.0,0,1):1;
-                DrawMessage(graphics,family,item.Message.Text,style,fade,dpi,w,h,onBar,location);
+                paintedHeight=Math.Max(paintedHeight,DrawMessage(graphics,family,item.Message.Text,style,fade,dpi,w,h,onBar,location));
             }
             Gdi.Check(Gdi.GdipFlush(graphics,1));
         }
@@ -94,9 +123,11 @@ internal sealed class ThinkingPresenter:IDisposable
             if(bitmap!=0)Gdi.GdipDisposeImage(bitmap);
             pinned.Free();
         }
+        oldWidth=w;oldHeight=h;
+        if(anchor!=null){var spot=Position();x=spot.X;y=spot.Y-(h-paintedHeight)/2;}
         layer.Paint(pixels,w,h,x,y,1);if(!visible){layer.Show();visible=true;}
     }
-    private static void DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
+    private static float DrawMessage(nint graphics,nint family,string text,ThinkingStyle style,double fade,double dpi,int w,int h,bool onBar,ThinkingLocation location)
     {
         nint font=0,format=0,brush=0,background=0;
         try
@@ -112,7 +143,7 @@ internal sealed class ThinkingPresenter:IDisposable
             float bw=Math.Min(available+2*pad,Math.Max(1,measured.Width+2*pad));
             float bh=Math.Min(h,Math.Max((float)(style.Size*dpi+2*vertical),measured.Height+2*vertical));
             float bx=onBar?(location==ThinkingLocation.TrayLeft?w-offset-bw:offset):(w-bw)/2;
-            float by=onBar?(h-bh)/2:Math.Max(0,h-bh-offset);
+            float by=onBar||location==ThinkingLocation.BelowPet?(h-bh)/2:Math.Max(0,h-bh-offset);
             if(style.Background)
             {
                 Gdi.Check(GdipCreateSolidFill(Alpha(style.BackgroundColor,style.BackgroundAlpha*fade),out background));
@@ -121,6 +152,7 @@ internal sealed class ThinkingPresenter:IDisposable
             Gdi.Check(GdipCreateSolidFill(Alpha(style.Color,style.Alpha*fade),out brush));
             var layout=new RectF{X=bx+pad,Y=by+vertical,Width=Math.Max(1,bw-2*pad),Height=Math.Max(1,bh-2*vertical)};
             Gdi.Check(GdipDrawString(graphics,text,text.Length,font,ref layout,format,brush));
+            return bh;
         }
         finally
         {

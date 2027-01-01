@@ -41,6 +41,7 @@ internal sealed partial class Launcher
     {
         private readonly TextBox input=new(){MinHeight=34,VerticalContentAlignment=VerticalAlignment.Center,MaxLength=60};
         private readonly TextBlock suggestion=Ui.CompactText("",14,true);
+        public string Override=>input.Text.Trim();
         public string Value=>string.IsNullOrWhiteSpace(input.Text)?suggestion.Text:input.Text.Trim();
         public void Suggest(string value)=>suggestion.Text=value;
         public SuggestedField(string label,double width)
@@ -125,9 +126,9 @@ internal sealed partial class Launcher
             };
         }
         var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
-        var name=new SuggestedField(creatingPack?"素材包名称":"名称",220);
-        var shortName=new SuggestedField("简称",110);
-        footer.Children.Add(name);if(!creatingPack)footer.Children.Add(shortName);
+        var name=new SuggestedField(creatingPack?"素材包名称":"角色名称",220);
+        var shortName=new SuggestedField(creatingPack?"默认角色简称":"角色简称",135);
+        footer.Children.Add(name);footer.Children.Add(shortName);
         Source? chosen=null;PackEntry? result=null;RoleEntry? role=null;
         var cancel=Ui.Light("取消",()=>dialog.DialogResult=false);
         var confirm=Ui.Button(creatingPack?"创建素材包":"创建角色",Confirm,true);confirm.IsEnabled=false;
@@ -142,7 +143,7 @@ internal sealed partial class Launcher
             try
             {
                 dialog.Busy=true;
-                if(creatingPack)result=await RegisterAsync(chosen.Root,name.Value,chosen.Preset);
+                if(creatingPack)result=await RegisterAsync(chosen.Root,name.Value,chosen.Preset,shortName:shortName.Value);
                 else
                 {
                     Guid id;
@@ -158,7 +159,7 @@ internal sealed partial class Launcher
                         id=shared.Id;
                     }
                     if(GetPack(id).Pack.PlayableModes.Count==0)throw new InvalidDataException("素材包没有可用动画。");
-                    role=catalog.AddRole(id,name.Value,shortName.Value);QueueSave();
+                    role=catalog.AddRole(id,name.Value,shortName.Override);QueueSave();
                 }
                 dialog.Busy=false;dialog.DialogResult=true;
             }

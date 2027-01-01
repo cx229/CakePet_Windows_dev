@@ -32,7 +32,12 @@ internal sealed partial class ResidentHost:IDisposable
     private readonly FoodWorld world=new();
     private readonly Dictionary<FoodInstance,FoodWindow> foodWindows=new();
     private readonly ThinkingCoordinator thoughts=new();
-    private readonly ThinkingPresenter presenter=new();
+    private readonly Dictionary<(ThinkingLocation Area,Guid Instance),ThinkingPresenter> presenters=new();
+    private void ClearThoughts()
+    {
+        foreach(var view in presenters.Values)view.Dispose();
+        presenters.Clear();
+    }
     private readonly TypingThinking typing=new();
     private readonly TypingInput typingInput;
     private readonly RandomSchedule randomSchedule=new();
@@ -59,7 +64,7 @@ internal sealed partial class ResidentHost:IDisposable
     {
         this.loop=loop;this.probe=probe;homePalette=probe?0:HomePalette.Choose();defaultRoot=root;storage=new(root,dataRoot:dataRoot);
         typingInput=new TypingInput(()=>{if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){typing.Press(clock.ElapsedMilliseconds,Today(),catalog.Typing);typingDirty=true;}});
-        thoughts.Add(typing);thoughts.Policy=catalog.ThinkingPolicy;
+        thoughts.Add(typing,location:()=>catalog.Typing.Location);thoughts.Policy=catalog.ThinkingPolicy;
         world.Spawned+=OnFoodSpawned;world.Removed+=OnFoodRemoved;
         tray=new NativeTray(Path.Combine(AppContext.BaseDirectory,"assets","CakePet.ico"),()=>OpenSettings(),a=>loop.Post(()=>Safe(a)),BuildTrayMenu,probe?new Guid("36fbddc0-3cd6-4e04-9349-c90700fb2140"):null,probe?"CakePet framework probe":"CakePet");
         loop.Tick+=Tick;
@@ -83,9 +88,34 @@ internal sealed partial class ResidentHost:IDisposable
         // Physics and movement follow the configured interval; text layout has its own deadline.
         if(now-lastThoughtPaint<16)return;
         lastThoughtPaint=now;
-        var messages=pets.Where(p=>!string.IsNullOrWhiteSpace(p.VisibleThought)).Select(p=>new ThoughtMessage(p.InstanceId+":"+thoughts.Order(p.Engine.Role.Thoughts),p.RoleName,p.VisibleThought!,p.ThoughtStyle,thoughts.Order(p.Engine.Role.Thoughts))).ToList();
-        if(!typing.Suppressed&&typing.CurrentText is string typed)messages.Add(new ThoughtMessage("typing","打字统计",typed,catalog.Typing.Style,thoughts.Order(typing)));
-        presenter.Render(messages,catalog.ThinkingLocation,catalog.ThinkingPolicy);
+        if(catalog.ThinkingPolicy==ThinkingDisplayPolicy.None)return;
+        var visible=pets.Where(p=>!string.IsNullOrWhiteSpace(p.VisibleThought)).ToArray();
+        bool typed=!typing.Suppressed&&typing.CurrentText!=null;
+        if(visible.Length==0&&!typed&&presenters.Count==0)return;
+        var messages=new Dictionary<(ThinkingLocation,Guid),List<ThoughtMessage>>();
+        void Add(ThinkingLocation area,Guid instance,ThoughtMessage message)
+        {
+            var key=(area,area==ThinkingLocation.BelowPet?instance:Guid.Empty);
+            if(!messages.TryGetValue(key,out var list))messages[key]=list=new();
+            list.Add(message);
+            if(!presenters.ContainsKey(key))presenters[key]=new();
+        }
+        foreach(var pet in visible)
+        {
+            long order=thoughts.Order(pet.Engine.Role.Thoughts);
+            Add(pet.ThoughtLocation,pet.InstanceId,new(pet.InstanceId+":"+order,pet.RoleName,pet.VisibleThought!,pet.ThoughtStyle,order));
+        }
+        if(typed)Add(catalog.Typing.Location,Guid.Empty,new("typing","打字统计",typing.CurrentText!,catalog.Typing.Style,thoughts.Order(typing)));
+        foreach(var (key,view) in presenters.ToArray())
+        {
+            var owner=key.Area==ThinkingLocation.BelowPet?pets.FirstOrDefault(p=>p.InstanceId==key.Instance&&p.ThoughtLocation==key.Area):null;
+            if(key.Area!=ThinkingLocation.BelowPet||owner!=null)
+            {
+                view.Render(messages.GetValueOrDefault(key)??[],key.Area,catalog.ThinkingPolicy,owner);
+                if(!view.Empty)continue;
+            }
+            presenters.Remove(key);view.Dispose();
+        }
     }
     private (RolePackage Pack,NativeSpriteCache Images) GetPack(Guid id)
     {
@@ -100,7 +130,7 @@ internal sealed partial class ResidentHost:IDisposable
         catch(Exception e){world.Remove(food);if(probe)throw;ReportError("无法显示食物",e);}
     }
     private void OnFoodRemoved(FoodInstance food){if(foodWindows.Remove(food,out var window))window.CloseFromWorld();}
-    private void ApplyRunning(RoleEntry entry){var group=pets.Where(p=>p.RoleId==entry.Id).ToArray();for(int i=0;i<group.Length;i++){group[i].RoleName=entry.Name;group[i].ApplySettings(entry.Settings,i==0,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,catalog.FeatureLimits);}}
+    private void ApplyRunning(RoleEntry entry){var group=pets.Where(p=>p.RoleId==entry.Id).ToArray();for(int i=0;i<group.Length;i++){group[i].RoleName=entry.Name;group[i].ApplySettings(entry.Settings,i==0,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,catalog.FeatureLimits);}thoughts.Reconcile();}
     private void ChangeRole(Guid id,Func<RoleSettings,RoleSettings> change){var r=catalog.Roles.Single(x=>x.Id==id);catalog.Update(r with{Settings=change(r.Settings)});storage.Save();InvalidateCatalog();ApplyRunning(catalog.Roles.Single(x=>x.Id==id));}
     private void RestoreInput()=>SetGlobalLimit(RoleMenus.Switches[0],false);
     private void SetGlobalLimit(RoleMenus.Feature feature,bool allowed)
@@ -155,7 +185,7 @@ internal sealed partial class ResidentHost:IDisposable
             var role=new RoleRuntime(pair.Pack,probe?new Random(1234+existing.Count):null);var pet=new PetWindow(role,pair.Images,pets.Count,world,entry.Id,existing.Count+1){RoleName=entry.Name};
             pet.BuildContextMenu=()=>BuildRoleMenu(entry.Id,pet);pet.OpenSettings+=id=>OpenSettings(id);pet.ChangeSettings+=ChangeRole;pet.RecallRole+=id=>Recall(id);
             pet.ClearRoleFood+=id=>{foreach(var p in pets.Where(p=>p.RoleId==id).ToArray())world.Clear(p.Engine);};
-            pets.Add(pet);existing.Add(pet);world.Add(pet.Engine,entry.Id);role.Thoughts.Enabled=settings.Thinking&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;thoughts.Add(role.Thoughts,entry.Id);
+            pets.Add(pet);existing.Add(pet);world.Add(pet.Engine,entry.Id);role.Thoughts.Enabled=settings.Thinking&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;thoughts.Add(role.Thoughts,pet.InstanceId,()=>pet.ThoughtLocation);
             pet.Closed+=(_,_)=>{world.Remove(pet.Engine);thoughts.Remove(role.Thoughts);pets.Remove(pet);if(!pets.Any(p=>p.RoleId==entry.Id))randomSchedule.Forget(entry.Id);};
             created.Add(pet);
         }
@@ -209,7 +239,7 @@ internal sealed partial class ResidentHost:IDisposable
         var active=pets.Select(p=>p.RoleId).Distinct().ToArray();
         if(replacement!=null)storage.Commit(replacement);else storage.Reload();InvalidateCatalog();
         loop.IntervalMs=catalog.RefreshIntervalMs;thoughts.Policy=catalog.ThinkingPolicy;SetTyping();
-        if(catalog.ThinkingPolicy==ThinkingDisplayPolicy.None||!catalog.Typing.Enabled){typing.Stop();if(catalog.ThinkingPolicy==ThinkingDisplayPolicy.None)presenter.Clear();}
+        if(catalog.ThinkingPolicy==ThinkingDisplayPolicy.None||!catalog.Typing.Enabled){typing.Stop();if(catalog.ThinkingPolicy==ThinkingDisplayPolicy.None)ClearThoughts();}
         foreach(var id in active)
         {
             try{
@@ -221,7 +251,7 @@ internal sealed partial class ResidentHost:IDisposable
             else if(oldLimits!=catalog.FeatureLimits||oldPolicy!=catalog.ThinkingPolicy||!old.TryGetValue(id,out var prior)||!SameRole(prior,next))ApplyRunning(next);
             }catch(Exception e){ReportError("角色更新失败",e);}
         }
-        ReleaseUnused();
+        thoughts.Reconcile();ReleaseUnused();
     }
     private void RegisterPack(PackEntry entry,Guid? roleId)
     {
@@ -293,7 +323,7 @@ internal sealed partial class ResidentHost:IDisposable
     internal void ConfigureProbe(int count,int interval)
     {
         catalog.AutoSummon=false;catalog.RefreshIntervalMs=Math.Clamp(interval,1,50);
-        catalog.Typing=new TypingSettings();
+        catalog.Typing=new TypingSettings{Enabled=false};
         // Same default settings, same assets and same engine for both compiler variants.
         catalog.ThinkingPolicy=ThinkingDisplayPolicy.Latest;
         if(catalog.Roles.FirstOrDefault() is not RoleEntry role)throw new InvalidDataException("Probe package missing");
@@ -304,6 +334,6 @@ internal sealed partial class ResidentHost:IDisposable
     }
     public void Dispose()
     {
-        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);presenter.Dispose();tray.Dispose();download?.Cancel();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
+        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);ClearThoughts();tray.Dispose();download?.Cancel();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
     }
 }

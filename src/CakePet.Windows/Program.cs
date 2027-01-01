@@ -420,7 +420,7 @@ internal sealed partial class Launcher : IDisposable
         SettingCard GlobalCard(){var c=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);global.Children.Add(c);return c;}
         FrameworkElement LinkRow(string title,string note,Action action){var b=Ui.Nav("",action);b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Glyph("M7,4 L13,10 L7,16"));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;return b;}
         GlobalGroup("个性化");
-        var personal=GlobalCard();personal.Add(LinkRow("用户习惯","新角色的初始设置",EditDefaults));
+        var personal=GlobalCard();
         personal.Add(LinkRow("个性化设置","首页与角色预览",OpenPersonalizationPage));
         var showTips=Ui.Switch(tips.Visibility==Visibility.Visible);
         showTips.Click+=(_,_)=>tips.Enable(showTips.IsChecked==true);
@@ -439,23 +439,23 @@ internal sealed partial class Launcher : IDisposable
         GlobalGroup("碎碎念");var thinkingCard=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
         var policies=new ComboBox{ItemsSource=new[]{"无","仅显示最新","重叠"},SelectedIndex=(int)catalog.ThinkingPolicy,Width=175};
         var policyNote=Ui.Caption("显示策略","新的碎碎念会隐藏此前显示的消息。");
-        var locations=new ComboBox{ItemsSource=new[]{"主屏幕底部","托盘左侧","任务栏左侧"},SelectedIndex=(int)catalog.ThinkingLocation,Width=175};
+
         var typingLink=Ui.Light("设置 ›",EditTyping);
         var typingCaption=Ui.Caption("打字统计","自定义按键计数消息及其显示样式。");
         void UpdateThinkingUi()
         {
             bool enabled=catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;
-            ((TextBlock)policyNote.Children[1]).Text=catalog.ThinkingPolicy switch{ThinkingDisplayPolicy.None=>"关闭所有碎碎念，包括打字统计。",ThinkingDisplayPolicy.Overlap=>"同一位置重叠，新的消息显示在上方。",_=>"新的碎碎念会直接隐藏此前显示的消息。"};
-            locations.IsEnabled=enabled;
+            ((TextBlock)policyNote.Children[1]).Text=catalog.ThinkingPolicy switch{ThinkingDisplayPolicy.None=>"关闭所有碎碎念，包括打字统计。",ThinkingDisplayPolicy.Overlap=>"同一位置重叠，新的消息显示在上方。",_=>"同一位置仅显示最新一条，角色下方的消息彼此独立。"};
+
             ((TextBlock)typingCaption.Children[0]).Foreground=enabled?Ui.Brush("Ink"):Ui.Brush("Berry");
-            ((TextBlock)typingCaption.Children[1]).Text=enabled?"自定义按键计数消息及其显示样式。":"全局设置 > 碎碎念已关闭";
+            ((TextBlock)typingCaption.Children[1]).Text=enabled?"仅统计按键次数，不记录输入内容。":"全局设置 > 碎碎念已关闭";
             ((TextBlock)typingCaption.Children[1]).Foreground=enabled?Ui.Brush("Muted"):Ui.Brush("Berry");
         }
         policies.IsVisibleChanged+=(_,_)=>{policies.SelectedIndex=(int)catalog.ThinkingPolicy;UpdateThinkingUi();};
         policies.SelectionChanged+=(_,_)=>{if(policies.SelectedIndex<0)return;Safe(()=>{ChangeThinkingPolicy((ThinkingDisplayPolicy)policies.SelectedIndex);UpdateThinkingUi();});};
-        locations.IsVisibleChanged+=(_,_)=>locations.SelectedIndex=(int)catalog.ThinkingLocation;
-        locations.SelectionChanged+=(_,_)=>{if(locations.SelectedIndex<0||catalog.ThinkingLocation==(ThinkingLocation)locations.SelectedIndex)return;catalog.ThinkingLocation=(ThinkingLocation)locations.SelectedIndex;QueueSave();};
-        thinkingCard.Add(Ui.Pair(policyNote,policies));thinkingCard.Add(Ui.Pair(Ui.Caption("显示位置","所有碎碎念共用的显示区域。"),locations));thinkingCard.Add(Ui.Pair(typingCaption,typingLink));global.Children.Add(thinkingCard);
+
+
+        thinkingCard.Add(Ui.Pair(policyNote,policies));thinkingCard.Add(Ui.Pair(typingCaption,typingLink));global.Children.Add(thinkingCard);
         UpdateThinkingUi();
         
         var performance=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
@@ -467,7 +467,7 @@ internal sealed partial class Launcher : IDisposable
         launch.Click+=(_,_)=>{catalog.AutoSummon=launch.IsChecked==true;QueueSave();};var background=GlobalCard();background.Add(Ui.Pair(Ui.Caption("启动时召唤角色","软件启动后自动召唤第一个角色"),launch));background.Add(LinkRow("托盘图标","在 Windows 设置中选择让 CakePet 始终显示在任务栏通知区域。",OpenTraySettings));
         GlobalGroup("系统与调试");global.Children.Add(performance);var diagnostic=GlobalCard();diagnostic.Add(LinkRow("调试","测试与排查软件运行问题",OpenDiagnostics));
         GlobalGroup("清理桌面");var cleanup=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=LauncherSubPage("全局设置",globalPage,BackHome);openGlobalPage=()=>{Ui.SetArea(Ui.Area.Settings);navigationHost.Content=globalShell;};RefreshCards();
+        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=globalPage;openGlobalPage=()=>EditDefaultsAt(-1);RefreshCards();
     }
     private void ReleaseLauncherUi()
     {
@@ -592,18 +592,34 @@ internal sealed partial class Launcher : IDisposable
         var deps=new List<Action>();void Set(Func<TypingSettings,TypingSettings> patch)=>Safe(()=>{ChangeTyping(patch);foreach(var d in deps)d();});var s=catalog.Typing;bool globalEnabled=catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;
         var main=new SettingCard("打字统计总开关","每次按键触发消息并刷新显示时长。",globalEnabled&&s.Enabled,v=>Set(x=>x with{Enabled=v}),available:globalEnabled,collapsible:false,androidLayout:true);if(!globalEnabled)main.SetWarning("全局设置 > 碎碎念已关闭");page.Children.Add(main);
         var options=new SettingCard("统计与播放","最近一分钟的按键次数与当天累计值。");page.Children.Add(options);void Refresh()=>options.SetAvailable(globalEnabled&&catalog.Typing.Enabled);deps.Add(Refresh);Refresh();
+        var location=new ComboBox{ItemsSource=new[]{"主屏幕底部","托盘左侧","任务栏左侧"},SelectedIndex=(int)s.Location,Width=160};
+        location.SelectionChanged+=(_,_)=>{if(location.SelectedIndex>=0)Set(x=>x with{Location=(ThinkingLocation)location.SelectedIndex});};
+        options.Add(Ui.Pair(Ui.Caption("显示位置"),location));
         options.Add(Ui.NumberRow("显示时长","最后一次按键后保留的时间。",s.Seconds,1,30,1,"秒",v=>Set(x=>x with{Seconds=(int)v}),androidLayout:true,defaultValue:5));
         void Flag(string title,string note,bool value,Func<TypingSettings,bool,TypingSettings> patch){var sw=Ui.Switch(value);sw.Click+=(_,_)=>Set(x=>patch(x,sw.IsChecked==true));options.Add(Ui.Pair(Ui.Caption(title,note),sw));}
         Flag("按键速度","最近一分钟内的按键次数。",s.ShowSpeed,(x,v)=>x with{ShowSpeed=v});Flag("今日累计","当天累计的按键次数。",s.ShowToday,(x,v)=>x with{ShowToday=v});
         ThinkingStyleSettings.Add(page,()=>catalog.Typing.Style,patch=>Set(x=>x with{Style=patch(x.Style)}),"打字：126 次/分钟　今日：8,642 次",()=>globalEnabled&&catalog.Typing.Enabled,deps,androidLayout:true);
         navigationHost.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     });
-    private bool habitsFromGlobal;
-    private void EditDefaults(){habitsFromGlobal=ReferenceEquals(navigationHost?.Content,globalShell);EditDefaultsAt(0);}
-    private void BackFromHabits(){if(habitsFromGlobal)OpenGlobalSettings();else BackHome();}
+    private void EditDefaults()=>EditDefaultsAt(0);
     private void EditDefaultsAt(int section)=>Safe(()=>{
         Ui.SetArea(Ui.Area.Settings);
-        navigationHost.Content=new RoleSettingsPage(()=>new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults),null,patch=>{catalog.Defaults=SettingLimits.Clamp(patch(new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults)).Settings.Normalize());QueueSave();},BackFromHabits,true,true,ApplyHabits,ExportHabits,ImportHabits,ResetHabits,section,EditDefaultsAt);
+        FrameworkElement Extra(int index)
+        {
+            if(index==1)
+            {
+                if(globalShell!.Parent is ContentControl previous)previous.Content=null;
+                return globalShell;
+            }
+            if(index==2)return AboutContent();
+            var panel=new StackPanel{Margin=new Thickness(22)};
+            panel.Children.Add(Ui.Caption("重置软件",$"将删除 {catalog.Roles.Count} 个角色和 {catalog.Packs.Count} 个素材包，恢复软件默认设置。",true));
+            panel.Children.Add(Ui.Card(Ui.Text("重置后只保留骨骼版白酥。此操作无法撤销，已导出的备份不受影响。",14)));
+            var reset=Ui.Light("重置软件…",ResetSoftware);reset.Foreground=Ui.Brush("Berry");
+            panel.Children.Add(new WrapPanel{Children={Ui.Light("导出备份",ExportBackup),reset}});
+            return panel;
+        }
+        navigationHost.Content=new RoleSettingsPage(()=>new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults),null,patch=>{catalog.Defaults=SettingLimits.Clamp(patch(new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults)).Settings.Normalize());QueueSave();},BackHome,true,true,ApplyHabits,ExportHabits,ImportHabits,ResetHabits,section,EditDefaultsAt,software:Extra);
     });
     private void ExportHabits()=>Safe(()=>{var path=ChooseSave("CakePet-user-habits.json","JSON 文件|*.json");if(path!=null)ArchiveIO.Write(path,new System.Text.Json.Nodes.JsonObject{["type"]="cakepet-user-habits",["platform"]="windows",["settings"]=System.Text.Json.JsonSerializer.SerializeToNode(catalog.Defaults,ArchiveIO.Options)}.ToJsonString(ArchiveIO.Options));});
     private void ImportHabits()=>Safe(()=>{var d=new OpenFileDialog{Filter="用户习惯|*.json"};if(d.ShowDialog(window!)!=true)return;var doc=ArchiveIO.Read(d.FileName);if(doc["type"]?.ToString()!="cakepet-user-habits"||doc["platform"]?.ToString()!="windows"||doc["settings"] is not System.Text.Json.Nodes.JsonObject fields)throw new InvalidDataException("不支持的用户习惯文件。");if(Notice.Show("导入后只影响以后新建的角色，已有角色不受影响。","导入用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=SettingLimits.Clamp(ArchiveIO.Overlay(catalog.Defaults,fields));QueueSave();EditDefaults();});
@@ -725,7 +741,7 @@ internal sealed partial class Launcher : IDisposable
             role:workspace,initialTab:tab,initialSection:section);
         navigationHost!.Content=page;
     });
-    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null,bool builtin=false)
+    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null)
     {
         if(shuttingDown||closingRequested)throw new InvalidOperationException("窗口正在关闭。");
         var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
@@ -734,7 +750,7 @@ internal sealed partial class Launcher : IDisposable
             try
             {
                 await previous;await WaitForPendingSave();await SaveStrictAsync();
-                var result=await storage.ImportAsync(source,name,preset,roleId,builtin);
+                var result=await storage.ImportAsync(source,name,preset,roleId,builtin,shortName);
                 RefreshCards();return result;
             }
             finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}

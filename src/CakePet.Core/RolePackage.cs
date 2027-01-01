@@ -73,7 +73,7 @@ public sealed partial class RolePackage
         if (Prop(doc, "appearance") is { ValueKind: JsonValueKind.Object } appearance)
             Appearance = CatTemplates.Upgrade(appearance.Clone());
         Root = root;
-        Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName",Name);FoodName=Str(doc,"foodName","食物");
+        Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName","");FoodName=Str(doc,"foodName","食物");
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();

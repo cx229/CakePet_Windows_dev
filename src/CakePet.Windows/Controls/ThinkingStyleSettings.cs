@@ -27,7 +27,7 @@ internal static class ThinkingStyleSettings
         var s=current().Normalize();var display=Card("显示","");display.Add(backdrop);
         Number(display,"字号","碎碎念文字的大小",s.Size,8,48,1,"DIP",(x,v)=>x with{Size=v},"ThoughtStyle.Size",1);
         Number(display,"透明度","碎碎念文字的可见程度",s.Alpha*100,0,100,1,"%",(x,v)=>x with{Alpha=v/100},"ThoughtStyle.Alpha",100);
-        Number(display,"位置偏移","底部模式向上；任务栏模式向内留白。",s.Offset,-200,300,1,"px",(x,v)=>x with{Offset=v},"ThoughtStyle.Offset",1);
+        Number(display,"位置偏移","角色下方调整间距，屏幕底部向上偏移，任务栏向内留白。",s.Offset,-200,300,1,"px",(x,v)=>x with{Offset=v},"ThoughtStyle.Offset",1);
         if(frequency!=null)display.Add(frequency);ColorRow(display,"颜色","碎碎念文字颜色",s.Color,(x,v)=>x with{Color=v});
         var flash=Card("闪回","");Flag(flash,"文字闪现","碎碎念显示前的文字特效",s.FlashIn,(x,v)=>x with{FlashIn=v});Flag(flash,"文字闪回","碎碎念消失时的文字特效",s.FlashOut,(x,v)=>x with{FlashOut=v});
         var bg=Card("气泡背景","碎碎念是否显示气泡背景",s.Background,v=>Set(x=>x with{Background=v}));

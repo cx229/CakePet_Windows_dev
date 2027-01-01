@@ -3,12 +3,13 @@ namespace CakePet.Core;
 // Only aggregate counts and anonymous, temporary monotonic timestamps are retained.
 public sealed record TypingSettings
 {
-    public bool Enabled {get;init;}
+    public bool Enabled {get;init;}=true;
+    public ThinkingLocation Location {get;init;}=ThinkingLocation.TrayLeft;
     public int Seconds {get;init;}=5;
     public bool ShowSpeed {get;init;}=true;
     public bool ShowToday {get;init;}=true;
     public ThinkingStyle Style {get;init;}=new();
-    public TypingSettings Normalize()=>this with{Seconds=Math.Clamp(Seconds,1,30),Style=(Style??new()).Normalize()};
+    public TypingSettings Normalize()=>this with{Location=Location is ThinkingLocation.PrimaryBottom or ThinkingLocation.TaskbarLeft?Location:ThinkingLocation.TrayLeft,Seconds=Math.Clamp(Seconds,1,30),Style=(Style??new()).Normalize()};
 }
 public sealed record ThinkingStyle
 {

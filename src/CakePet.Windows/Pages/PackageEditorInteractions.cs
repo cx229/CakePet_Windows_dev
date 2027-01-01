@@ -8,7 +8,7 @@ using CakePet.Core;
 namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage
 {
-    private readonly HashSet<string> expandedFolders=new();
+    private readonly HashSet<string> expandedFolders=new(){"authored:全部","animation:全部","text:全部","function:全部","image-tree:"};
     private static int ReadInt(JsonNode? n,int fallback)=>n is JsonValue j&&j.TryGetValue<int>(out var v)?v:fallback;
     private static (int Min,int Max) FrameDelay(JsonObject frame)
     {

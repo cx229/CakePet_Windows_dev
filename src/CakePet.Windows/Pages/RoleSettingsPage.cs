@@ -13,7 +13,7 @@ internal sealed partial class RoleSettingsPage:UserControl
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
     internal int SelectedSection {get;private set;}
-    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false)
+    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<int,FrameworkElement>? software=null)
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
@@ -54,7 +54,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
         var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=Ui.Brush("Berry");
-        var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption("角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
+        var mainTitle=Ui.Caption(software!=null?"软件设置":defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption("角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
         StackPanel Section(string name,string note)
         {
             int index=sections.Count;var panel=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var layout=new DockPanel();
@@ -63,7 +63,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             else if(index!=8&&name!="调试")
             {
                 var items=new List<(string,Action)>{("数值范围",()=>OpenThreshold(index))};
-                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"底部消息"=>"碎碎念",_=>name})));
+                if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name)));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
             if(index!=8||advanced){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
@@ -202,9 +202,12 @@ internal sealed partial class RoleSettingsPage:UserControl
         var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
         var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"FoodLifetimeSeconds"));
         expiry.Add(expiryRow);void RefreshExpiry(){expiryRow.IsEnabled=current().Settings.FoodExpires;}dependencies.Add(RefreshExpiry);RefreshExpiry();
-        var thinking=Section("底部消息","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
-        var thinkingSwitch=Card(thinking,"底部消息","屏幕底部显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
+        var thinking=Section("碎碎念","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
+        var thinkingSwitch=Card(thinking,"碎碎念","显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
         var thinkingDetails=new StackPanel();thinking.Children.Add(thinkingDetails);thinkingSwitch.AttachFollowing(thinkingDetails);
+        var positionChoice=new ComboBox{ItemsSource=new[]{"主屏幕底部","托盘左侧","任务栏左侧","角色正下方"},SelectedIndex=(int)s.ThoughtLocation,Width=160};
+        positionChoice.SelectionChanged+=(_,_)=>{if(positionChoice.SelectedIndex>=0)Set(r=>r with{ThoughtLocation=(ThinkingLocation)positionChoice.SelectedIndex});};
+        thinkingSwitch.Add(Ui.Pair(Ui.Caption("显示位置"),positionChoice));
         var frequency=new RangeSlider(1,Math.Max(60,s.ThoughtRestMax),s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi}),defaultLow:2,defaultHigh:15).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
         ThinkingStyleSettings.Add(thinkingDetails,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null,androidLayout:true,frequency:frequency);
         var area=Section("显示-适应","显示器、多屏幕策略");
@@ -284,7 +287,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(sections.Count-1,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
         NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
-        NavGroup("碎碎念",(5,"底部消息","屏幕底部显示「"+petName+"」的碎碎念"));
+        NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
         NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));
         NavGroup("变变变",(7,"随机模式","「"+petName+"」的行为会偷偷改变"));
         if(!embedded&&!defaults&&instances!=null&&debugInstance!=null){var debug=buttons[9];debug.HorizontalContentAlignment=HorizontalAlignment.Center;var card=Ui.Card(debug);card.Padding=new Thickness(0,4,0,4);nav.Children.Add(card);}
@@ -304,5 +307,34 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         refreshLimits=RefreshRestrictions;RefreshRestrictions();
         if(advanced)Select(initialSection==9?9:8);else if(initialSection>=100)OpenThreshold(Math.Clamp(initialSection-100,0,sections.Count-1));else if(initialSection==8)OpenThreshold(0);else Select(Math.Clamp(initialSection,0,sections.Count-1));
+        if(software!=null)
+        {
+            var rail=new StackPanel();
+            overview.Content=null;
+            var habits=new Expander{Header=Ui.Text("用户习惯",15),Content=nav,IsExpanded=initialSection>=0,Margin=new Thickness(0,0,0,8)};
+            topBar.Children.Remove(more);
+            nav.Children.Insert(0,Ui.Pair(Ui.Text("新角色的初始设置",12,true),more));
+            nav.Margin=new Thickness(10,6,0,0);
+            rail.Children.Add(habits);
+            var extras=new List<Button>();
+            void ShowPage(int page)
+            {
+                habits.IsExpanded=page==0;
+                for(int i=0;i<extras.Count;i++)extras[i].Background=Ui.Brush(i+1==page?"AccentSoft":"Surface");
+                if(page==0)Select(selectedSection);
+                else host.Content=software(page);
+            }
+            foreach(string title in new[]{"全局设置","关于","重置软件"})
+            {
+                int page=extras.Count+1;
+                var button=Ui.Nav(title,()=>ShowPage(page));
+                button.HorizontalContentAlignment=HorizontalAlignment.Left;
+                button.Padding=new Thickness(14,10,14,10);button.Margin=new Thickness(0,page==3?18:2,0,3);
+                if(page==3)button.Foreground=Ui.Brush("Berry");
+                extras.Add(button);rail.Children.Add(button);
+            }
+            habits.Expanded+=(_,e)=>{if(e.OriginalSource==habits)ShowPage(0);};
+            overview.Content=rail;ShowPage(initialSection<0?1:0);
+        }
     }
 }

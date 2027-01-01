@@ -42,7 +42,7 @@ internal sealed partial class PackageEditorPage:UserControl
     internal string? QuitBarrier=>editingOutfit?"请先保存或取消右侧的装扮编辑":
         busy?"素材包正在处理中，请稍后再退出":
         editorLayers.Children.Count>1?"请先完成当前编辑，再退出 CakePet":
-        HasUnsavedChanges?"素材包还有未保存的修改，已取消退出":null;
+        HasUnsavedChanges?"素材包已修改，已取消退出":null;
     internal bool ConfirmDiscard()
     {
         if(OutfitPending()||busy||editorLayers.Children.Count>1)return false;
@@ -84,7 +84,7 @@ internal sealed partial class PackageEditorPage:UserControl
             FrameworkElement field;if(set==null)field=Ui.Text(value,13,true);else{var input=new TextBox{Text=value,AcceptsReturn=multi,TextWrapping=TextWrapping.Wrap,MinHeight=multi?90:34,VerticalScrollBarVisibility=multi?ScrollBarVisibility.Auto:ScrollBarVisibility.Disabled};input.TextChanged+=(_,_)=>{set(input.Text);Changed();};field=input;}
             Grid.SetColumn(field,1);grid.Children.Add(field);form.Children.Add(grid);
         }
-        foreach(var key in new[]{"name","shortName","id"}){var k=key;Row(k switch{"name"=>"素材包名称","shortName"=>"简称",_=>"标识"},editor.Document[k]?.ToString()??"",v=>{editor.Document[k]=v;if(k=="name"&&role==null)title.Text=v;});}
+        foreach(var key in new[]{"name","shortName","id"}){var k=key;Row(k switch{"name"=>"素材包名称","shortName"=>"默认角色简称",_=>"标识"},editor.Document[k]?.ToString()??"",v=>{editor.Document[k]=v;if(k=="name"&&role==null)title.Text=v;});}
         var authors=editor.Document["authors"] as JsonArray;Row("作者",authors!=null?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document["author"]?.ToString()??"",v=>editor.Document["authors"]=StringNodes(v.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0)),true);
         Row("备注",editor.Document["note"]?.ToString()??"",v=>editor.Document["note"]=v,true);Row("使用说明",editor.Document["usage"]?.ToString()??"",v=>editor.Document["usage"]=v,true);
         Row("素材包版本",editor.Document["version"]?.ToString()??"1.12",null);
@@ -447,7 +447,7 @@ internal sealed partial class PackageEditorPage:UserControl
         }
         if(selectedFolder.Length>0)expandedFolders.Add("image-tree:");for(var current=selectedFolder;current.Length>0;current=Parent(current))expandedFolders.Add("image-tree:"+current);DrawTree();RenderContent();
     }
-    private string selectedThinkingGroup="";
+    private string selectedThinkingGroup="全部";
     private void Thinking()
     {
         animationDetail=null;animationList=null;
@@ -465,7 +465,7 @@ internal sealed partial class PackageEditorPage:UserControl
         string[] GroupIds(string group)=>group=="全部"?editor.Thinkings.Select(x=>x.Key).ToArray():editor.Grouped(true).FirstOrDefault(g=>g.Name==group).Ids??Array.Empty<string>();
         void DrawGroups()
         {
-            if(!GroupNames().Contains(selectedThinkingGroup))selectedThinkingGroup="";groups.Children.Clear();
+            if(!GroupNames().Contains(selectedThinkingGroup))selectedThinkingGroup="全部";groups.Children.Clear();
             foreach(var group in GroupNames())
             {
                 var button=Ui.Nav("",()=>{if(group==selectedThinkingGroup)return;if(!FinishFunctionEdit())return;selectedThinkingGroup=group;selectedText=null;DrawGroups();DrawTexts();});button.Content=Ui.Caption(group,GroupIds(group).Length+" 条");button.Background=Ui.Brush(group==selectedThinkingGroup?"AccentSoft":"Surface");button.Padding=new Thickness(8,5,5,5);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;

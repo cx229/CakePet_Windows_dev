@@ -16,7 +16,7 @@ internal sealed partial class PackageEditorPage
             var dialog=EditorDialog("素材包信息",570,600);dialog.Compact=true;
             var box=new StackPanel();
             var fields=new Dictionary<string,TextBox>();
-            foreach(var (key,label) in new[]{("name","素材包名称"),("shortName","简称"),("authors","作者"),("note","备注"),("usage","使用说明")})
+            foreach(var (key,label) in new[]{("name","素材包名称"),("shortName","默认角色简称"),("authors","作者"),("note","备注"),("usage","使用说明")})
             {
                 var value=key=="authors"&&editor.Document[key] is System.Text.Json.Nodes.JsonArray authors
                     ?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document[key]?.ToString()??"";
@@ -48,12 +48,12 @@ internal sealed partial class PackageEditorPage
     internal bool ConfirmLeave(bool quit)
     {
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
-        var d=EditorDialog(quit?"退出前保存修改？":"返回前保存修改？",452,230);d.Compact=true;
+        var d=EditorDialog(quit?"退出前是否更新素材包？":"是否将修改写入素材包？",490,268);d.Compact=true;
         var body=new StackPanel{Margin=new Thickness(16,0,16,16)};
         var chips=new WrapPanel();
         body.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(12),
             Padding=new Thickness(10,8,10,8),Margin=new Thickness(0,3,0,13),Child=chips});
-        if(modifiedPages.Count==0)chips.Children.Add(Ui.Text("当前素材包有未保存的修改",13));
+        body.Children.Insert(0,Ui.Text("当前配置与素材包中的内容不同。",13));
         string? navigate=null;
         foreach(var label in modifiedPages.Order())
             if(label=="素材包信息"||tabs.ContainsKey(label))
@@ -71,7 +71,7 @@ internal sealed partial class PackageEditorPage
             finally{d.Busy=false;}
             if(ok)d.DialogResult=true;
         }
-        var discard=Ui.Light(quit?"丢弃并退出":"丢弃修改",()=>d.DialogResult=true);
+        var discard=Ui.Light(quit?"放弃修改并退出":"放弃本次修改",()=>d.DialogResult=true);
         discard.Foreground=Ui.Brush("Muted");
         discard.MouseEnter+=(_,_)=>discard.Foreground=Ui.Brush("Berry");
         discard.MouseLeave+=(_,_)=>discard.Foreground=Ui.Brush("Muted");

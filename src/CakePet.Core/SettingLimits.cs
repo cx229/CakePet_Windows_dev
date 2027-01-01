@@ -54,7 +54,7 @@ public static class SettingLimits
             "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
             "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","FoodAppearances","Grow","FeedGrowth","MaxScale"},
-            "碎碎念"=>new[]{"Thinking","ThoughtStyle","ThoughtRestMin","ThoughtRestMax"},
+            "碎碎念"=>new[]{"Thinking","ThoughtStyle","ThoughtLocation","ThoughtRestMin","ThoughtRestMax"},
             "屏幕适应"=>new[]{"MonitorId","ScreenConnect","HorizontalWrap","FullScreen","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom"},
             "随机模式"=>new[]{"RandomMode"},_=>Array.Empty<string>()};
         var dest=System.Text.Json.JsonSerializer.SerializeToNode(target,CoreJson.Indented.RoleSettings)!.AsObject();var src=System.Text.Json.JsonSerializer.SerializeToNode(source,CoreJson.Indented.RoleSettings)!.AsObject();

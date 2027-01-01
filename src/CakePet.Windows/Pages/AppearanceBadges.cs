@@ -57,6 +57,6 @@ internal sealed partial class PackageEditorPage
         badge.Text=state==Badge.Pending?"●":"○";
         badge.FontSize=13;badge.FontWeight=FontWeights.Bold;
         badge.Foreground=Ui.Brush(state==Badge.Pending?"ApricotInk":"SkyInk");
-        badge.ToolTip=state==Badge.Pending?"未保存":"已修改";
+        badge.ToolTip=state==Badge.Pending?"本次修改":"素材包中的自定义配置";
     }
 }

@@ -31,6 +31,7 @@ public sealed record RoleSettings
     public bool Thinking {get;init;}=true;
     public RandomSettings RandomMode {get;init;}=new();
     public Dictionary<string,SettingLimit> Limits {get;init;}=new();
+    public ThinkingLocation ThoughtLocation {get;init;}=ThinkingLocation.BelowPet;
     public ThinkingStyle ThoughtStyle {get;init;}=new();
     public int ThoughtRestMin {get;init;}=2;
     public int ThoughtRestMax {get;init;}=15;
@@ -78,7 +79,7 @@ public sealed record RoleSettings
     public string MonitorId {get;init;}="";
     private static double N(double v,double min,double max,double fallback)=>double.IsFinite(v)?Math.Clamp(v,min,max):fallback;
     public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
-        RandomMode=(RandomMode??new()).Normalize(),ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
+        RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
         Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
         ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
@@ -115,7 +116,7 @@ public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Sett
 {
     public string ShortName {get;init;}="";
 }
-public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft }
+public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft, BelowPet }
 public sealed class RoleCatalog
 {
     public List<PackEntry> Packs {get;init;}=new();
@@ -127,7 +128,7 @@ public sealed class RoleCatalog
     public TypingSettings Typing {get;set;}=new();
     public string TypingDay {get;set;}="";
     public long TypingToday {get;set;}
-    public ThinkingLocation ThinkingLocation {get;set;}=ThinkingLocation.PrimaryBottom;
+    
     public bool AutoSummon {get;set;}=true;
     public string PreviewSource {get;set;}="static_pool";
     public bool PreviewPat {get;set;}=true;

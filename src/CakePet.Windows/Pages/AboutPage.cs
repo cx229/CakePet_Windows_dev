@@ -11,9 +11,9 @@ namespace CakePet.Windows;
 
 internal sealed partial class Launcher
 {
-    private void OpenAboutPage()
+    private FrameworkElement AboutContent()
     {
-        Ui.SetArea(Ui.Area.Home);
+        
         var body=new StackPanel{MaxWidth=808,Margin=new Thickness(12,0,12,16)};
         var brand=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
         brand.Children.Add(CakeArt.Mark());
@@ -79,6 +79,6 @@ internal sealed partial class Launcher
         var links=new WrapPanel();
         links.Children.Add(Link("更新记录",project+"/releases"));links.Children.Add(Link("问题反馈",project+"/issues"));
         info.Children.Add(links);body.Children.Add(Ui.Card(info));
-        navigationHost.Content=LauncherSubPage("关于",new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},BackHome);
+        return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     }
 }

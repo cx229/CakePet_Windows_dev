@@ -79,16 +79,13 @@ internal static class CakeArt
 
     internal static Border Portrait(Image image,Guid id,bool material)
     {
-        string tint=material?"Sky":(id.ToByteArray()[0]%5) switch
-        {
-            0=>"Peach",1=>"Panel",2=>"Apricot",3=>"Control",_=>"AccentSoft"
-        };
+        var tint=material?Ui.Brush("Sky"):Ui.HomePortrait(id);
         var panel=new Grid{Width=image.Width,Height=image.Height};
         var star=Shape("M9 0 Q10 8 18 9 Q10 10 9 18 Q8 10 0 9 Q8 8 9 0 Z","Cloud");
         star.Width=star.Height=14;star.HorizontalAlignment=HorizontalAlignment.Left;star.VerticalAlignment=VerticalAlignment.Top;
         star.Margin=new Thickness(7);panel.Children.Add(star);
         panel.Children.Add(image);
-        return new Border{Background=Ui.Brush(tint),CornerRadius=new CornerRadius(18),Child=panel,Padding=new Thickness(4),Margin=new Thickness(0,0,14,0)};
+        return new Border{Background=tint,CornerRadius=new CornerRadius(18),Child=panel,Padding=new Thickness(4),Margin=new Thickness(0,0,14,0)};
     }
 
     internal static FrameworkElement Grip()

@@ -25,7 +25,7 @@ internal sealed partial class PackageEditorPage
 
     private Button? summonBadge,packLink;
     private readonly ContentControl skeletonSlot=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,12,0)};
-    private readonly TextBlock modified=Ui.Text("有未保存的修改",11);
+    private readonly TextBlock modified=Ui.Text("素材包已修改",11);
     private readonly HashSet<string> modifiedPages=new();
     private void MarkPage(string name)
     {
@@ -77,7 +77,7 @@ internal sealed partial class PackageEditorPage
         title.Text=role?.Name??editor.Document["name"]?.ToString()??"素材包";
         title.FontWeight=FontWeights.SemiBold;title.TextTrimming=TextTrimming.CharacterEllipsis;
         title.TextWrapping=TextWrapping.NoWrap;title.Margin=new Thickness(12,0,14,6);
-        title.Cursor=System.Windows.Input.Cursors.Hand;title.ToolTip=role==null?"修改素材包名称和简称":"修改角色名称和简称";
+        title.Cursor=System.Windows.Input.Cursors.Hand;title.ToolTip=role==null?"修改素材包名称和默认角色简称":"修改角色名称和简称";
         title.MouseLeftButtonUp+=(_,_)=>{if(role!=null)role.Rename?.Invoke();else PackageInfo();};
         var heading=new DockPanel();
         if(Staged)
@@ -219,7 +219,7 @@ internal sealed partial class PackageEditorPage
     private async Task<bool> PublishAsync(bool copy,bool leaving)
     {
         if(OutfitPending()||busy||(copy&&role==null&&saveCopy==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return false;
-        if(!copy&&!pending){Notice.Toast("没有待保存的修改");return false;}
+        if(!copy&&!pending){Notice.Toast("与素材包一致");return false;}
         var name=copy?AskName("另存为新素材包","素材包名称",editor.Document["name"]+" 副本"):null;
         if(copy&&string.IsNullOrWhiteSpace(name))return false;
         busy=true;IsEnabled=false;

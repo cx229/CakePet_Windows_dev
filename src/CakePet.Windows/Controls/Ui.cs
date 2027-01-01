@@ -28,12 +28,32 @@ internal static class Ui
         area=next;
         if(palette!=null)ApplyPalette(appliedMode);
     }
+    private static readonly Dictionary<Guid,int> portraits=new();
+    private static int lastTint=-1;
+    internal static Brush HomePortrait(Guid id)
+    {
+        if(!portraits.TryGetValue(id,out var index))
+        {
+            int count=HomePalette.Pool.Length;
+            index=Random.Shared.Next(count);
+            if(index==lastTint&&count>1)index=(index+Random.Shared.Next(1,count))%count;
+            portraits[id]=lastTint=index;
+        }
+        return Brush("Portrait"+index);
+    }
     private static void Tint(ResourceDictionary resources,bool dark)
     {
         void ColorFor(string key,string light,string night)
         {
             var color=(Color)ColorConverter.ConvertFromString("#"+(dark?night:light));
             resources[key]=new SolidColorBrush(color);
+        }
+        for(int i=0;i<HomePalette.Pool.Length;i++)
+        {
+            var scheme=HomePalette.Pool[i];
+            var tint=(Color)ColorConverter.ConvertFromString("#"+(dark?scheme.Night:scheme.From));
+            byte BlendTint(byte c)=>(byte)Math.Round(dark?30+(c-30)*.32:255+(c-255)*.84);
+            resources["Portrait"+i]=new SolidColorBrush(Color.FromRgb(BlendTint(tint.R),BlendTint(tint.G),BlendTint(tint.B)));
         }
         if(area==Area.Material)
         {

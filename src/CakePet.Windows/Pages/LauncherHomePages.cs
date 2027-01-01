@@ -50,14 +50,16 @@ internal sealed partial class Launcher
         var shell=new DockPanel{Margin=new Thickness(16,8,16,12)};homeShell=shell;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shell.Children.Add(top);
         var bar=new DockPanel();
-        var more=Ui.More(("用户习惯",EditDefaults),("全局设置",OpenGlobalSettings),("重置软件",ResetSoftware),("关于",OpenAboutPage));
-        foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>Equals(x.Header,"重置软件")))item.Foreground=Ui.Brush("Berry");
+        var more=Ui.Light("软件设置",EditDefaults);
+        more.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={
+            Ui.Glyph("M8 2 H12 L13 5 L16 4 L18 8 L16 10 L18 12 L16 16 L13 15 L12 18 H8 L7 15 L4 16 L2 12 L4 10 L2 8 L4 4 L7 5 Z M13 10 A3 3 0 1 1 7 10 A3 3 0 1 1 13 10",16),
+            Ui.Text(" 软件设置",14)}};more.ToolTip="软件设置";
         var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         var create=Ui.Button("＋ 创建角色",()=>CreateRole(),true);
         var manage=Ui.Button("素材管理  ›",OpenMaterialPage);
         create.MinWidth=132;manage.Background=Ui.Brush("Surface");
         create.Height=manage.Height=more.Height=40;
-        actions.Children.Add(manage);actions.Children.Add(create);actions.Children.Add(more);
+        actions.Children.Add(create);actions.Children.Add(manage);actions.Children.Add(more);
         DockPanel.SetDock(actions,Dock.Right);bar.Children.Add(actions);
         var mark=CakeArt.Mark();mark.Margin=new Thickness(0,0,15,0);bar.Children.Add(mark);
         var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -217,7 +219,7 @@ internal sealed partial class Launcher
     private void RenameHomeRole(Guid id,Action? completed=null)=>Safe(()=>{
         if(FindRole(id) is not {} role)return;var d=Notice.Dialog("重命名角色",400);
         var p=new StackPanel{Margin=new Thickness(16)};p.Children.Add(Ui.Text("角色名称"));var input=new TextBox{Text=role.Name,Margin=new Thickness(0,6,0,12)};p.Children.Add(input);
-        p.Children.Add(Ui.Text("简称"));var shortName=new TextBox{Text=role.ShortName,Margin=new Thickness(0,6,0,12)};p.Children.Add(shortName);
+        p.Children.Add(Ui.Text("角色简称（留空沿用素材包默认角色简称）"));var shortName=new TextBox{Text=role.ShortName,Margin=new Thickness(0,6,0,12)};p.Children.Add(shortName);
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(!string.IsNullOrWhiteSpace(input.Text))d.DialogResult=true;}row.Children.Add(Ui.Button("确定",Confirm,true));p.Children.Add(row);d.Content=p;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Confirm();};if(d.ShowDialog()==true&&FindRole(id) is {} latest){catalog.Update(latest with{Name=input.Text.Trim(),ShortName=shortName.Text.Trim()});QueueSave();RefreshCards();completed?.Invoke();}
     });
     private void DeleteHomeRole(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("删除「"+role.Name+"」及其角色设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(r=>r.Id==id);QueueSave();RefreshCards();});
