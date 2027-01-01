@@ -28,6 +28,14 @@ internal static class CakeArt
 
     internal static FrameworkElement Mark()
     {
+        var icon=System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,"..","assets","CakePet.ico"));
+        if(System.IO.File.Exists(icon))
+        {
+            var frames=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(icon),System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Decoder?.Frames;
+            if(frames?.OrderByDescending(x=>x.PixelWidth).FirstOrDefault() is {} image)
+                return new Image{Width=60,Height=60,Source=image,IsHitTestVisible=false};
+        }
         var art=new Grid{Width=60,Height=60,IsHitTestVisible=false};
         art.Children.Add(new Border{Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(21)});
         var drawing=new Canvas{Width=60,Height=60};

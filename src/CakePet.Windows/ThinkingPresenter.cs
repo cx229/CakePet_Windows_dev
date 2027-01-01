@@ -101,7 +101,7 @@ internal sealed class ThinkingPresenter:IDisposable
         nint font=0,format=0,brush=0,background=0;
         try
         {
-            Gdi.Check(GdipCreateFont(family,(float)(style.Size*dpi),0,2,out font));
+            Gdi.Check(GdipCreateFont(family,(float)(Math.Max(1,style.Size)*dpi),0,2,out font));
             Gdi.Check(GdipCreateStringFormat(onBar?0x1000:0,0,out format));
             Gdi.Check(GdipSetStringFormatAlign(format,1));Gdi.Check(GdipSetStringFormatLineAlign(format,1));Gdi.Check(GdipSetStringFormatTrimming(format,3));
             float pad=(float)(9*dpi),vertical=(float)(3*dpi);

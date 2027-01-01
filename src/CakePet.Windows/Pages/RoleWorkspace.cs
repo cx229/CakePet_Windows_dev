@@ -184,8 +184,7 @@ internal sealed partial class PackageEditorPage
         {
             if(SettingsPage is {} settings)
             {
-                if(feedSettings!=null&&role!=null){feedSettings.Content=role.Settings(editor.Preview(),index,false);return;}
-        if(activeTab=="高级")advancedSection=settings.SelectedSection;
+                if(activeTab=="高级")advancedSection=settings.SelectedSection;
                 else section=settings.SelectedSection;
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();

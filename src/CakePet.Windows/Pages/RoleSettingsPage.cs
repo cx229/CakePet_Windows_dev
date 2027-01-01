@@ -95,9 +95,10 @@ internal sealed partial class RoleSettingsPage:UserControl
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)HideDesktopGuide();};
         void Number(SettingCard c,string name,string note,double value,double min,double max,double step,string unit,Func<RoleSettings,double,RoleSettings> setter,string? key=null,double factor=1)
         {
-            if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;}
+            double? reset=null;
+            if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;step=spec.Step*factor;reset=SettingLimits.ResetValue(current().Settings,key)*factor;}
             bool guided=key is "SnapDistance" or "OffsetLeft" or "OffsetRight" or "OffsetTop" or "OffsetBottom";
-            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
+            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null,defaultValue:reset);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
         }
         void Flag(SettingCard c,string name,string note,bool value,Func<RoleSettings,bool,RoleSettings> setter){var sw=Ui.Switch(value);sw.Click+=(_,_)=>Set(r=>setter(r,sw.IsChecked==true));c.Add(Ui.Pair(Ui.Caption(name,note),sw));}
         void Directions(SettingCard c,string name,string note,Edge value,Func<RoleSettings,Edge,RoleSettings> setter,bool exclusive=false)
@@ -119,7 +120,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             bool expanded=false;bool? drawnSizeFold=null;
             var fold=Ui.Fold(()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
             fold.Width=18;fold.Padding=new Thickness(0);fold.Margin=new Thickness(-18,0,0,0);fold.HorizontalAlignment=HorizontalAlignment.Left;fold.VerticalAlignment=VerticalAlignment.Top;fold.Height=36;fold.Background=System.Windows.Media.Brushes.Transparent;
-            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.05,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true);
+            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.01,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
             sizeHeader.Children.Add(mainSize);sizeHeader.Children.Add(fold);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
             var refreshRows=new List<Action>();Guid[] previous=Array.Empty<Guid>();double previousMax=-1;
             void RefreshInstances()
@@ -134,7 +135,7 @@ internal sealed partial class RoleSettingsPage:UserControl
                     previous=ids;previousMax=maximum;instancePanel.Children.Clear();refreshRows.Clear();
                     foreach(var pet in live)
                     {
-                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.05,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true);
+                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.01,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
                         instancePanel.Children.Add(row);
                     }
                 }
@@ -196,15 +197,15 @@ internal sealed partial class RoleSettingsPage:UserControl
         var maxSize=feedMaster;Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
         Group(feedDetails,"随机掉落");var drop=Card(feedDetails,"","",details:false,plain:true);Number(drop,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
         var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);feedDetails.Children.Remove(auto);drop.AddChild(auto,indent:false);
-        auto.Add(new RangeSlider(1,3600,s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
+        auto.Add(new RangeSlider(1,Math.Max(300,s.FoodMaxSeconds),s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
         Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"自动过期","一段时间后「"+foodName+"」会消失",s.FoodExpires,(r,v)=>r.WithFoodExpiry(v),expanded:false);
         var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
-        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true);
+        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"FoodLifetimeSeconds"));
         expiry.Add(expiryRow);void RefreshExpiry(){expiryRow.IsEnabled=current().Settings.FoodExpires;}dependencies.Add(RefreshExpiry);RefreshExpiry();
         var thinking=Section("底部消息","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
         var thinkingSwitch=Card(thinking,"底部消息","屏幕底部显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
         var thinkingDetails=new StackPanel();thinking.Children.Add(thinkingDetails);thinkingSwitch.AttachFollowing(thinkingDetails);
-        var frequency=new RangeSlider(1,300,s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi})).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
+        var frequency=new RangeSlider(1,Math.Max(60,s.ThoughtRestMax),s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi}),defaultLow:2,defaultHigh:15).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
         ThinkingStyleSettings.Add(thinkingDetails,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null,androidLayout:true,frequency:frequency);
         var area=Section("显示-适应","显示器、多屏幕策略");
         Group(area,"显示器");var display=Card(area,"","",details:false,plain:true);var options=new[]{new Option("","自动 / 主显示器")}.Concat(DesktopPlatform.Screens.Select(x=>new Option(x.Id,x.Id+(x.Primary?"（主显示器）":"")))).ToList();if(!options.Any(x=>x.Id==s.MonitorId))options.Add(new Option(s.MonitorId,s.MonitorId+"（未连接）"));
@@ -219,17 +220,27 @@ internal sealed partial class RoleSettingsPage:UserControl
         var randomDetails=new StackPanel();random.Children.Add(randomDetails);randomMaster.AttachFollowing(randomDetails);Group(randomDetails,"随机项");var randomItems=Card(randomDetails,"","",details:false,plain:true);
         foreach(var (flag,label,note) in new (RandomItems,string,string)[]{(RandomItems.Scale,"大小","0.6–2 倍"),(RandomItems.Opacity,"透明度","30%–100%"),(RandomItems.GravityEnabled,"重力","随机开启或关闭"),(RandomItems.MaxSpeed,"最大速度","500–6000 px/s"),(RandomItems.Gravity,"重力强度","250–3500 px/s²"),(RandomItems.Bounce,"反弹系数","0.45–0.95"),(RandomItems.VerticalGravity,"四边重力 · 上下",""),(RandomItems.HorizontalGravity,"四边重力 · 左右",""),(RandomItems.BounceTop,"四边反弹 · 上",""),(RandomItems.BounceBottom,"四边反弹 · 下",""),(RandomItems.BounceLeft,"四边反弹 · 左",""),(RandomItems.BounceRight,"四边反弹 · 右","")})
             Flag(randomItems,label,note,randomConfig.Items.HasFlag(flag),(r,v)=>r with{RandomMode=r.RandomMode with{Items=v?r.RandomMode.Items|flag:r.RandomMode.Items&~flag}});
-        Group(randomDetails,"周期");var period=Card(randomDetails,"","",details:false,plain:true);period.Add(new RangeSlider(1,144,randomConfig.MinMinutes,randomConfig.MaxMinutes,(lo,hi)=>Set(r=>r with{RandomMode=r.RandomMode with{MinMinutes=(int)lo,MaxMinutes=(int)hi}}),"分钟").SettingsRow("周期","随机间隔的上下限（分钟）"));
+        Group(randomDetails,"周期");var period=Card(randomDetails,"","",details:false,plain:true);period.Add(new RangeSlider(1,Math.Max(120,randomConfig.MaxMinutes),randomConfig.MinMinutes,randomConfig.MaxMinutes,(lo,hi)=>Set(r=>r with{RandomMode=r.RandomMode with{MinMinutes=(int)lo,MaxMinutes=(int)hi}}),"分钟").SettingsRow("周期","随机间隔的上下限（分钟）"));
         var limitsPage=Section("数值范围",defaults?"新角色可以调整的数值范围":"限制当前角色设置中可调整的范围");noThreshold=Ui.Text("本页没有可调整的数值阈值。",12,true);noThreshold.Visibility=Visibility.Collapsed;limitsPage.Children.Add(noThreshold);
         foreach(var group in SettingLimits.Specs.GroupBy(x=>x.Group))
         {
             var groupPanel=new StackPanel();limitsPage.Children.Add(groupPanel);thresholdGroups.Add((group.Key,groupPanel));Group(groupPanel,group.Key);var limitsCard=Card(groupPanel,"","",details:false,plain:true);
             foreach(var spec in group)
             {
-                var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
+                var threshold=SettingLimits.Get(current().Settings,spec);var values=new WrapPanel();double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ForageLeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);var def=Ui.NumericBox(SettingLimits.ResetValue(current().Settings,spec.Key)*factor);
+                foreach(var (caption,box) in new[]{("最小",lo),("最大",hi),("默认",def)})
+                {
+                    box.Width=68;box.ToolTip=caption;var field=new StackPanel{Margin=new Thickness(3)};
+                    field.Children.Add(Ui.Text(caption,11,true));field.Children.Add(box);values.Children.Add(field);
+                }
+                values.Children.Add(Ui.Light("↺",()=>{
+                    var culture=System.Globalization.CultureInfo.InvariantCulture;
+                    lo.Text=(spec.Min*factor).ToString("0.###",culture);hi.Text=(spec.Max*factor).ToString("0.###",culture);
+                    def.Text=(SettingLimits.FactoryValue(spec.Key)*factor).ToString("0.###",culture);
+                }));
                 var validation=Ui.Text("",12);validation.Foreground=Ui.Brush("Berry");
                 validation.Visibility=Visibility.Collapsed;
-                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
+                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
                 limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
             }
         }
@@ -256,8 +267,8 @@ internal sealed partial class RoleSettingsPage:UserControl
                     7=>("M10 2 Q11 9 18 10 Q11 11 10 18 Q9 11 2 10 Q9 9 10 2 Z","Peach","Berry"),
                     _=>("M2 3 H18 V15 H2 Z M10 15 V18 M6 18 H14","Mint","MintInk")
                 };
-                var symbol=(System.Windows.Shapes.Path)Ui.Glyph(path,14);symbol.Stroke=Ui.Brush(ink);
-                var icon=new Border{Child=symbol,Background=Ui.Brush(tint),Width=26,Height=26,CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,8,0)};
+                var symbol=(System.Windows.Shapes.Path)Ui.Glyph(path,14);symbol.Stroke=Ui.Brush("Primary");
+                var icon=new Border{Child=symbol,Background=Ui.Brush("AccentSoft"),Width=26,Height=26,CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,8,0)};
                 var label=new DockPanel{Children={icon,caption}};
                 button.Content=Ui.Pair(label,trailing);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Padding=new Thickness(14,8,12,8);button.Margin=new Thickness(0);rows.Children.Add(button);
             }

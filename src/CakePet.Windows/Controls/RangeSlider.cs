@@ -14,13 +14,22 @@ internal sealed class RangeSlider:Grid
     private readonly TextBox lowBox=new(),highBox=new();private readonly StackPanel values;
     private readonly double min,max,step;private double lo,hi,dragValue;private bool dragLow;private readonly Action<double,double> changed;
     private static Thumb Handle()=>new(){Width=20,Height=20,Cursor=System.Windows.Input.Cursors.SizeWE,Template=(ControlTemplate)Application.Current.FindResource("RangeThumb")};
-    public RangeSlider(double min,double max,double low,double high,Action<double,double> changed,string unit="秒",double step=1)
+    public RangeSlider(double min,double max,double low,double high,Action<double,double> changed,string unit="秒",double step=1,double defaultLow=30,double defaultHigh=120)
     {
         this.min=min;this.max=Math.Max(min,max);this.step=Math.Max(.000001,step);lo=Math.Clamp(low,min,this.max);hi=Math.Clamp(high,lo,this.max);this.changed=changed;
         ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         track.Children.Add(rail);track.Children.Add(fill);track.Children.Add(lower);track.Children.Add(upper);Children.Add(track);
         values=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
         foreach(var box in new[]{lowBox,highBox}){box.Width=64;box.Padding=new Thickness(5,4,5,4);box.MinHeight=26;box.HorizontalContentAlignment=HorizontalAlignment.Right;}values.Children.Add(lowBox);values.Children.Add(Ui.Text(" — "));values.Children.Add(highBox);values.Children.Add(Ui.Text(" "+unit,12,true));SetColumn(values,1);Children.Add(values);
+        defaultLow=Math.Clamp(defaultLow,min,this.max);defaultHigh=Math.Clamp(defaultHigh,defaultLow,this.max);
+        var reset=Ui.Light("↺",()=>{lo=defaultLow;hi=defaultHigh;Draw();changed(lo,hi);});
+        reset.ToolTip=$"恢复默认值 {defaultLow} – {defaultHigh}";reset.Padding=new Thickness(4);values.Children.Add(reset);
+        foreach(double point in new[]{defaultLow,defaultHigh})
+        {
+            var tick=new Border{Width=3,Height=6,Background=Ui.Brush("Accent"),IsHitTestVisible=false};
+            track.Children.Add(tick);Canvas.SetTop(tick,22);
+            track.SizeChanged+=(_,_)=>Canvas.SetLeft(tick,X(point)-1.5);
+        }
         track.SizeChanged+=(_,_)=>Draw();lower.DragStarted+=(_,_)=>StartDrag(true);upper.DragStarted+=(_,_)=>StartDrag(false);lower.DragDelta+=(_,e)=>Move(e.HorizontalChange);upper.DragDelta+=(_,e)=>Move(e.HorizontalChange);lower.GotKeyboardFocus+=(_,_)=>Panel.SetZIndex(lower,2);upper.GotKeyboardFocus+=(_,_)=>{Panel.SetZIndex(lower,0);Panel.SetZIndex(upper,2);};
         lower.KeyDown+=(_,e)=>Key(true,e);upper.KeyDown+=(_,e)=>Key(false,e);
         lower.Focusable=upper.Focusable=true;lowBox.LostKeyboardFocus+=(_,_)=>Commit(true);highBox.LostKeyboardFocus+=(_,_)=>Commit(false);

@@ -17,6 +17,10 @@ internal static class Ui
     {
         Source=new Uri("/CakePet;component/Themes/"+name+".xaml",UriKind.Relative)
     };
+    private static readonly (string Main,string Night,string From,string To)[] homeThemes=[
+        ("B74919","FFAE78","FFDBA5","FFD5E5"),("B23666","FFA8C9","FFD1E5","FFE1BB"),
+        ("B44830","FFB995","FFD4BA","FFE9D4"),("AC3965","FFB9D6","FFE0ED","FFCEE0")];
+    private static readonly int homeTheme=Random.Shared.Next(homeThemes.Length);
     internal enum Area { Home,Material,Settings }
     private static Area area;
     private static int appliedMode;
@@ -61,6 +65,13 @@ internal static class Ui
         Tone("StageStart","FFDBA5","68402C","F9F7F5","37343D");
         Tone("StageEnd","FFD5E5","633649","E6F5EF","2F4843");
         Tone("Cloud","FFFEF3","FFD6AE","FFFEFA","46424F");
+        if(home)
+        {
+            var colors=homeThemes[homeTheme];
+            foreach(var k in new[]{"Accent","Primary","CheckFill"})ColorFor(k,colors.Main,colors.Night);
+            ColorFor("StageStart",colors.From,homeTheme%2==0?"68402C":"633649");
+            ColorFor("StageEnd",colors.To,homeTheme%2==0?"633649":"68402C");
+        }
         resources[SystemColors.WindowBrushKey]=resources["Surface"];
         resources[SystemColors.ControlBrushKey]=resources["Control"];
         resources[SystemColors.HighlightBrushKey]=resources["AccentSoft"];
@@ -217,7 +228,26 @@ internal static class Ui
     }
     public static TextBox NumericBox(double value,double width=68)=>new(){Text=value.ToString("0.###",CultureInfo.InvariantCulture),Width=width,Padding=new Thickness(5,4,5,4),MinHeight=26,HorizontalContentAlignment=HorizontalAlignment.Right,VerticalContentAlignment=VerticalAlignment.Center};
     public static CheckBox Switch(bool value,bool enabled=true)=>new(){IsChecked=value,IsEnabled=enabled,Width=44,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false,Action<double>? showGuide=null,Action? hideGuide=null)
+    internal static FrameworkElement ResetSlider(Slider slider,double value)
+    {
+        var initial=Math.Clamp(value,slider.Minimum,slider.Maximum);
+        var dock=new DockPanel();
+        var reset=Light("↺",()=>slider.Value=initial);
+        reset.ToolTip="恢复默认值 "+initial.ToString("0.###",CultureInfo.InvariantCulture);
+        reset.Margin=new Thickness(3,0,0,0);reset.Padding=new Thickness(5,2,5,2);reset.MinWidth=26;
+        DockPanel.SetDock(reset,Dock.Right);dock.Children.Add(reset);
+        var marker=new Border{Width=3,Height=7,CornerRadius=new CornerRadius(1.5),Background=Brush("Accent"),
+            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
+        void Place()
+        {
+            double ratio=(initial-slider.Minimum)/Math.Max(1e-9,slider.Maximum-slider.Minimum);
+            marker.Margin=new Thickness(slider.Margin.Left+8+ratio*Math.Max(0,slider.ActualWidth-19),0,0,0);
+        }
+        slider.SizeChanged+=(_,_)=>Place();
+        dock.Children.Add(new Grid{Children={slider,marker}});
+        return dock;
+    }
+    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false,Action<double>? showGuide=null,Action? hideGuide=null,double? defaultValue=null)
     {
         var right=new Grid();right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(68)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var box=NumericBox(value,68);box.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -233,9 +263,9 @@ internal static class Ui
         {
             right.Children.Remove(slider);right.ColumnDefinitions.Clear();right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             Grid.SetColumn(box,0);if(right.Children.Count>1)Grid.SetColumn(right.Children[1],1);box.Width=72;box.FontSize=16;box.HorizontalContentAlignment=HorizontalAlignment.Center;slider.Margin=new Thickness(0,2,0,0);slider.Height=24;
-            var vertical=new StackPanel();vertical.Children.Add(Pair(Caption(title,note),right));vertical.Children.Add(slider);row=vertical;
+            var vertical=new StackPanel();vertical.Children.Add(Pair(Caption(title,note),right));vertical.Children.Add(ResetSlider(slider,defaultValue??value));row=vertical;
         }
-        else row=SettingsRow(title,note,right,360,300);
+        else {right.Children.Remove(slider);right.Children.Add(ResetSlider(slider,defaultValue??value));row=SettingsRow(title,note,right,360,300);}
         if(liveValue!=null&&registerRefresh!=null)registerRefresh(()=>{
             if(box.IsKeyboardFocusWithin||slider.IsMouseCaptureWithin||slider.IsKeyboardFocusWithin)return;
             double actual=liveValue();if(!double.IsFinite(actual))return;

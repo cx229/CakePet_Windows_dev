@@ -542,7 +542,7 @@ internal sealed partial class PackageEditorPage
                 Margin=new Thickness(0,0,0,14),IsMoveToPointEnabled=true};
             slider.ValueChanged+=(_,_)=>{number.Text=slider.Value.ToString("0.00");Change(key,Math.Round(slider.Value,2));};
             controls.Children.Add(Ui.Pair(Ui.Text(label,13),number));
-            controls.Children.Add(slider);
+            controls.Children.Add(Ui.ResetSlider(slider,key=="pupilSize"?.65:1));
         }
         void Tint(string label,string key,string value)
         {

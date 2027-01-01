@@ -12,17 +12,17 @@ public sealed record TypingSettings
 }
 public sealed record ThinkingStyle
 {
-    public double Size {get;init;}=14;
+    public double Size {get;init;}=10;
     public double Alpha {get;init;}=1;
     public double Offset {get;init;}
     public uint Color {get;init;}=0xFFFFFFFF;
     public bool Background {get;init;}=true;
     public uint BackgroundColor {get;init;}=0xFF232323;
-    public double BackgroundAlpha {get;init;}=.75;
+    public double BackgroundAlpha {get;init;}=.5;
     public bool FlashIn {get;init;}=true;
     public bool FlashOut {get;init;}=true;
     private static double N(double x,double min,double max,double fallback)=>double.IsFinite(x)?Math.Clamp(x,min,max):fallback;
-    public ThinkingStyle Normalize()=>this with{Size=N(Size,8,48,14),Alpha=N(Alpha,0,1,1),Offset=N(Offset,-200,300,0),Color=Color|0xFF000000,BackgroundColor=BackgroundColor|0xFF000000,BackgroundAlpha=N(BackgroundAlpha,0,1,.75)};
+    public ThinkingStyle Normalize()=>this with{Size=N(Size,0,48,10),Alpha=N(Alpha,0,1,1),Offset=N(Offset,-200,300,0),Color=Color|0xFF000000,BackgroundColor=BackgroundColor|0xFF000000,BackgroundAlpha=N(BackgroundAlpha,0,1,.5)};
 }
 public interface IThinkingSource
 {

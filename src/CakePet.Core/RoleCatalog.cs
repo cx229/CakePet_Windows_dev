@@ -5,7 +5,7 @@ public sealed record PackEntry(Guid Id,string Name,string Directory);
 public sealed record RoleSettings
 {
     public int Count {get;init;}=1;
-    public double Scale {get;init;}=.5;
+    public double Scale {get;init;}=1.4;
     public double Opacity {get;init;}=1;
     public bool Move {get;init;}=true;
     public bool Climb {get;init;}=true;
@@ -30,8 +30,8 @@ public sealed record RoleSettings
     public ThinkingStyle ThoughtStyle {get;init;}=new();
     public int ThoughtRestMin {get;init;}=2;
     public int ThoughtRestMax {get;init;}=15;
-    public double Gravity {get;init;}=1500;
-    public double MaxSpeed {get;init;}=2000;
+    public double Gravity {get;init;}=3000;
+    public double MaxSpeed {get;init;}=7100;
     public double Bounce {get;init;}=.7;
     public bool BounceEnabled {get;init;}=true;
     public bool GravityEnabled {get;init;}=true;
@@ -52,7 +52,7 @@ public sealed record RoleSettings
     [System.Text.Json.Serialization.JsonIgnore] public bool FoodExpires=>FoodAutoExpire??(FoodLifetimeSeconds>0);
     public RoleSettings WithFoodExpiry(bool enabled)=>this with{FoodAutoExpire=enabled,FoodLifetimeSeconds=FoodLifetimeSeconds>0?FoodLifetimeSeconds:60};
     public int FoodLimit {get;init;}=3;
-    public double FoodScale {get;init;}=.5;
+    public double FoodScale {get;init;}=1.4;
     public double FoodOpacity {get;init;}=.7;
     public bool FoodAtEdge {get;init;}=true;
     public Dictionary<string,int> FoodWeights {get;init;}=new(StringComparer.Ordinal);
@@ -72,14 +72,14 @@ public sealed record RoleSettings
     public double OffsetBottom {get;init;}
     public string MonitorId {get;init;}="";
     private static double N(double v,double min,double max,double fallback)=>double.IsFinite(v)?Math.Clamp(v,min,max):fallback;
-    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):.5,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,.05,1):1,
+    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
         RandomMode=(RandomMode??new()).Normalize(),ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
-        Gravity=N(Gravity,0,10000,1500),MaxSpeed=N(MaxSpeed,100,10000,2000),Bounce=N(Bounce,0,1,.7),
+        Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
-        ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,500,100),
-        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,.1,5,1),
-        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,.5),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
-        OffsetLeft=N(OffsetLeft,-500,500,0),OffsetRight=N(OffsetRight,-500,500,0),OffsetTop=N(OffsetTop,-500,500,0),OffsetBottom=N(OffsetBottom,-500,500,0),MonitorId=MonitorId??""};
+        ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
+        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,0,5,1),
+        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,1.4),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
+        OffsetLeft=N(OffsetLeft,-500,600,0),OffsetRight=N(OffsetRight,-500,600,0),OffsetTop=N(OffsetTop,-500,1200,0),OffsetBottom=N(OffsetBottom,-500,1200,0),MonitorId=MonitorId??""};
     public Bounds ApplyOffsets(Bounds area)
     {
         var left=area.Left+OffsetLeft;var top=area.Top+OffsetTop;

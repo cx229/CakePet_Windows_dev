@@ -291,7 +291,7 @@ internal sealed partial class PackageEditorPage
                 var s=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=1,IsSnapToTickEnabled=true};
                 sliders[key]=s;
                 var number=Ui.Text(value.ToString(),12,true);
-                options.Children.Add(Ui.Pair(Ui.Caption(label),number));options.Children.Add(s);
+                options.Children.Add(Ui.Pair(Ui.Caption(label),number));options.Children.Add(Ui.ResetSlider(s,initial));
                 s.ValueChanged+=(_,_)=>{number.Text=s.Value.ToString();Write(key,(int)s.Value);};
             }
             Slide("width","宽度",10,1000,120);Slide("x","水平偏移",-500,500,0);Slide("y","垂直偏移",-500,500,0);

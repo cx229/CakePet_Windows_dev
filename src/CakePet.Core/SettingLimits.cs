@@ -1,21 +1,29 @@
 using System.Text.Json.Nodes;
 namespace CakePet.Core;
-public sealed record SettingLimit(double Min,double Max);
+public sealed record SettingLimit(double Min,double Max,double? Default=null);
 public sealed record NumericSetting(string Key,string Label,string Group,double Min,double Max,double Step,string Unit);
 public static class SettingLimits
 {
     public static IReadOnlyList<NumericSetting> Specs {get;}=new NumericSetting[]{
-        new("Count","召唤数量","显示与交互",1,30,1,"个"),new("Scale","大小","显示与交互",.5,3,.05,"倍"),new("Opacity","透明度","显示与交互",.05,1,.01,""),
-        new("MaxSpeed","最大速度","移动",100,10000,50,"px/s"),new("Gravity","重力强度","移动",0,10000,50,"px/s²"),new("Bounce","反弹系数","移动",0,1,.01,""),new("ThrowCoefficient","抛掷系数","移动",0,5,.05,"倍"),new("ForageMultiplier","觅食速度加成","觅食",.1,5,.05,"倍"),new("ForageLeapProbability","觅食飞跃概率","觅食",0,1,.01,""),new("LeapProbability","飞跃概率","移动",0,1,.01,""),new("LeapSpeed","飞跃速度","移动",100,5000,25,"px/s"),
-        new("SnapDistance","吸附距离","吸附边缘",0,500,5,"px"),new("SnapSpeed","吸附速度","吸附边缘",0,5000,25,"px/s"),
-        new("FoodScale","食物大小","投食",.1,5,.05,"倍"),new("FoodOpacity","食物透明度","投食",.05,1,.01,""),new("FoodLimit","最大数量","投食",1,100,1,"个"),new("FoodLifetimeSeconds","过期时间","投食",0,86400,1,"秒"),new("FeedGrowth","变大系数","投食",0,1,.01,""),new("MaxScale","最大大小","投食",.5,10,.05,"倍"),
-        new("ThoughtStyle.Size","字号","碎碎念",8,48,1,"DIP"),new("ThoughtStyle.Alpha","文字透明度","碎碎念",0,1,.01,""),new("ThoughtStyle.Offset","位置偏移","碎碎念",-200,300,1,"px"),new("ThoughtStyle.BackgroundAlpha","背景透明度","碎碎念",0,1,.01,""),
-        new("OffsetLeft","左侧偏移","屏幕适应",-500,500,1,"px"),new("OffsetRight","右侧偏移","屏幕适应",-500,500,1,"px"),new("OffsetTop","顶部偏移","屏幕适应",-500,500,1,"px"),new("OffsetBottom","底部偏移","屏幕适应",-500,500,1,"px")
+        new("Count","召唤数量","显示与交互",1,30,1,"个"),new("Scale","大小","显示与交互",.5,3,.01,"倍"),new("Opacity","透明度","显示与交互",0,1,.01,""),
+        new("MaxSpeed","最大速度","移动",0,20000,100,"px/s"),new("Gravity","重力强度","移动",0,10000,100,"px/s²"),new("Bounce","反弹系数","移动",0,2,.1,""),new("ThrowCoefficient","抛掷系数","移动",0,3,.05,"倍"),new("ForageMultiplier","觅食速度加成","觅食",0,3,.05,"倍"),new("ForageLeapProbability","觅食飞跃概率","觅食",0,1,.01,""),new("LeapProbability","飞跃概率","移动",0,.5,.01,""),new("LeapSpeed","飞跃速度","移动",100,5000,25,"px/s"),
+        new("SnapDistance","吸附距离","吸附边缘",0,600,1,"px"),new("SnapSpeed","吸附速度","吸附边缘",0,5000,25,"px/s"),
+        new("FoodScale","食物大小","投食",.5,3,.01,"倍"),new("FoodOpacity","食物透明度","投食",.1,1,.01,""),new("FoodLimit","最大数量","投食",1,10,1,"个"),new("FoodLifetimeSeconds","过期时间","投食",1,120,1,"秒"),new("FeedGrowth","变大系数","投食",.01,1,.01,""),new("MaxScale","最大大小","投食",.5,10,.05,"倍"),
+        new("ThoughtStyle.Size","字号","碎碎念",0,24,1,"DIP"),new("ThoughtStyle.Alpha","文字透明度","碎碎念",0,1,.01,""),new("ThoughtStyle.Offset","位置偏移","碎碎念",-200,200,1,"px"),new("ThoughtStyle.BackgroundAlpha","背景透明度","碎碎念",0,1,.01,""),
+        new("OffsetLeft","左侧偏移","屏幕适应",-300,600,1,"px"),new("OffsetRight","右侧偏移","屏幕适应",-300,600,1,"px"),new("OffsetTop","顶部偏移","屏幕适应",-300,1200,1,"px"),new("OffsetBottom","底部偏移","屏幕适应",-300,1200,1,"px")
     };
+    private static readonly JsonObject Factory=System.Text.Json.JsonSerializer.SerializeToNode(new RoleSettings(),CoreJson.Indented.RoleSettings)!.AsObject();
+    public static double FactoryValue(string key)=>double.Parse(Parent(Factory,key)[Leaf(key)]!.ToString(),System.Globalization.CultureInfo.InvariantCulture);
+    public static double ResetValue(RoleSettings settings,string key)
+    {
+        var spec=Specs.First(x=>x.Key==key);
+        var limit=Get(settings,spec);
+        return Math.Clamp(limit.Default is double value&&double.IsFinite(value)?value:FactoryValue(key),limit.Min,limit.Max);
+    }
     public static SettingLimit Get(RoleSettings settings,NumericSetting spec)
     {
         if(settings.Limits==null||!settings.Limits.TryGetValue(spec.Key,out var limit)||limit==null||!double.IsFinite(limit.Min)||!double.IsFinite(limit.Max))return new(spec.Min,spec.Max);
-        var min=Math.Clamp(limit.Min,spec.Min,spec.Max-spec.Step);var max=Math.Clamp(limit.Max,min+spec.Step,spec.Max);return new(min,max);
+        var min=Math.Clamp(limit.Min,spec.Min,spec.Max-spec.Step);var max=Math.Clamp(limit.Max,min+spec.Step,spec.Max);return new(min,max,limit.Default is double d&&double.IsFinite(d)?Math.Clamp(d,min,max):null);
     }
     private static JsonObject Parent(JsonObject root,string key)=>key.StartsWith("ThoughtStyle.")?root["ThoughtStyle"]!.AsObject():root;
     private static string Leaf(string key)=>key.Split('.').Last();

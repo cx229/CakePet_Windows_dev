@@ -208,7 +208,7 @@ internal sealed partial class PackageEditorPage
 
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
-            extra.Children.Add(Ui.Pair(text,s));
+            extra.Children.Add(Ui.Pair(text,Ui.ResetSlider(s,initial)));
         }
         SliderRow("open","开合",0,100,100);SliderRow("width","宽度",60,125,100);SliderRow("height","高度",60,125,100);
         SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
@@ -297,7 +297,7 @@ internal sealed partial class PackageEditorPage
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }
-                    ((FrameworkElement)s.Parent).Visibility=types.Any(Supports)?Visibility.Visible:Visibility.Collapsed;
+                    ((FrameworkElement)((FrameworkElement)((FrameworkElement)s.Parent).Parent).Parent).Visibility=types.Any(Supports)?Visibility.Visible:Visibility.Collapsed;
                     var values=variants.Select(x=>ReadInt(x.Fields?[key],initial)).Distinct().ToArray();
                     s.Value=values[0];text.Text=label+"  "+(values.Length>1?"不同":values[0].ToString());
                 }
