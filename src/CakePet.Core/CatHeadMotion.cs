@@ -61,6 +61,8 @@ public sealed partial class CatPose
         p.shape[13]=yaw;
         ref var skull=ref p.local[5];
         skull.Y-=(22-16*Peek)*pitch;
+        // Ease out the quick wait-loop wobble as the longer gesture takes over.
+        if(Has("wait"))skull.Z*=1-Math.Min(1,2*Math.Abs(pitch)+Math.Abs(yaw));
         skull.Z+=motion.Roll*(1-.24f*Peek);
         // Project the face around the skull. The nearer eye advances while
         // the far eye recedes. Pitch shortens the eye-to-chin distance on a bow.
