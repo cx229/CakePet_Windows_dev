@@ -135,6 +135,7 @@
   },
   "functionGroups": [
     "待机与移动",
+    "鼠标交互",
     "拖动与抛掷",
     "觅食与投喂",
     "玩家交互",
@@ -392,6 +393,90 @@
           }
         }
       ]
+    },
+    "f_mouse_walk": {
+      "name": "追赶鼠标",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "compare": [
+          "[self.mouseWalking]",
+          "==",
+          true
+        ]
+      },
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "走路"
+          ],
+          "interrupt": true
+        }
+      ]
+    },
+    "f_mouse_park": {
+      "name": "鼠标旁停靠",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "compare": [
+          "[self.mouseParked]",
+          "==",
+          true
+        ]
+      },
+      "actions": [
+        {
+          "type": "animation.set",
+          "modes": [
+            "静坐"
+          ],
+          "interrupt": true
+        }
+      ]
+    },
+    "f_mouse_leftDown": {
+      "name": "鼠标左键按下",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "event": "mouse.leftDown"
+      },
+      "actions": []
+    },
+    "f_mouse_rightDown": {
+      "name": "鼠标右键按下",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "event": "mouse.rightDown"
+      },
+      "actions": []
+    },
+    "f_mouse_wheelUp": {
+      "name": "滚轮向上",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "event": "mouse.wheelUp"
+      },
+      "actions": []
+    },
+    "f_mouse_wheelDown": {
+      "name": "滚轮向下",
+      "groups": [
+        "鼠标交互"
+      ],
+      "conditions": {
+        "event": "mouse.wheelDown"
+      },
+      "actions": []
     },
     "f010": {
       "name": "探头中",
@@ -2249,10 +2334,21 @@
           ],
           "interrupt": true,
           "conditions": {
-            "compare": [
-              "[self.snapped]",
-              "==",
-              false
+            "all": [
+              {
+                "compare": [
+                  "[self.snapped]",
+                  "==",
+                  false
+                ]
+              },
+              {
+                "compare": [
+                  "[self.mouseFollowing]",
+                  "==",
+                  false
+                ]
+              }
             ]
           }
         },
@@ -2433,6 +2529,8 @@
             "f020",
             "f018",
             "f016",
+            "f_mouse_walk",
+            "f_mouse_park",
             "f001"
           ]
         }
@@ -4486,6 +4584,12 @@
   "resourceOrder": {},
   "functionOrder": [
     "f001",
+    "f_mouse_walk",
+    "f_mouse_park",
+    "f_mouse_leftDown",
+    "f_mouse_rightDown",
+    "f_mouse_wheelUp",
+    "f_mouse_wheelDown",
     "f010",
     "f016",
     "f017",

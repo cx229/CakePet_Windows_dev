@@ -263,22 +263,21 @@ internal sealed partial class RoleSettingsPage:UserControl
         int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         mouseIndex=sections.Count;
-        var mouse=Section("鼠标交互","跟随指针，回应点击和滚轮");
-        bool canFollow=pack==null||pack.IsPlayable("走路")&&pack.IsPlayable("静坐");
-        bool canReact=pack==null||pack.HasSkeletalAppearance&&pack.SkeletonEnabled;
-        Summary(()=>!canFollow?"缺少动作":!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
+        var mouse=Section("鼠标交互","跟随指针，配置按键和滚轮事件");
+        bool canReact=pack==null||pack.Authored!=null;
+        Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
         Group(mouse,"跟着你走");
-        var follow=Card(mouse,"跟随鼠标","走到指针旁边坐下，给你留出点击的位置",s.MouseFollow,(r,v)=>r with{MouseFollow=v});
+        var follow=Card(mouse,"跟随鼠标","移动到指针旁边，给你留出点击的位置",s.MouseFollow,(r,v)=>r with{MouseFollow=v});
         Number(follow,"跟随速度","按角色大小换算，受移动页的最大速度限制",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
         Number(follow,"停靠距离","角色中心与指针的水平间距，靠近屏幕边缘时自动换侧",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
-        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn()&&canFollow,
-            "走到指针旁边坐下，给你留出点击的位置",!canFollow?"素材包需要走路和静坐动作":!MoveOn()?"开启移动后即可跟随":null));
+        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
+            "移动到指针旁边，给你留出点击的位置",!MoveOn()?"开启移动后即可跟随":null));
         Group(mouse,"陪你操作");
-        var reactions=Card(mouse,"鼠标回应","跟随期间响应其他窗口的鼠标操作。直接点角色仍可摸头或打开菜单。",details:true);
-        Flag(reactions,"点击回应","左键轻点头，右键歪头",s.MouseClicks,(r,v)=>r with{MouseClicks=v});
-        Flag(reactions,"滚轮回应","向上滚时抬头，向下滚时低头",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
-        if(!canReact)reactions.SetWarning("头部回应需要开启猫形骨骼");
-        dependencies.Add(()=>reactions.SetAvailable(canReact&&canFollow&&MoveOn()&&current().Settings.MouseFollow));
+        var reactions=Card(mouse,"鼠标事件","在「功能」里添加鼠标交互条件，选择动画、碎碎念或其他行为。直接点击角色仍使用原有交互。",details:true);
+        Flag(reactions,"鼠标按键","跟随时接收桌面左键、右键按下事件",s.MouseClicks,(r,v)=>r with{MouseClicks=v});
+        Flag(reactions,"鼠标滚轮","跟随时接收向上、向下滚动事件",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
+        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件");
+        dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
             Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
@@ -312,7 +311,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         else
         {
         NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互","跟随指针，回应点击和滚轮"));
+        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互","跟随指针，配置按键和滚轮事件"));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
         NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
         NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));

@@ -261,7 +261,7 @@ public sealed partial class RolePackage
         var style=path switch{"menu/summoned"=>"summoned","menu/preview"=>"preview","standby/static_pool"=>"static_pool",_=>"standby"};
         object? Read(string key)=>key switch{
             "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>2d,
-            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive"=>false,
+            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing" or "self.mouseWalking" or "self.mouseParked"=>false,
             "self.config.moveEnabled"=>style!="static_pool",_=>null};
         return Authored.PresentationModes(scope,evt,Read).Where(IsPlayable).ToArray();
     }

@@ -8,41 +8,51 @@ public sealed partial class PetEngine
 {
     private Point? pointer, parking, blockedAt;
     private bool pointerHeld, walking;
-    private double followSpeed, cueAge, greetingAge=2000;
+    private double followSpeed;
     private int preferredSide;
-    private MouseCue cue;
+    private MouseCue pendingCue;
     public bool FollowingMouse=>parking.HasValue;
     public bool WalkingToMouse=>walking;
-    public bool SupportsMouseFollow=>Role.Package.IsPlayable("走路")&&Role.Package.IsPlayable("静坐");
+    public bool MouseParked {get;private set;}
+    private Point? MouseOffset=>FollowingMouse?pointer-Center:null;
     internal IReadOnlyList<PetEngine>? Neighbours {get;set;}
+    public double MouseSpeed {get;set;}=3;
+    public double MouseDistance {get;set;}=.85;
 
     public void SampleMouse(Point? position,MouseCue input=MouseCue.None,bool hold=false)
     {
         pointer=position;
         pointerHeld=hold;
-        if(position==null){if(FollowingMouse||cue!=MouseCue.None)StopFollowing();return;}
-        if(input!=MouseCue.None&&!hold&&(cue==MouseCue.None||cueAge>=230))
-        {
-            cue=input;
-            cueAge=0;
-        }
-    }
-
-    internal void GreetWhileFollowing()
-    {
-        if(FollowingMouse&&greetingAge>=2000)greetingAge=0;
+        if(position==null){StopFollowing();return;}
+        if(!hold&&input!=MouseCue.None)pendingCue=input;
     }
 
     private void StopFollowing()
     {
-        cue=MouseCue.None;
+        pendingCue=MouseCue.None;
         if(!FollowingMouse)return;
         parking=blockedAt=null;
-        greetingAge=2000;
-        walking=false;
+        walking=MouseParked=false;
         preferredSide=0;
         followSpeed=0;
-        Role.SetMouseMode(null);
+        Role.RefreshFunctions();
+    }
+
+    // A state change selects ordinary package functions. Only edges emit events.
+    // Consume input once, even if a package action interrupts movement.
+    private void PublishMouse(bool starting,bool wasWalking,bool wasParked,MouseCue input)
+    {
+        if(starting||wasWalking!=walking||wasParked!=MouseParked)Role.RefreshFunctions();
+        if(!FollowingMouse)return;
+        if(starting)Role.Dispatch("mouse.followStarted");
+        if(!FollowingMouse)return;
+        if(walking&&!wasWalking)Role.Dispatch("mouse.walkStarted");
+        else if(MouseParked&&!wasParked)Role.Dispatch("mouse.arrived");
+        if(!FollowingMouse)return;
+        var signal=input switch{
+            MouseCue.Left=>"mouse.leftDown",MouseCue.Right=>"mouse.rightDown",
+            MouseCue.WheelUp=>"mouse.wheelUp",MouseCue.WheelDown=>"mouse.wheelDown",_=>null};
+        if(signal!=null)Role.Dispatch(signal);
     }
 
     private Point ParkingPoint(Point cursor,double gap)
@@ -114,7 +124,7 @@ public sealed partial class PetEngine
     private bool AdvanceMouse(long ms)
     {
         if(!FollowingMouse&&pointer==null)return false;
-        if(pointer is not Point cursor||!double.IsFinite(cursor.X)||!double.IsFinite(cursor.Y)||!SupportsMouseFollow||!CanInteract||Role.StaticStandby||
+        if(pointer is not Point cursor||!double.IsFinite(cursor.X)||!double.IsFinite(cursor.Y)||!CanInteract||Role.StaticStandby||
            Role.Snapped||Body.SnappedEdge!=Edge.None||movementTarget!=null||forageTarget.HasValue||
            IsLuring||Body.MaxSpeed<=0||Space!=null&&!Space.Contains(cursor))
         {
@@ -128,14 +138,21 @@ public sealed partial class PetEngine
             StopFollowing();
             return false;
         }
-        greetingAge+=ms;
+        var input=pendingCue;
+        pendingCue=MouseCue.None;
+        bool starting=!FollowingMouse,wasWalking=walking,wasParked=MouseParked;
         if(blockedAt is Point blocked&&(blocked-cursor).Length>DisplaySize*.2)blockedAt=null;
-        if(Role.PresentationProtected||pointerHeld||blockedAt!=null)
+        // Preserve the current edge during an authored reaction. Clearing
+        // walking here would re-fire walkStarted after its own animation.
+        if(Role.PresentationProtected){followSpeed=0;return FollowingMouse;}
+        if(pointerHeld||blockedAt!=null)
         {
-            cue=MouseCue.None;
             followSpeed=0;
-            walking=false;
-            if(FollowingMouse&&!Role.PresentationProtected)Role.SetMouseMode("静坐");
+            if(walking)
+            {
+                walking=false;
+                Role.RefreshFunctions();
+            }
             return FollowingMouse;
         }
         if(!FollowingMouse)
@@ -144,12 +161,11 @@ public sealed partial class PetEngine
             Body.Reset(Body.Position);
             Role.SetClimbing(false);
         }
-        if(cue!=MouseCue.None&&(cueAge+=ms)>=400)cue=MouseCue.None;
         parking=ParkingPoint(cursor,MouseDistance);
         var delta=parking.Value-Center;
         double remaining=delta.Length;
         // Hysteresis keeps hand tremor from restarting the walk animation.
-        walking=remaining>DisplaySize*(walking ? .035 : .19);
+        walking=remaining>DisplaySize*(wasParked ? .19 : .035);
         if(walking)
         {
             double dt=Math.Min(ms,100)/1000d;
@@ -169,33 +185,8 @@ public sealed partial class PetEngine
             }
         }
         if(!walking){followSpeed=0;Face(cursor);}
-        Role.SetMouseMode(walking?"走路":"静坐");
-        return true;
-    }
-
-    public double MouseSpeed {get;set;}=3;
-    public double MouseDistance {get;set;}=.85;
-
-    public CatPose? MousePose(CatPose? pose)
-    {
-        if(pose==null||!pose.HasBody||!FollowingMouse||pointer is not Point cursor||
-           Role.PresentationProtected||Role.FunctionPath!="mouse")return pose;
-        float pitch=walking?0:(float)Math.Clamp((Center.Y-cursor.Y)/DisplaySize*.45,-.32,.32);
-        float roll=0;
-        if(greetingAge<360&&cue==MouseCue.None)
-            pitch+=.42f*MathF.Sin(MathF.PI*(float)greetingAge/360);
-        if(cue!=MouseCue.None)
-        {
-            float t=(float)Math.Clamp(cueAge/400,0,1);
-            float pulse=MathF.Sin(MathF.PI*MathF.Sqrt(t));
-            switch(cue)
-            {
-                case MouseCue.Left:pitch-=.64f*pulse;break;
-                case MouseCue.Right:roll=13*pulse;break;
-                case MouseCue.WheelUp:pitch+=.6f*pulse;break;
-                case MouseCue.WheelDown:pitch-=.45f*pulse;break;
-            }
-        }
-        return pose.TurnHead(new HeadGesture(0,pitch,roll,0));
+        MouseParked=!walking&&blockedAt==null;
+        PublishMouse(starting,wasWalking,wasParked,input);
+        return FollowingMouse;
     }
 }

@@ -189,6 +189,8 @@ public sealed partial class PetEngine : IDisposable
         "@query.role"=>QueryObjects?.Invoke("role"),"@query.food"=>QueryObjects?.Invoke("food"),
         "self.name"=>InstanceName,"self.packName"=>Role.Package.Name,"self.scale"=>DisplaySize/Role.Package.AnchorRes,
         "self.visible"=>true,"self.interactionReady"=>CanInteract,"self.idle"=>!FollowingMouse&&CanInteract&&!Role.Snapped&&!Foraging&&!IsLuring&&movementTarget==null,
+        "self.mouseFollowing"=>FollowingMouse,"self.mouseWalking"=>WalkingToMouse,"self.mouseParked"=>MouseParked,
+        "self.mouseDistance"=>MouseOffset?.Length,"self.mouseRelativeX"=>MouseOffset?.X,"self.mouseRelativeY"=>MouseOffset?.Y,
         "self.snapIdle"=>CanInteract&&Role.Snapped&&!IsLuring,"self.forageTravelActive"=>Foraging,"self.foodLureActive"=>IsLuring,
         "self.forageAvailable"=>ForageAvailable?.Invoke()==true,"self.foragePath"=>ForagePathSetting,"self.targetMoving"=>movementTarget!=null,
         "self.target"=>ResolveObject?.Invoke(movementTarget),"self.targetDistance"=>Fact(ResolveObject?.Invoke(movementTarget),"distance"),

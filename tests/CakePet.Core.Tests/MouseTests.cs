@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CakePet.Core;
 
 internal static class MouseTests
@@ -51,25 +52,14 @@ internal static class MouseTests
         Check(a.Facing==1&&Math.Abs(pointer.X-rest.X-128*.85)<5,"face cursor");
         RunFor(a,150,pointer+new Point(3,-2));
         Check((rest-a.Center).Length<.01,"jitter");
-        var key=pack.CatAt(a.Role.Animation.Current)!;
-        var baseline=a.MousePose(key)!;
-        foreach(var cue in new[]{MouseCue.Left,MouseCue.Right,MouseCue.WheelUp,MouseCue.WheelDown})
-        {
-            a.SampleMouse(pointer,cue);a.Step(100);
-            var pose=a.MousePose(key)!;
-            Check(cue switch{
-                MouseCue.Right=>pose.Joint(5).Z>baseline.Joint(5).Z+8,
-                MouseCue.WheelUp=>pose.HeadPitch>baseline.HeadPitch+.4,
-                _=>pose.HeadPitch<baseline.HeadPitch-.3},cue.ToString());
-            a.SampleMouse(pointer,MouseCue.Right);a.Step(100);
-            Check(cue==MouseCue.Right||a.MousePose(key)!.Joint(5).Z==baseline.Joint(5).Z,"debounce");
-            RunFor(a,15,pointer);
-        }
-        Check(key.HeadPitch==0,"shared rig untouched");
+        Check(a.MouseParked&&Equals(a.Role.ReadDebugValue("self.mouseParked"),true),"park condition");
+        Check(!pack.Authored!.HasMouseButtons&&!pack.Authored.HasMouseWheel,"empty mappings need no raw input");
+        a.SampleMouse(pointer,MouseCue.Left);a.Step(16);
+        Check(!a.Role.PresentationProtected&&a.Role.Animation.Mode.Id=="静坐","no implicit click animation");
         a.SampleMouse(rest,MouseCue.Left,true);a.Step(80);
         Check(a.Center==rest&&!a.WalkingToMouse,"direct interaction");
         a.PatHead();a.Step(30);
-        Check(a.Role.PresentationProtected&&a.Role.FunctionPath!="mouse","pat takes priority");
+        Check(a.Role.PresentationProtected&&a.Role.FunctionPath!="f_mouse_park","pat takes priority");
         RunFor(a,700,new Point(2,2));
         Check(!a.WalkingToMouse&&a.Center.X>65&&a.Center.Y>=64&&a.Facing==-1,"top left parking");
         using var b=Create();
@@ -101,7 +91,54 @@ internal static class MouseTests
         a.BeginDrag();a.Step(16);
         Check(!a.FollowingMouse&&a.Body.State==PhysicalState.Dragging,"drag");
         b.SampleMouse(null);b.Step(16);
-        Check(!b.FollowingMouse&&b.Role.FunctionPath!="mouse","off");
+        Check(!b.FollowingMouse&&b.Role.FunctionPath!="f_mouse_park","off");
+        // Edit the same sesame package entirely in memory, as a player would.
+        world.Remove(a);world.Remove(b);
+        draft.RenameMode("走路","自定义移动");
+        draft.RenameMode("静坐","自定义等待");
+        draft.Function("f_mouse_walk")["actions"]![0]!["modes"]=new JsonArray("蠕动");
+        draft.Function("f_mouse_park")["actions"]![0]!["modes"]=new JsonArray("趴着");
+        foreach(var (id,amount) in new[]{("leftDown",1),("rightDown",2),("wheelUp",4),("wheelDown",8)})
+            draft.Function("f_mouse_"+id)["actions"]=new JsonArray(new JsonObject{
+                ["type"]="variable.set",["variable"]="mood",["operation"]="add",["value"]=amount});
+        foreach(var id in new[]{"followStarted","walkStarted","arrived"})
+            draft.Functions["test_"+id]=new JsonObject{
+                ["conditions"]=new JsonObject{["event"]="mouse."+id},
+                ["actions"]=new JsonArray(new JsonObject{["type"]="variable.set",
+                    ["variable"]="pat_count",["operation"]="add",["value"]=1})};
+        draft.InvalidatePreview();pack=draft.Preview();
+        Check(pack.Authored!.HasMouseButtons&&pack.Authored.HasMouseWheel,"register only with mappings");
+        using var custom=Create();
+        RunFor(custom,1,pointer);
+        Check(custom.Role.Animation.Mode.Id=="蠕动"&&custom.WalkingToMouse,"custom travel");
+        RunFor(custom,250,pointer);
+        Check(custom.Role.Animation.Mode.Id=="趴着"&&custom.MouseParked,"custom rest");
+        double Value(string key)=>Convert.ToDouble(custom.Role.Functions!.Values[key]);
+        Check(Value("pat_count")==3,"follow, walk, arrive once each");
+        var count=Value("mood");
+        foreach(var cue in new[]{MouseCue.Left,MouseCue.Right,MouseCue.WheelUp,MouseCue.WheelDown})
+        {
+            custom.SampleMouse(pointer,cue);custom.Step(16);custom.Step(16);
+        }
+        Check(Value("mood")==count+15,"four independent inputs, once each");
+        custom.SampleMouse(pointer,MouseCue.Right,true);custom.Step(16);
+        Check(Value("mood")==count+15,"direct input excluded");
+        world.Remove(custom);
+        draft.Function("f_mouse_leftDown")["actions"]=new JsonArray(
+            new JsonObject{["type"]="animation.set",["modes"]=new JsonArray("摇头")},
+            new JsonObject{["type"]="animation.set",["modes"]=new JsonArray("高兴")});
+        draft.InvalidatePreview();pack=draft.Preview();
+        using var chain=Create();RunFor(chain,220,pointer);
+        chain.SampleMouse(pointer,MouseCue.Left);chain.Step(16);
+        Check(chain.Role.Animation.Mode.Id=="摇头"&&chain.Role.QueuedModes.SequenceEqual(["高兴"]),"user animation chain");
+        RunFor(chain,1100,pointer);
+        Check(chain.Role.Animation.Mode.Id=="趴着"&&chain.MouseParked&&!chain.Role.PresentationProtected,"return to authored rest");
+        world.Remove(chain);
+        draft.Document["disabledFunctionGroups"]=new JsonArray("鼠标交互");
+        draft.InvalidatePreview();pack=draft.Preview();
+        Check(!pack.Authored!.HasMouseButtons&&!pack.Authored.HasMouseWheel,"disabled group unregisters input");
+        using var unbound=Create();RunFor(unbound,220,pointer);
+        Check(unbound.MouseParked&&!unbound.Role.FunctionPath.StartsWith("f_mouse_"),"movement independent of presentation");
         Console.WriteLine("芝麻酥 mouse smoke tests passed.");
     }
 }

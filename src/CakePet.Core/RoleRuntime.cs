@@ -58,22 +58,10 @@ public sealed class RoleRuntime
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
     public bool PlayExternal(IEnumerable<string> modes){var valid=modes.Where(Package.IsPlayable).Distinct().ToArray();if(valid.Length==0)return false;pendingAnimations.Clear();eventReaction=true;return Play("external",valid[random.Next(valid.Length)]);}
-    // Movement owns only the ambient pose. A tap, a meal or an authored
-    // event keeps its whole animation chain and can interrupt at any time.
-    private string? mouseMode;
-    internal void SetMouseMode(string? mode)
-    {
-        if(mouseMode==mode&& (mode==null||FunctionPath=="mouse"))return;
-        mouseMode=mode;
-        if(PresentationProtected)return;
-        if(mode!=null)Play("mouse",mode);
-        else if(Functions!=null)RefreshFunctions(true);
-        else Resume();
-    }
     private void CompleteStatePresentation(bool animation,bool thinking)
     {
         if(animation)stateAnimationOwned=true;
-        else if(mouseMode==null&&stateAnimationOwned&&!PresentationProtected){stateAnimationOwned=false;pendingAnimations.Clear();Fallback();}
+        else if(stateAnimationOwned&&!PresentationProtected){stateAnimationOwned=false;pendingAnimations.Clear();Fallback();}
         if(!thinking&&!PresentationProtected&&authoredThinking!=null){authoredThinking=null;PublishContext();}
     }
     private bool ExecuteAuthored(string id,JsonElement action,bool refresh)
@@ -81,8 +69,6 @@ public sealed class RoleRuntime
         switch(Text(Field(action,"type")))
         {
             case "animation.set":
-                // Keep encounter variables and actions, but greet on the walk cycle.
-                if(mouseMode!=null&&(!Functions!.IsEventDispatch||Functions.CurrentEvent=="role.nearEntered"))return true;
                 var candidates=Items(Field(action,"modes")).Select(Text).Where(Package.IsPlayable).Distinct().ToArray();
                 if(candidates.Length==0)return false;
                 var explicitEvent=Functions!.IsEventDispatch;
@@ -145,8 +131,6 @@ public sealed class RoleRuntime
     }
     private void Resume(bool natural=false)
     {
-        if(natural&&mouseMode!=null&&pendingAnimations.Count==0)
-        {eventReaction=false;Play("mouse",mouseMode);return;}
         if(Functions!=null){if(natural&&pendingAnimations.TryDequeue(out var pending)){Play(pending.Id,pending.Mode,meal:pending.Meal);return;}if(natural)eventReaction=false;RefreshFunctions(natural);if(Animation.Ended)Fallback();return;}
         if(StateFunction is string state&&Select(state))return;
         if(Snapped&&Select("snap/pool"))return;

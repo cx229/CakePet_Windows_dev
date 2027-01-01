@@ -10,7 +10,7 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly Dictionary<string,string> EventLabels=new(){
         ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标",["role.reset"]="角色被召回时",["input.dragStart"]="开始拖动",["input.dragEnd"]="松开角色",["food.lureStarted"]="开始食物吸引",["food.forageRequested"]="尝试寻找食物",["food.forageStarted"]="开始觅食",["config.changed"]="角色设置变更",["config.movementChanged"]="移动开关变更"};
-    private static readonly string[] SupportedEvents={"role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
+    private static readonly string[] SupportedEvents={"mouse.followStarted","mouse.walkStarted","mouse.arrived","mouse.leftDown","mouse.rightDown","mouse.wheelUp","mouse.wheelDown","role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
     private static string EventLabel(string id)=>AndroidEvents.FirstOrDefault(x=>x.Id==id)?.Name??EventLabels.GetValueOrDefault(id,"条件");
     private static string? EventCompatibility(string id)=>SupportedEvents.Contains(id,StringComparer.Ordinal)?null:AndroidEvents.Any(x=>x.Id==id)?"安卓":"未知";
     private static string? ActionCompatibility(string id)=>AuthoredCapabilities.Actions.ContainsKey(id)||id is "size.modify" or "facing.modify" or "leap.modify"?null:AndroidActions.Any(x=>x.Id==id)?"安卓":"未知";
@@ -157,6 +157,13 @@ internal sealed partial class PackageEditorPage
     private sealed record PickerCapability(string Id,string Name,string Scopes,string Category,string Type,string Help,PickerParameter[] Parameters)
     { public bool Applies(string scope)=>scope=="all"||Scopes.Split(',').Contains(scope); }
     private static readonly PickerCapability[] AndroidEvents={
+        new("mouse.followStarted","开始跟随鼠标","role","mouse","","取得鼠标跟随控制权时触发一次，也包括投食或拖动结束后恢复跟随。",new PickerParameter[]{}),
+        new("mouse.walkStarted","开始追赶鼠标","role","mouse","","起步追赶指针时触发一次，停靠后再次起步可重新触发。",new PickerParameter[]{}),
+        new("mouse.arrived","到达鼠标旁","role","mouse","","进入停靠范围时触发一次。鼠标轻微抖动不会重复触发。",new PickerParameter[]{}),
+        new("mouse.leftDown","鼠标左键按下","role","mouse","","跟随期间在角色之外按下鼠标左键。",new PickerParameter[]{}),
+        new("mouse.rightDown","鼠标右键按下","role","mouse","","跟随期间在角色之外按下鼠标右键。",new PickerParameter[]{}),
+        new("mouse.wheelUp","滚轮向上","role","mouse","","跟随期间在角色之外向上滚动鼠标滚轮。",new PickerParameter[]{}),
+        new("mouse.wheelDown","滚轮向下","role","mouse","","跟随期间在角色之外向下滚动鼠标滚轮。",new PickerParameter[]{}),
         new("input.clicks","点击角色","role","input","","连续点击同一角色，达到指定点击次数时匹配。一次连击按最终次数判断。",new PickerParameter[]{new("count","number",true,null)}),
         new("input.holdReached","长按角色","role","input","","持续按住角色，达到指定时长时触发。",new PickerParameter[]{new("seconds","number",true,null)}),
         new("input.holdReleased","长按后松手","role","input","","持续按住角色达到指定时长后，在松手时触发。拖动不属于长按。",new PickerParameter[]{new("seconds","number",true,null)}),
@@ -213,6 +220,12 @@ internal sealed partial class PackageEditorPage
         new("input.tap","单击","preview","input","","在预览中单击角色时触发。",new PickerParameter[]{}),
     };
     private static readonly PickerCapability[] AndroidVariables={
+        new("self.mouseFollowing","跟随鼠标中","role","mouse","boolean","角色正在跟随鼠标，包含追赶和停靠。",new PickerParameter[]{}),
+        new("self.mouseWalking","追赶鼠标中","role","mouse","boolean","正在向指针旁的停靠位置移动。",new PickerParameter[]{}),
+        new("self.mouseParked","已在鼠标旁停靠","role","mouse","boolean","已到达停靠位置并等待指针移动。",new PickerParameter[]{}),
+        new("self.mouseDistance","指针距离","role","mouse","number","跟随时，指针与角色中心的直线距离，单位为像素。",new PickerParameter[]{}),
+        new("self.mouseRelativeX","指针横向偏移","role","mouse","number","跟随时，指针相对角色中心的横向像素偏移，向右为正。",new PickerParameter[]{}),
+        new("self.mouseRelativeY","指针纵向偏移","role","mouse","number","跟随时，指针相对角色中心的纵向像素偏移，向下为正。",new PickerParameter[]{}),
         new("self.pressed","按住状态","role","input","boolean","角色是否正被按住，且尚未开始拖动。",new PickerParameter[]{}),
         new("self.holdSeconds","按住时长","role","input","number","本次持续按住角色的时间，单位为秒。",new PickerParameter[]{}),
         new("self.sinceInteraction","未互动时长","role","input","number","距离上一次与角色互动经过的时间，单位为秒。",new PickerParameter[]{}),
@@ -340,9 +353,10 @@ internal sealed partial class PackageEditorPage
     private static string OwnProperty(string scope)=>scope=="food"?"食物属性":scope=="preview"?"预览属性":"角色属性";
     private static string OwnSetting(string scope)=>scope=="food"?"食物设置":scope=="preview"?"预览设置":"角色设置";
     private static string EventGroup(PickerCapability d)=>d.Category switch{
-        "input" or "menu"=>"玩家交互","physics"=>d.Id=="physics.bounce"?"移动与位置":"角色状态","roleInteraction"=>d.Id.StartsWith("movement.")?"移动与位置":"角色交互","config"=>"角色设置","time"=>"时间与计时","environment"=>"系统环境","food"=>"食物交互","animation"=>"动画与碎碎念","object"=>"食物生命周期","preview"=>"预览生命周期",_=>"角色生命周期"};
+        "mouse"=>"鼠标交互","input" or "menu"=>"玩家交互","physics"=>d.Id=="physics.bounce"?"移动与位置":"角色状态","roleInteraction"=>d.Id.StartsWith("movement.")?"移动与位置":"角色交互","config"=>"角色设置","time"=>"时间与计时","environment"=>"系统环境","food"=>"食物交互","animation"=>"动画与碎碎念","object"=>"食物生命周期","preview"=>"预览生命周期",_=>"角色生命周期"};
     private static string VariableGroup(PickerCapability d,string scope)
     {
+        if(d.Category=="mouse")return "鼠标交互";
         if(d.Category=="input"||d.Id=="self.dragging")return "玩家交互";
         if(d.Id=="self.animation")return "动画与碎碎念";
         if(d.Category=="time")return "时间与计时";
@@ -498,7 +512,7 @@ internal sealed partial class PackageEditorPage
     private JsonObject? EditConditionLeaf(JsonObject? old,string scope="role")
     {
         if(old!=null)return EditConditionParameters(old,scope);
-        return PickAuthored("添加条件",ConditionEntries(scope),new[]{"逻辑组合","自定义变量","玩家交互","角色状态","移动与位置","角色交互","食物交互",OwnProperty(scope),OwnSetting(scope),"时间与计时","系统环境","动画与碎碎念","角色生命周期","食物生命周期","预览生命周期"},Array.Empty<string>(),item=>item.Immediate?item.Node.DeepClone().AsObject():EditConditionParameters(item.Node,scope));
+        return PickAuthored("添加条件",ConditionEntries(scope),new[]{"逻辑组合","自定义变量","玩家交互","鼠标交互","角色状态","移动与位置","角色交互","食物交互",OwnProperty(scope),OwnSetting(scope),"时间与计时","系统环境","动画与碎碎念","角色生命周期","食物生命周期","预览生命周期"},Array.Empty<string>(),item=>item.Immediate?item.Node.DeepClone().AsObject():EditConditionParameters(item.Node,scope));
     }
     private JsonObject? EditConditionParameters(JsonObject old,string scope)
     {

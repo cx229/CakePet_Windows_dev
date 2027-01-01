@@ -97,7 +97,6 @@ public sealed class FoodWorld
     }
     private static void EmitProximity(PetEngine a,PetEngine b,ProximityRange range,bool entering)
     {
-        if(entering)a.GreetWhileFollowing();
         var data=RoleData(a,b);data["range"]=range.Distance;data["unit"]=range.Unit;
         a.Role.Dispatch(entering?"role.nearEntered":"role.nearLeft",data);
     }

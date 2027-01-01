@@ -151,8 +151,9 @@ internal sealed class PetWindow
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
         engine.MouseSpeed=settings.MouseSpeed;
         engine.MouseDistance=settings.MouseDistance;
-        WantsMouse=settings.MouseFollow&&engine.SupportsMouseFollow;
-        WantsCues=WantsMouse&&(settings.MouseClicks||settings.MouseWheel)&&role.Package.HasSkeletalAppearance&&role.Package.SkeletonEnabled;
+        WantsMouse=settings.MouseFollow;
+        WantsCues=WantsMouse&&role.Package.Authored is {} program&&
+            ((settings.MouseClicks&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
         if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
@@ -391,7 +392,7 @@ internal sealed class PetWindow
             renderedEdge==edge&&now-lastPoseTime<spacing&&
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
             !role.Package.HasTimedLayers(mode)&&role.Package.CatAt(frame)?.HasEyeCues!=true;
-        var sample=reuse?displayedCat:engine.MousePose(catTrack.Sample(role.Package,role.Animation,now,body,facing));
+        var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
         if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
