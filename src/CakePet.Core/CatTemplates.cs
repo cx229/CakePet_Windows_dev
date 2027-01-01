@@ -16,7 +16,7 @@ public static class CatTemplates
     public static string Default(string field,string? preset)=>
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵";
+    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒";
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)
@@ -31,7 +31,8 @@ public static class CatTemplates
         // The initial snow preset inherited sesame art. Explicit choices above still win.
         if(art=="雪花酥"||art is ("" or "芝麻酥")&&(Field("preset")=="雪花酥"||Field("faceStyle")=="snow"))
             return "雪花酥";
-        if(art=="糯米团"||art==""&&Field("preset")=="糯米团")return "糯米团";
+        if(art=="萤绒绒"||art==""&&(Field("preset")=="萤绒绒"||Field("faceStyle")=="firefly"))return "萤绒绒";
+        if(art=="糯米团"||art==""&&(Field("preset") is "糯米团" or "月咪" or "腾咪"||Field("faceStyle") is "yue" or "teng"))return "糯米团";
         if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
         return art=="milk"||Field("faceStyle")=="yuan"&&Field("still") is ("" or "元咪")?"milk":"白酥";
@@ -44,7 +45,10 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
-        foreach(string field in new[]{"eyeStyle","bell","stars","skinName"})form.Remove(field);
+        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","dragonHorns","jadeScales","jadeEars","jadeTail",
+            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail"})form.Remove(field);
+        form.Remove("fireflyClip");
+        form.Remove("goldRibbon");
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

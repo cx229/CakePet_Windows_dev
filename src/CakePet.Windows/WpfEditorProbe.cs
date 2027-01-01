@@ -36,6 +36,17 @@ internal sealed partial class PackageEditorPage
             storage.Save();
             if(Directory.GetDirectories(Path.Combine(data.FullName,"packs")).Length!=1)
                 throw new InvalidDataException("Shared role duplicated files");
+            // Exercise the same minimal source as the Lite install, with no other loose portraits.
+            foreach(var (key,display,food) in new[]{("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团")})
+            {
+                var dest=Path.Combine(data.FullName,"builtin",key);
+                CakePet.Core.CatTemplates.CopyPreset(storage.Resolve(first),dest,key,display,WpfImageCache.IsReadable);
+                var loaded=CakePet.Core.RolePackage.Load(dest,WpfImageCache.IsReadable);
+                if(loaded.Name!=display||loaded.ShortName!=CakePet.Core.CatProfiles.Short(key)||
+                    !loaded.HasSkeletalAppearance||CakePet.Core.CatTemplates.Food(loaded.Appearance)!=food||
+                    loaded.Modes["外出"].Type!="skeletal"||Directory.GetFiles(dest,"*.png",SearchOption.AllDirectories).Length!=1)
+                    throw new InvalidDataException("Incomplete or duplicated built-in resources: "+display);
+            }
             storage.Reset(bundled);
             var stock=storage.Catalog.Packs.Single();
             if(stock.Builtin!="白酥"||storage.Catalog.Roles.Single().PackId!=stock.Id||
@@ -253,8 +264,9 @@ internal sealed partial class PackageEditorPage
                 {
                     Check(Find<TextBlock>(linked).Any(t=>t.Text=="素材包默认 · 快乐茶"),"feed preview lost draft");
                     var dialogTest=window.Dispatcher.InvokeAsync(()=>{
-                        try{Press(layers.Children[layers.Children.Count-1],"支鱼");Press(layers.Children[layers.Children.Count-1],"确定");}
-                        catch{if(layers.Children.Count>1)Press(layers,"关闭");throw;}
+                        var popup=layers.Children[layers.Children.Count-1];
+                        try{Press(popup,"橡木卷");Press(popup,"确定");}
+                        catch{if(layers.Children.Count>1)Press(popup,"关闭");throw;}
                     },DispatcherPriority.Background);
                     Press(linked,"更换外观");
                     dialogTest.Task.GetAwaiter().GetResult();
@@ -263,7 +275,7 @@ internal sealed partial class PackageEditorPage
             },DispatcherPriority.Background);
             Press(linked,"投食设置 ›");nested.Task.GetAwaiter().GetResult();
             Check(linked.activeTab=="形象","nested settings replaced appearance");
-            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="芝麻酥"&&
+            Check(entry.Settings.FoodAppearances.GetValueOrDefault("f022")=="萤绒绒"&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             Launcher.ValidateHomeTheme(root,window);
         }
@@ -299,6 +311,13 @@ internal sealed partial class Launcher
         var copy=new CakePet.Core.PackEntry(Guid.NewGuid(),"白酥","b");
         var catalog=new CakePet.Core.RoleCatalog();catalog.Packs.AddRange([preset,copy]);
         var order=Sources(catalog,false);
+        var templates=CakePet.Core.RolePackage.Load(root);
+        foreach(string key in new[]{"萤绒绒","月咪","腾咪"})
+        {
+            if(!order.Contains(key)||!Sources(catalog,true).Contains(key))
+                throw new InvalidDataException("Preset missing from creation dialog: "+key);
+            if(TemplateArt.Cat(templates,key)==null)throw new InvalidDataException("Missing preview: "+key);
+        }
         if(order.Contains("白酥")||!order.Contains("元咪")||!Sources(catalog,true).Contains("白酥"))
             throw new InvalidOperationException("Shared and independent sources mixed");
         order.Reverse();ApplySourceOrder(catalog,order);

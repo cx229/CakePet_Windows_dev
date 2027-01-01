@@ -57,7 +57,7 @@ internal sealed partial class CatSurface
             var start=new PointF(-sign*width,inner);var end=new PointF(sign*width,outer);
             var left=new PointF(-sign*width/3,(2*inner+outer)/3+bend);
             var right=new PointF(sign*width/3,(inner+2*outer)/3+bend);
-            if(accent)EyeAccent(end,new(width*.7f,outer*.67f+inner*.33f+bend*.55f),
+            if(accent)EyeAccent(joint,new(width,outer),new(width*.7f,outer*.67f+inner*.33f+bend*.55f),
                 new(width*.33f,outer*.5f+inner*.5f+bend*.75f),new(0,(outer+inner)/2+bend*.75f),14,28);
             using var lid=Stroke(look.Coffee?look.Line:look.Pupil,yuan?22:16);
             g.DrawBezier(lid,start,left,right,end);
@@ -73,11 +73,11 @@ internal sealed partial class CatSurface
                 float angle=i*.234f,r=4+1.41f*i;
                 swirl[i]=new PointF(r*MathF.Cos(angle),1.04f*r*MathF.Sin(angle));
             }
-            if(accent)EyeAccent(swirl[27],swirl[29],swirl[31],swirl[33],28,23);
+            if(accent)EyeAccent(joint,swirl[27],swirl[29],swirl[31],swirl[33],28,23);
             g.DrawLines(line,swirl);
             return true;
         }
-        if(accent)EyeAccent(new(43,16),new(36,38),new(20,46),new(0,46),14,24);
+        if(accent)EyeAccent(joint,new(43,16),new(36,38),new(20,46),new(0,46),14,24);
         switch(style)
         {
             case "squeeze":g.DrawLines(ink,new PointF[]{new(sign*39,-33),new(-sign*36,0),new(sign*39,33)});break;

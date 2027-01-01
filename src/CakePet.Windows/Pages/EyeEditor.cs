@@ -302,7 +302,7 @@ internal sealed partial class PackageEditorPage
                         "curve"=>type is "closed" or "smile" or "sad" or "wink" or "auto",
                         "pupil"=>natural&&style!="wolf",
                         "x" or "y"=>natural,
-                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee",
+                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue",
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }
