@@ -66,6 +66,7 @@ public sealed partial class CatPose
             return p;
         }
         if(Drive!="rest"||Peek>.01f||Side>.12f||Hang>.12f||Dizzy>.1f)return this;
+        if(gesture=="prone"&&proneKey!=null)return ProneNap(t,sustain,proneKey);
         bool stretch=gesture=="stretch",flop=gesture=="flop",wake=gesture=="wake";
         float w=stretch?S(t/960)*(1-S((t-2100)/920)):
             wake?1-S((t-810)/1320):sustain?S(t/1140):S(t/(flop?530:1140))*(1-S((t-(cycle?14900:flop?3890:10300))/(flop?830:1420)));

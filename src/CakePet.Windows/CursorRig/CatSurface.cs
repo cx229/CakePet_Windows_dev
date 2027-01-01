@@ -328,7 +328,7 @@ internal sealed partial class CatSurface
              Mix(OffsetRoot(left,-8,62-46*peek+27*curl-25*step),B(19,-61,14),hang),left);
         c.To(Mix(OffsetRoot(left,29-30*side+104*curl,-95-47*side-46*peek+76*curl),B(19,-56,-93),hang),
              Mix(OffsetRoot(top,-140-16*side,-6-61*curl),B(19,45,-20),hang),top);
-        if(pose.Procedural&&side>0)Fit(c.Points,StrideBody(),side);
+        if(pose.Procedural&&side>0&&pose.RestStyle!="proneNap")Fit(c.Points,StrideBody(),side);
         if(pose.Procedural&&hang>0)Fit(c.Points,CarryBody(),hang);
         float flying=Air;
         if(flat>0&&leap>0&&!pose.Has("pull")&&!pose.Has("catch"))
@@ -351,7 +351,7 @@ internal sealed partial class CatSurface
             return;
         }
         if(peek>0)PeekPaws(peek);
-        using var limbs=pulling?new GraphicsPath():LimbSkin();
+        using var limbs=pulling||pose.RestStyle=="proneNap"?new GraphicsPath():LimbSkin();
         if(limbs.PointCount>0)
         {
             using var border=Stroke(look.Line,look.Stroke*1.85f);
@@ -409,7 +409,7 @@ internal sealed partial class CatSurface
             bodyClip.AddPolygon(c.Points.ToArray());
             g.SetClip(bodyClip,CombineMode.Intersect);
         }
-        Paws(upright*(1-pose.RestAmount),hang,curl);
+        Paws(pose.RestStyle=="proneNap"?upright:upright*(1-pose.RestAmount),hang,curl);
         g.Restore(pawState);
         SleepingPaws();
         if((pose.RestStyle!="coil"||pose.RestAmount<=.76f)&&peek<=0&&pose.TailFront>.01f)Tail(true,c.Points);
@@ -695,7 +695,7 @@ internal sealed partial class CatSurface
             jaw.To(H(102,150),H(58,150),H(0,150));
             jaw.To(H(-61,150),H(-110,150),H(-153,150));
             jaw.To(H(-205,110),H(-209,-3),edgeL);
-            float contact=(roundCheeks?.55f:1)*prone*(1-.66f*pose.RestAmount);
+            float contact=(roundCheeks?.55f:1)*prone*(pose.RestStyle=="proneNap"?1:1-.66f*pose.RestAmount);
             for(int k=1;k<80;k++)c.Points[40+k]=Mix(c.Points[40+k],jaw.Points[k],contact);
         }
         // Carry the chin with the muzzle on every cheek profile, including
@@ -742,7 +742,7 @@ internal sealed partial class CatSurface
         else if(prone>.99f)
         {
             Trace(c.Points,line,0,99);
-            if(pose.RestAmount>.9f)Trace(c.Points,fine,99,111);
+            if(pose.RestAmount>.9f&&pose.RestStyle!="proneNap")Trace(c.Points,fine,99,111);
             Trace(c.Points,fine,111,117);
         }
         else if(fit<=0)

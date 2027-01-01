@@ -9,7 +9,7 @@ internal sealed partial class CatSurface
     private void RestTail(float length)
     {
         float w=pose.RestAmount;
-        if(w<=0)return;
+        if(w<=0||pose.RestStyle=="proneNap")return;
         Vector2[] guide=pose.RestStyle switch
         {
             "coil"=>[new(271,733),new(248,805),new(272,875),new(346,922),new(439,931),new(530,915),new(616,870)],
@@ -48,7 +48,7 @@ internal sealed partial class CatSurface
     {
         string style=pose.RestStyle;
         float w=pose.RestAmount;
-        if(w<=0)return;
+        if(w<=0||pose.RestStyle=="proneNap")return;
         PointF C(float x,float y)=>B(0,x-500,y-802);
         float rise=9*pose.Breath;
         Contour edge;
@@ -119,7 +119,7 @@ internal sealed partial class CatSurface
     private void SleepingPaws()
     {
         float w=pose.RestAmount;
-        if(w<.01f||pose.RestStyle is "loaf" or "coil")return;
+        if(w<.01f||pose.RestStyle is "loaf" or "coil" or "proneNap")return;
         if(pose.RestStyle=="stretch")
         {
             using var ink=Stroke(Fade(Detail,w*w),8);
