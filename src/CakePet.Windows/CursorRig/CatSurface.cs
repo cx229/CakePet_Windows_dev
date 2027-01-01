@@ -681,7 +681,12 @@ internal sealed partial class CatSurface
                 c.Points[k]=P(V(c.Points[k])+Vector2.TransformNormal(delta,bones[5]));
             }
         }
-        if(look.Wolf&&pose.Fur<=.25f)WolfCheeks(c.Points);
+        if(pose.Fur<=.25f)
+        {
+            if(look.Wolf)ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
+            // Two low cheek corners, without the whisker strokes of the wolf face.
+            else if(look.Mint)ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
+        }
         Coat(c.Points,5);
         if((look.DarkEars||look.Nuomi)&&!look.JadeEars)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
