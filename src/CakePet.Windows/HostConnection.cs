@@ -34,7 +34,7 @@ internal sealed class LivePet
         }
         catch(Exception e){pendingScale=null;
 #if !NATIVE_HOST
-            System.Windows.MessageBox.Show(e.Message,"CakePet");
+            Notice.Show(e.Message,"CakePet");
 #endif
         }
         finally{scaling=false;}

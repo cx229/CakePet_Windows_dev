@@ -309,7 +309,10 @@ public sealed class CatTransition
     private long started,modeStart;
     private int span;
     private readonly CatPose.Dynamics motor=new();
-    public bool Moving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
+    private CatPose? eyeKey;
+    private EyeExpression? lastEyes,priorEyes;
+    public bool Moving=>eyeKey?.HasEyeCues==true||eyeKey?.Eyes!=null||BodyMoving;
+    private bool BodyMoving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
     private long lastTime=-1;
     private double lastX;
     private float swing,speed,tip,tipSpeed;
@@ -354,9 +357,10 @@ public sealed class CatTransition
     }
     public CatPose? Sample(RolePackage package,AnimationCursor cursor,long now,PhysicsBody? body=null,int facing=1)
     {
-        var key=package.CatAt(cursor.Current);
-        key=ResolveFacing(package,key,cursor.Mode.Id,facing);
+        var original=package.CatAt(cursor.Current);
+        var key=ResolveFacing(package,original,cursor.Mode.Id,facing);
         var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
+        if(original!=null&&original!=key&&sample!=null)sample=original.SampleEyes(sample,cursor.FrameElapsed,cursor.FrameDuration);
         sample=Follow(sample,body,now,facing);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
@@ -368,7 +372,15 @@ public sealed class CatTransition
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
         bool variant=id is "探头中" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
-        CatPose? Display(CatPose? pose)=>(timed||variant)&&pose!=null?pose.Timed(id,timed?now-modeStart:0):pose;
+        if(eyeKey!=next||mode!=id){priorEyes=lastEyes;eyeKey=next;}
+        CatPose? Display(CatPose? pose)
+        {
+            if(pose==null||next==null)return pose;
+            if(timed||variant)pose=pose.Timed(id,timed?now-modeStart:0);
+            var display=next.SampleEyes(pose,frameAge,duration,priorEyes);
+            lastEyes=display.Eyes;
+            return display;
+        }
         if(next is {Driven:true})
         {
             if(goal?.Driven!=true)motor.Reset();

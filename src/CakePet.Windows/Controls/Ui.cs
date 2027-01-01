@@ -25,7 +25,7 @@ internal static class Ui
     public static TextBlock Ellipsis(string value,double size=12,bool muted=true)
     {var text=Text(value,size,muted);text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;text.ToolTip=value;return text;}
     public static Button Help(string title,string help)
-    {var button=Light("?",()=>MessageBox.Show(string.IsNullOrWhiteSpace(help)?title:help,title));button.Content=Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);button.Width=22;button.Height=22;button.MinWidth=0;button.Padding=new Thickness(4);button.Margin=new Thickness(3,0,0,0);return button;}
+    {var button=Light("?",()=>Notice.Show(string.IsNullOrWhiteSpace(help)?title:help,title));button.Content=Glyph("M5,6 C5,0 15,0 15,6 C15,9 10,9 10,13 M10,17 L10,18",10);button.Width=22;button.Height=22;button.MinWidth=0;button.Padding=new Thickness(4);button.Margin=new Thickness(3,0,0,0);return button;}
     public static Button CloseButton(Action close)
     {var button=Light("×",close);button.FontSize=26;button.Width=44;button.Height=40;button.Padding=new Thickness(0);button.Margin=new Thickness(0);button.ToolTip="关闭";return button;}
     public static StackPanel Caption(string title,string note="",bool main=false)
@@ -40,6 +40,24 @@ internal static class Ui
         row.Children.Add(title);Grid.SetColumn(accessory,1);row.Children.Add(accessory);
         void Fit(){title.MaxWidth=Math.Max(0,row.ActualWidth-accessory.DesiredSize.Width);}
         row.SizeChanged+=(_,_)=>Fit();row.Loaded+=(_,_)=>Fit();return row;
+    }
+    public static FrameworkElement Search(TextBox input,string hint)
+    {
+        var box=new Grid{Margin=input.Margin,Width=input.Width,MinHeight=32};
+        input.Margin=new Thickness(0);input.Width=double.NaN;
+        input.VerticalContentAlignment=VerticalAlignment.Center;input.Padding=new Thickness(27,3,26,3);
+        input.ToolTip=hint;System.Windows.Automation.AutomationProperties.SetName(input,hint);
+        var icon=Glyph("M11,11 L16,16 M12,7 A5,5 0 1 1 2,7 A5,5 0 1 1 12,7",14);
+        icon.HorizontalAlignment=HorizontalAlignment.Left;icon.Margin=new Thickness(8,0,0,0);icon.IsHitTestVisible=false;
+        var label=CompactText(hint,12,true);label.Margin=new Thickness(30,0,7,0);
+        label.VerticalAlignment=VerticalAlignment.Center;label.IsHitTestVisible=false;
+        var clear=IconButton("M4,4 L14,14 M14,4 L4,14","清空搜索",()=>{input.Clear();input.Focus();});
+        clear.HorizontalAlignment=HorizontalAlignment.Right;clear.Margin=new Thickness(0,0,2,0);
+        clear.MinWidth=0;clear.Width=24;clear.MinHeight=0;clear.Height=24;
+        box.Children.Add(input);box.Children.Add(icon);box.Children.Add(label);box.Children.Add(clear);
+        void Sync(){label.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+            clear.Visibility=input.Text.Length==0?Visibility.Collapsed:Visibility.Visible;}
+        input.TextChanged+=(_,_)=>Sync();Sync();return box;
     }
     public static Border DisabledBadge(Action enable)
     {
@@ -155,12 +173,12 @@ internal sealed class SettingCard:Border
             if(arrow!=null){arrow.Width=18;arrow.Margin=new Thickness(2,0,0,0);arrow.HorizontalAlignment=HorizontalAlignment.Left;arrow.VerticalAlignment=VerticalAlignment.Center;Panel.SetZIndex(arrow,1);headerFrame.Children.Add(arrow);}
             if(headerless)headerFrame.Visibility=Visibility.Collapsed;
             headerFrame.Cursor=this.collapsible?System.Windows.Input.Cursors.Hand:System.Windows.Input.Cursors.Arrow;
-            headerFrame.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");e.Handled=true;}else if(this.collapsible){SetExpanded(!expanded);e.Handled=true;}};
+            headerFrame.MouseLeftButtonUp+=(_,e)=>{if(e.Handled)return;if(warning!=null&&(!permitted||forcedOn)){Notice.Show(warning,"功能提示");e.Handled=true;}else if(this.collapsible){SetExpanded(!expanded);e.Handled=true;}};
         }
         else
         {
             var left=new DockPanel{LastChildFill=true};if(arrow!=null){DockPanel.SetDock(arrow,Dock.Left);left.Children.Add(arrow);}left.Children.Add(label);header=Ui.Pair(left,controls);label.Cursor=System.Windows.Input.Cursors.Hand;
-            label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){MessageBox.Show(warning,"功能提示");}else if(this.collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};
+            label.MouseLeftButtonUp+=(_,e)=>{if(warning!=null&&(!permitted||forcedOn)){Notice.Show(warning,"功能提示");}else if(this.collapsible&&CanExpand)SetExpanded(!expanded);e.Handled=true;};
         }
         content.Children.Add(headerFrame??header);content.Children.Add(body);Child=content;requestedExpanded=initiallyExpanded;SetAvailable(available);
     }

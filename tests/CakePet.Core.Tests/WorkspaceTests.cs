@@ -1,4 +1,5 @@
 using CakePet.Core;
+using System.Text.Json.Nodes;
 
 internal static class WorkspaceTests
 {
@@ -63,6 +64,16 @@ internal static class WorkspaceTests
         var oldStandby=target.Mode("静坐").ToJsonString();
         var oldBindings=target.Functions.ToJsonString();
         Check(!target.Preview().HasSkeletalAppearance,"sample clips treated as a configured appearance");
+        foreach(string style in new[]{"preview","static_pool","standby","summoned"})
+        {
+            var player=new PreviewPlayer(target.Preview(),style,true,new Random(42));
+            for(int i=0;i<30;i++)
+            {
+                Check(player.Cursor!=null&&!RolePackage.IsSkeletal(player.Cursor.Mode),"classic preview chose a rig: "+style);
+                if(i==3)player.Tap();
+                player.Advance(530);
+            }
+        }
         target.AddCatAppearance(source,"糯米团");
         var result=target.Save();
         Check(result.HasSkeletalAppearance&&target.Mode("静坐").ToJsonString()==oldStandby&&target.Functions.ToJsonString()==oldBindings,"adding appearance replaced animations or bindings");
@@ -75,6 +86,40 @@ internal static class WorkspaceTests
         source.Document["appearance"]!["skeletonEnabled"]=true;
         var on=source.Save();
         Check(on.IsPlayable("静坐")&&source.Functions.ToJsonString()==originalBindings,"re-enable lost bindings");
-        Console.WriteLine("Role workspace tests passed.");
+        var keys=source.Mode("扒鱼")["keyframes"]!.AsArray();
+        source.Mode("扒鱼")["eyes"]=new JsonObject{["left"]="half"};
+        keys[5]!["eyes"]=new JsonObject{["left"]="angry",["right"]="round"};
+        keys[6]!["eyes"]=new JsonObject{["left"]="spiral",["transition"]="cut"};
+        keys[7]!["eyeCues"]=new JsonArray(new JsonObject{["at"]=50,["eyes"]=new JsonObject{["left"]="tears"}});
+        source.Mode("宕机")["eyes"]=new JsonObject{["left"]="dot"};
+        source.Save();
+        var edited=RolePackage.Load(rig.Root);
+        CatPose Key(string id,int n)=>edited.CatAt(edited.Modes[id].Frames[n])!;
+        var poses=edited.Modes["扒鱼"].Frames.Skip(5).Take(3);
+        Check(poses.Select(x=>x.Pose).Distinct().Count()==1&&poses.Distinct().Count()==3,"reused key identity");
+        Check(Key("扒鱼",5).Eyes is {Left:"angry",Right:"round"}&&Key("扒鱼",6).Eyes?.Left=="spiral"&&Key("扒鱼",7).Eyes?.Left=="half","per-key eyes");
+        var player2=new CatTransition();
+        Check(player2.Sample(Key("扒鱼",7),"扒鱼",70,34,34)!.Eyes?.Left=="half","cue started early");
+        Check(player2.Sample(Key("扒鱼",7),"扒鱼",70,35,35)!.Eyes?.Left=="tears","cue was skipped");
+        Check(Key("宕机",0).Eyes?.Left=="dot"&&Key("吸引落空",0).Eyes?.Left=="round"&&Key("摸头低落",0).Eyes==null,"shared pose leaked");
+        Check(source.Functions.ToJsonString()==originalBindings,"expressions changed functions");
+
+        var dir=Path.Combine(temp,"looks");
+        var store=new AppearanceLibrary(dir,rig.Root);
+        var pink=AppearanceLibrary.Builtin("白酥");pink["furColor"]="FFB6C1";pink["headSize"]=1.08;
+        store.Remember(pink);store.SaveAs("粉团",pink);
+        var another=new AppearanceLibrary(dir,src);
+        Check(another.Drafts.Count==0&&another.Personal.ContainsKey("粉团"),"draft escaped its pack");
+        store=new AppearanceLibrary(dir,rig.Root);
+        store.Apply(source,AppearanceLibrary.Builtin("狼咪"),"狼咪");
+        Check(source.Document["appearance"]!["visor"]!.GetValue<bool>(),"missing visor");
+        store.Apply(source,store.Drafts["白酥"]!.AsObject(),"白酥");
+        var back=source.Document["appearance"]!.AsObject();
+        Check(back["furColor"]?.ToString()=="FFB6C1"&&back["headSize"]!.GetValue<double>()==1.08&&back["visor"]==null,"switch lost changes");
+        var borrowed=AppearanceLibrary.Borrow(back,AppearanceLibrary.Builtin("咖啡喵"),[7]);
+        Check(borrowed["shades"]!.GetValue<bool>()&&borrowed["furColor"]?.ToString()=="FFB6C1"&&back["shades"]==null,"borrow replaced base");
+        borrowed["furColor"]="123456";
+        Check(store.Drafts["白酥"]!["furColor"]!.ToString()=="FFB6C1"&&store.Personal["粉团"]!["furColor"]!.ToString()=="FFB6C1","shared storage");
+        Console.WriteLine("Role workspace, preview, expression and wardrobe tests passed.");
     }
 }

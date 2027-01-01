@@ -85,7 +85,7 @@ internal sealed partial class Launcher
     private void ImportMaterialZip()=>Safe(()=>{
         var picker=new OpenFileDialog{Filter="素材包 ZIP|*.zip"};if(picker.ShowDialog(window!)!=true)return;
         if(storage.IsSoftwareBackup(picker.FileName)){ShowMessage("这是软件备份，请在全局设置的备份与恢复中导入。","导入素材包");return;}
-        if(MessageBox.Show(window!,"导入后可编辑素材包或加入首页，不会修改原 ZIP 文件。","导入素材包",MessageBoxButton.OKCancel)==MessageBoxResult.OK)_=RunZipImportAsync(picker.FileName);
+        if(Notice.Show("导入后可编辑素材包或加入首页，不会修改原 ZIP 文件。","导入素材包",MessageBoxButton.OKCancel)==MessageBoxResult.OK)_=RunZipImportAsync(picker.FileName);
     });
     private void OpenAboutPage()
     {
@@ -156,16 +156,16 @@ internal sealed partial class Launcher
     }
     private static void MoveCatalogItem<T>(List<T> list,Func<T,Guid> key,Guid from,Guid to){int a=list.FindIndex(x=>key(x)==from),b=list.FindIndex(x=>key(x)==to);if(a<0||b<0||a==b)return;var item=list[a];list.RemoveAt(a);list.Insert(b,item);}
     private void RenameHomeRole(Guid id,Action? completed=null)=>Safe(()=>{
-        if(FindRole(id) is not {} role)return;var d=new Window{Title="重命名",Owner=window,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=400,Height=175,ResizeMode=ResizeMode.NoResize,Background=Ui.Brush("Canvas")};
-        var p=new StackPanel{Margin=new Thickness(16)};p.Children.Add(Ui.Text("角色名称"));var input=new TextBox{Text=role.Name,Margin=new Thickness(0,6,0,12)};p.Children.Add(input);var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(!string.IsNullOrWhiteSpace(input.Text))d.DialogResult=true;}row.Children.Add(Ui.Button("确定",Confirm,true));p.Children.Add(row);AppWindowFrame.Attach(d,p);d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Confirm();};if(d.ShowDialog()==true&&FindRole(id) is {} latest){catalog.Update(latest with{Name=input.Text.Trim()});QueueSave();RefreshCards();completed?.Invoke();}
+        if(FindRole(id) is not {} role)return;var d=Notice.Dialog("重命名角色",400);
+        var p=new StackPanel{Margin=new Thickness(16)};p.Children.Add(Ui.Text("角色名称"));var input=new TextBox{Text=role.Name,Margin=new Thickness(0,6,0,12)};p.Children.Add(input);var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};row.Children.Add(Ui.Light("取消",()=>d.DialogResult=false));void Confirm(){if(!string.IsNullOrWhiteSpace(input.Text))d.DialogResult=true;}row.Children.Add(Ui.Button("确定",Confirm,true));p.Children.Add(row);d.Content=p;d.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Confirm();};if(d.ShowDialog()==true&&FindRole(id) is {} latest){catalog.Update(latest with{Name=input.Text.Trim()});QueueSave();RefreshCards();completed?.Invoke();}
     });
-    private void DeleteHomeRole(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"删除「"+role.Name+"」及其角色设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(r=>r.Id==id);QueueSave();RefreshCards();});
-    private void DeleteMaterial(Guid id)=>Safe(()=>{if(FindPack(id) is not {} pack)return;var count=catalog.Roles.Count(r=>r.PackId==id);if(MessageBox.Show(window!,count==0?"确定删除「"+pack.Name+"」？":"删除「"+pack.Name+"」及使用它的 "+count+" 个角色？","删除角色素材",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(pack);return null;});});
+    private void DeleteHomeRole(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("删除「"+role.Name+"」及其角色设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(r=>r.Id==id);QueueSave();RefreshCards();});
+    private void DeleteMaterial(Guid id)=>Safe(()=>{if(FindPack(id) is not {} pack)return;var count=catalog.Roles.Count(r=>r.PackId==id);if(Notice.Show(count==0?"确定删除「"+pack.Name+"」？":"删除「"+pack.Name+"」及使用它的 "+count+" 个角色？"+Environment.NewLine+string.Join(Environment.NewLine,catalog.Roles.Where(r=>r.PackId==id).Select(r=>r.Name)),"删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(pack);return null;});});
     private void EnsurePreview(LauncherCard view,PackEntry? pack,bool active)
     {
         try
         {
-            if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Author="";view.Active=active;return;}
+            if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=absentPreview;view.Author="";view.Active=active;return;}
             var root=storage.Resolve(pack);var pair=GetPack(pack.Id);var authors=MaterialIdentity(pack).Authors;
             var style=catalog.PreviewSource=="blank"?"blank":active&&catalog.HomePreviewMode=="dynamic"?"summoned":catalog.PreviewSource;
             bool tap=catalog.PreviewPat&&style!="blank"&&style!="summoned";
@@ -174,11 +174,13 @@ internal sealed partial class Launcher
             view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.PreviewStyle=style;view.PreviewTap=tap;
             view.Cat=new();view.Player=style=="blank"?null:new PreviewPlayer(pair.Pack,style,tap);RenderPreview(view);
         }
-        catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=null;view.Active=active;view.PreviewTap=false;}
+        catch{view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=absentPreview;view.Active=active;view.PreviewTap=false;}
     }
+    private static readonly ImageSource absentPreview=new DrawingImage(new GeometryDrawing(
+        null,new Pen(Brushes.Gray,1.5),Geometry.Parse("M2,2 H28 V28 H2 Z M5,22 L12,14 L18,20 L23,16 L26,20 M5,5 L25,25")));
     private static void RenderPreview(LauncherCard view)
     {
-        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current,view.Cat.Sample(view.Pack!,cursor,Environment.TickCount64)):null;if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=null;}
+        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current,view.Cat.Sample(view.Pack!,cursor,Environment.TickCount64)):null;if(bitmap==null&&view.PreviewStyle!="blank"){view.Thumb.Source=absentPreview;return;}if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=absentPreview;}
     }
     private static void ReconcileCards<T>(WrapPanel panel,Dictionary<Guid,LauncherCard> views,IEnumerable<T> items,Func<T,Guid> key,Func<Guid,LauncherCard> create,Action<LauncherCard,T> update)
     {
@@ -240,7 +242,7 @@ internal sealed partial class Launcher
         patRow.Children.Add(Ui.Pair(CaptionLink("预览交互","点击预览角色触发摸摸头",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页点击反应",true))),Choose(new[]{"开启","关闭"},catalog.PreviewPat?0:1,i=>catalog.PreviewPat=i==0)));
         modeRow.Children.Add(Ui.Pair(CaptionLink("召唤后","召唤后首页的预览方式",Ui.Light("编辑功能/动画 ›",()=>OpenPreviewFunctionPicker("首页展示",false))),Choose(new[]{"保持展示","切换为已召唤展示"},catalog.HomePreviewMode=="dynamic"?1:0,i=>catalog.HomePreviewMode=i==1?"dynamic":"always")));
         patRow.Margin=modeRow.Margin=new Thickness(10,0,0,0);previews.Add(patRow);previews.Add(modeRow);RefreshRows();
-        var theme=Module("主题");var choice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=168};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0||choice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(choice.SelectedIndex);MessageBox.Show("主题将在下次启动软件时生效。","主题");});};theme.Add(Ui.Pair(Ui.Caption("主题","选择软件界面的显示主题"),choice));
+        var theme=Module("主题");var choice=new ComboBox{ItemsSource=new[]{"跟随系统","浅色","深色"},SelectedIndex=Ui.ThemePreference(),Width=168};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0||choice.SelectedIndex==Ui.ThemePreference())return;Safe(()=>{Ui.SetThemePreference(choice.SelectedIndex);Notice.Toast("主题将在下次启动软件时生效");});};theme.Add(Ui.Pair(Ui.Caption("主题","选择软件界面的显示主题"),choice));
         navigationHost.Content=LauncherSubPage("个性化设置",new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},OpenGlobalSettings);
     }
     private void OpenPreviewFunctionPicker(string title,bool interaction)

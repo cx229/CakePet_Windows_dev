@@ -2690,7 +2690,8 @@
             160
           ],
           "verticalAlign": "top",
-          "pose": "炸毛·3"
+          "pose": "炸毛·3",
+          "eyes": { "left": "angry", "transition": "cut" }
         },
         {
           "delay": [
@@ -2838,7 +2839,8 @@
           ],
           "anchorY": -234,
           "verticalAlign": "top",
-          "pose": "落地·1"
+          "pose": "落地·1",
+          "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
           "delay": [
@@ -2847,7 +2849,8 @@
           ],
           "anchorY": -117,
           "verticalAlign": "top",
-          "pose": "落地·2"
+          "pose": "落地·2",
+          "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
           "delay": [
@@ -3495,12 +3498,14 @@
             160
           ],
           "verticalAlign": "top",
-          "pose": "扒鱼·4"
+          "pose": "扒鱼·4",
+          "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
           "delay": 70,
           "verticalAlign": "top",
-          "pose": "扒鱼·5"
+          "pose": "扒鱼·5",
+          "eyes": { "left": "squeeze", "transition": "cut" }
         },
         {
           "delay": 70,
@@ -3713,6 +3718,7 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空": {
+      "eyes": { "left": "round", "transition": "cut" },
       "loopMode": "timed",
       "duration": {
         "min": 1000,
@@ -3770,6 +3776,7 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空-探头": {
+      "eyes": { "left": "round", "transition": "cut" },
       "loopMode": "timed",
       "duration": {
         "min": 1000,

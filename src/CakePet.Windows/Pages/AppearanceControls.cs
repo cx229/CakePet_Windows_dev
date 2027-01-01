@@ -95,7 +95,7 @@ internal sealed partial class PackageEditorPage
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
         var bar=new DockPanel();
         var search=new TextBox{Width=128,ToolTip="搜索动作",MinHeight=28,Padding=new Thickness(6,2,6,2)};
-        DockPanel.SetDock(search,Dock.Right);bar.Children.Add(search);
+        var field=Ui.Search(search,"搜索动作");DockPanel.SetDock(field,Dock.Right);bar.Children.Add(field);
         var filters=new WrapPanel();bar.Children.Add(filters);DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
         var tiles=new WrapPanel();
         var scroll=new ScrollViewer{Content=tiles,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};

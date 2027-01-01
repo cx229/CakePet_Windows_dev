@@ -225,6 +225,7 @@ internal sealed partial class Launcher : IDisposable
         var existing=pets.ToDictionary(x=>x.InstanceId);pets.Clear();
         foreach(var data in reply.Instances){if(!existing.TryGetValue(data.InstanceId,out var pet))pet=new LivePet(data);else pet.Update(data);pets.Add(pet);}
         foodCount=reply.FoodCount;
+        if(navigationHost?.Content is PackageEditorPage current)current.RefreshSummon();
     }
     private void AcceptCommand(HostReply reply)
     {
@@ -300,7 +301,7 @@ internal sealed partial class Launcher : IDisposable
             if(!ReferenceEquals(window,target))return;
             if(dirty)
             {
-                if(MessageBox.Show(target,"设置尚未保存。是否放弃未同步的修改并关闭？","保存设置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                if(Notice.Show("设置尚未保存。是否放弃未同步的修改并关闭？","保存设置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 dirty=false;
             }
             closeApproved=true;target.Close();
@@ -323,14 +324,14 @@ internal sealed partial class Launcher : IDisposable
     {
         if(homeShell!=null)return;
         CreateLauncherWindow();
-        navigationHost=new ContentControl();launcherLayers=new Grid();launcherLayers.Children.Add(navigationHost);AppWindowFrame.Attach(window!,launcherLayers);
+        navigationHost=new ContentControl();launcherLayers=new Grid();launcherLayers.Children.Add(navigationHost);AppWindowFrame.Attach(window!,Notice.Attach(launcherLayers));
         BuildHomePage();navigationHost.Content=homeShell;
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,14,true);t.Margin=new Thickness(4,global.Children.Count==0?0:18,0,6);global.Children.Add(t);}
         SettingCard GlobalCard(){var c=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);global.Children.Add(c);return c;}
         FrameworkElement LinkRow(string title,string note,Action action){var b=Ui.Nav("",action);b.Padding=new Thickness(0);b.Margin=new Thickness(0);b.Content=Ui.Pair(Ui.Caption(title,note),Ui.Glyph("M7,4 L13,10 L7,16"));b.HorizontalContentAlignment=HorizontalAlignment.Stretch;return b;}
         GlobalGroup("个性化");
-        var personal=GlobalCard();personal.Add(LinkRow("用户习惯","新角色的设置与默认值",EditDefaults));
+        var personal=GlobalCard();personal.Add(LinkRow("用户习惯","新角色的初始设置",EditDefaults));
         personal.Add(LinkRow("个性化设置","首页与角色预览",OpenPersonalizationPage));
         GlobalGroup("功能总开关");var gatesCard=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
         foreach(var feature in RoleMenus.Switches)
@@ -366,7 +367,7 @@ internal sealed partial class Launcher : IDisposable
         UpdateThinkingUi();
         
         var performance=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
-        performance.Add(Ui.NumberRow("刷新间隔","数值越小，移动越流畅，CPU 占用可能越高（默认 3ms）。",catalog.RefreshIntervalMs,1,50,1,"ms",v=>{catalog.RefreshIntervalMs=(int)v;QueueSave();},androidLayout:true));
+        performance.Add(Ui.NumberRow("刷新间隔","数值越小，移动越流畅，CPU 占用可能越高。",catalog.RefreshIntervalMs,1,50,1,"ms",v=>{catalog.RefreshIntervalMs=(int)v;QueueSave();},androidLayout:true));
         GlobalGroup("数据与备份");
         var backup=GlobalCard();backup.Add(LinkRow("导出软件备份","将软件设置与数据保存为备份文件",ExportBackup));backup.Add(LinkRow("导入软件备份","从备份文件恢复软件设置与数据",ImportArchive));
         GlobalGroup("后台运行");
@@ -482,7 +483,7 @@ internal sealed partial class Launcher : IDisposable
         if(!packages.TryGetValue(root,out var pair)){var pack=RolePackage.Load(root);pair=(pack,new WpfImageCache(pack));packages[root]=pair;}return pair;
     }
     private void Safe(Action action){try{action();}catch(Exception e){ShowMessage(e.Message,"CakePet");}}
-    private void ShowMessage(string message,string title){if(window?.IsVisible==true)MessageBox.Show(window,message,title);else NativeMessage.Show(message,title);}
+    private void ShowMessage(string message,string title){if(window?.IsVisible==true)Notice.Show(message,title);else NativeMessage.Show(message,title);}
     private void RestoreInput()=>_ = RunCommandAsync(new("restore-input"),RefreshCards);
     private void BackHome(){navigationHost.Content=homeShell;RefreshCards();if(dirty)StartSave();}
     private void ChangeThinkingPolicy(ThinkingDisplayPolicy value){if(value==catalog.ThinkingPolicy)return;catalog.ThinkingPolicy=value;QueueSave();}
@@ -512,10 +513,10 @@ internal sealed partial class Launcher : IDisposable
         navigationHost.Content=new RoleSettingsPage(()=>new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults),null,patch=>{catalog.Defaults=SettingLimits.Clamp(patch(new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults)).Settings.Normalize());QueueSave();},BackFromHabits,true,true,ApplyHabits,ExportHabits,ImportHabits,ResetHabits,section,EditDefaultsAt);
     });
     private void ExportHabits()=>Safe(()=>{var path=ChooseSave("CakePet-user-habits.json","JSON 文件|*.json");if(path!=null)ArchiveIO.Write(path,new System.Text.Json.Nodes.JsonObject{["type"]="cakepet-user-habits",["platform"]="windows",["settings"]=System.Text.Json.JsonSerializer.SerializeToNode(catalog.Defaults,ArchiveIO.Options)}.ToJsonString(ArchiveIO.Options));});
-    private void ImportHabits()=>Safe(()=>{var d=new OpenFileDialog{Filter="用户习惯|*.json"};if(d.ShowDialog(window!)!=true)return;var doc=ArchiveIO.Read(d.FileName);if(doc["type"]?.ToString()!="cakepet-user-habits"||doc["platform"]?.ToString()!="windows"||doc["settings"] is not System.Text.Json.Nodes.JsonObject fields)throw new InvalidDataException("不支持的用户习惯文件。");if(MessageBox.Show(window!,"导入后只影响以后新建的角色，已有角色不受影响。","导入用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=SettingLimits.Clamp(ArchiveIO.Overlay(catalog.Defaults,fields));QueueSave();EditDefaults();});
-    private void ResetHabits()=>Safe(()=>{if(MessageBox.Show(window!,"恢复软件自带的用户习惯？已有角色不受影响。","恢复默认",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=new RoleSettings();QueueSave();EditDefaults();});
+    private void ImportHabits()=>Safe(()=>{var d=new OpenFileDialog{Filter="用户习惯|*.json"};if(d.ShowDialog(window!)!=true)return;var doc=ArchiveIO.Read(d.FileName);if(doc["type"]?.ToString()!="cakepet-user-habits"||doc["platform"]?.ToString()!="windows"||doc["settings"] is not System.Text.Json.Nodes.JsonObject fields)throw new InvalidDataException("不支持的用户习惯文件。");if(Notice.Show("导入后只影响以后新建的角色，已有角色不受影响。","导入用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=SettingLimits.Clamp(ArchiveIO.Overlay(catalog.Defaults,fields));QueueSave();EditDefaults();});
+    private void ResetHabits()=>Safe(()=>{if(Notice.Show("恢复软件自带的用户习惯？已有角色不受影响。","恢复初始设置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=new RoleSettings();QueueSave();EditDefaults();});
     private void ApplyHabits(string group)=>Safe(()=>{
-        if(MessageBox.Show(window!,group=="全部"?"将全部用户习惯应用到已有角色？":"将「"+(group.StartsWith("item:")?SettingLimits.Specs.First(x=>x.Key==group[5..]).Label:group)+"」的默认设置和阈值应用到所有已有角色？","应用用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(Notice.Show(group=="全部"?"将全部用户习惯应用到已有角色？":"将「"+(group.StartsWith("item:")?SettingLimits.Specs.First(x=>x.Key==group[5..]).Label:group)+"」的设置和阈值应用到所有已有角色？","应用用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         foreach(var role in catalog.Roles.ToArray()){var next=group=="全部"?catalog.Defaults:group.StartsWith("item:")?SettingLimits.ApplyItem(role.Settings,catalog.Defaults,group[5..]):SettingLimits.ApplyGroup(role.Settings,catalog.Defaults,group);catalog.Update(role with{Settings=next});randomSchedule.Forget(role.Id);}
         QueueSave();StartSave();RefreshCards();
     });
@@ -531,7 +532,7 @@ internal sealed partial class Launcher : IDisposable
     }
     private async Task ExecuteZipImportAsync(Task previous,string archive)
     {
-        try{await previous;await WaitForPendingSave();var pack=await storage.ImportPackZipAsync(archive);RefreshCards();if(!closingRequested)ShowMessage("已导入素材包："+pack.Name,"导入完成");}
+        try{await previous;await WaitForPendingSave();var pack=await storage.ImportPackZipAsync(archive);RefreshCards();if(!closingRequested)Notice.Toast("已导入素材包："+pack.Name);}
         catch(Exception e){LogSyncError("import-zip",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
     }
@@ -555,11 +556,11 @@ internal sealed partial class Launcher : IDisposable
     private void ExportBackup()=>Safe(()=>{var path=ChooseSave("CakePet-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportBackup(path,Version);return "备份已导出。";});});
     private void ImportArchive()=>Safe(()=>{
         var d=new OpenFileDialog{Filter="CakePet ZIP|*.zip"};if(d.ShowDialog(window!)!=true)return;
-        if(MessageBox.Show(window!,"导入 ZIP。若为软件备份，将选择性覆盖可兼容的数据，其他数据保留。","导入",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+        if(Notice.Show("导入 ZIP。若为软件备份，将选择性覆盖可兼容的数据，其他数据保留。","导入",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
         if(!storage.IsSoftwareBackup(d.FileName)){_=RunZipImportAsync(d.FileName);return;}
         var path=d.FileName;_=RunDataOperationAsync(s=>s.ImportZip(path),true);
     });
-    private void ResetSoftware()=>Safe(()=>{if(MessageBox.Show(window!,"清空角色、素材包和设置，恢复首次安装状态？请先导出备份。","重置软件",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.Reset(defaultRoot);return "已重置软件。";},true);});
+    private void ResetSoftware()=>Safe(()=>{if(Notice.Show("清空角色、素材包和设置，恢复首次安装状态？请先导出备份。","重置软件",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.Reset(defaultRoot);return "已重置软件。";},true);});
     private void ExportRole(RoleEntry role)=>Safe(()=>{var path=ChooseSave("CakePet-role-settings.json","JSON 文件|*.json");if(path!=null)storage.ExportRole(catalog.Roles.Single(x=>x.Id==role.Id),path);});
     private void ImportRole(RoleEntry role,Action? completed=null)=>Safe(()=>{var d=new OpenFileDialog{Filter="角色设置|*.json"};if(d.ShowDialog(window!)!=true)return;var next=storage.ImportRole(catalog.Roles.Single(x=>x.Id==role.Id),d.FileName);catalog.Update(next);QueueSave();StartSave();RefreshCards();completed?.Invoke();});
     private void EditPack(PackEntry p,Action? returnTo=null)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
@@ -567,7 +568,7 @@ internal sealed partial class Launcher : IDisposable
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
     },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray());});
     private void ExportPack(PackEntry p)=>Safe(()=>{var pack=GetPack(p.Id).Pack;var name=string.Concat(pack.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));var path=ChooseSave(name+"-v"+pack.Version+".zip","ZIP 文件|*.zip");if(path!=null)_=RunDataOperationAsync(s=>{s.ExportPack(p,path);return "素材包已导出。";});});
-    private void ResetRoleSettings(Guid id,Action done)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(MessageBox.Show(window!,"将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();done();});
+    private void ResetRoleSettings(Guid id,Action done)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("将本角色的设置与阈值恢复为初始值？","重置角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Update(role with{Settings=new RoleSettings()});QueueSave();done();});
     private void Edit(RoleEntry entry)=>EditAt(entry,0);
     private void EditAt(RoleEntry entry,int section,string tab="设置")=>Safe(()=>{
         if(launcherLayers?.Children.Count>1)return;
@@ -606,7 +607,8 @@ internal sealed partial class Launcher : IDisposable
             return body;
         }
         var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==pack.Id),
-            ()=>_=RunCommandAsync(new("summon",entry.Id),RefreshCards),Settings,
+            ()=>pets.Count(x=>x.RoleId==entry.Id),
+            active=>RunCommandAsync(new(active?"recall":"summon",entry.Id),RefreshCards),Settings,
             (source,name)=>RegisterAsync(source,name,roleId:entry.Id),Reopen);
         page=new PackageEditorPage(root,()=>{
             if(packages.Remove(root,out var old))old.Images.Clear();

@@ -9,7 +9,7 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private void CatPalette(StackPanel panel,JsonObject form,Action update)
+    private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action update)
     {
         panel.Children.Clear();
         void Group(string title)
@@ -18,29 +18,11 @@ internal sealed partial class PackageEditorPage
             heading.Margin=new Thickness(0,panel.Children.Count==0?0:16,0,6);
             panel.Children.Add(heading);
         }
-        Group("套用配色");
-        var presets=new WrapPanel();
-        var pack=editor.Preview();
-        foreach(var name in CatTemplates.Names)
-        {
-            var button=Ui.Light("",()=>{
-                CatTemplates.Apply(form,name);
-                CatTemplates.SelectStill(editor.Document,name,editor.Root);
-                CatPalette(panel,form,update);update();
-            });
-            button.Width=78;button.Padding=new Thickness(3);button.Margin=new Thickness(2);
-            button.BorderThickness=new Thickness(1);
-            if(name==form["preset"]?.ToString()){button.Background=Ui.Brush("AccentSoft");button.BorderBrush=Ui.Brush("Accent");}
-            var label=Ui.Text(name,12);label.TextAlignment=TextAlignment.Center;
-            button.Content=new StackPanel{Children={new Image{Source=TemplateArt.Cat(pack,name),Height=48},label}};
-            presets.Children.Add(button);
-        }
-        panel.Children.Add(presets);
         Group("毛色与花纹");
         string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         var food=new ComboBox
         {
-            ItemsSource=new[]{"跟随角色","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"},
+            ItemsSource=new[]{"跟随形象","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"},
             SelectedIndex=Math.Max(0,Array.IndexOf(foods,form["foodChoice"]?.ToString())),Width=140
         };
         food.SelectionChanged+=(_,_)=>
@@ -79,6 +61,7 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(Ui.Pair(Ui.Caption(label),button));
         }
         Paint("furColor","毛色");Paint("markColor","花纹颜色");Paint("outlineColor","描边");
+        var outer=panel;panel=face;
         Group("眼睛与嘴");
         Paint("irisColor","眼睛");Paint("pupilColor","瞳孔");Paint("mouthColor","嘴内颜色");
         void Toggle(string key,string label)
@@ -89,19 +72,11 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(Ui.Pair(Ui.Caption(label),toggle));
         }
         Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
-        Group("配饰");
-        Toggle("bow","灰色小蝴蝶结");
-        if(form["faceStyle"]?.ToString()=="wolf")Toggle("visor","反光护目镜");
-        if(form["faceStyle"]?.ToString()=="coffee")
-        {
-            Toggle("shades","圆墨镜");
-            Toggle("scarf","黑色三角围巾");
-        }
-        Toggle("earTag","红色耳饰");
-        Group("爪子与尾巴");
-        Paint("wrapColor","绷带颜色");
-        Toggle("wrapPaw","前爪绷带");Toggle("wrapTail","尾巴绷带");
+        panel=outer;
+        Group("肉垫");
         Toggle("pads","露出肉垫");Paint("padColor","肉垫颜色");
+        if(form["wrapPaw"]?.ToString()=="true"||form["wrapTail"]?.ToString()=="true")
+            Paint("wrapColor","绷带颜色");
     }
 
     private void CatExtras(StackPanel panel,JsonObject form,string[] modes,Action update)
@@ -110,7 +85,62 @@ internal sealed partial class PackageEditorPage
         void Redraw(int expanded=-1)
         {
             panel.Children.Clear();
-            panel.Children.Add(Ui.Caption("叠加挂件","从图片页导入 PNG、GIF，或直接使用素材包里的动画。"));
+            var outfits=new (string Key,string Name,string Origin)[]{
+                ("bell","铃铛项圈","元咪"),("bow","银灰蝴蝶结","糯米团"),("earTag","红色耳饰","雪花酥"),
+                ("visor","反光护目镜","狼咪"),("shades","圆墨镜","咖啡喵"),("scarf","黑色三角围巾","咖啡喵"),
+                ("wrapPaw","前爪绷带","芝麻酥"),("wrapTail","尾巴绷带","芝麻酥"),("stars","尾巴星座","糯米团")};
+            bool Worn(string key)=>form[key] is {} val?val.ToString()=="true":
+                key=="bell"&&form["faceStyle"]?.ToString()=="yuan"||key=="stars"&&form["faceStyle"]?.ToString()=="nuomi";
+            void Wear(string key,bool on)
+            {
+                if(on)
+                {
+                    if(key=="visor")form["shades"]=false;
+                    if(key=="shades")form["visor"]=false;
+                    if(key=="stars")form["wrapTail"]=false;
+                    if(key=="wrapTail")form["stars"]=false;
+                    if(key=="bell"&&Worn("scarf")||key=="scarf"&&Worn("bell"))Notice.Toast("围巾可能遮住部分铃铛");
+                }
+                form[key]=on;Redraw();update();
+            }
+            void Browse()
+            {
+                var dialog=EditorDialog("添加装扮",600,500);
+                var section=new DockPanel{Margin=new Thickness(16)};
+                var search=new TextBox();var field=Ui.Search(search,"搜索装扮或来源形象");
+                DockPanel.SetDock(field,Dock.Top);section.Children.Add(field);
+                var grid=new WrapPanel();section.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+                dialog.Content=section;
+                var pack=editor.Preview();
+                var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").Select(m=>pack.CatAt(m.Frames[0])).FirstOrDefault(x=>x?.HasBody==true);
+                void Draw()
+                {
+                    grid.Children.Clear();
+                    foreach(var item in outfits.Where(o=>(o.Name+o.Origin).Contains(search.Text,StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var card=Ui.Light("",()=>{Wear(item.Key,true);dialog.DialogResult=true;});
+                        var details=new StackPanel{Width=132};
+                        var trial=AppearanceLibrary.Snapshot(form);trial[item.Key]=true;
+                        if(item.Key=="visor")trial["shades"]=false;
+                        if(item.Key=="shades")trial["visor"]=false;
+                        if(item.Key=="stars")trial["wrapTail"]=false;
+                        if(pose!=null)details.Children.Add(new Image{Height=90,Source=DrawCat(pose,System.Text.Json.JsonSerializer.SerializeToElement(trial),pack,190)});
+                        details.Children.Add(Ui.Caption(item.Name,Worn(item.Key)?"已佩戴":item.Origin));
+                        card.Content=details;card.IsEnabled=!Worn(item.Key)&&!(item.Key=="bell"&&items.Any(i=>i?["kind"]?.ToString()=="bell"));
+                        card.Margin=new Thickness(4);grid.Children.Add(card);
+                    }
+                }
+                search.TextChanged+=(_,_)=>Draw();Draw();dialog.ShowDialog();
+            }
+            panel.Children.Add(Ui.Pair(Ui.Caption("当前佩戴"),Ui.Light("＋ 添加装扮",()=>Safe(Browse))));
+            foreach(var item in outfits.Where(o=>Worn(o.Key)))
+                panel.Children.Add(Ui.Pair(Ui.Caption(item.Name,item.Origin),Ui.Light("移除",()=>Wear(item.Key,false))));
+            if(Worn("wrapTail")||Worn("wrapPaw"))
+                panel.Children.Add(Ui.Light("调整绷带颜色",()=>{
+                    uint.TryParse(form["wrapColor"]?.ToString()??"FFFFFF",NumberStyles.HexNumber,null,out var color);
+                    if(NativeColorDialog.TryChoose(Window.GetWindow(panel),color,out var chosen)){form["wrapColor"]=(chosen&0xffffff).ToString("X6");update();}
+                }));
+            panel.Children.Add(Ui.Caption("自定义挂件","从图片页导入 PNG、GIF，或直接使用素材包里的动画。"));
             var list=new StackPanel();
             void Add(JsonObject item)
             {
@@ -120,7 +150,7 @@ internal sealed partial class PackageEditorPage
                 Redraw(items.Count-1);update();
             }
             var add=new WrapPanel();
-            add.Children.Add(Ui.Light("＋ 铃铛",()=>Add(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["y"]=0,["z"]=0})));
+
             void From(bool clip)
             {
                 var selected=PickResources(clip?"动画":"图片",Array.Empty<string>(),false)?.FirstOrDefault();

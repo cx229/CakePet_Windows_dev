@@ -32,7 +32,7 @@ public static class CatTemplates
         if(art=="糯米团"||art==""&&Field("preset")=="糯米团")return "糯米团";
         if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
-        return art=="milk"||Field("faceStyle")=="yuan"?"milk":"白酥";
+        return art=="milk"||Field("faceStyle")=="yuan"&&Field("still") is ("" or "元咪")?"milk":"白酥";
     }
 
     // Export a complete palette with the package, independent of installed presets.
@@ -42,6 +42,7 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
+        foreach(string field in new[]{"eyeStyle","bell","stars","skinName"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

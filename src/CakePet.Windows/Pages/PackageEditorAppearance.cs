@@ -156,9 +156,9 @@ internal sealed partial class PackageEditorPage
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(340)});
         var left=new Grid{Margin=new Thickness(0,0,16,0)};
         left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1.7,GridUnitType.Star)});
-        left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star),MinHeight=130});
+        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(.94,GridUnitType.Star),MinHeight=85});
+        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(6)});
+        left.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star),MinHeight=153});
         var right=new DockPanel();
         layout.Children.Add(left);
         Grid.SetColumn(right,1);layout.Children.Add(right);
@@ -166,7 +166,7 @@ internal sealed partial class PackageEditorPage
         var stage=new WriteableBitmap(400,400,96,96,PixelFormats.Pbgra32,null);
         var image=new Image{Source=stage,Stretch=Stretch.Uniform};
         var caption=Ui.Text("",12,true);
-        string key=clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault()??"";
+        string key=appearanceClip!=null&&clips.ContainsKey(appearanceClip)?appearanceClip:clips.ContainsKey("静坐")?"静坐":clips.Keys.FirstOrDefault()??"";
         var name=Ui.Text(key,16);name.FontWeight=FontWeights.SemiBold;
         var mirror=Ui.Switch(false);
         var pause=Ui.Switch(false);
@@ -177,10 +177,9 @@ internal sealed partial class PackageEditorPage
             controls.Children.Add(text);controls.Children.Add(toggle);
         }
         left.Children.Add(Ui.Pair(name,controls));
-        var canvas=Ui.Card(image);canvas.Padding=new Thickness(4);Grid.SetRow(canvas,1);left.Children.Add(canvas);
-        Grid.SetRow(caption,2);left.Children.Add(caption);
+        var canvas=Ui.Card(image);canvas.Padding=new Thickness(4);
         var clock=new DispatcherTimer();
-        int index=0,delay=0;
+        int index=clips.TryGetValue(key,out var startClip)?Math.Clamp(appearanceFrame,0,startClip.Frames.Count-1):0,delay=0;
         long entered=0;
         var transition=new CatTransition();
         var time=System.Diagnostics.Stopwatch.StartNew();
@@ -203,6 +202,7 @@ internal sealed partial class PackageEditorPage
                 using var form=JsonDocument.Parse(data.ToJsonString());
                 bool timed=CatTemplates.NeedsClock(form.RootElement,key);
                 var sample=transition.Sample(pack.CatAt(frame),key,delay,now-entered,now,timed);
+                if(!time.IsRunning&&sample!=null)sample=sample.WithEyes(sample.Eyes);
                 if(!timed&&sample!=null&&sample.Mode!=key)sample=sample.Timed(key,0);
                 byte[] pixels;
                 if(sample!=null)pixels=CatSurface.Draw(sample,form.RootElement,400,mirror.IsChecked==true?-1:1,overlay.IsChecked==true,pack);
@@ -227,13 +227,47 @@ internal sealed partial class PackageEditorPage
         overlay.Checked+=(_,_)=>Render();
         overlay.Unchecked+=(_,_)=>Render();
         mirror.Checked+=(_,_)=>Render();mirror.Unchecked+=(_,_)=>Render();
+        void Step(int step)
+        {
+            if(!clips.TryGetValue(key,out var active))return;
+            pause.IsChecked=true;index=(index+step+active.Frames.Count)%active.Frames.Count;
+            delay=0;transition=new();Render();
+        }
+        var framesRow=new WrapPanel();
+        framesRow.Children.Add(Ui.Light("上一帧",()=>Step(-1)));
+        framesRow.Children.Add(Ui.Light("下一帧",()=>Step(1)));
+        framesRow.Children.Add(Ui.Light("编辑表情",()=>Safe(()=>{
+            pause.IsChecked=true;
+            if(!EditEyes(key,editor.Mode(key),index))return;
+            Changed();pack=editor.Preview();
+            foreach(string name in clips.Keys.ToArray())clips[name]=pack.Modes[name];
+            transition=new();Render();
+        })));
         var picker=MotionPicker(pack,clips.Keys,next=>{
             name.Text=key=next;index=0;delay=0;transition=new();Render();
         });
+        var split=new GridSplitter{Height=6,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ui.Brush("Line"),
+            ResizeDirection=GridResizeDirection.Rows,ResizeBehavior=GridResizeBehavior.PreviousAndNext};
+        // Keep the caption inside the preview row so that both adjacent rows can resize.
+        var stagePanel=new DockPanel();DockPanel.SetDock(caption,Dock.Bottom);stagePanel.Children.Add(caption);DockPanel.SetDock(framesRow,Dock.Bottom);stagePanel.Children.Add(framesRow);stagePanel.Children.Add(canvas);
+        Grid.SetRow(stagePanel,1);left.Children.Add(stagePanel);
+        Grid.SetRow(split,2);left.Children.Add(split);
+        left.SizeChanged+=(_,_)=>left.RowDefinitions[3].MinHeight=Math.Clamp((left.ActualHeight-45)*.5,115,240);
         Grid.SetRow(picker,3);left.Children.Add(picker);
         var sliders=new List<Slider>();
         var tools=AppearanceTools("猫形象");DockPanel.SetDock(tools,Dock.Top);right.Children.Add(tools);
-        var tabs=new TabControl{Margin=new Thickness(0,10,0,0)};
+        var summary=Ui.CompactText(AppearanceLibrary.Name(data),14);
+        var switcher=new StackPanel{Margin=new Thickness(0,5,0,0)};
+        var tabs=new TabControl{Margin=new Thickness(0,8,0,0)};
+        void Preserve(){appearanceClip=key;appearanceFrame=index;appearancePaused=pause.IsChecked==true;appearanceTab=tabs.SelectedIndex;}
+        var change=Ui.Light("更换形象",()=>Safe(()=>{Preserve();Looks(data,false);}));
+        var more=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))),
+            ("借用其他形象特征",()=>Safe(()=>{Preserve();Looks(data,true);})),
+            ("导入形象",()=>Safe(()=>{Preserve();ImportLook(data);})),
+            ("导出形象",()=>Safe(()=>ExportLook(data))));
+        switcher.Children.Add(Ui.Pair(summary,new StackPanel{Orientation=Orientation.Horizontal,Children={change,more}}));
+        DockPanel.SetDock(switcher,Dock.Top);right.Children.Add(switcher);
+        if(appearancePaused)pause.IsChecked=true;
         right.Children.Add(tabs);
         StackPanel Section(string title)
         {
@@ -242,10 +276,21 @@ internal sealed partial class PackageEditorPage
             return panel;
         }
         var palette=Section("外观");
+        var face=Section("五官");
         var sizes=Section("比例");
-        var extras=Section("挂件");
-        void RefreshForm(){thumbnailCache.Clear();Changed();Render();}
-        CatPalette(palette,data,RefreshForm);
+        var extras=Section("装扮");
+        tabs.SelectedIndex=Math.Max(0,appearanceTab);
+        var backup=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(600)};
+        void Backup(){backup.Stop();try{Library().Remember(data);}catch(Exception e){status.Text="未能保留形象草稿 · "+e.Message;}}
+        backup.Tick+=(_,_)=>Backup();
+        layout.Unloaded+=(_,_)=>{if(backup.IsEnabled&&ReferenceEquals(editor.Document["appearance"],data))Backup();else backup.Stop();};
+        void RefreshForm()
+        {
+            thumbnailCache.Clear();Changed();Render();
+            summary.Text=AppearanceLibrary.Name(data)+" · 已修改";
+            backup.Stop();backup.Start();
+        }
+        CatPalette(palette,face,data,RefreshForm);
         CatExtras(extras,data,clips.Keys.ToArray(),RefreshForm);
         void Control(string key,string label,double min,double max)
         {
@@ -258,7 +303,7 @@ internal sealed partial class PackageEditorPage
             slider.ValueChanged+=(_,_)=>{
                 amount.Text=slider.Value.ToString("P0");
                 data[key]=Math.Round(slider.Value,2);
-                thumbnailCache.Clear();Changed();Render();
+                RefreshForm();
             };
         }
         Control("bodyWidth","身体宽度",.9,1.08);

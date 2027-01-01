@@ -48,7 +48,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-            menuActions.Add(("默认值与阈值",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
+            menuActions.Add(("数值范围",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
@@ -61,7 +61,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             if(index==8&&!advanced){var sectionBack=Ui.BackButton(()=>Select(lastContentSection));var sectionTitle=new DockPanel();DockPanel.SetDock(sectionBack,Dock.Left);sectionTitle.Children.Add(sectionBack);sectionTitle.Children.Add(heading);heading.Margin=new Thickness(8,0,0,0);var thresholdHeader=Ui.Pair(sectionTitle,actions);thresholdHeader.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(thresholdHeader,Dock.Top);layout.Children.Add(thresholdHeader);}
             else if(index!=8&&name!="调试")
             {
-                var items=new List<(string,Action)>{("默认值与阈值",()=>OpenThreshold(index))};
+                var items=new List<(string,Action)>{("数值范围",()=>OpenThreshold(index))};
                 if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name switch{"底部消息"=>"碎碎念",_=>name})));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
@@ -219,15 +219,17 @@ internal sealed partial class RoleSettingsPage:UserControl
         foreach(var (flag,label,note) in new (RandomItems,string,string)[]{(RandomItems.Scale,"大小","0.6–2 倍"),(RandomItems.Opacity,"透明度","30%–100%"),(RandomItems.GravityEnabled,"重力","随机开启或关闭"),(RandomItems.MaxSpeed,"最大速度","500–6000 px/s"),(RandomItems.Gravity,"重力强度","250–3500 px/s²"),(RandomItems.Bounce,"反弹系数","0.45–0.95"),(RandomItems.VerticalGravity,"四边重力 · 上下",""),(RandomItems.HorizontalGravity,"四边重力 · 左右",""),(RandomItems.BounceTop,"四边反弹 · 上",""),(RandomItems.BounceBottom,"四边反弹 · 下",""),(RandomItems.BounceLeft,"四边反弹 · 左",""),(RandomItems.BounceRight,"四边反弹 · 右","")})
             Flag(randomItems,label,note,randomConfig.Items.HasFlag(flag),(r,v)=>r with{RandomMode=r.RandomMode with{Items=v?r.RandomMode.Items|flag:r.RandomMode.Items&~flag}});
         Group(randomDetails,"周期");var period=Card(randomDetails,"","",details:false,plain:true);period.Add(new RangeSlider(1,144,randomConfig.MinMinutes,randomConfig.MaxMinutes,(lo,hi)=>Set(r=>r with{RandomMode=r.RandomMode with{MinMinutes=(int)lo,MaxMinutes=(int)hi}}),"分钟").SettingsRow("周期","随机间隔的上下限（分钟）"));
-        var limitsPage=Section("默认值与阈值",defaults?"新角色可以调整的数值范围":"限制当前角色设置中可调整的范围");noThreshold=Ui.Text("本页没有可调整的数值阈值。",12,true);noThreshold.Visibility=Visibility.Collapsed;limitsPage.Children.Add(noThreshold);
+        var limitsPage=Section("数值范围",defaults?"新角色可以调整的数值范围":"限制当前角色设置中可调整的范围");noThreshold=Ui.Text("本页没有可调整的数值阈值。",12,true);noThreshold.Visibility=Visibility.Collapsed;limitsPage.Children.Add(noThreshold);
         foreach(var group in SettingLimits.Specs.GroupBy(x=>x.Group))
         {
             var groupPanel=new StackPanel();limitsPage.Children.Add(groupPanel);thresholdGroups.Add((group.Key,groupPanel));Group(groupPanel,group.Key);var limitsCard=Card(groupPanel,"","",details:false,plain:true);
             foreach(var spec in group)
             {
                 var threshold=SettingLimits.Get(current().Settings,spec);var values=new StackPanel{Orientation=Orientation.Horizontal};double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);values.Children.Add(lo);values.Children.Add(Ui.Text(" — "));values.Children.Add(hi);
-                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){MessageBox.Show("请输入有效范围："+spec.Min+"–"+spec.Max);return;}Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
-                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));
+                var validation=Ui.Text("",12);validation.Foreground=System.Windows.Media.Brushes.IndianRed;
+                validation.Visibility=Visibility.Collapsed;
+                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
+                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
             }
         }
         if(!defaults&&instances!=null&&debugInstance!=null)
@@ -252,7 +254,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         if(advanced)
         {
             nav.Children.Clear();
-            NavGroup("高级",(8,"默认值与阈值","各项设置的可调范围"),(9,"调试","运行实例、状态和变量"));
+            NavGroup("高级",(8,"数值范围","各项设置的可调范围"),(9,"调试","运行实例、状态和变量"));
         }
         else
         {

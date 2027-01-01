@@ -25,10 +25,12 @@ internal sealed partial class PackageEditorPage
         Dictionary<(string Id,string Scope),(JsonNode? Conditions,JsonNode? Actions,JsonNode? Lifecycle)> scopeDrafts=new();
         bool conditionsOpen=true,actionsOpen=true;var collapsedConditions=new HashSet<JsonObject>();
         expandedFolders.Add("authored:全部");
-        var tools=new StackPanel{Orientation=Orientation.Horizontal};
+        var query=new TextBox();var tools=new StackPanel{Orientation=Orientation.Horizontal};
         tools.Children.Add(Ui.Light("＋",()=>Create(null)));
         tools.Children.Add(Ui.More(("新建分组",()=>Manage(EditFunctionGroups)),("条件组合规则",()=>Manage(()=>EditRules())),("变量管理",()=>Manage(()=>{EditVariables();return true;}))));
-        var header=Ui.Pair(Ui.Caption(linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);left.Children.Add(scroll);
+        var header=Ui.Pair(Ui.Caption(linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);
+        var field=Ui.Search(query,"搜索功能");DockPanel.SetDock(field,Dock.Top);left.Children.Add(field);left.Children.Add(scroll);
+        query.TextChanged+=(_,_)=>RefreshList();
         void Manage(Func<bool> edit){if(!FinishFunctionEdit())return;if(edit())CommitChanges();RefreshList();}
         void Create(string? group,string? copyFrom=null)
         {
@@ -54,11 +56,11 @@ internal sealed partial class PackageEditorPage
             if(!FinishFunctionEdit()||!CommitChanges())return;
             var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Concat(editor.FunctionPaths().SelectMany(id=>(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()??""))).Where(x=>x.Length>0).Distinct().ToList();
             var disabled=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").ToHashSet();
-            if(operation=="toggle"){var enable=disabled.Contains(group);if(MessageBox.Show((enable?"启用":"禁用")+"该功能组？","功能组",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;if(enable)disabled.Remove(group);else disabled.Add(group);}
+            if(operation=="toggle"){var enable=disabled.Contains(group);if(enable)disabled.Remove(group);else disabled.Add(group);}
             else
             {
-                string? next=null;if(operation=="rename"){next=AskName("重命名分组","分组名称",group);if(string.IsNullOrWhiteSpace(next)||next==group)return;if(next is "全部" or "未分组"||declared.Contains(next)){MessageBox.Show("分组名称无效或已存在。");return;}}
-                else if(MessageBox.Show("仅删除分组，保留其中的全部功能。","删除分组",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                string? next=null;if(operation=="rename"){next=AskName("重命名分组","分组名称",group);if(string.IsNullOrWhiteSpace(next)||next==group)return;if(next is "全部" or "未分组"||declared.Contains(next)){Notice.Show("分组名称无效或已存在。");return;}}
+                else if(Notice.Show("仅删除分组，保留其中的全部功能。","删除分组",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 declared=declared.Select(x=>x==group?next:x).OfType<string>().ToList();
                 if(disabled.Remove(group)&&next!=null)disabled.Add(next);
                 foreach(var id in editor.FunctionPaths().ToArray()){var node=editor.Function(id);var memberships=(node["groups"] as JsonArray??new()).Select(x=>x?.ToString()??"").ToArray();if(memberships.Contains(group))node["groups"]=StringNodes(memberships.Select(x=>x==group?next:x).OfType<string>());}
@@ -69,13 +71,13 @@ internal sealed partial class PackageEditorPage
         void ToggleFunction(string id)
         {
             if(!FinishFunctionEdit())return;var node=editor.Function(id);var enable=node["enabled"]?.ToString()=="false";
-            if(MessageBox.Show(enable?"启用此功能？":"禁用此功能？","功能状态",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+
             node["enabled"]=enable;Changed();CommitChanges();RefreshList();
         }
         void RefreshList()
         {
             var offset=scroll.VerticalOffset;list.Children.Clear();buttons.Clear();
-            var ids=editor.FunctionPaths().Where(id=>linkedScope==null||(editor.Function(id)["scope"]?.ToString()??"role")==linkedScope).ToArray();
+            var ids=editor.FunctionPaths().Where(id=>(editor.Function(id)["name"]?.ToString()??id).Contains(query.Text,StringComparison.OrdinalIgnoreCase)).Where(id=>linkedScope==null||(editor.Function(id)["scope"]?.ToString()??"role")==linkedScope).ToArray();
             var declared=(editor.Document["functionGroups"] as JsonArray??new()).Select(x=>x?.ToString()??"").Where(x=>x.Length>0);
             var groups=new[]{"全部"}.Concat(declared).Concat(ids.SelectMany(id=>(editor.Function(id)["groups"] as JsonArray??new()).Select(x=>x?.ToString()??""))).Append("未分组").Where(x=>x.Length>0).Distinct();
             foreach(var group in groups)
@@ -103,7 +105,7 @@ internal sealed partial class PackageEditorPage
                 var groupActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var add=Ui.Light("＋",()=>{expandedFolders.Add("authored:"+group);Create(group is "全部" or "未分组"?null:group);});add.Width=24;add.MinWidth=0;add.Padding=new Thickness(2);add.Margin=new Thickness(0);groupActions.Children.Add(add);
                 bool groupDisabled=(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(x=>x?.ToString()==group);
                 if(group is not ("全部" or "未分组")){var groupMore=Ui.More(("重命名分组",()=>GroupOperation(group,"rename")),(groupDisabled?"启用":"禁用",()=>GroupOperation(group,"toggle")),("删除分组",()=>GroupOperation(group,"delete")));groupMore.Width=28;groupMore.Margin=new Thickness(2,0,0,0);groupMore.Padding=new Thickness(2);groupActions.Children.Add(groupMore);}
-                var folder=ResourceFolder("authored:"+group,group,members.Length+"项",body,groupActions,search:false,titleAccessory:groupDisabled?Ui.DisabledBadge(()=>GroupOperation(group,"toggle")):null);LoadOnExpand(folder,Populate);list.Children.Add(folder);
+                var folder=ResourceFolder("authored:"+group,group,members.Length+"项",body,groupActions,search:query.Text.Length>0,titleAccessory:groupDisabled?Ui.DisabledBadge(()=>GroupOperation(group,"toggle")):null);LoadOnExpand(folder,Populate);list.Children.Add(folder);
             }
             scroll.ScrollToVerticalOffset(offset);
         }
@@ -118,7 +120,7 @@ internal sealed partial class PackageEditorPage
         void Begin(string id)
         {
             active=id;scopeDrafts.Clear();collapsedConditions.Clear();collapsedActionNodes.Clear();conditionsOpen=true;actionsOpen=true;
-            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=MessageBox.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
+            finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(role!=null)return Accept();var choice=Notice.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
             RefreshList();Render();
         }
         void Render()
@@ -134,7 +136,7 @@ internal sealed partial class PackageEditorPage
             var enabled=Ui.Light(node["enabled"]?.ToString()=="false"?"禁用 ▾":"启用 ▾",()=>{});
             var statusMenu=new ContextMenu();foreach(var state in new[]{true,false}){var item=new MenuItem{Header=state?"启用":"禁用",IsCheckable=true,IsChecked=(node["enabled"]?.ToString()!="false")==state};item.Click+=(_,_)=>{node["enabled"]=state;Changed();Render();};statusMenu.Items.Add(item);}enabled.ContextMenu=statusMenu;enabled.Click+=(_,_)=>{statusMenu.PlacementTarget=enabled;statusMenu.IsOpen=true;};
 
-            settings.Children.Add(Ui.More(("删除功能",()=>{if(MessageBox.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
+            settings.Children.Add(Ui.More(("删除功能",()=>{if(Notice.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
             var titleTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleTools.Children.Add(scopeBox);
             var groupButton=Ui.Light("",()=>{if(EditFunctionMembership(node)){Changed();Render();}});var groupLabel=memberships.Length==0?"未分组":string.Join(" · ",memberships);var groupText=Ui.Text(groupLabel,12);groupText.MaxWidth=100;groupText.TextWrapping=TextWrapping.NoWrap;groupText.TextTrimming=TextTrimming.CharacterEllipsis;groupButton.Content=groupText;groupButton.ToolTip="所属分组："+groupLabel;groupButton.Margin=new Thickness(4,0,0,0);titleTools.Children.Add(groupButton);titleTools.Children.Add(settings);top.Children.Add(Ui.Pair(name,titleTools));
             var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -262,7 +264,7 @@ internal sealed partial class PackageEditorPage
         if(weighted)notes.Add("权重 "+(node["weight"]?.ToString()??"1"));
         void EditItem(){if(EditActionVisual(node,scope) is not JsonObject edited)return;var index=parent.IndexOf(node);if(index<0)return;if(weighted&&node["weight"]!=null)edited["weight"]=node["weight"]!.DeepClone();if(collapsedActionNodes.Remove(node)&&edited["actions"] is JsonArray)collapsedActionNodes.Add(edited);parent[index]=edited;Changed();refresh();}
         var options=new List<(string Label,Action Run)>{("上移",()=>{var index=parent.IndexOf(node);if(index<=0)return;parent.RemoveAt(index);parent.Insert(index-1,node);Changed();refresh();}),("下移",()=>{var index=parent.IndexOf(node);if(index<0||index>=parent.Count-1)return;parent.RemoveAt(index);parent.Insert(index+1,node);Changed();refresh();}),("复制",()=>{var index=parent.IndexOf(node);if(index>=0){parent.Insert(index+1,node.DeepClone());Changed();refresh();}}),("删除",()=>{parent.Remove(node);Changed();refresh();})};
-        if(weighted)options.Add(("设置权重",()=>{var dialog=EditorDialog("选择权重",360,200);var fields=new StackPanel();var input=Input(node["weight"]?.ToString()??"1");fields.Children.Add(input);DialogBody(dialog,fields,()=>{if(!double.TryParse(input.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var weight)||!double.IsFinite(weight)||weight<=0){MessageBox.Show("权重必须大于 0。");return;}node["weight"]=weight;Changed();dialog.DialogResult=true;});if(dialog.ShowDialog()==true)refresh();}));
+        if(weighted)options.Add(("设置权重",()=>{var dialog=EditorDialog("选择权重",360,200);var fields=new StackPanel();var input=Input(node["weight"]?.ToString()??"1");fields.Children.Add(input);DialogBody(dialog,fields,()=>{if(!double.TryParse(input.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var weight)||!double.IsFinite(weight)||weight<=0){Notice.Show("权重必须大于 0。");return;}node["weight"]=weight;Changed();dialog.DialogResult=true;});if(dialog.ShowDialog()==true)refresh();}));
         var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var heading=new DockPanel{LastChildFill=true};var headingText=Ui.CompactText(title,13);headingText.FontWeight=FontWeights.Medium;
         if(group){var count=Ui.Text(children!.Count+" 项行为",10,true);count.Margin=new Thickness(5,0,0,0);count.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(count,Dock.Right);heading.Children.Add(count);}
         if(tag!=null){var badge=CompatibilityBadge(tag);DockPanel.SetDock(badge,Dock.Right);heading.Children.Add(badge);}var issue=tag==null?AuthoredCapabilities.ActionIssue(node,editor.Document,scope):null;
@@ -285,9 +287,9 @@ internal sealed partial class PackageEditorPage
         if(type=="animation.set"){var names=CompactActionList((node["modes"] as JsonArray??new()).Select(m=>m?.ToString()??""));return names.Length==0?"未选择动画":names;}
         if(type=="thinking.set")return node["policy"]?.ToString()=="off"?"不播放碎碎念":(node["policy"]?.ToString()=="hold"?"持续":"轮播")+"（"+((node["pool"] as JsonObject)?.Count??0)+" 条）";
         if(type=="variable.set"){var op=node["operation"]?.ToString();return op=="toggle"?"反转"+Var():op=="reset"?Var()+" 恢复初始值":Var()+" "+Op()+" "+Val("value");}
-        if(type=="config.set"){var key=node["setting"]?.ToString()??"";var label=RoleSettingCapabilities.Entries.TryGetValue(key,out var setting)?setting.Name:"角色设置";var op=node["operation"]?.ToString()??"set";string value=Val("value");if(node["value"] is JsonValue v){if(v.TryGetValue<bool>(out var flag))value=flag?"开":"关";else if(key=="alpha"&&op!="multiply")value=Val("value")+"%";}return label+" · "+(op=="reset"?"恢复默认":op=="toggle"?"反转":Op()+" "+value+(op=="multiply"?" 倍":""));}
+        if(type=="config.set"){var key=node["setting"]?.ToString()??"";var label=RoleSettingCapabilities.Entries.TryGetValue(key,out var setting)?setting.Name:"角色设置";var op=node["operation"]?.ToString()??"set";string value=Val("value");if(node["value"] is JsonValue v){if(v.TryGetValue<bool>(out var flag))value=flag?"开":"关";else if(key=="alpha"&&op!="multiply")value=Val("value")+"%";}return label+" · "+(op=="reset"?"恢复初始设置":op=="toggle"?"反转":Op()+" "+value+(op=="multiply"?" 倍":""));}
         if(node["actions"] is JsonArray children)return children.Count+" 项行为";
-        if(type.StartsWith("size."))return type switch{"size.set"=>"设置为 "+Val("value"),"size.add"=>"增加 "+Val("value"),"size.subtract"=>"减少 "+Val("value"),"size.multiply"=>"按 "+Val("value")+" 倍缩放","size.reset"=>"恢复默认大小",_=>Val("value")};
+        if(type.StartsWith("size."))return type switch{"size.set"=>"设置为 "+Val("value"),"size.add"=>"增加 "+Val("value"),"size.subtract"=>"减少 "+Val("value"),"size.multiply"=>"按 "+Val("value")+" 倍缩放","size.reset"=>"恢复角色大小",_=>Val("value")};
         if(type.StartsWith("facing."))return type switch{"facing.set"=>node["direction"]?.ToString()=="left"?"朝左":"朝右","facing.reverse"=>"反转朝向","facing.randomize"=>"随机朝向","facing.target"=>"朝向 "+Val("target"),_=>""};
         if(type.StartsWith("timer.")){var verb=type switch{"timer.start"=>"开始","timer.pause"=>"暂停","timer.resume"=>"恢复",_=>"停止"};return verb+" "+(node["timer"]?.ToString()??"")+(node["seconds"]!=null?" · "+Val("seconds")+" s":"");}
         if(type=="physics.leap")return node["target"]?.ToString() switch{"randomOtherWall"=>"随机其他边缘","left"=>"左侧","right"=>"右侧","top"=>"顶部","bottom"=>"底部",_=>Val("target")};

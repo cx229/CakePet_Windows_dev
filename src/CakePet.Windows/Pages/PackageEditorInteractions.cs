@@ -59,6 +59,7 @@ internal sealed partial class PackageEditorPage
         private readonly ContentControl? embedded;
         public event Action<bool?>? Completed;
         public double MinWidth {get;set;}
+        public bool Compact {get;set;}
         public double PreferredWidth {get;set;}=720;
         public string Title {get=>heading.Text;set=>heading.Text=value;}
         public object? Content {get=>content.Content;set=>content.Content=value;}
@@ -84,6 +85,10 @@ internal sealed partial class PackageEditorPage
             var parent=root.Children.OfType<FrameworkElement>().LastOrDefault();
             var focus=System.Windows.Input.Keyboard.FocusedElement;
             var inset=Math.Min(48,12*root.Children.Count);
+            if(Compact)((Border)overlay.Children[0]).VerticalAlignment=VerticalAlignment.Center;
+            if(root.Children.Count>1)overlay.Background=new SolidColorBrush(Color.FromArgb(15,0,0,0));
+            System.Windows.Input.KeyboardNavigation.SetTabNavigation(overlay,System.Windows.Input.KeyboardNavigationMode.Cycle);
+            bool wasEnabled=parent?.IsEnabled==true;
             ((Border)overlay.Children[0]).Margin=new Thickness(inset);
             ((Border)overlay.Children[0]).MaxWidth=PreferredWidth;
             if(parent!=null)parent.IsEnabled=false;
@@ -100,7 +105,7 @@ internal sealed partial class PackageEditorPage
             }
             finally
             {
-                root.Unloaded-=unloaded;root.Children.Remove(overlay);if(parent!=null)parent.IsEnabled=true;
+                root.Unloaded-=unloaded;root.Children.Remove(overlay);if(parent!=null)parent.IsEnabled=wasEnabled;
                 if(focus!=null)System.Windows.Input.Keyboard.Focus(focus);
                 frame=null;
             }
@@ -126,18 +131,18 @@ internal sealed partial class PackageEditorPage
             }
             return result;
         }
-        catch(Exception e){MessageBox.Show("导入失败："+e.Message+"\n已成功复制的资源会保留，可在资源管理页查看。","资源导入");return null;}
+        catch(Exception e){Notice.Show("导入失败："+e.Message+"\n已成功复制的资源会保留，可在资源管理页查看。","资源导入");return null;}
     }
     private List<ResourceChoice>? BrowseResources(string type,IEnumerable<string> initial,bool multi,bool externalOnly=false,string? excluded=null)
     {
         var sources=new List<(string Name,PackageEditor Pack)>();
         if(!externalOnly)sources.Add(("当前素材包",editor));
         foreach(var other in otherPacks)try{sources.Add((other.Name,new PackageEditor(other.Root)));}catch{}
-        if(sources.Count==0){MessageBox.Show("没有可选择的素材包。");return null;}
+        if(sources.Count==0){Notice.Show("没有可选择的素材包。");return null;}
         var dialog=EditorDialog("选择"+type,680,640);dialog.MinWidth=480;
         var picked=initial.Where(x=>!string.IsNullOrWhiteSpace(x)&&x!=excluded).Distinct().Select(x=>new ResourceChoice(editor,x)).ToList();
         var state=new HashSet<string>();var root=new DockPanel{Margin=new Thickness(16)};dialog.Content=root;
-        var top=new StackPanel();var sourceSelect=new ComboBox{ItemsSource=sources.Select(x=>x.Name).ToArray(),SelectedIndex=0,MinWidth=150,Margin=new Thickness(0,0,8,0)};var search=new TextBox{ToolTip="搜索"+type,MinHeight=32};var searchRow=new DockPanel{Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(sourceSelect,Dock.Left);searchRow.Children.Add(sourceSelect);searchRow.Children.Add(search);top.Children.Add(searchRow);DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
+        var top=new StackPanel();var sourceSelect=new ComboBox{ItemsSource=sources.Select(x=>x.Name).ToArray(),SelectedIndex=0,MinWidth=150,Margin=new Thickness(0,0,8,0)};var search=new TextBox{ToolTip="搜索"+type,MinHeight=32};var searchRow=new DockPanel{Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(sourceSelect,Dock.Left);searchRow.Children.Add(sourceSelect);searchRow.Children.Add(Ui.Search(search,"搜索"+type));top.Children.Add(searchRow);DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var footer=new DockPanel{Margin=new Thickness(0,12,0,0)};var buttons=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(buttons,Dock.Right);footer.Children.Add(buttons);
         var count=Ui.Text("",12,true);count.VerticalAlignment=VerticalAlignment.Center;footer.Children.Add(count);
         var clear=Ui.Light("清空",()=>{});buttons.Children.Add(clear);buttons.Children.Add(Ui.Button("取消",()=>dialog.DialogResult=false));buttons.Children.Add(Ui.Button("确认",()=>dialog.DialogResult=true,true));DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
@@ -213,7 +218,7 @@ internal sealed partial class PackageEditorPage
     }
     private string? AskName(string title,string label,string value="")
     {
-        var dialog=EditorDialog(title,430,210);var panel=new StackPanel();panel.Children.Add(Ui.Text(label));var input=new TextBox{Text=value,Margin=new Thickness(0,8,0,0)};panel.Children.Add(input);
+        var dialog=EditorDialog(title,430,210);dialog.Compact=true;var panel=new StackPanel();panel.Children.Add(Ui.Text(label));var input=new TextBox{Text=value,Margin=new Thickness(0,8,0,0)};panel.Children.Add(input);
         void Confirm(){if(string.IsNullOrWhiteSpace(input.Text))return;dialog.DialogResult=true;}
         input.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Confirm();};DialogBody(dialog,panel,Confirm);dialog.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};return dialog.ShowDialog()==true?input.Text.Trim():null;
     }
@@ -237,16 +242,16 @@ internal sealed partial class PackageEditorPage
             dialog.Title="编辑帧 "+(index+1)+" / "+frames.Count;footer.Children.Clear();var prev=Ui.Button("‹ 上一帧",()=>{index--;Show();});prev.IsEnabled=index>0;footer.Children.Add(prev);var next=Ui.Button("下一帧 ›",()=>{index++;Show();});next.IsEnabled=index+1<frames.Count;footer.Children.Add(next);footer.Children.Add(Ui.Button("完成",()=>dialog.Close(),true));
             var frame=frames[index]!.AsObject();var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(190)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});var preview=new FramePreview();var left=new StackPanel{Margin=new Thickness(0,0,12,0)};left.Children.Add(preview);grid.Children.Add(left);void UpdatePreview()=>preview.Show(previewCache,DraftFrame(frame),previewPack.AnchorRes);void Edited(){edited.Add(frame);Changed();UpdatePreview();}UpdatePreview();var p=new StackPanel();var scroll=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetColumn(scroll,1);grid.Children.Add(scroll);host.Content=grid;
             p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("图片资源",frame["res"]?.ToString()??""),Ui.Light("选择 ›",()=>{var result=PickResources("图片",new[]{frame["res"]?.ToString()??""},false);if(result==null||result.Count==0)return;frame["res"]=result[0];Edited();Show();}))));
-            p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("骨骼模型资源","选择 .cp3d.json；GIF 和图片帧照常使用上面的图片资源。"),Ui.Light("导入骨骼模型 ›",()=>{var picker=new OpenFileDialog{Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json",CheckFileExists=true};if(picker.ShowDialog()!=true)return;var folder=System.IO.Path.Combine(editor.Root,"skeletal");Directory.CreateDirectory(folder);var name=System.IO.Path.GetFileName(picker.FileName);var destination=System.IO.Path.Combine(folder,name);if(File.Exists(destination))destination=System.IO.Path.Combine(folder,System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(name))+"-"+Guid.NewGuid().ToString("N")[..6]+".cp3d.json");File.Copy(picker.FileName,destination);var relative=System.IO.Path.GetRelativePath(editor.Root,destination).Replace('\\','/');if(!SkeletalRigAsset.IsReadable(destination)){File.Delete(destination);MessageBox.Show("骨骼模型格式无效。");return;}frame["res"]=relative;frame["pose"]="idle";Edited();Show();}))));
+            p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("骨骼模型资源","选择 .cp3d.json；GIF 和图片帧照常使用上面的图片资源。"),Ui.Light("导入骨骼模型 ›",()=>{var picker=new OpenFileDialog{Filter="CakePet 骨骼模型 (*.cp3d.json)|*.cp3d.json",CheckFileExists=true};if(picker.ShowDialog()!=true)return;var folder=System.IO.Path.Combine(editor.Root,"skeletal");Directory.CreateDirectory(folder);var name=System.IO.Path.GetFileName(picker.FileName);var destination=System.IO.Path.Combine(folder,name);if(File.Exists(destination))destination=System.IO.Path.Combine(folder,System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(name))+"-"+Guid.NewGuid().ToString("N")[..6]+".cp3d.json");File.Copy(picker.FileName,destination);var relative=System.IO.Path.GetRelativePath(editor.Root,destination).Replace('\\','/');if(!SkeletalRigAsset.IsReadable(destination)){File.Delete(destination);Notice.Show("骨骼模型格式无效。");return;}frame["res"]=relative;frame["pose"]="idle";Edited();Show();}))));
             if(SkeletalRigAsset.IsAsset(editor.ResourcePath(frame["res"]?.ToString()??"")))
             {
                 var pose=new TextBox{Text=frame["pose"]?.ToString()??"idle",MinWidth=120,Margin=new Thickness(4,0,0,0)};
-                void CommitPose(){var value=pose.Text.Trim();if(value.Length==0)value="idle";if(!SkeletalRigAsset.HasPose(editor.ResourcePath(frame["res"]?.ToString()??""),value)){MessageBox.Show("这个骨骼模型没有名为「"+value+"」的姿态。");pose.Text=frame["pose"]?.ToString()??"idle";return;}if(frame["pose"]?.ToString()!=value){frame["pose"]=value;Edited();}}
+                void CommitPose(){var value=pose.Text.Trim();if(value.Length==0)value="idle";if(!SkeletalRigAsset.HasPose(editor.ResourcePath(frame["res"]?.ToString()??""),value)){Notice.Show("这个骨骼模型没有名为「"+value+"」的姿态。");pose.Text=frame["pose"]?.ToString()??"idle";return;}if(frame["pose"]?.ToString()!=value){frame["pose"]=value;Edited();}}
                 pose.LostKeyboardFocus+=(_,_)=>CommitPose();pose.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){CommitPose();e.Handled=true;}};
                 p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("骨骼姿态","名称必须存在于模型文件的 poses 中。"),pose)));
             }
             var (lo,hi)=FrameDelay(frame);p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption("帧时长"),new RangeSlider(1,Math.Max(10000,hi),lo,hi,(a,b)=>{frame["delay"]=a==b?JsonValue.Create((int)a):new JsonArray(JsonValue.Create((int)a),JsonValue.Create((int)b));Edited();},"ms"),300)));
-            void XY(string title,string x,string y){var row=new StackPanel{Orientation=Orientation.Horizontal};foreach(var (key,label) in new[]{(x,"X"),(y,"Y")}){row.Children.Add(Ui.Text(label,12,true));var box=new TextBox{Width=65,Text=frame[key]?.ToString()??"",ToolTip="留空使用默认值",Margin=new Thickness(4,0,8,0)};void Commit(){var before=frame[key]?.ToString();if(string.IsNullOrWhiteSpace(box.Text))frame.Remove(key);else if(int.TryParse(box.Text,out var value))frame[key]=Math.Clamp(value,-500,500);else{box.Text=before??"";return;}box.Text=frame[key]?.ToString()??"";if(before!=frame[key]?.ToString())Edited();}box.LostKeyboardFocus+=(_,_)=>Commit();box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};row.Children.Add(box);}p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title,"留空使用默认值"),row)));}
+            void XY(string title,string x,string y){var row=new StackPanel{Orientation=Orientation.Horizontal};foreach(var (key,label) in new[]{(x,"X"),(y,"Y")}){row.Children.Add(Ui.Text(label,12,true));var box=new TextBox{Width=65,Text=frame[key]?.ToString()??"",ToolTip="留空自动设置",Margin=new Thickness(4,0,8,0)};void Commit(){var before=frame[key]?.ToString();if(string.IsNullOrWhiteSpace(box.Text))frame.Remove(key);else if(int.TryParse(box.Text,out var value))frame[key]=Math.Clamp(value,-500,500);else{box.Text=before??"";return;}box.Text=frame[key]?.ToString()??"";if(before!=frame[key]?.ToString())Edited();}box.LostKeyboardFocus+=(_,_)=>Commit();box.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){Commit();e.Handled=true;}};row.Children.Add(box);}p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title,"留空自动设置"),row)));}
             XY("锚点","anchorX","anchorY");XY("逐帧位移","dx","dy");
             foreach(var (key,choices,labels,title) in new[]{("verticalAlign",new[]{"bottom","center","top"},new[]{"底部","居中","顶部"},"垂直对齐"),("transform",new[]{"none","flipX","flipY","rotate90","rotate180","rotate270"},new[]{"无","左右镜像","上下镜像","旋转90°","旋转180°","旋转270°"},"图片变换")}){var combo=new ComboBox{ItemsSource=labels,SelectedIndex=Math.Max(0,Array.IndexOf(choices,frame[key]?.ToString()??choices[0])),Width=140};combo.SelectionChanged+=(_,_)=>{if(combo.SelectedIndex>=0){frame[key]=choices[combo.SelectedIndex];Edited();}};p.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title),combo)));}
         }

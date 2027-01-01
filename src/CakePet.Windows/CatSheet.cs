@@ -71,6 +71,19 @@ internal static class CatSheet
         }
         string[] modes=["静坐","走路","跳起","轻晃提起","快速向右提起","炸毛-立毛"];
         CatPose Key(string name,int index=0)=>pack.CatAt(pack.Modes[name].Frames[index])!;
+        // Exercise every custom eye on all faces in the same renderer used by the host.
+        foreach(string preset in CatTemplates.Names)
+        {
+            var form=new JsonObject();CatTemplates.Apply(form,preset);
+            using var face=JsonDocument.Parse(form.ToJsonString());
+            foreach(var kind in EyeExpression.Types)
+            {
+                using var spec=JsonDocument.Parse(new JsonObject{["left"]=kind,["right"]="sad"}.ToJsonString());
+                var sample=Key("静坐").WithEyes(EyeExpression.Read(spec.RootElement));
+                var test=CursorRig.CatSurface.Draw(sample,face.RootElement,144,-1,false,pack);
+                if(!test.Any(x=>x!=0))throw new InvalidDataException(preset+" "+kind);
+            }
+        }
         var yuan=new JsonObject();
         CatTemplates.Apply(yuan,"元咪");
         using var yuanDoc=JsonDocument.Parse(yuan.ToJsonString());

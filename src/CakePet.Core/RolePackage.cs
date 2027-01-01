@@ -8,6 +8,7 @@ public readonly record struct Interval(int Min, int Max)
 public enum LoopKind { Off, Timed, Infinite }
 public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null)
 {
+    public int EyeKey {get;init;}
     public string? LayerMode { get; init; }
 }
 public sealed record Thinking(string Policy, IReadOnlyDictionary<string, Interval> Pool)
@@ -58,6 +59,7 @@ public sealed class RolePackage
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
         var warnings = new List<string>();
+        int eyeKey=0;
         var catKeys=new Dictionary<(string,string),CatPose>();
         var modes = new Dictionary<string, Mode>(StringComparer.Ordinal);
         var functions = new Dictionary<string, Function>(StringComparer.Ordinal);
@@ -107,6 +109,8 @@ public sealed class RolePackage
                                 frame=frame with {LayerMode=entry.Name};
                                 key=key.Timed(entry.Name,0);
                             }
+                            key=key.SetTrack(m,f);
+                            if(key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
                             catFrames[frame]=key;
                         }
                     }

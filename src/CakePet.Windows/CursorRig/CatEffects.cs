@@ -31,8 +31,8 @@ internal sealed partial class CatSurface
             g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
             if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
         }
-        if(look.Wolf)WolfAccessories();
-        if(look.Coffee)CoffeeAccessories();
+        if(look.Wolf||look.Visor)WolfAccessories();
+        if(look.Coffee||look.Shades)CoffeeAccessories();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
         if(look.Yuan)

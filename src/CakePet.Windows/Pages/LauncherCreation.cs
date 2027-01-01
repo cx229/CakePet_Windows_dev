@@ -29,8 +29,7 @@ internal static class TemplateArt
 
     internal static ImageSource? Preview(RolePackage pack,WpfImageCache cache)
     {
-        var frame=new PreviewPlayer(pack,"preview",false).Cursor?.Current
-            ??pack.PlayableModes.Select(id=>pack.Modes[id].Frames.FirstOrDefault()).FirstOrDefault(f=>f!=null);
+        var frame=new PreviewPlayer(pack,"preview",false).Cursor?.Current;
         return frame==null?null:cache.Get(frame);
     }
 }
@@ -68,7 +67,7 @@ internal sealed partial class Launcher
         footer.Children.Add(name);if(!creatingPack)footer.Children.Add(shortName);
         Source? chosen=null;Button? active=null;PackEntry? result=null;RoleEntry? role=null;
         var cancel=Ui.Light("取消",()=>dialog.DialogResult=false);
-        var confirm=Ui.Button("确定",Confirm,true);confirm.IsEnabled=false;
+        var confirm=Ui.Button(creatingPack?"创建素材包":"创建角色",Confirm,true);confirm.IsEnabled=false;
         foreach(var b in new[]{cancel,confirm}){b.MinWidth=80;b.MinHeight=34;b.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(b);}
         DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);
         body.Children.Add(new ScrollViewer{Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
@@ -100,6 +99,7 @@ internal sealed partial class Launcher
                 var symbol=Ui.Text("＋",38);symbol.Height=94;symbol.Padding=new Thickness(0,18,0,0);
                 symbol.TextAlignment=TextAlignment.Center;content.Children.Add(symbol);
             }
+            else if(art==null)content.Children.Add(new TextBlock{Text="暂无预览",Height=94,TextAlignment=TextAlignment.Center,Padding=new Thickness(0,32,0,0)});
             else content.Children.Add(new Image{Source=art,Height=94,Stretch=Stretch.Uniform});
             var caption=Ui.CompactText(text,14);caption.TextAlignment=TextAlignment.Center;caption.FontWeight=FontWeights.SemiBold;
             var detail=Ui.CompactText(note,11,true);detail.TextAlignment=TextAlignment.Center;
@@ -125,7 +125,7 @@ internal sealed partial class Launcher
             try
             {
                 var (model,cache)=GetPack(pack.Id);
-                Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),model.HasSkeletalAppearance?"骨骼形象":"动画",
+                Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
                     TemplateArt.Preview(model,cache),select);
             }
             catch(Exception e){var tile=Tile(pack.Name,"无法读取",null,()=>{});tile.IsEnabled=false;tile.ToolTip=e.Message;}

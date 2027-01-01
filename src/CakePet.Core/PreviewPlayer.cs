@@ -28,32 +28,56 @@ public sealed class PreviewPlayer
     {
         if(Text(Field(action,"type"))!="animation.set")return false;
         if(reaction&&Cursor is {Ended:false}&&functions?.CurrentEvent!="input.tap"&&Field(action,"interrupt").ValueKind!=JsonValueKind.True)return false;
-        var modes=Items(Field(action,"modes")).Select(Text).Where(package.IsPlayable).Distinct().ToArray();
+        var modes=Items(Field(action,"modes")).Select(Text).Where(CanShow).Distinct().ToArray();
         if(modes.Length==0)return false;
         if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&modes.Length>1&&Cursor!=null)modes=modes.Where(x=>x!=Cursor.Mode.Id).ToArray();
         Cursor=new AnimationCursor(package,modes[random.Next(modes.Length)],random);
         reaction=functions?.CurrentEvent=="input.tap";return true;
     }
+    // A demonstration rig in a classic image pack is not its character.
+    private bool CanShow(string id)
+    {
+        if(!package.IsPlayable(id))return false;
+        if(package.HasSkeletalAppearance&&package.SkeletonEnabled)return true;
+        var seen=new HashSet<string>();
+        while(seen.Add(id)&&package.Modes.TryGetValue(id,out var m))
+        {
+            if(RolePackage.IsSkeletal(m))return false;
+            if(m.Loop==LoopKind.Infinite||m.Next==null)break;
+            id=m.Next;
+        }
+        return true;
+    }
     private void Select()
     {
         reaction=false;
+        Cursor=null;
+        if(style=="blank")return;
         if(functions!=null)
         {
-            Cursor=null;functions.Dispatch("animation.selection");if(Cursor==null)functions.Dispatch(refresh:true);
-            if(Cursor==null&&!package.SkeletonEnabled&&package.PlayableModes.FirstOrDefault() is {} fallback)Cursor=new AnimationCursor(package,fallback,random);
-            return;
+            functions.Dispatch("animation.selection");
+            if(Cursor==null)functions.Dispatch(refresh:true);
+            if(Cursor!=null)return;
         }
         var path=style switch{"summoned"=>"menu/summoned","preview"=>"menu/preview","standby"=>"standby/pool",_=>"standby/static_pool"};
-        var modes=package.Candidates(path);
-        if(modes.Count==0&&style!="summoned")modes=package.Candidates("standby/pool");
-        if(modes.Count==0&&!package.SkeletonEnabled)modes=package.PlayableModes;
-        Cursor=modes.Count>0?new AnimationCursor(package,modes[random.Next(modes.Count)],random):null;
+        foreach(var candidate in new[]{path,"standby/static_pool","standby/pool"}.Distinct())
+        {
+            var modes=package.Candidates(candidate).Where(CanShow).ToArray();
+            if(modes.Length==0)continue;
+            // Creation cards are stable across repeated visits.
+            Cursor=new AnimationCursor(package,style=="preview"?modes[0]:modes[random.Next(modes.Length)],random);
+            return;
+        }
+        var fallback=new[]{"静坐","静态形象","趴着","走路"}.Concat(package.PlayableModes)
+            .Where(id=>id!="食物"&&!id.StartsWith("骨骼")&&CanShow(id))
+            .FirstOrDefault(id=>package.CatAt(package.Modes[id].Frames[0])?.HasBody!=false);
+        if(fallback!=null)Cursor=new AnimationCursor(package,fallback,random);
     }
     public void Tap()
     {
         if(!tapEnabled||style=="summoned")return;
         if(functions!=null){functions.Dispatch("input.tap");return;}
-        var modes=package.Candidates("pat_head/pat_head");
+        IReadOnlyList<string> modes=package.Candidates("pat_head/pat_head").Where(CanShow).ToArray();
         if(modes.Count>0){Cursor=new AnimationCursor(package,modes[random.Next(modes.Count)],random);reaction=true;}
     }
     public void Advance(long ms)

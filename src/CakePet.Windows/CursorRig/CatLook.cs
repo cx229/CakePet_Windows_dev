@@ -11,6 +11,9 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow,bool Snow,bool EarTag,Color Wrap,bool Wolf,bool Visor,
     bool Coffee,bool Shades,bool Scarf)
 {
+    public bool Bell {get;init;}
+    public bool Stars {get;init;}
+    public string EyeStyle {get;init;}="";
     public string? FishArt=>Food switch {"芝麻酥"=>"Food.Sesame","雪花酥"=>"Food.Snow",_=>null};
     public bool Milk=>Food=="milk";
     public Color WrapSeam(bool tail)=>Wrap.ToArgb()==Color.White.ToArgb()
@@ -40,7 +43,11 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             food,Text("faceStyle","")=="yuan",Text("faceStyle","")=="nuomi",Flag("bow"),
             Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
-            Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf"));
+            Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            EyeStyle=Text("eyeStyle",Text("faceStyle","")),
+            Bell=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("bell",out _)?Flag("bell"):Text("faceStyle","")=="yuan",
+            Stars=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("stars",out _)?Flag("stars"):Text("faceStyle","")=="nuomi"
+        };
     }
 }
 

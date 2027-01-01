@@ -5,7 +5,7 @@ using CakePet.Core;
 
 namespace CakePet.Windows;
 
-internal sealed record RoleWorkspace(string Name,Func<int> Usage,Action Summon,
+internal sealed record RoleWorkspace(string Name,Func<int> Usage,Func<int> Instances,Func<bool,Task> ToggleSummon,
     Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task> SaveAs,Action<string> Reopen);
 
 internal sealed partial class PackageEditorPage
@@ -21,6 +21,27 @@ internal sealed partial class PackageEditorPage
     private int section,advancedSection=8;
     internal RoleSettingsPage? SettingsPage=>host.Content as RoleSettingsPage;
 
+    private Button? summonBadge;
+    internal void RefreshSummon()
+    {
+        if(summonBadge==null||role==null)return;
+        int count=role.Instances();
+        string text=count>0?"已召唤":"未召唤";
+        if(!Equals(summonBadge.Content,text))
+        {
+            summonBadge.Content=text;
+            summonBadge.Background=count>0?System.Windows.Media.Brushes.SeaGreen:System.Windows.Media.Brushes.DimGray;
+        }
+        summonBadge.ToolTip=count>0?$"{count} 个实例 · 点击召回":"点击召唤";
+        System.Windows.Automation.AutomationProperties.SetName(summonBadge,text+"，"+summonBadge.ToolTip);
+    }
+    private async void ToggleSummon()
+    {
+        if(role==null||summonBadge==null||!summonBadge.IsEnabled)return;
+        summonBadge.IsEnabled=false;
+        try{await role.ToggleSummon(role.Instances()>0);}
+        finally{RefreshSummon();summonBadge.IsEnabled=true;}
+    }
     private void BuildNavigation(DockPanel layout,string initial)
     {
         var top=new DockPanel{Margin=new Thickness(0,0,0,12)};
@@ -43,7 +64,7 @@ internal sealed partial class PackageEditorPage
             var menu=new ContextMenu{PlacementTarget=apply,Placement=PlacementMode.Bottom};
             foreach(var copy in new[]{false,true})
             {
-                var item=new MenuItem{Header=copy?"另存为新素材包":"覆盖当前素材包（默认）"};
+                var item=new MenuItem{Header=copy?"另存为新素材包":"覆盖当前素材包"};
                 item.Click+=(_,_)=>Publish(copy);menu.Items.Add(item);
             }
             more.Click+=(_,_)=>menu.IsOpen=true;
@@ -54,10 +75,16 @@ internal sealed partial class PackageEditorPage
             publishPanel.Children.Add(usage);
             publishPanel.VerticalAlignment=VerticalAlignment.Center;
             DockPanel.SetDock(publishPanel,Dock.Right);top.Children.Add(publishPanel);
-            var summon=Ui.Light("召唤",role.Summon);
-            DockPanel.SetDock(summon,Dock.Right);heading.Children.Add(summon);
+            summonBadge=Ui.Light("",ToggleSummon);
+            summonBadge.Margin=new Thickness(3,0,4,5);
+            summonBadge.Padding=new Thickness(6,2,6,2);
+            summonBadge.MinWidth=0;summonBadge.MinHeight=0;summonBadge.FontSize=11;
+            summonBadge.Foreground=System.Windows.Media.Brushes.White;
+            summonBadge.VerticalAlignment=VerticalAlignment.Center;
+            summonBadge.Cursor=System.Windows.Input.Cursors.Hand;
+            RefreshSummon();
         }
-        heading.Children.Add(title);area.Children.Add(heading);
+        heading.Children.Add(Ui.TitleWithAccessory(title,summonBadge));area.Children.Add(heading);
         var strip=new WrapPanel();area.Children.Add(strip);top.Children.Add(area);
         void Tab(string label,Action open)
         {
@@ -124,7 +151,7 @@ internal sealed partial class PackageEditorPage
             foreach(var (key,tab) in tabs)tab.Button.Background=Ui.Brush(key==label?"AccentSoft":"Surface");
             RefreshUsage();tabs[label].Open();
         }
-        catch(Exception ex){MessageBox.Show(ex.Message,"打开编辑器");}
+        catch(Exception ex){Notice.Show(ex.Message,"打开编辑器");}
     }
 
     private async void Publish(bool copy)
@@ -140,10 +167,11 @@ internal sealed partial class PackageEditorPage
             if(copy)await role.SaveAs(draft.Root,name!.Trim());
             else { await Task.Run(draft.Overwrite);saved(); }
             pending=false;
+            Notice.Toast(copy?"已创建新素材包":"素材包已更新");
             status.Text=copy?"已创建新素材包":"素材包已更新";
             RefreshUsage();
         }
-        catch(Exception ex){status.Text="修改尚未应用";MessageBox.Show(ex.Message,"素材包");return;}
+        catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return;}
         finally {busy=false;IsEnabled=true;}
         if(copy)role.Reopen(activeTab);
     }
@@ -161,7 +189,7 @@ internal sealed partial class PackageEditorPage
                 if(id==null||editor.Functions[id]?["scope"]?.ToString()!="food")return;
                 if(command=="delete")
                 {
-                    if(MessageBox.Show("删除这个食物？","投食",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                    if(Notice.Show("删除这个食物？","投食",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                     editor.Functions.Remove(id);
                 }
                 else editor.Functions[id]!["enabled"]=editor.Functions[id]!["enabled"]?.ToString()=="false";
@@ -178,6 +206,6 @@ internal sealed partial class PackageEditorPage
             if(pending){status.Text="素材包有未应用的修改";ShowSettings();}
             RefreshUsage();
         }
-        catch(Exception ex){MessageBox.Show(ex.Message,"投食");}
+        catch(Exception ex){Notice.Show(ex.Message,"投食");}
     }
 }

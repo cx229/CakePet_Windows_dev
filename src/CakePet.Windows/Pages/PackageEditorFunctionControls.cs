@@ -311,7 +311,7 @@ internal sealed partial class PackageEditorPage
         new("movement.drag","拖动","role","movement","","设置角色的拖动状态。",new PickerParameter[]{new("enabled","boolean",true,null)}),
         new("size.subtract","缩小角色","role","size","","从当前大小倍率中减去指定数值，受大小下限限制。",new PickerParameter[]{new("value","number",true,null)}),
         new("size.set","设置角色大小","role","size","","将角色大小调整为指定倍率，受大小阈值限制。",new PickerParameter[]{new("value","number",true,null)}),
-        new("size.reset","恢复默认大小","role","size","","将角色恢复为软件设定的默认大小倍率。",new PickerParameter[]{}),
+        new("size.reset","恢复角色大小","role","size","","将角色恢复为软件设定的初始大小倍率。",new PickerParameter[]{}),
         new("facing.reverse","反转朝向","role","facing","","反转角色当前朝向。",new PickerParameter[]{}),
         new("size.add","增加大小","role","size","","在当前大小倍率上增加指定数值，受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),
         new("size.multiply","按倍率缩放","role","size","","将当前大小乘以指定倍率，结果受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),
@@ -382,7 +382,7 @@ internal sealed partial class PackageEditorPage
         "self.name" or "self.packName"=>"角色信息",_=>""};
     private JsonObject? PickAuthored(string title,IEnumerable<PickerEntry> entries,string[] order,string[] expanded,Func<PickerEntry,JsonObject?> edit)
     {
-        var dialog=EditorDialog(title,670,680);var panel=new StackPanel();var search=Input();FieldRow(panel,"搜索",search);var body=new StackPanel();panel.Children.Add(body);JsonObject? result=null;
+        var dialog=EditorDialog(title,670,680);var panel=new StackPanel();var search=Input();panel.Children.Add(Ui.Search(search,"搜索"+title));var body=new StackPanel();panel.Children.Add(body);JsonObject? result=null;
         void Draw()
         {
             body.Children.Clear();var keyword=search.Text.Trim();
@@ -606,7 +606,7 @@ internal sealed partial class PackageEditorPage
             else{var save=ObjectChoice(query["saveAs"]?.ToString()??"");FieldRow(fields,"保存结果",save);var where=query["where"]?.DeepClone();fields.Children.Add(Ui.Light("编辑筛选条件",()=>{var next=EditConditionTree("筛选条件",where);if(next!=null)where=next;}));collect=()=>{query["where"]=where?.DeepClone();if(ChoiceValue(save).Length==0)query.Remove("saveAs");else query["saveAs"]=ChoiceValue(save);return node;};}
         }
         else fields.Children.Add(Ui.Caption("当前条件","保留现有配置。"));
-        JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else MessageBox.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
+        JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else Notice.Show("请检查条件参数。");});return dialog.ShowDialog()==true?result:null;
     }
     private static string EdgeText(string x)=>x switch{"left"=>"左边","right"=>"右边","top"=>"上边","bottom"=>"下边",_=>"最近可吸附边"};
     private static string MinuteText(JsonNode? node,int fallback){var n=int.TryParse(node?.ToString(),out var m)?m:fallback;return $"{n/60:00}:{n%60:00}";}
@@ -712,7 +712,7 @@ internal sealed partial class PackageEditorPage
         if(capability!=null&&!string.IsNullOrWhiteSpace(capability.Help))fields.Children.Add(Ui.Text(capability.Help,12,true));
             if(type.StartsWith("size."))
             {
-                var mode=LabeledChoice(new[]{"size.set","size.add","size.subtract","size.multiply","size.reset"},x=>x switch{"size.add"=>"增加数值","size.subtract"=>"减少数值","size.multiply"=>"按倍率缩放","size.reset"=>"恢复默认大小",_=>"设置大小"},type=="size.modify"?"size.set":type);
+                var mode=LabeledChoice(new[]{"size.set","size.add","size.subtract","size.multiply","size.reset"},x=>x switch{"size.add"=>"增加数值","size.subtract"=>"减少数值","size.multiply"=>"按倍率缩放","size.reset"=>"恢复角色大小",_=>"设置大小"},type=="size.modify"?"size.set":type);
                 FieldRow(fields,"修改方式",mode);var operand=new StackPanel();fields.Children.Add(operand);var value=ExpressionControl(operand,"数值",node["value"]??JsonValue.Create(1d));
                 void ShowOperand()=>operand.Visibility=ChoiceValue(mode)=="size.reset"?Visibility.Collapsed:Visibility.Visible;
                 mode.SelectionChanged+=(_,_)=>ShowOperand();ShowOperand();fields.Children.Add(Ui.Text("实际大小受角色大小设置约束。",12,true));
@@ -846,16 +846,16 @@ internal sealed partial class PackageEditorPage
             }
             DrawGuard();
 
-        JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else MessageBox.Show("请检查行为参数。");});return dialog.ShowDialog()==true?result:null;
+        JsonObject? result=null;DialogBody(dialog,fields,()=>{result=collect();if(result!=null)dialog.DialogResult=true;else Notice.Show("请检查行为参数。");});return dialog.ShowDialog()==true?result:null;
     }
     private void EditVariables()
     {
         var dialog=EditorDialog("变量管理",620,550);var panel=new StackPanel();var draft=editor.Document["variables"]?.DeepClone() as JsonObject??new JsonObject();
-        void Refresh(){panel.Children.Clear();panel.Children.Add(Ui.Caption("自定义变量","创建和管理功能中使用的变量。"));foreach(var pair in draft.ToArray()){var id=pair.Key;var node=pair.Value as JsonObject;if(node==null)continue;var buttons=new StackPanel{Orientation=Orientation.Horizontal};buttons.Children.Add(Ui.Light("编辑",()=>{if(Edit(id,node))Refresh();}));buttons.Children.Add(Ui.More(("删除",()=>{if(MessageBox.Show("删除变量定义？已有引用不会被自动改写。","删除变量",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(node["name"]?.ToString()??id,"当前引用数量："+ReferenceCount("self.vars."+id)),buttons)));}panel.Children.Add(Ui.Light("＋ 新建变量",()=>{if(Edit(null,null))Refresh();}));var system=new StackPanel();foreach(var reference in VariableReferences().Distinct().Where(x=>!x.StartsWith("[self.vars."))){var key=reference.Trim('[',']');var title=ReferenceLabel(reference);system.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title,"当前引用数量："+ReferenceCount(key)),Ui.Light("?",()=>MessageBox.Show(key.StartsWith("self.config.")?RoleSettingCapabilities.Help(key[12..],true):"读取："+title,title)))));}panel.Children.Add(ResourceFolder("system-variables","系统变量",system.Children.Count+" 项",system));}
+        void Refresh(){panel.Children.Clear();panel.Children.Add(Ui.Caption("自定义变量","创建和管理功能中使用的变量。"));foreach(var pair in draft.ToArray()){var id=pair.Key;var node=pair.Value as JsonObject;if(node==null)continue;var buttons=new StackPanel{Orientation=Orientation.Horizontal};buttons.Children.Add(Ui.Light("编辑",()=>{if(Edit(id,node))Refresh();}));buttons.Children.Add(Ui.More(("删除",()=>{if(Notice.Show("删除变量定义？已有引用不会被自动改写。","删除变量",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(node["name"]?.ToString()??id,"当前引用数量："+ReferenceCount("self.vars."+id)),buttons)));}panel.Children.Add(Ui.Light("＋ 新建变量",()=>{if(Edit(null,null))Refresh();}));var system=new StackPanel();foreach(var reference in VariableReferences().Distinct().Where(x=>!x.StartsWith("[self.vars."))){var key=reference.Trim('[',']');var title=ReferenceLabel(reference);system.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(title,"当前引用数量："+ReferenceCount(key)),Ui.Light("?",()=>Notice.Show(key.StartsWith("self.config.")?RoleSettingCapabilities.Help(key[12..],true):"读取："+title,title)))));}panel.Children.Add(ResourceFolder("system-variables","系统变量",system.Children.Count+" 项",system));}
         bool Edit(string? id,JsonObject? node)
         {
             var d=EditorDialog("变量定义",480,340);var p=new StackPanel();var key=Input(id??"var_"+Guid.NewGuid().ToString("N")[..6]);key.IsReadOnly=id!=null;var name=Input(node?["name"]?.ToString()??"新变量");var kinds=new[]{"number","boolean","string","object"};var kind=Choice(kinds,node?["type"]?.ToString()??"number");var initial=Input(node?["default"]?.ToString()??"0");FieldRow(p,"标识",key);FieldRow(p,"名称",name);FieldRow(p,"类型",kind);FieldRow(p,"初始值",initial);
-            DialogBody(d,p,()=>{var k=key.Text.Trim();if(k.Length==0||id==null&&draft.ContainsKey(k)||kind.SelectedItem is not string type)return;JsonNode? val=type=="object"?null:type=="string"?JsonValue.Create(initial.Text)!:Scalar(initial.Text);if(type=="number"&&(!double.TryParse(initial.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var number)||!double.IsFinite(number))||type=="boolean"&&!bool.TryParse(initial.Text,out _)){MessageBox.Show("初始值与类型不匹配。");return;}var copy=node?.DeepClone() as JsonObject??new JsonObject();copy["name"]=name.Text;copy["type"]=type;copy["default"]=val;draft[k]=copy;d.DialogResult=true;});return d.ShowDialog()==true;
+            DialogBody(d,p,()=>{var k=key.Text.Trim();if(k.Length==0||id==null&&draft.ContainsKey(k)||kind.SelectedItem is not string type)return;JsonNode? val=type=="object"?null:type=="string"?JsonValue.Create(initial.Text)!:Scalar(initial.Text);if(type=="number"&&(!double.TryParse(initial.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var number)||!double.IsFinite(number))||type=="boolean"&&!bool.TryParse(initial.Text,out _)){Notice.Show("初始值与类型不匹配。");return;}var copy=node?.DeepClone() as JsonObject??new JsonObject();copy["name"]=name.Text;copy["type"]=type;copy["default"]=val;draft[k]=copy;d.DialogResult=true;});return d.ShowDialog()==true;
         }
         Refresh();DialogBody(dialog,panel,()=>{editor.Document["variables"]=draft;Changed();dialog.DialogResult=true;});dialog.ShowDialog();
     }
@@ -864,7 +864,7 @@ internal sealed partial class PackageEditorPage
         var dialog=EditorDialog("条件组合规则",720,650);var panel=new StackPanel();var draft=editor.Document["rules"]?.DeepClone() as JsonObject??new JsonObject();
         void Refresh()
         {
-            panel.Children.Clear();panel.Children.Add(Ui.Caption("执行关系","默认共同执行；选择组内可按顺序或随机选取一个功能。"));
+            panel.Children.Clear();panel.Children.Add(Ui.Caption("执行关系","共同执行；选择组内可按顺序或随机选取一个功能。"));
             foreach(var pair in draft.ToArray())
             {
                 var id=pair.Key;if(pair.Value is not JsonObject node)continue;var card=new StackPanel();card.Children.Add(Ui.Pair(Ui.Caption(DescribeCondition(node["conditions"])),Ui.Light("条件 ›",()=>{if(EditConditionTree("规则条件",node["conditions"]) is JsonObject c){node["conditions"]=c;Refresh();}})));
@@ -880,7 +880,7 @@ internal sealed partial class PackageEditorPage
                     var item=group;var entries=(item["functions"] as JsonArray)?.Select(x=>x is JsonObject o?o["id"]?.ToString()??"":x?.ToString()??"").ToArray()??Array.Empty<string>();
                     var b=new StackPanel{Orientation=Orientation.Horizontal};b.Children.Add(Ui.Light("编辑",()=>{if(EditGroup(item) is JsonObject g){groups[groups.IndexOf(item)]=g;Refresh();}}));b.Children.Add(Ui.More(("删除选择组",()=>{groups.Remove(item);Refresh();})));card.Children.Add(Ui.Pair(Ui.Caption(item["type"]?.ToString()=="random"?"随机选择":item["type"]?.ToString()=="ranked"?"优先级竞争":"顺序互斥",string.Join(" · ",entries.Select(x=>editor.Functions[x]?["name"]?.ToString()??x))),b));
                 }
-                card.Children.Add(Ui.Light("＋ 添加选择组",()=>{if(EditGroup(null) is JsonObject g){groups.Add(g);Refresh();}}));card.Children.Add(Ui.More(("删除规则",()=>{if(MessageBox.Show("删除此条件组合规则？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));var count=groups.OfType<JsonObject>().SelectMany(g=>g["functions"] as JsonArray??new JsonArray()).Select(x=>x is JsonObject o?o["id"]?.ToString():x?.ToString()).Distinct().Count();panel.Children.Add(Ui.Card(ResourceFolder("rule:"+id,"当以下条件满足时",count+" 项功能",card)));
+                card.Children.Add(Ui.Light("＋ 添加选择组",()=>{if(EditGroup(null) is JsonObject g){groups.Add(g);Refresh();}}));card.Children.Add(Ui.More(("删除规则",()=>{if(Notice.Show("删除此条件组合规则？","删除",MessageBoxButton.YesNo)==MessageBoxResult.Yes){draft.Remove(id);Refresh();}})));var count=groups.OfType<JsonObject>().SelectMany(g=>g["functions"] as JsonArray??new JsonArray()).Select(x=>x is JsonObject o?o["id"]?.ToString():x?.ToString()).Distinct().Count();panel.Children.Add(Ui.Card(ResourceFolder("rule:"+id,"当以下条件满足时",count+" 项功能",card)));
             }
             panel.Children.Add(Ui.Light("＋ 添加规则",()=>{draft[Guid.NewGuid().ToString("N")]=new JsonObject{["conditions"]=new JsonObject{["all"]=new JsonArray()},["selection"]=new JsonArray()};Refresh();}));
         }

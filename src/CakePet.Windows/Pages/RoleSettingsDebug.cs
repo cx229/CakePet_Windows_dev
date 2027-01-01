@@ -15,7 +15,7 @@ internal sealed partial class RoleSettingsPage
         var copy=Ui.Button("复制调试信息",()=>{
             if(latest==null)return;
             try{Clipboard.SetText(latest.ToText());}
-            catch(System.Runtime.InteropServices.ExternalException){MessageBox.Show("剪贴板正被占用，请稍后重试。","复制调试信息");}
+            catch(System.Runtime.InteropServices.ExternalException){Notice.Show("剪贴板正被占用，请稍后重试。","复制调试信息");}
         });
         toggle.IsEnabled=copy.IsEnabled=false;actions.Children.Add(toggle);actions.Children.Add(copy);page.Children.Add(actions);
         var status=Ui.Text("角色尚未召唤",12,true);status.Margin=new Thickness(0,0,0,8);page.Children.Add(status);
