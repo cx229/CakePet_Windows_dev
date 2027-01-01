@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="Ink" Color="#312746"/>
-    <SolidColorBrush x:Key="Muted" Color="#6C607C"/>
+    <SolidColorBrush x:Key="Muted" Color="#625570"/>
     <SolidColorBrush x:Key="Accent" Color="#6844D8"/>
     <SolidColorBrush x:Key="Primary" Color="#6844D8"/>
     <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF"/>

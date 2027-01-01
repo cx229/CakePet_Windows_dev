@@ -113,7 +113,8 @@ internal sealed partial class Launcher
     // Exercise the same layout and color bindings without touching the user's catalog.
     internal static void ValidateHomeTheme(string root,Window window)
     {
-        using var app=new Launcher(root,new HostReply(true,null,[],0,"{}"));
+        var empty=System.Text.Json.JsonSerializer.Serialize(new CakePet.Core.RoleCatalog(),CakePet.Core.CoreJson.Default.RoleCatalog);
+        using var app=new Launcher(root,new HostReply(true,null,[],0,empty));
         app.navigationHost=new ContentControl();
         app.BuildHomePage();
         var role=app.MakeHomeCard(Guid.Empty);
@@ -125,8 +126,9 @@ internal sealed partial class Launcher
         foreach(int width in new[]{800,1080})
         {
             window.Width=width;Ui.ApplyPalette(width==800?2:1);window.UpdateLayout();
+            window.Dispatcher.Invoke(()=>window.UpdateLayout(),DispatcherPriority.Background);
             if(role.Thumb.ActualWidth<60||role.Summon!.ActualWidth<60)
-                throw new InvalidOperationException("Home layout clipped");
+                throw new InvalidOperationException($"Home layout clipped at {width} ({role.Thumb.ActualWidth}, {role.Summon?.ActualWidth})");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();
     }
