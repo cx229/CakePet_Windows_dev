@@ -326,14 +326,28 @@ internal sealed partial class Launcher : IDisposable
             next.Content=null;ReleaseLauncherUi();Application.Current.Shutdown();
         };
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="ShowWindow")]
+    private static extern bool ShowLauncherWindow(nint hwnd,int command);
+    private static void RestoreLauncher(Window target)
+    {
+        target.Show();
+        if(target.WindowState==WindowState.Minimized)
+        {
+            // Restore synchronously before opening the editor's nested confirmation.
+            // A posted system command can otherwise arrive after the dialog closes.
+            const int SW_RESTORE=9;
+            ShowLauncherWindow(new System.Windows.Interop.WindowInteropHelper(target).Handle,SW_RESTORE);
+            if(target.WindowState==WindowState.Minimized)target.WindowState=WindowState.Normal;
+        }
+        target.Activate();
+    }
     // A tray quit must never choose a publication target or discard a nested editor.
     internal async Task<bool> TryQuitAsync()
     {
         if(window is not {} target||closingRequested)return false;
         bool Block(string message)
         {
-            if(target.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(target);
-            target.Show();target.Activate();
+            RestoreLauncher(target);
             var handle=new System.Windows.Interop.WindowInteropHelper(target).Handle;
             if(handle!=0)BringToFront(handle);
             Notice.Show(message,"退出 CakePet");
@@ -344,8 +358,7 @@ internal sealed partial class Launcher : IDisposable
         if(navigationHost.Content is PackageEditorPage page&&page.QuitBarrier is {} reason)
         {
             if(!page.HasUnsavedChanges||!page.IsEnabled)return Block(reason);
-            if(target.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(target);
-            target.Show();target.Activate();
+            RestoreLauncher(target);
             if(!page.ConfirmLeave(true))return false;
             approved=page;
         }
@@ -483,7 +496,7 @@ internal sealed partial class Launcher : IDisposable
     private void ReleaseIdleImages(){foreach(var pair in packages.Values)pair.Images.Clear();packages.Clear();}
     internal void StartResident(){if(started)return;started=true;lastPoll=lastTick=clock.ElapsedMilliseconds;UpdateTickRate();}
     internal void OpenGlobalSettings(){if(navigationHost?.Content is PackageEditorPage draft&&!draft.ConfirmDiscard())return;ShowLauncher();openGlobalPage?.Invoke();}
-    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();if(window!.WindowState==WindowState.Minimized)SystemCommands.RestoreWindow(window);window.Show();window.Activate();UpdateTickRate();RefreshCards();}
+    internal void ShowLauncher(){if(shuttingDown)return;BuildLauncherUi();RestoreLauncher(window!);UpdateTickRate();RefreshCards();}
     private static bool IsStale(HostReply reply)=>reply.SnapshotTick>0&&Environment.TickCount64-reply.SnapshotTick>3000;
     private void Refresh()
     {

@@ -532,7 +532,7 @@ internal sealed partial class Launcher
         host.Dispatcher.Invoke(()=>host.UpdateLayout(),DispatcherPriority.Background);
         if(closed||host.WindowState==WindowState.Minimized||
             app.navigationHost.Content!=page||!page.HasUnsavedChanges)
-            throw new InvalidOperationException("Tray quit failed to restore the unpublished editor");
+            throw new InvalidOperationException($"Tray quit restore failed: closed={closed}, window={host.WindowState}, editor={app.navigationHost.Content==page}, draft={page.HasUnsavedChanges}");
 
     }
 
