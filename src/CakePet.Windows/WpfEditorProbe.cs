@@ -80,7 +80,7 @@ internal sealed partial class PackageEditorPage
             if(!System.Text.Json.Nodes.JsonNode.DeepEquals(white,black))
                 throw new InvalidDataException("Black variant changed more than the coat");
             // Exercise the same minimal source as the Lite install, with no other loose portraits.
-            foreach(var (key,display,food) in new[]{("黑酥","黑酥","白酥"),("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团")})
+            foreach(var (key,display,food) in new[]{("黑酥","黑酥","白酥"),("萤绒绒","萤绒绒","萤绒绒"),("月咪","饮月咪","糯米团"),("腾咪","腾荒咪","糯米团"),("薄荷猫","薄荷猫","薄荷猫"),("谐乐小喵","谐乐小喵","谐乐小喵"),("不死途","不死喵","不死途")})
             {
                 var dest=Path.Combine(data.FullName,"builtin",key);
                 CakePet.Core.CatTemplates.CopyPreset(storage.Resolve(first),dest,key,display,WpfImageCache.IsReadable);
@@ -192,6 +192,32 @@ internal sealed partial class PackageEditorPage
             Check(page.draft?.InMemory==true&&page.usage.Text.Contains("3 个角色"),"material draft or usage missing");
             var player=Find<CatPlayer>(page.host).Single();
             player.Seek(0);
+            Check(Find<Button>(player).Any(b=>Equals(b.Content,"漫画特效")),"missing comic editor");
+            var comicDraft=page.editor.Mode("很生气").DeepClone().AsObject();
+            int updates=0;
+            var controls=ComicControls(comicDraft,()=>updates++);
+            var panel=(StackPanel)controls.Content;
+            var choices=panel.Children.OfType<Grid>().SelectMany(g=>g.Children.OfType<ComboBox>()).ToArray();
+            var content=choices.Single(c=>c.Items.Contains("乱麻"));
+            var count=choices.Single(c=>c.Items.Contains("6"));
+            content.SelectedItem="省略号";count.SelectedItem="4";
+            Check(count.IsEnabled&&updates==2&&comicDraft["comic"]?["dots"]?.ToString()=="4","comic choice not applied");
+            var customPack=page.AnimationPreviewPack("很生气",comicDraft);
+            var customPose=customPack.CatAt(customPack.Modes["很生气"].Frames[0])!;
+            Check(customPose.Comic is {Bubble:"dots",Dots:4,Anger:true,Tail:"tap"},"independent comic tracks");
+            content.SelectedItem="文字";
+            var messageBox=panel.Children.OfType<Grid>().SelectMany(g=>g.Children.OfType<TextBox>()).Single(t=>t.MaxLength==12);
+            messageBox.Text="不许再摸了！";
+            var messagePack=page.AnimationPreviewPack("很生气",comicDraft);
+            var cueKey=messagePack.CatAt(messagePack.Modes["很生气"].Frames[0])!;
+            var textSample=new CakePet.Core.CatTransition().Sample(cueKey,"很生气",3200,1200,1200,modeAge:1200)!;
+            Check(textSample.Comic?.Text=="不许再摸了！","missing custom comic text");
+            var mirrored=CursorRig.CatSurface.Draw(textSample,messagePack.Appearance,192,-1,pack:messagePack);
+            Check(!mirrored.SequenceEqual(CursorRig.CatSurface.Draw(textSample.WithComic(null),messagePack.Appearance,192,-1,pack:messagePack)),"missing comic overlay");
+            var buttons=panel.Children.OfType<WrapPanel>().SelectMany(row=>row.Children.OfType<Button>()).ToArray();
+            buttons.Single(b=>Equals(b.Content,"清除特效")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(comicDraft["comic"]?["bubble"]==null&&comicDraft["comic"]?["tail"]?.ToString()=="tap"&&
+                page.editor.Mode("很生气")["comic"]?["bubble"]?.ToString()=="scribble","clearing effects damaged motion or original");
             // Exercise the rendered eye bases on real gesture samples, including
             // the closed-eye preset. Projection may move the eyes but cannot shear them.
             var reaction=player.Pack.Modes["吸引落空"];
@@ -437,7 +463,12 @@ internal sealed partial class PackageEditorPage
                 (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
             linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
             var layers=new Grid{Children={linked}};
+            Check(linked.SettingsPage?.SelectedSection==4,"role settings failed during initial navigation");
             window.Content=Notice.Attach(layers);window.UpdateLayout();
+            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="鼠标交互"));
+            mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
+            linked.RefreshSettings(4);window.UpdateLayout();
             void Press(DependencyObject parent,string name)
             {
                 var b=Find<Button>(parent).FirstOrDefault(x=>x.IsVisible&&x.IsEnabled&&(Equals(x.Content,name)||Equals(x.ToolTip,name)))??throw new InvalidOperationException("Missing button "+name);
@@ -516,7 +547,7 @@ internal sealed partial class Launcher
         var catalog=new CakePet.Core.RoleCatalog();catalog.Packs.AddRange([preset,copy]);
         var order=Sources(catalog,false);
         var templates=CakePet.Core.RolePackage.Load(root);
-        foreach(string key in new[]{"黑酥","萤绒绒","月咪","腾咪"})
+        foreach(string key in new[]{"黑酥","萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途"})
         {
             if(!order.Contains(key)||!Sources(catalog,true).Contains(key))
                 throw new InvalidDataException("Preset missing from creation dialog: "+key);

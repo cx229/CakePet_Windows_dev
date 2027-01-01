@@ -38,9 +38,10 @@ internal sealed partial class RoleSettingsPage:UserControl
             for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");
             foreach(var refresh in summaries)refresh();
         }
+        int mouseIndex=-1;
         void OpenThreshold(int from)
         {
-            var groups=from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
+            var groups=from==mouseIndex&&from>=0?new[]{"鼠标交互"}:from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
             bool any=false;foreach(var g in thresholdGroups){bool show=from<0||groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
             var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot(),"数值范围"){PreferredWidth=860,Content=sections[8]};
             limitsChanged=false;
@@ -259,7 +260,26 @@ internal sealed partial class RoleSettingsPage:UserControl
             var diagnostics=Section("调试","查看所选实例的运行状态和变量当前值。");
             SetupDebugPage(diagnostics,instances,debugInstance);
         }
+        int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
+        mouseIndex=sections.Count;
+        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+entry.Name+"」会跟随鼠标指针。";
+        var mouse=Section("鼠标交互",mouseNote);
+        bool canReact=pack==null||pack.Authored!=null;
+        Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
+        const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
+        var follow=Card(mouse,"跟随鼠标",followNote,s.MouseFollow,(r,v)=>r with{MouseFollow=v});
+        Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
+        Number(follow,"停靠距离","角色与指针的期望距离。前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
+        Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
+        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
+            followNote,!MoveOn()?"请先开启移动。":null));
+        var reactions=Card(mouse,"鼠标事件","在「功能」中修改对应动作。直接点击角色时，仍使用原有交互。",details:true);
+        Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
+        Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
+        Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
+        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件。");
+        dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
             Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
@@ -271,6 +291,7 @@ internal sealed partial class RoleSettingsPage:UserControl
                 var arrow=Ui.Glyph("M7,4 L13,10 L7,16");arrow.Margin=new Thickness(8,0,0,0);trailing.Children.Add(arrow);
                 var (path,tint,ink)=index switch
                 {
+                    var n when n==mouseIndex=>("M4 2 L17 10 L11 11 L15 17 L12 19 L8 13 L4 17 Z","Sky","SkyInk"),
                     1 or 3=>("M3 7 H17 L13 3 M17 13 H3 L7 17","Sky","SkyInk"),
                     2 or 4=>("M2 9 H18 Q16 17 10 17 Q4 17 2 9 Z M6 6 L7 3 M11 6 L12 3","Apricot","ApricotInk"),
                     5=>("M3 3 H17 V14 H10 L6 18 V14 H3 Z M7 8 H13","Peach","Berry"),
@@ -291,8 +312,8 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-        NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(sections.Count-1,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"));
+        NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
+        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互",mouseNote));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
         NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
         NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));

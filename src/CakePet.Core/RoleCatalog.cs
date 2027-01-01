@@ -12,6 +12,16 @@ public sealed record RoleSettings
     public double Scale {get;init;}=1.4;
     public double Opacity {get;init;}=1;
     public bool Move {get;init;}=true;
+    public bool MouseFollow {get;init;}
+    public double MouseSpeed {get;init;}=3;
+    public double MouseDistance {get;init;}=.85;
+    public bool PreferMouse {get;init;}=true;
+    public bool MouseLeft {get;init;}=true;
+    public bool MouseRight {get;init;}=true;
+    // First trial used a single switch. Consume it once when reading older settings.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MouseClicks {get;init;}
+    public bool MouseWheel {get;init;}=true;
     public bool Climb {get;init;}=true;
     public bool Leap {get;init;}
     public bool Forage {get;init;}=true;
@@ -80,6 +90,8 @@ public sealed record RoleSettings
     private static double N(double v,double min,double max,double fallback)=>double.IsFinite(v)?Math.Clamp(v,min,max):fallback;
     public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
         RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
+        MouseLeft=MouseClicks??MouseLeft,MouseRight=MouseClicks??MouseRight,MouseClicks=null,
+        MouseSpeed=N(MouseSpeed,.5,8,3),MouseDistance=N(MouseDistance,.7,2,.85),
         Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
         ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
@@ -97,7 +109,7 @@ public sealed record RoleSettings
         bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
         bool feed=g.Feed&&s.Feed;
-        return s with{Move=move,ClickThrough=g.ClickThrough&&s.ClickThrough,
+        return s with{Move=move,MouseFollow=move&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
             Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage,
             Feed=feed,AutoFeed=feed&&s.AutoFeed};

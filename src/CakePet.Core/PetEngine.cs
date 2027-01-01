@@ -4,7 +4,7 @@ namespace CakePet.Core;
 
 // Platform-independent role orchestration. The platform supplies time, bounds and input;
 // it never chooses animation names or mutates role state directly.
-public sealed class PetEngine : IDisposable
+public sealed partial class PetEngine : IDisposable
 {
     private readonly Random random;
     public RoleRuntime Role { get; }
@@ -168,7 +168,7 @@ public sealed class PetEngine : IDisposable
     public bool LeapEnabled { get; private set; }
     public double LeapProbability { get; set; }=.10;
     public double LeapSpeed { get; set; }=840;
-    public Edge RenderEdge=>Body.State==PhysicalState.Flying?Edge.Bottom:
+    public Edge RenderEdge=>FollowingMouse?Edge.Bottom:Body.State==PhysicalState.Flying?Edge.Bottom:
         Body.SnappedEdge!=Edge.None?Body.SnappedEdge:
         Body.ClimbEdge!=Edge.None?Body.ClimbEdge:
         Body.GravitySurface==Edge.None?Edge.Bottom:Body.GravitySurface;
@@ -188,7 +188,9 @@ public sealed class PetEngine : IDisposable
     {
         "@query.role"=>QueryObjects?.Invoke("role"),"@query.food"=>QueryObjects?.Invoke("food"),
         "self.name"=>InstanceName,"self.packName"=>Role.Package.Name,"self.scale"=>DisplaySize/Role.Package.AnchorRes,
-        "self.visible"=>true,"self.interactionReady"=>CanInteract,"self.idle"=>CanInteract&&!Role.Snapped&&!Foraging&&!IsLuring&&movementTarget==null,
+        "self.visible"=>true,"self.interactionReady"=>CanInteract,"self.idle"=>!FollowingMouse&&CanInteract&&!Role.Snapped&&!Foraging&&!IsLuring&&movementTarget==null,
+        "self.mouseFollowing"=>FollowingMouse,"self.mouseWalking"=>WalkingToMouse,"self.mouseParked"=>MouseParked,
+        "self.mouseDistance"=>MouseOffset?.Length,"self.mouseRelativeX"=>MouseOffset?.X,"self.mouseRelativeY"=>MouseOffset?.Y,
         "self.snapIdle"=>CanInteract&&Role.Snapped&&!IsLuring,"self.forageTravelActive"=>Foraging,"self.foodLureActive"=>IsLuring,
         "self.forageAvailable"=>ForageAvailable?.Invoke()==true,"self.foragePath"=>ForagePathSetting,"self.targetMoving"=>movementTarget!=null,
         "self.target"=>ResolveObject?.Invoke(movementTarget),"self.targetDistance"=>Fact(ResolveObject?.Invoke(movementTarget),"distance"),
@@ -234,7 +236,7 @@ public sealed class PetEngine : IDisposable
             var distance=TryNumber(resolve(Field(action,"distance")),out var d)?d:type=="movement.retreat"?2:.5;
             var speed=TryNumber(resolve(Field(action,"speed")),out var sp)?sp:1;
             if(distance<0||speed<=0)return false;
-            StopForage();EndLure(false);
+            StopFollowing();StopForage();EndLure(false);
             movementTarget=Identity(facts);lastMovementFacts=facts;movingAway=type=="movement.retreat";movementDistance=distance;
             movementDistanceUnit=Text(Field(action,"distanceUnit"))=="px"?"px":"rw";movementSpeedUnit=Text(Field(action,"speedUnit"))=="px/s"?"px/s":"rw/s";
             movementSpeed=Math.Min(speed,movementSpeedUnit=="px/s"?10000:10);return true;
@@ -265,7 +267,7 @@ public sealed class PetEngine : IDisposable
     public void SetStaticStandby(bool enabled,bool allowFallback=false)
     {
         if(Role.StaticStandby==enabled)return;
-        if(enabled){StopForage();StopTargetMovement();}
+        if(enabled){StopFollowing();StopForage();StopTargetMovement();}
         if(enabled&&Body.State==PhysicalState.Climbing){surfaceSegment=null;Body.DetachClimb();Role.SetClimbing(false);}
         if(enabled&&Body.State is PhysicalState.Throwing or PhysicalState.Flying)
         {Body.Reset(Body.Position,Bounds);Role.ResetToStandby();}
@@ -274,7 +276,7 @@ public sealed class PetEngine : IDisposable
         if(!enabled)TryAttachCurrent();
         RefreshGeometry();
     }
-    public void BeginDrag(){dragPointer=null;elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
+    public void BeginDrag(){StopFollowing();dragPointer=null;elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
     public void DragTo(Point p,double velocityX){Body.DragTo(ClampDragOrigin(p));Role.UpdateDragCondition(velocityX,DisplaySize);RefreshGeometry();}
     public void BeginPointerDrag(Point pointer,Point initialAnchor)
     {
@@ -301,6 +303,7 @@ public sealed class PetEngine : IDisposable
     }
     public void ReturnHome()
     {
+        SampleMouse(null);
         StopTargetMovement();surfaceSegment=null;forageTarget=null;
         Body.Reset(Body.Position);
         Role.ResetToStandby();RefreshGeometry();
@@ -333,6 +336,7 @@ public sealed class PetEngine : IDisposable
     public bool StartForage(Point target,bool allowLeap=true)
     {
         if(!CanForage||movementTarget!=null||Role.PresentationProtected)return false;
+        StopFollowing();
         if(ForagePathSetting=="track")
         {
             EndLure(false);surfaceSegment=null;Body.Reset(Body.Position);Role.SetClimbing(false);
@@ -366,6 +370,7 @@ public sealed class PetEngine : IDisposable
     {
         if(!CanInteract||movementTarget!=null||(Role.PresentationProtected&&Role.Animation.Meal!=null)||(!Role.Snapped&&CanForage)||(Role.Functions==null&&!Role.Package.Supports(FeedPath("lure"))))return false;
         if(Role.Functions==null&&Role.FunctionPath is "snap/snap_head" or "feed/eat" or "snap/feed/eat")return false;
+        StopFollowing();
         if(IsLuring){if(Role.FunctionPath==Role.StateFunction)Face(target);return true;}
         Face(target);var started=Role.EnterSustained(FeedPath("lure"));if(started)Role.Dispatch("food.lureStarted");return started;
     }
@@ -378,6 +383,7 @@ public sealed class PetEngine : IDisposable
     public bool Eat(Point target,IReadOnlyDictionary<string,object?>? data=null)
     {
         if(!CanInteract)return false;
+        StopFollowing();
         forageEatPending=ForagePathSetting=="track"&&Foraging;
         Face(target,true);forageTarget=null;
         var path=FeedPath("eat");
@@ -429,7 +435,7 @@ public sealed class PetEngine : IDisposable
         var route=PerimeterRoute.Calculate(Bounds,Body.Position,Body.ClimbEdge,target-new Point(DisplaySize/2,DisplaySize/2));
         Facing=route.Direction;
     }
-    private bool CanStartLeap()=>LeapEnabled&&ClimbEnabled&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
+    private bool CanStartLeap()=>!FollowingMouse&&LeapEnabled&&ClimbEnabled&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
         Body.State is PhysicalState.Free or PhysicalState.Climbing&&Role.StateFunction==null&&!Foraging&&movementTarget==null;
     public bool TryStartLeap(Edge? requested=null)
     {
@@ -463,7 +469,7 @@ public sealed class PetEngine : IDisposable
     }
     private void TryAttachCurrent()
     {
-        if(!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None||ForagePathSetting=="track"&&forageTarget.HasValue)return;
+        if(FollowingMouse||!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None||ForagePathSetting=="track"&&forageTarget.HasValue)return;
         if(Space!=null){var contact=Space.Nearest(AnchorWorld,wrap:HorizontalWrap);if(contact is BoundaryContact c&&c.Distance<=.5)AttachSpace(c);return;}
         var touched=SurfaceMotion.Touching(Body.Position,Bounds);
         var open=ConnectedEdges?.Invoke()??Edge.None;
@@ -477,7 +483,7 @@ public sealed class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
-        if(forageEatHolding&&Role.PresentationProtected)return;
+        if(FollowingMouse||forageEatHolding&&Role.PresentationProtected)return;
         if(Role.UsesFallback||movementTarget!=null||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
@@ -582,7 +588,7 @@ public sealed class PetEngine : IDisposable
         elapsedSinceAppeared+=milliseconds;elapsedSinceInteraction+=milliseconds;
         RefreshGeometry();var holdForageReaction=forageEatHolding&&Role.PresentationProtected;
         if(forageEatHolding&&!holdForageReaction)forageEatHolding=false;
-        if(holdForageReaction)Body.StopMotion();else if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
+        if(holdForageReaction||AdvanceMouse(milliseconds))Body.StopMotion();else if(!(ForagePathSetting=="track"&&Foraging))AdvancePhysical(milliseconds/1000.0);
         if(ForageDriving&&!Role.PresentationProtected){UpdateForageFacing();if(Role.Functions==null||ForagePathSetting=="track")AdvanceForage(milliseconds/1000.0);}
         AdvanceTargetMovement(milliseconds/1000d);
         if(Role.Functions!=null)

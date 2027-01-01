@@ -5,19 +5,127 @@ namespace CakePet.Core;
 // Only touch known experimental templates. A custom sequence or replacement PNG is user data.
 public static class PresetUpgrade
 {
-    public static void Run(string root)
+    // Only migrate the empty event stubs shipped in the first mouse trial.
+    // The marker also preserves an action deliberately cleared after this upgrade.
+    public static void UpgradeMouseTrial(string root,string bundled)
+    {
+        var path=Path.Combine(root,"modes.jsonc");
+        var text=File.ReadAllText(path);
+        if(text.Contains("\"mousePresetVersion\"")||!text.Contains("\"f_mouse_walk\""))return;
+        var editor=new PackageEditor(root);
+        var doc=editor.Document;
+        if(doc["id"]?.ToString()!="baisu-rig"||doc["modeGroups"] is not JsonArray groups)return;
+        var stock=ArchiveIO.Read(Path.Combine(bundled,"modes.jsonc"));
+        if(stock["mousePresetVersion"]?.ToString()!="1")return;
+        bool changed=false;
+        foreach(var cue in new[]{"leftDown","rightDown","wheelUp","wheelDown"})
+        {
+            var key="f_mouse_"+cue;
+            if(editor.Functions[key] is not JsonObject current||current["actions"] is not JsonArray {Count:0}||
+                stock["functions"]?[key] is not JsonObject preset||preset["actions"] is not JsonArray actions||
+                actions[0]?["modes"]?[0]?.ToString() is not string name||editor.Modes.ContainsKey(name)||
+                stock["modes"]?[name] is not JsonObject mode)continue;
+            var stub=preset.DeepClone().AsObject();stub["actions"]=new JsonArray();
+            if(!JsonNode.DeepEquals(current,stub))continue;
+            editor.Modes[name]=mode.DeepClone();
+            current["actions"]=actions.DeepClone();
+            changed=true;
+        }
+        if(!changed)return;
+        if(!groups.Any(g=>g?.ToString()=="鼠标交互"))groups.Add(JsonValue.Create("鼠标交互"));
+        doc["mousePresetVersion"]=1;
+        editor.Save();
+    }
+
+    // Upgrade an untouched stock priority list only. Keep custom functions, clips and order.
+    private static void AddMouseBindings(PackageEditor editor,PackageEditor template)
+    {
+        var doc=editor.Document;
+        if(doc["mousePresetVersion"]!=null||template.Document["mousePresetVersion"]?.ToString()!="1"||
+           doc["functionOrder"] is not JsonArray order||doc["functionGroups"] is not JsonArray groups||
+           doc["rules"]?["r004"]?["selection"] is not JsonArray {Count:1} selection||
+           selection[0]?["functions"] is not JsonArray priority||
+           !priority.Select(x=>x?.ToString()).SequenceEqual(new[]{"f020","f018","f016","f001"}))return;
+        var functions=template.Functions.Select(p=>p.Key).Where(k=>k.StartsWith("f_mouse_",StringComparison.Ordinal)).ToArray();
+        var clips=template.Modes.Select(p=>p.Key).Where(id=>template.Membership(false,id).Contains("鼠标交互")).ToArray();
+        if(functions.Length!=6||clips.Length!=4||functions.Any(editor.Functions.ContainsKey)||clips.Any(editor.Modes.ContainsKey))return;
+        foreach(string id in clips)editor.Modes[id]=template.Modes[id]!.DeepClone();
+        if(!editor.Groups(false).Contains("鼠标交互"))editor.AddGroup(false,"鼠标交互");
+        if(!groups.Any(x=>x?.ToString()=="鼠标交互"))groups.Add("鼠标交互");
+        int insert=order.TakeWhile(x=>x?.ToString()!="f001").Count();
+        if(insert<order.Count)insert++;
+        foreach(string id in functions)
+        {
+            editor.Functions[id]=template.Functions[id]!.DeepClone();
+            if(!order.Any(x=>x?.ToString()==id))order.Insert(insert++,JsonValue.Create(id));
+        }
+        priority.Insert(3,JsonValue.Create("f_mouse_walk"));
+        priority.Insert(4,JsonValue.Create("f_mouse_park"));
+        // Only augment the original proximity condition. User conditions take precedence.
+        if(editor.Functions["f_role_encounter"]?["actions"] is JsonArray {Count:>0} encounter&&
+           encounter[0] is JsonObject greet&&template.Functions["f_role_encounter"]?["actions"]?[0]?["conditions"] is JsonObject guard&&
+           JsonNode.DeepEquals(greet["conditions"],guard["all"]?[0]))greet["conditions"]=guard.DeepClone();
+        doc["mousePresetVersion"]=1;
+    }
+
+    public static void Run(string root,string? bundled=null)
     {
         const string rig="skeletal/baisu.cp3d.json";
         if(!File.Exists(Path.Combine(root,rig)))return;
         var outside=Path.Combine(root,"外出");
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
-        if(!Directory.Exists(outside)&&!Directory.Exists(fish)&&!File.ReadAllText(file).Contains("\"炸毛-立毛\""))return;
+        var raw=File.ReadAllText(file);
+        if((bundled==null||raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
+            UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
         var doc=editor.Document;
         if(doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
         var modes=editor.Modes;
         bool changed=false;
+        // Add missing presets once. Preserve renamed, edited or deleted actions
+        // on later launches and only expand an untouched stock menu.
+        if(bundled!=null&&(doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null||doc["mousePresetVersion"]==null)&&SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"idle")&&
+           CatPose.IsCat(SkeletalRigAsset.Model(editor.ResourcePath(rig))))
+        {
+            var template=new PackageEditor(bundled);
+            bool missingActions=doc["comicEdition"]==null||doc["restEdition"]==null||doc["boxNapEdition"]==null;
+            AddMouseBindings(editor,template);
+            var additions=new List<string>();
+            var stock=new List<string>{"静坐","宕机","摇头","趴着","扒鱼","走路","蠕动","翻滚","高兴"};
+            foreach(var (group,edition) in new[]{("情绪","comicEdition"),("睡眠与休息","restEdition")})
+            {
+                bool installed=doc[edition]!=null;
+                bool added=false;
+                foreach(var (id,node) in template.Modes)
+                {
+                    if(id=="纸箱睡"||node is not JsonObject mode||mode["defaultComic"]==null||!template.Membership(false,id).Contains(group))continue;
+                    if(installed){stock.Add(id);continue;}
+                    if(modes.ContainsKey(id))continue;
+                    modes[id]=mode.DeepClone();
+                    additions.Add(id);added=true;
+                }
+                if(added&&!editor.Groups(false).Contains(group))editor.AddGroup(false,group);
+                if(!installed)doc[edition]=1;
+            }
+            // The box is a standalone clip. Leave menu pools and custom bindings alone.
+            if(doc["boxNapEdition"]==null&&template.Modes["纸箱睡"] is JsonObject box&&
+                SkeletalRigAsset.HasPose(editor.ResourcePath(rig),"跳起·1"))
+            {
+                if(!modes.ContainsKey("纸箱睡"))
+                {
+                    modes["纸箱睡"]=box.DeepClone();
+                    if(!editor.Groups(false).Contains("睡眠与休息"))editor.AddGroup(false,"睡眠与休息");
+                }
+                doc["boxNapEdition"]=1;
+            }
+            if(editor.Functions["f040"]?["actions"] is JsonArray {Count:>0} actions&&
+               actions[0]?["type"]?.ToString()=="animation.set"&&actions[0]?["modes"] is JsonArray pool&&
+               pool.Select(n=>n?.ToString()).SequenceEqual(stock))
+                foreach(string id in additions)pool.Add(id);
+            changed=missingActions||doc["mousePresetVersion"]!=null;
+        }
         if(modes["炸毛"]?["keyframes"] is JsonArray {Count:4} keys&&keys[2]?["pose"]?.ToString()=="炸毛·3"&&
            modes["炸毛-立毛"]?["keyframes"]?[0]?["pose"]?.ToString()=="炸毛-立毛·1"&&modes["生气"]==null)
         {

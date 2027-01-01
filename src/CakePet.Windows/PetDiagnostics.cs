@@ -54,6 +54,12 @@ internal static class PetDiagnostics
         ("对象与觅食","self.target","移动目标"),("对象与觅食","self.targetMoving","向目标移动中"),("对象与觅食","self.targetDistance","目标距离"),
         ("对象与觅食","self.roleCount","其他角色数量"),("对象与觅食","self.foodCount","食物数量"),
         ("对象与觅食","self.forageTravelActive","觅食状态"),("对象与觅食","self.forageAvailable","存在觅食目标"),("对象与觅食","self.foodLureActive","食物吸引状态"),
+        ("鼠标交互","self.mouseFollowing","跟随鼠标中"),
+        ("鼠标交互","self.mouseWalking","追赶鼠标中"),
+        ("鼠标交互","self.mouseParked","已在鼠标旁停靠"),
+        ("鼠标交互","self.mouseDistance","指针距离"),
+        ("鼠标交互","self.mouseRelativeX","指针横向偏移"),
+        ("鼠标交互","self.mouseRelativeY","指针纵向偏移"),
         ("时间","self.timeMinute","当前时间（分钟）"),("时间","self.weekday","星期"),("时间","self.date","当前日期")
     };
     public static PetDebugSnapshot Capture(PetEngine engine,string monitor,double dpi,int foodCount,bool pass,bool pixel,Guid instanceId,int number,double baseScale,int count,bool windowOpen,string? forageFood=null)

@@ -14,11 +14,236 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
-        var canvas=PreviewImage(pack,mode);
+        if(mode=="@prone-frames"){ProneFrames(pack,output);return;}
+        if(mode=="@rest-frames"){RestFrames(pack,output);return;}
+        var canvas=mode is "@emotions" or "@rest"?EmotionSheet(pack,mode=="@rest"):PreviewImage(pack,mode);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(canvas));
         using var file=new FileStream(output,FileMode.CreateNew);
         encoder.Save(file);
+    }
+
+    private static void ProneFrames(RolePackage pack,string directory)
+    {
+        const int side=600,fps=30;
+        Directory.CreateDirectory(directory);
+        var data=new JsonObject();CatTemplates.Apply(data,"萤绒绒");
+        var form=AppearanceLayers.Freeze(data);
+        void Save(string name,CatPose sample,bool overlay=false)
+        {
+            var pixels=CursorRig.CatSurface.Draw(sample,form,side,1,overlay,pack,useTrack:false);
+            if(sample.Comic?.Gesture=="boxNap")
+                for(int y=0;y<side;y++)
+                    if(pixels[y*side*4+3]!=0||pixels[(y+1)*side*4-1]!=0)
+                        throw new InvalidDataException($"Clipped carton scene in {name}");
+            if(sample.LongStretch&&!overlay)
+            {
+                // At this scale the exposed shoulder is left of the white
+                // muzzle. A projected chest marking here looks like a hole.
+                for(int y=side*65/100;y<side*90/100;y++)
+                for(int x=side*45/100;x<side*60/100;x++)
+                {
+                    int offset=(y*side+x)*4;
+                    if(pixels[offset]==255&&pixels[offset+1]==255&&pixels[offset+2]==255)
+                        throw new InvalidDataException($"White shoulder patch in {name}");
+                }
+            }
+            var bmp=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using var file=File.Create(Path.Combine(directory,name+".png"));png.Save(file);
+        }
+        if(pack.Modes.ContainsKey("纸箱睡"))
+        {
+            var scene=new AnimationCursor(pack,"纸箱睡",new Random(17));
+            var sequence=new CatTransition();
+            for(int i=0;i<fps*6;i++)
+            {
+                int ms=i*1000/fps;
+                scene.Advance(ms-scene.ModeElapsed);
+                var pose=sequence.Sample(pack,scene,ms)??throw new InvalidDataException("纸箱睡");
+                if(pose.Asleep!=(ms>=1650))throw new InvalidDataException($"Box nap phase at {ms}");
+                Save($"box-{i:D4}",pose);
+            }
+        }
+        Save("reference",pack.CatAt(pack.Modes["趴着"].Frames[0])!);
+        Save("walk",pack.CatAt(pack.Modes["走路"].Frames[0])!);
+        Save("sit",pack.CatAt(pack.Modes["静坐"].Frames[0])!);
+        foreach(var (id,file,frames) in new[]{
+            ("香箱睡","loaf",fps*6),("盘成一团","coil",fps*6),("盘成一团","deepCoil",fps*6),("瘫了","flop",fps*5),
+            ("趴着睡","prone",192),("伸懒腰","stretch",96)})
+        {
+            var cursor=new AnimationCursor(pack,id,new Random(17));
+            var track=new CatTransition();
+            // Use the same idle key and comic options for the two curl variants.
+            var original=pack.CatAt(cursor.Current)??throw new InvalidDataException(id);
+            var variant=file=="deepCoil"&&original.Comic is {} cue
+                ?original.WithComic(cue with {Gesture=file}):null;
+            var contacts=new Dictionary<int,System.Numerics.Vector2>();
+            for(int i=0;i<frames;i++)
+            {
+                int ms=i*1000/fps;
+                cursor.Advance(ms-cursor.ModeElapsed);
+                var sample=(variant==null?track.Sample(pack,cursor,ms):
+                    track.Sample(variant,id,cursor.FrameDuration,cursor.FrameElapsed,ms,true,cursor.ModeElapsed))
+                    ??throw new InvalidDataException(id);
+                if(id=="趴着睡"&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
+                    throw new InvalidDataException($"Missing prone contact at {ms}");
+                if(file!="prone"&&(sample.RestStyle!=file||sample.Asleep!=(file is not ("flop" or "stretch"))))
+                    throw new InvalidDataException($"Unexpected pose {id} at {ms}");
+                // Test the actual sampled chain, including the respiratory
+                // offsets. Supporting feet may flex but must not slide.
+                int[] feet=[13,16,19,22];
+                foreach(var foot in feet)
+                {
+                    var at=System.Numerics.Vector2.Zero;
+                    for(int j=foot;j>=0;j=CatPose.Parent(j))
+                    {
+                        var bone=sample.Joint(j);
+                        at+=new System.Numerics.Vector2(bone.X,bone.Y);
+                    }
+                    if(!contacts.TryAdd(foot,at)&&(at-contacts[foot]).Length()>.25f)
+                        throw new InvalidDataException($"Foot {foot} slid in {id} at {ms}");
+                }
+                Save($"{file}-{i:D4}",sample);
+                if(i%45==0)Save($"{file}-bones-{i:D4}",sample,true);
+            }
+        }
+    }
+
+    // Render real cursor samples for side-by-side motion review. Kept out of Lite assets.
+    private static void RestFrames(RolePackage pack,string directory)
+    {
+        const int side=320,fps=16;
+        ProneFrames(pack,Path.Combine(directory,"firefly"));
+        Directory.CreateDirectory(directory);
+        string[] names=["白酥","芝麻酥","糯米团"];
+        var forms=names.Select(name=>{
+            var data=new JsonObject();CatTemplates.Apply(data,name);
+            return AppearanceLayers.Freeze(data);
+        }).ToArray();
+        (string Id,int Start) Scene(int col,int ms)=>col switch
+        {
+            0=>("睡觉",0),
+            1 when ms<12000=>("趴着睡",0),
+            1 when ms<17000=>("瘫了",12000),
+            1 when ms<20200=>("气急败坏",17000),
+            1 when ms<23000=>("点头惊醒",20200),
+            1=>("打哈欠",23000),
+            _ when ms<12000=>("香箱睡",0),
+            _ when ms<24000=>("盘成一团",12000),
+            _=>("醒来",24000)
+        };
+        var font=new Typeface("Microsoft YaHei UI");
+        var bg=new SolidColorBrush(Color.FromRgb(242,242,248));
+        var fg=new SolidColorBrush(Color.FromRgb(58,51,86));
+        var cursors=new AnimationCursor?[3];var tracks=new CatTransition[3];
+        for(int i=0;i<26*fps;i++)
+        {
+            int ms=i*1000/fps;
+            var scene=new DrawingVisual();
+            using(var dc=scene.RenderOpen())
+            {
+                dc.DrawRectangle(bg,null,new System.Windows.Rect(0,0,side*3,side+62));
+                for(int col=0;col<3;col++)
+                {
+                    var (id,start)=Scene(col,ms);
+                    if(cursors[col]?.StartMode!=id)
+                    {
+                        cursors[col]=new AnimationCursor(pack,id,new Random(17));
+                        tracks[col]=new CatTransition();
+                    }
+                    var cursor=cursors[col]!;
+                    cursor.Advance(Math.Max(0,ms-start-cursor.ModeElapsed));
+                    var sample=tracks[col].Sample(pack,cursor,ms)??throw new InvalidDataException(id);
+                    var data=CursorRig.CatSurface.Draw(sample,forms[col],side,1,pack:pack,useTrack:false);
+                    var image=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,data,side*4);
+                    dc.DrawImage(image,new System.Windows.Rect(col*side,0,side,side));
+                    var text=new FormattedText(names[col]+"  ·  "+id,System.Globalization.CultureInfo.InvariantCulture,
+                        System.Windows.FlowDirection.LeftToRight,font,18,fg,1);
+                    dc.DrawText(text,new System.Windows.Point(col*side+(side-text.Width)/2,side+14));
+                }
+            }
+            var bmp=new RenderTargetBitmap(side*3,side+62,96,96,PixelFormats.Pbgra32);
+            bmp.Render(scene);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using var file=File.Create(Path.Combine(directory,$"rest-{i:D4}.png"));png.Save(file);
+        }
+    }
+
+    private static BitmapSource EmotionSheet(RolePackage pack,bool rest)
+    {
+        string[] names=rest?["打瞌睡","点头惊醒","打哈欠","香箱睡","趴着睡","盘成一团","摊平睡","瘫了","醒来","伸懒腰"]:["侧尾","拍尾","不满","闹脾气","很生气","暴怒","气得发抖","气急败坏","尖叫","赌气","气消了","无语"];
+        const int side=200;
+        var presets=CatTemplates.Names;
+        var canvas=new WriteableBitmap(side*names.Length,side*(presets.Length+3),96,96,PixelFormats.Pbgra32,null);
+        void Put(int row,int col,string id,int age,JsonElement form,int facing)
+        {
+            var cursor=new AnimationCursor(pack,id,new Random(1));
+            cursor.Advance(age);
+            var sample=new CatTransition().Sample(pack,cursor,age,null,facing)??throw new InvalidDataException(id);
+            var pixels=CursorRig.CatSurface.Draw(sample,form,side,facing,false,pack,useTrack:false);
+            if(!pixels.Any(b=>b!=0))throw new InvalidDataException(id);
+            for(int offset=0;offset<pixels.Length;offset+=4)
+            {
+                int gap=255-pixels[offset+3];
+                pixels[offset]+=(byte)(gap*227/255);
+                pixels[offset+1]+=(byte)(gap*218/255);
+                pixels[offset+2]+=(byte)(gap*213/255);
+                pixels[offset+3]=255;
+            }
+            canvas.WritePixels(new System.Windows.Int32Rect(col*side,row*side,side,side),pixels,4*side,0);
+        }
+        for(int i=0;i<presets.Length;i++)
+        {
+            var data=new JsonObject();CatTemplates.Apply(data,presets[i]);
+            using var form=JsonDocument.Parse(data.ToJsonString());
+            for(int j=0;j<names.Length;j++)
+            {
+                var key=pack.CatAt(pack.Modes[names[j]].Frames[0]);
+                int ms=rest?CatPose.RestPreview(key?.Comic?.Gesture):j==11?1520:1090;
+                if(rest&&j==1)ms=1770;
+                if(names[j]=="瘫了")ms=1950;
+                Put(i,j,names[j],ms,form.RootElement,i%2==0?1:-1);
+            }
+        }
+        for(int j=0;j<names.Length;j++)
+        {
+            if(rest)
+            {
+                int[] ages=[0,1320,4600,6400,7190,11300,21540,22100,24100,25800];
+                Put(presets.Length,j,"睡觉",ages[j],pack.Appearance,1);
+                Put(presets.Length+1,j,"伸懒腰",j*310,pack.Appearance,1);
+                Put(presets.Length+2,j,"气急败坏",750+j*37,pack.Appearance,1);
+                continue;
+            }
+            Put(presets.Length,j,"很生气",j*95,pack.Appearance,1);
+            Put(presets.Length+1,j,"拍尾",j*95,pack.Appearance,1);
+            Put(presets.Length+2,j,"尖叫",j*210,pack.Appearance,-1);
+        }
+        // Label the comparison sheet separately from the shipped assets.
+        const int gutter=170, header=100;
+        int width=canvas.PixelWidth+gutter,height=canvas.PixelHeight+header;
+        var visual=new DrawingVisual();
+        using(var dc=visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(242,244,250)),null,new System.Windows.Rect(0,0,width,height));
+            dc.DrawImage(canvas,new System.Windows.Rect(gutter,header,canvas.PixelWidth,canvas.PixelHeight));
+            var font=new Typeface("Microsoft YaHei UI");
+            void Label(string label,double x,double y)
+            {
+                var text=new FormattedText(label,System.Globalization.CultureInfo.InvariantCulture,System.Windows.FlowDirection.LeftToRight,
+                    font,24,new SolidColorBrush(Color.FromRgb(43,47,69)),1);
+                dc.DrawText(text,new System.Windows.Point(x-text.Width/2,y-text.Height/2));
+            }
+            Label("CakePet",gutter/2,header/2);
+            for(int j=0;j<names.Length;j++)Label(names[j],gutter+side*(j+.5),header/2);
+            for(int i=0;i<presets.Length;i++)Label(CatProfiles.Display(presets[i]),gutter/2,header+side*(i+.5));
+            string[] rows=rest?["睡觉全过程","伸腰过程","跺爪修正"]:["侧尾过程","拍尾过程","尖叫过程"];
+            for(int i=0;i<3;i++)Label(rows[i],gutter/2,header+side*(presets.Length+i+.5));
+        }
+        var sheet=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        sheet.Render(visual);
+        return sheet;
     }
 
     private static WriteableBitmap PreviewImage(RolePackage pack,string mode)
@@ -52,7 +277,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -65,7 +290,8 @@ internal static class CatSheet
         int moodRows=(240+2*presetCount+15)/16;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
-        const int sampleSize=500;
+        // Fit six sets of poses and the accessory checks below the PNG height limit.
+        const int sampleSize=460;
         // Landing and mirrored rolls use one column per cat on the left.
         // Keep feeding samples to the right even after the ninth preset.
         int firstPreset=Math.Max(9,presetCount);
@@ -576,7 +802,7 @@ internal static class CatSheet
                 Put(patRow+i,firstPreset+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
-            if(profiles[profile] is "元咪" or "萤绒绒")
+            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途")
             {
                 var tug=Key("扒鱼",3).Timed("扒鱼",0);
                 byte[] PullWith(string meal)
@@ -625,7 +851,7 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("生气",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪","腾咪"})
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途"})
         {
             var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
@@ -648,6 +874,123 @@ internal static class CatSheet
             var plain=CursorRig.CatSurface.Draw(key,withoutGuard,sampleSize,facing,pack:pack);
             if(guarded.SequenceEqual(plain))throw new InvalidDataException($"Missing paw guard in roll {facing}/{k}");
             sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),guarded,sampleSize*4,0);
+        }
+        var mint=AppearanceLibrary.Builtin("薄荷猫");
+        var withPatch=AppearanceLayers.Freeze(mint);
+        mint["starPatch"]=false;
+        var withoutPatch=AppearanceLayers.Freeze(mint);
+        foreach(int facing in new[]{1,-1})
+        {
+            var seat=Key("静坐");
+            var covered=CursorRig.CatSurface.Draw(seat,withPatch,sampleSize,facing,pack:pack);
+            var uncovered=CursorRig.CatSurface.Draw(seat,withoutPatch,sampleSize,facing,pack:pack);
+            if(covered.SequenceEqual(uncovered))throw new InvalidDataException($"Missing eye patch {facing}");
+            foreach(var frame in new[]{covered,uncovered})
+                sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),frame,sampleSize*4,0);
+        }
+        foreach(string mode in new[]{"投食","投食-探头"})
+        for(int k=0;k<6;k++)
+        {
+            var key=Key(mode,k).Timed(mode,0);
+            var sip=CursorRig.CatSurface.Draw(key,withPatch,sampleSize,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(sampleX,sampleRow++*sampleSize,sampleSize,sampleSize),sip,sampleSize*4,0);
+        }
+        const int biteSize=sampleSize/2;
+        var robin=AppearanceLibrary.Builtin("谐乐小喵");
+        var clothed=AppearanceLayers.Freeze(robin);
+        robin["featherWings"]=false;
+        var wingless=AppearanceLayers.Freeze(robin);
+        robin["featherWings"]=true;
+        // Compare the final composited pixels. A wing drawn completely under
+        // the torso or the box must fail even when its bone moves correctly.
+        foreach(var mode in pack.Modes.Values)
+        foreach(var frame in mode.Frames)
+        {
+            if(pack.CatAt(frame) is not {HasBody:true} body)continue;
+            var key=body.Timed(mode.Id,0);
+            foreach(int direction in new[]{1,-1})
+            {
+                var on=CursorRig.CatSurface.Draw(key,clothed,side,direction,pack:pack);
+                var off=CursorRig.CatSurface.Draw(key,wingless,side,direction,pack:pack);
+                int changed=0;
+                for(int i=0;i<on.Length;i+=4)
+                    if(Math.Abs(on[i+2]-off[i+2])>16||Math.Abs(on[i+3]-off[i+3])>32)changed++;
+                if(changed<80)throw new InvalidDataException($"Wings occluded in {mode.Id}/{frame.Pose}/{direction}: {changed}");
+            }
+        }
+        foreach(int facing in new[]{1,-1})
+        {
+            var seat=Key("静坐");
+            var dressedRobin=CursorRig.CatSurface.Draw(seat,clothed,sampleSize,facing,pack:pack);
+            // A leaked belly clip can leave a visible body but cut away the entire forehead.
+            // Check the skull centre in both orientations independently of palette colours.
+            int foreheadX=(facing==1?545:455)*sampleSize/1000;
+            int foreheadY=525*sampleSize/1000;
+            if(dressedRobin[(foreheadY*sampleSize+foreheadX)*4+3]<240)
+                throw new InvalidDataException($"Missing forehead in seated pose {facing}");
+            foreach(string item in new[]{"songHalo","featherWings","starCape","lilacTail"})
+            {
+                robin[item]=false;
+                var removed=CursorRig.CatSurface.Draw(seat,AppearanceLayers.Freeze(robin),sampleSize,facing,pack:pack);
+                if(dressedRobin.SequenceEqual(removed))throw new InvalidDataException($"Missing {item} {facing}");
+                robin[item]=true;
+            }
+            int cakeRow=0;
+            int cakeX=sampleX+(facing==1?0:biteSize);
+            foreach(string mode in new[]{"投食","投食-探头"})
+            for(int k=0;k<4;k++)
+            {
+                var key=Key(mode,k).Timed(mode,0);
+                var bite=CursorRig.CatSurface.Draw(key,clothed,biteSize,facing,pack:pack);
+                sheet.WritePixels(new System.Windows.Int32Rect(cakeX,sampleRow*sampleSize+cakeRow++*biteSize,biteSize,biteSize),bite,biteSize*4,0);
+            }
+        }
+        // Compare silhouettes on the same motion sample, with the same pale
+        // marking on both. Use the unused area to the right of the portraits.
+        const int proofSide=300;
+        var trial=AppearanceLibrary.Builtin("不死途");
+        foreach(int facing in new[]{1,-1})
+        {
+            var dressed=CursorRig.CatSurface.Draw(seatedEyes,AppearanceLayers.Freeze(trial),side,facing,pack:pack);
+            foreach(var key in new[]{"rangerHat","crescentCollar","whiteTip"})
+            {
+                trial[key]=false;
+                var removed=CursorRig.CatSurface.Draw(seatedEyes,AppearanceLayers.Freeze(trial),side,facing,pack:pack);
+                if(removed.SequenceEqual(dressed))throw new InvalidDataException($"Missing {key} {facing}");
+                trial[key]=true;
+            }
+        }
+        var round=AppearanceLayers.Freeze(trial);
+        trial["brushTail"]=true;
+        var brush=AppearanceLayers.Freeze(trial);
+        int pairIndex=0;
+        void TailPair(CatPose pose,int facing=1)
+        {
+            var before=CursorRig.CatSurface.Draw(pose,round,proofSide,facing,pack:pack,useTrack:false);
+            var after=CursorRig.CatSurface.Draw(pose,brush,proofSide,facing,pack:pack,useTrack:false);
+            if(pairIndex<2&&before.SequenceEqual(after))throw new InvalidDataException("Tail profile switch had no effect");
+            int x=3000+eyeTile+pairIndex%3*proofSide*2,y=rows*side+pairIndex/3*proofSide;
+            foreach(var data in new[]{before,after})
+            {
+                sheet.WritePixels(new System.Windows.Int32Rect(x,y,proofSide,proofSide),data,proofSide*4,0);
+                x+=proofSide;
+            }
+            pairIndex++;
+        }
+        foreach(string id in new[]{"静坐","走路","轻晃提起","趴着","跳起","蠕动","外出","落地"})
+            TailPair(Key(id).Timed(id,0));
+        TailPair(Key("静坐").Timed("静坐",0),-1);
+        TailPair(Key("走路").Timed("走路",0),-1);
+        foreach(var (id,keys,ms,substeps) in new[]{("走路",3,80,4),("翻滚",6,65,3),("轻晃提起",2,350,4)})
+        {
+            var motion=new CatTransition();
+            int period=keys*ms;
+            for(int n=0;n<keys*substeps*3;n++)
+            {
+                int now=n*ms/substeps;
+                var pose=motion.Sample(Key(id,now/ms%keys),id,ms,now%ms,now,modeAge:now)!;
+                if(now>=2*period)TailPair(pose);
+            }
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

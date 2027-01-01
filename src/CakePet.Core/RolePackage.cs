@@ -94,9 +94,11 @@ public sealed partial class RolePackage
             {
                 if(CatTemplates.NeedsClock(Appearance,entry.Name))timedModes.Add(entry.Name);
                 var m = entry.Value;
+                var comic=ComicTrack.Read(m);
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
                     _ => Bool(m,"loop") ? (Prop(m,"duration").ValueKind == JsonValueKind.Object ? LoopKind.Timed : LoopKind.Infinite) : LoopKind.Off };
+                if(comic!=null&&loop!=LoopKind.Off)comic=comic with {SustainSleep=true};
                 Interval? duration = loop == LoopKind.Timed ? Range(Prop(m,"duration")) : null;
                 var type = Str(m,"type","frames");
                 if (type == "skeletal" && Prop(m,"motion").ValueKind == JsonValueKind.String)
@@ -122,6 +124,7 @@ public sealed partial class RolePackage
                     (missing=="外出/out-1.png"||CatTemplates.Names.Any(n=>missing=="外出/"+n+".png"))&&
                     !File.Exists(ResolveAsset(missing))&&SkeletalRigAsset.HasPose(ResolveAsset(sharedRig),"外出·1");
                 if(recoverOuting){type="skeletal";rig=sharedRig;}
+                int swallowStep=0;
                 var frames = sourceFrames.EnumerateArray().Select(f => {
                     var res = type == "skeletal" ? rig : Str(f,"res","");
                     var path = ResolveAsset(res);
@@ -134,6 +137,10 @@ public sealed partial class RolePackage
                         var model=SkeletalRigAsset.Model(path);
                         if (CatPose.IsCat(model))
                         {
+                            // Old packages stored the sleep cue on idle. Resolve it to
+                            // the same rig key used by 趴着, before applying frame edits.
+                            if(comic?.Gesture=="prone"&&pose=="idle"&&model.GetProperty("poses").TryGetProperty("蠕动·1",out _))
+                                pose="蠕动·1";
                             if(!catKeys.TryGetValue((path,pose),out var key))
                                 catKeys[(path,pose)]=key=CatPose.Read(model.GetProperty("poses").GetProperty(pose));
                             if(HasCatAttachments||entry.Name is "生气" or "炸毛" or "外出")
@@ -142,13 +149,22 @@ public sealed partial class RolePackage
                                 key=key.Timed(entry.Name,0);
                             }
                             key=key.SetTrack(m,f,Appearance,wardrobe);
+                            if(comic!=null&&key.HasBody&&!key.Has("outing"))
+                            {
+                                key=key.WithComic(comic);
+                                frame=frame with {LayerMode=entry.Name,EyeKey=++eyeKey};
+                                timedModes.Add(entry.Name);
+                            }
                             if(key.FrameLook.ValueKind==JsonValueKind.Object)
                             {
                                 key=key.Timed(entry.Name,0);
                                 frame=frame with{LayerMode=entry.Name,EyeKey=++eyeKey};
                                 if(CatTemplates.NeedsClock(key.FrameLook,entry.Name))timedModes.Add(entry.Name);
                             }
-                            if(key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
+                            // Give repeated swallow frames distinct cache keys without changing the shared rig.
+                            if(Math.Abs(key.Chew)>.01f)key=key.WithSwallow(++swallowStep);
+                            else swallowStep=0;
+                            if(key.SwallowStep>0||key.Eyes!=null||key.HasEyeCues)frame=frame with{EyeKey=++eyeKey};
                             catFrames[frame]=key;
                         }
                     }
@@ -261,7 +277,7 @@ public sealed partial class RolePackage
         var style=path switch{"menu/summoned"=>"summoned","menu/preview"=>"preview","standby/static_pool"=>"static_pool",_=>"standby"};
         object? Read(string key)=>key switch{
             "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>2d,
-            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive"=>false,
+            "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing" or "self.mouseWalking" or "self.mouseParked"=>false,
             "self.config.moveEnabled"=>style!="static_pool",_=>null};
         return Authored.PresentationModes(scope,evt,Read).Where(IsPlayable).ToArray();
     }

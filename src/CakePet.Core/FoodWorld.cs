@@ -152,7 +152,7 @@ public sealed class FoodWorld
         pet.QueryObjects=source=>Query(pet,source);
         pet.ResolveObject=raw=>Live(pet,raw);
         pet.AbandonForage=()=>Abandon(pet);
-        pet.ForageAvailable=()=>BestForage(pet)!=null;
+        pet.ForageAvailable=()=>foods.Count!=0&&BestForage(pet)!=null;
         if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=raw=>Live(pet,raw);
     }
     private void Abandon(PetEngine pet)
@@ -211,11 +211,12 @@ public sealed class FoodWorld
     public void Add(PetEngine pet,Guid ownerId=default)
     {
         if(pets.Contains(pet))return;
-        pets.Add(pet);owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
+        pets.Add(pet);pet.Neighbours=pets;owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
     }
     public void Remove(PetEngine pet)
     {
         if(!pets.Remove(pet))return;
+        pet.Neighbours=null;
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
         proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
@@ -345,10 +346,11 @@ public sealed class FoodWorld
         var b=pet.ActivityArea??new Bounds(pet.Bounds.Left,pet.Bounds.Top,pet.Bounds.Right+pet.DisplaySize,pet.Bounds.Bottom+pet.DisplaySize);
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
-    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
+    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>(f.Held||!pet.SuppressAutoForage)&&!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage)return false;
+        if(pet.SuppressAutoForage&&preferred?.Held!=true&&!foods.Any(f=>f.Held))return false;
         pet.Role.Dispatch("food.forageRequested");
         var target=preferred!=null&&!Ignored(pet,preferred)&&InRange(pet,preferred)&&double.IsFinite(pet.ForageDistance(preferred.Center))?preferred:BestForage(pet);
         if(target==null||!pet.StartForage(target.Center))return false;

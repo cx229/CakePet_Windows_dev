@@ -6,8 +6,11 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
-    private void FireflyFace(GraphicsPath skin)
+    private void TintedFace(GraphicsPath skin)
     {
+        // The curled sleeper faces into its flank. Only the outer coat
+        // and the clip on the back of the ear are visible from this side.
+        if(pose.RestStyle=="deepCoil")return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var muzzle=new GraphicsPath();
@@ -16,13 +19,14 @@ internal sealed partial class CatSurface
         muzzle.AddBezier(M(0,-21),M(57,-20),M(105,24),M(142,106));
         muzzle.AddLine(M(142,106),M(0,185));
         muzzle.CloseFigure();
-        g.FillPath(Brushes.White,muzzle);
+        using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
+        g.FillPath(cream,muzzle);
         using var accent=Stroke(Color.FromArgb(58,126,133),6);
         for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var tint=new LinearGradientBrush(E(0,-58),E(0,25),
-                Color.FromArgb(218,247,224),Color.FromArgb(72,149,159));
+                Color.FromArgb(218,247,224),look.Mint?Color.FromArgb(171,219,202):Color.FromArgb(72,149,159));
             using var ear=new GraphicsPath();
             ear.AddBezier(E(-33,20),E(-30,-13),E(-18,-53),E(-6,-49));
             ear.AddBezier(E(-6,-49),E(5,-44),E(22,-21),E(30,-4));
@@ -137,7 +141,7 @@ internal sealed partial class CatSurface
         g.Restore(saved);
     }
 
-    private void FireflyBody(GraphicsPath skin)
+    private void TintedBody(GraphicsPath skin)
     {
         if(pose.Has("outing")||pose.Peek>.1f||pose.Dizzy>.1f)return;
         var saved=g.Save();
@@ -145,11 +149,12 @@ internal sealed partial class CatSurface
         if(pose.Flat<.1f&&pose.Side<.4f)
         {
             var chest=Mix(At(2),At(3),.38f);
-            g.FillEllipse(Brushes.White,Box(chest,64,97));
+            using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
+            g.FillEllipse(cream,Box(chest,64,97));
         }
         // Only paint toes that are part of this silhouette. The far hock
         // in a stride is a separate layer behind the abdomen.
-        if(pose.Side>.1f||pose.Flat>.1f||Air>.1f||pose.Landing>=0||pose.Has("catch")||pose.Has("pull"))
+        if(look.TintedPaws&&(pose.Side>.1f||pose.Flat>.1f||Air>.1f||pose.Landing>=0||pose.Has("catch")||pose.Has("pull")))
         {
             MintTip(skin,B(19,0,19*paw));
             if(pose.Flat<.5f||pose.Has("catch")||pose.Has("pull"))

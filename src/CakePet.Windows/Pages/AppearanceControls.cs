@@ -123,7 +123,9 @@ internal sealed partial class PackageEditorPage
         var current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
         var categories=keys.SelectMany(k=>editor.Membership(false,k)).Distinct().ToList();
         if(keys.Any(k=>!editor.Membership(false,k).Any()))categories.Add("未分组");
-        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览","已设表情","已调形象"}.Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
+        var featured=new[]{"睡眠与休息","情绪"}.Where(categories.Contains);
+        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览"}.Concat(featured)
+            .Concat(new[]{"已设表情","已调形象","已设漫画"}).Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
         var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
         var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
         DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
@@ -164,9 +166,19 @@ internal sealed partial class PackageEditorPage
                 try
                 {
                     var frames=pack.Modes[id].Frames;
-                    var frame=frames[frames.Count/2];
-                    image.Source=pack.CatAt(frame) is {} pose?
-                        DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:pack.Appearance,pack,112):cache.Get(frame);
+                    var frame=pack.CatAt(frames[0])?.Comic?.Gesture=="boxNap"?frames[^1]:frames[frames.Count/2];
+                    if(pack.CatAt(frame) is {} pose)
+                    {
+                        if(pose.Comic is {} cue)
+                        {
+                            // The idle bind pose hides the gesture and any delayed effects.
+                            int ms=Math.Max(1090,cue.Delay+(cue.Bubble=="dots"?(cue.Dots-1)*235+100:230));
+                            if(CatPose.RestPreview(cue.Gesture)>0)ms=CatPose.RestPreview(cue.Gesture);
+                            pose=new CatTransition().Sample(pose,id,frame.Delay.Min,0,ms,modeAge:ms)!;
+                        }
+                        image.Source=DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:pack.Appearance,pack,112);
+                    }
+                    else image.Source=cache.Get(frame);
                     if(--budget==0){DrawVisible();return;}
                 }
                 catch(Exception){button.ToolTip="该动作暂时无法预览";}
@@ -178,6 +190,7 @@ internal sealed partial class PackageEditorPage
             var names=keys.Where(k=>k.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&
                 (group switch{
                     "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
+                    "已设漫画"=>pack.Modes[k].Frames.Any(f=>pack.CatAt(f)?.Comic!=null),
                     "未分组"=>!editor.Membership(false,k).Any(),_=>editor.Membership(false,k).Contains(group)
                 }));
             if(group=="最近预览")names=names.OrderBy(k=>recentClips.IndexOf(k));
@@ -263,7 +276,7 @@ internal sealed partial class PackageEditorPage
                 card.Image.Source=null;
                 Mark(key,card.Mark);
             }
-            if(category.SelectedIndex is 2 or 3)Refresh(false);
+            if(category.SelectedItem is "已设表情" or "已调形象" or "已设漫画")Refresh(false);
             else scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         };
         area.Unloaded+=(_,_)=>cache.Clear();

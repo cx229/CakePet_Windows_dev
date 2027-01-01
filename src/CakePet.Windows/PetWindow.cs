@@ -149,6 +149,13 @@ internal sealed class PetWindow
         var old=settings;var oldRaw=rawSettings;var wasConfigured=configured;rawSettings=value;featureLimits=limits??new();settings=value.Effective(role.Package,featureLimits);
         if(!configured||old.MonitorId!=settings.MonitorId){monitorId=DesktopPlatform.Resolve(settings.MonitorId,engine.Center).Id;}
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
+        engine.MouseSpeed=settings.MouseSpeed;
+        engine.MouseDistance=settings.MouseDistance;
+        engine.PreferMouse=settings.PreferMouse;
+        WantsMouse=settings.MouseFollow;
+        WantsCues=WantsMouse&&role.Package.Authored is {} program&&
+            (((settings.MouseLeft||settings.MouseRight)&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
+        if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
         else if(old.MaxScale!=settings.MaxScale&&CurrentScale>settings.MaxScale)engine.Resize(role.Package.AnchorRes*settings.MaxScale);
@@ -348,6 +355,19 @@ internal sealed class PetWindow
         return PetDiagnostics.Capture(engine,monitorId,layer.Dpi,foodWorld.Foods.Count(f=>f.Owner==engine),lastInputPass??ClickThrough,pixelHit,InstanceId,InstanceNumber,settings.Scale,settings.Count,DebugWindowOpen,food?.Name);
     }
     private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
+    internal bool WantsMouse {get;private set;}
+    internal bool WantsCues {get;private set;}
+    private bool DirectInput=>pressed||menuOpen||clickCount>0;
+    internal bool HandlesMouse(P p)=>DirectInput||(!clickThrough||DesktopPlatform.ControlDown)&&(pixelHit?HitAt(p):engine.Contains(p));
+    internal void SampleMouse(P? point,MouseCue cue,bool control)
+    {
+        if(cue switch {MouseCue.Left=>!settings.MouseLeft,MouseCue.Right=>!settings.MouseRight,
+            MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
+        // Let the player reach a resting pet. A pet crossing the cursor
+        // on its way to the other side must not park on top of it.
+        bool hold=control||DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
+        engine.SampleMouse(point,cue,hold);
+    }
     internal void Step(long dt)
     {
         if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
@@ -369,11 +389,14 @@ internal sealed class PetWindow
             "走路" or "行走" or "走动短距离" => 33,
             _ => 0
         };
+        // Keep reactions live. Slow breathing needs fewer redraws than entry and wake-up.
+        bool resting=displayedCat?.Asleep==true&&displayedCat.RestAmount>=.999f;
+        if(resting)spacing=50;
         bool reuse=spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
             ReferenceEquals(rendered,frame)&&renderedFacing==facing&&renderedSize==size&&
             renderedEdge==edge&&now-lastPoseTime<spacing&&
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
-            !role.Package.HasTimedLayers(mode)&&role.Package.CatAt(frame)?.HasEyeCues!=true;
+            (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
         var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
         if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
         // Align the painted canvas across changes of anchor (e.g. pickup).

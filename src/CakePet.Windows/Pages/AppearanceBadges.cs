@@ -19,6 +19,7 @@ internal sealed partial class PackageEditorPage
     private static JsonNode? Difference(JsonNode? item,string field)
     {
         var value=item?[field];
+        if(field=="comic"&&JsonNode.DeepEquals(value,item?["defaultComic"]))return null;
         if(field=="eyes"&&value is JsonObject eyes)
         {
             if(JsonNode.DeepEquals(value,item?["defaultEyes"]))return null;
@@ -31,7 +32,7 @@ internal sealed partial class PackageEditorPage
     private static Badge CompareBadge(JsonNode? item,JsonNode? saved)
     {
         var result=Badge.None;
-        foreach(var field in new[]{"eyes","look","eyeCues"})
+        foreach(var field in new[]{"eyes","look","eyeCues","comic"})
         {
             var value=Difference(item,field);
             if(!JsonNode.DeepEquals(value,Difference(saved,field)))return Badge.Pending;

@@ -23,7 +23,7 @@ public static class CatTemplates
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]?.ToString()??
         (field=="stripeTipColor"?"F2EAF9":"FFFFFF");
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒";
+    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途";
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)
@@ -33,12 +33,17 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice)||choice.StartsWith("custom-",StringComparison.Ordinal))return choice;
         string art=Field("foodArt");
+        // Ranger originally shipped with a white fish placeholder.
+        if(art=="不死途"||art is ("" or "白酥")&&(Field("preset")=="不死途"||Field("preset")==""&&Field("faceStyle")=="ranger"))
+            return "不死途";
+        if(art=="谐乐小喵"||art==""&&(Field("preset")=="谐乐小喵"||Field("faceStyle")=="robin"))return "谐乐小喵";
+        if(art=="薄荷猫"||art==""&&(Field("preset")=="薄荷猫"||Field("faceStyle")=="mint"))return "薄荷猫";
+        if(art=="萤绒绒"||art==""&&(Field("preset")=="萤绒绒"||Field("faceStyle")=="firefly"))return "萤绒绒";
         if(art=="咖啡喵"||art==""&&(Field("preset")=="咖啡喵"||Field("faceStyle")=="coffee"))return "咖啡喵";
         if(art=="狼咪"||art==""&&(Field("preset")=="狼咪"||Field("faceStyle")=="wolf"))return "狼咪";
         // The initial snow preset inherited sesame art. Explicit choices above still win.
         if(art=="雪花酥"||art is ("" or "芝麻酥")&&(Field("preset")=="雪花酥"||Field("faceStyle")=="snow"))
             return "雪花酥";
-        if(art=="萤绒绒"||art==""&&(Field("preset")=="萤绒绒"||Field("faceStyle")=="firefly"))return "萤绒绒";
         if(art=="糯米团"||art==""&&(Field("preset") is "糯米团" or "月咪" or "腾咪"||Field("faceStyle") is "yue" or "teng"))return "糯米团";
         if(art=="芝麻酥"||art==""&&Field("preset")=="芝麻酥")return "芝麻酥";
         // Early Yuan packages shipped with the white fish placeholder.
@@ -53,15 +58,17 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor"})form.Remove(key);
-        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","dragonHorns","jadeScales","jadeEars","jadeTail",
-            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail"})form.Remove(field);
-        form.Remove("fireflyClip");
-        form.Remove("goldRibbon");
+        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
+            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
+            "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
+            "rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");
         form.Remove("shades");
         form.Remove("scarf");
+        form.Remove("fireflyClip");
+        form.Remove("goldRibbon");
         foreach(var pair in palette)form[pair.Key]=pair.Value?.DeepClone();
     }
     // Old copies live in user packages. Compare the bytes, never just a familiar filename.
@@ -76,6 +83,9 @@ public static class CatTemplates
             var digest=System.Security.Cryptography.SHA256.HashData(file);
             var legacy=name switch
             {
+                "不死途"=>"6B18D4460265872BD7B1C31AB82FF931FD56B0481CDA3E1C7E6A2DBDA9F4015A",
+                "谐乐小喵"=>"6C9409B67CD243B20D469730243EFFC11DB7B1DD735920DBD13BAC30382F1CBA",
+                "薄荷猫"=>"C740A7F69575F4BF978E1D5A6EE0569F90B91C8D4101BC78B7026218FCA1C2D0",
                 "元咪"=>"D19F9B9F3C02D8C03EA152B619924791B1FB4267089B4EE9212CB8144360910C",
                 "咖啡喵"=>"703610B365DF946B7A0500789FE7A9721369A2DE8899C3D31C937AA008600E09",
                 "狼咪"=>"C54BFEA5E71B96A1DDE2DEE822AA6AA76DA68C40F5FA7BE87855393AC69A9E16",
@@ -85,7 +95,9 @@ public static class CatTemplates
                 "雪花酥"=>"170221FE9713B6E5BF925A3C696FAFE18F32798FA9746A81EC1C43965F272515",
                 _=>""
             };
-            if(Convert.ToHexString(digest)==legacy)return name;
+            var hex=Convert.ToHexString(digest);
+            // Robin also shipped a second stock portrait with folded wings.
+            if(hex==legacy||name=="谐乐小喵"&&hex=="DD4CD8E2442E85D1A30A37919240C46EEE8C5B10ED21C21BACC991D9906F7794")return name;
             using var original=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Still."+name);
             return original!=null&&file.Length==original.Length&&
                 digest.AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(original))?name:null;

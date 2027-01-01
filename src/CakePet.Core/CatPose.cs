@@ -139,6 +139,14 @@ public sealed partial class CatPose
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
+    // A clip may reuse the same mouth key at different stages of a drink.
+    public int SwallowStep {get;private set;}
+    internal CatPose WithSwallow(int step)
+    {
+        var sample=(CatPose)MemberwiseClone();
+        sample.SwallowStep=step;
+        return sample;
+    }
     public string? MealArt {get;private set;}
     public FoodPicture? MealPicture {get;private set;}
     public CatPose WithMeal(string art,FoodPicture? picture=null)
@@ -292,6 +300,7 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
+        pose.SwallowStep=b.SwallowStep;
         pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
         {
@@ -323,7 +332,7 @@ public sealed class CatTransition
     private CatPose? eyeKey;
     private EyeExpression? lastEyes,priorEyes;
     private HeadGesture gesture,previousGesture;
-    public bool Moving=>gesture!=default||mode is "摸头低落" or "摸头低落-探头" or "高兴-探头" or "吸引落空" or "吸引落空-探头"
+    public bool Moving=>eyeKey?.Comic!=null||gesture!=default||mode is "摸头低落" or "摸头低落-探头" or "高兴-探头" or "吸引落空" or "吸引落空-探头"
         ||eyeKey?.HasEyeCues==true||eyeKey?.Eyes!=null||BodyMoving;
     private bool BodyMoving=>goal?.Driven==true?motor.Active||from!=null:goal!=current;
     private long lastTime=-1;
@@ -408,7 +417,7 @@ public sealed class CatTransition
             if(timed||variant)pose=pose.Timed(id,timed?now-modeStart:0);
             var display=next.SampleEyes(pose,frameAge,duration,priorEyes);
             lastEyes=display.Eyes;
-            return display;
+            return display.Perform(next.Comic,modeAge??(now-modeStart));
         }
         if(next is {Driven:true})
         {
@@ -432,6 +441,7 @@ public sealed class CatTransition
         // cross-fade here would drag a seated body through the ledge or
         // interpolate between an inverted limb and a grounded one.
         if(next==null||current==null||current.Has("outing")||next.HasBody!=current.HasBody||!next.HasBody||
+            (next.Comic?.Gesture=="boxNap"&&next.Reach>.3f)||
             (id=="探头中"&&mode!=id)||
             (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {

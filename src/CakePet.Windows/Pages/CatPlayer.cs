@@ -40,6 +40,7 @@ internal sealed partial class PackageEditorPage
         public bool Mirror {get;private set;}
         public bool Bones {get;private set;}
         public readonly ContentControl References=new(){VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right};
+        public readonly StackPanel ActionTools=new(){Orientation=Orientation.Horizontal};
         public readonly StackPanel Corner=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left};
         public PreviewTimeline Time {get;private set;}=new([1]);
         public RolePackage Pack {get;private set;}=null!;
@@ -82,7 +83,7 @@ internal sealed partial class PackageEditorPage
                 canvas.Background=plain?Ui.Brush("Surface"):wash;
                 paper.ToolTip=plain?"切换彩色背景":"切换素色背景";
             };
-            tools.Children.Add(paper);
+            tools.Children.Add(ActionTools);tools.Children.Add(paper);
             error.HorizontalAlignment=HorizontalAlignment.Center;error.VerticalAlignment=VerticalAlignment.Center;stage.Children.Add(error);
             void Toggle(string label,string tip,Func<bool> get,Action<bool> set)
             {
@@ -146,7 +147,8 @@ internal sealed partial class PackageEditorPage
         {
             timer.Stop();last=Environment.TickCount64;
             if(!fixedPreview&&!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
-            previous.IsEnabled=nextFrame.IsEnabled=progress.IsEnabled=Time.Count>1;
+            previous.IsEnabled=nextFrame.IsEnabled=Time.Count>1;
+            progress.IsEnabled=Time.Count>1||(!fixedPreview&&Id!="");
             rate.IsEnabled=repeat.IsEnabled=play.IsEnabled=!fixedPreview;
             play.Content=Ui.Glyph((Paused||fixedPreview)?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
             ((System.Windows.Shapes.Path)play.Content).Stroke=Ui.Brush("OnPrimary");
@@ -171,7 +173,7 @@ internal sealed partial class PackageEditorPage
             if(!lengths.TryGetValue(signature,out var values))
                 lengths[signature]=values=frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))).ToArray();
             Time=new(values);
-            Time.Seek(Time.Count==1?0:position);elapsed=Time.Position;track=new();remainder=0;
+            Time.Seek(pack.FixedPreview(id)?0:position);elapsed=Time.Position;track=new();remainder=0;
             updating=true;progress.Maximum=Time.Total-1;updating=false;
             progress.ToolTip=id;Markers();RefreshForm();Sync();
         }
@@ -211,7 +213,7 @@ internal sealed partial class PackageEditorPage
         }
         private void UpdateProgress()
         {
-            updating=true;progress.Value=Time.Count==1?progress.Maximum:Time.Position;updating=false;
+            updating=true;progress.Value=fixedPreview?progress.Maximum:Time.Position;updating=false;
         }
         private void Render()
         {
@@ -230,7 +232,8 @@ internal sealed partial class PackageEditorPage
                 else
                 {
                     frameView.Source=bitmap;frameView.RenderTransform=Transform.Identity;
-                    var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id),elapsed);
+                    var sample=track.Sample(Pose,Id,Time.Length(Index),Time.Age,elapsed,CatTemplates.NeedsClock(LookAt(Index),Id),
+                        TrackSource.Modes[Id].Loop==LoopKind.Off?Time.Position:elapsed);
                     byte[] pixels;hits.Clear();
                     if(sample!=null)
                     {

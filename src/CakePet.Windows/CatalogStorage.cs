@@ -23,7 +23,7 @@ internal sealed partial class CatalogStorage
         var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!remote&&File.Exists(Path.Combine(rig,"modes.jsonc")))
             foreach(var entry in Catalog.Packs)
-                try{PresetUpgrade.Run(Resolve(entry));}
+                try{PresetUpgrade.Run(Resolve(entry),rig);}
                 catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {

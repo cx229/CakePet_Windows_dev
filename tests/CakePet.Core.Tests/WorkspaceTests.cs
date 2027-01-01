@@ -8,6 +8,44 @@ internal static class WorkspaceTests
         if(!condition)throw new Exception(message);
     }
 
+    private static void TestComics(string temp,string rigRoot)
+    {
+        var folder=Path.Combine(temp,"comic-upgrade");
+        CatTemplates.CopyPreset(rigRoot,folder,"白酥");
+        var old=new PackageEditor(folder);
+        old.Document.Remove("comicEdition");
+        var pool=old.Functions["f040"]!["actions"]![0]!["modes"]!.AsArray();
+        while(pool.Count>9)pool.RemoveAt(9);
+        old.Modes.Remove("很生气");
+        old.Mode("无语")["comic"]=new JsonObject{["text"]="自定义",["bubble"]="text"};
+        old.Save();
+        PresetUpgrade.Run(folder,rigRoot);
+        var edit=new PackageEditor(folder);
+        Check(edit.Mode("无语")["comic"]?["text"]?.ToString()=="自定义","custom comic lost");
+        Check(edit.Mode("很生气")["comic"]?["bubble"]?.ToString()=="scribble","missing upgraded pose");
+        edit.Mode("走路")["comic"]=new JsonObject{["bubble"]="dots",["dots"]=4,["waves"]=true};
+        edit.Mode("尖叫").Remove("comic");
+        edit.Mode("香箱睡")["loopMode"]="infinite";
+        edit.Save();PresetUpgrade.Run(folder,rigRoot);
+        var pack=RolePackage.Load(folder);
+        CatPose At(string id,int age)
+        {
+            var cursor=new AnimationCursor(pack,id,new Random(1));cursor.Advance(age);
+            return new CatTransition().Sample(pack,cursor,age)!;
+        }
+        Check(At("走路",75).Comic is {Dots:4,Waves:true}&&At("行走",75).Comic==null,"shared keys leaked");
+        Check(At("尖叫",1070).Comic==null&&At("无语",1200).Comic?.Text=="自定义","settings reverted");
+        Check(At("很生气",1100).SideCurl>.99f&&At("静坐",1100).SideCurl==0,"lost side curl");
+        Check(At("香箱睡",24080).Asleep,"infinite nap restarted");
+        Check(!At("纸箱睡",950).Asleep&&At("纸箱睡",3500) is {CurledUp:true,Asleep:true},"box nap timeline");
+        Check(At("打哈欠",1300).Yawn>.75f&&At("打哈欠",2820).Yawn==0,"yawn did not close");
+        Check(At("睡觉",4600).Yawn>.7f&&At("睡觉",9700).Asleep&&At("睡觉",24100).RestStyle=="stretch"&&
+              At("睡觉",25999).RestAmount==0,"sleep sequence went out of phase");
+        Check(At("盘成一团",3300).Breath!=At("盘成一团",4400).Breath&&At("瘫了",1500).Blink<.8f,"sleep distinct from flop");
+        Check(At("气急败坏",883).Stomp>.9f&&At("气急败坏",1080).Stomp<-.9f,"alternate paws");
+        Check(!pack.FixedPreview("拍尾")&&pack.HasTimedLayers("拍尾"),"single frame lost clock");
+    }
+
     public static void Run(string temp,string bundled)
     {
         var catalog=new RoleCatalog();
@@ -58,6 +96,44 @@ internal static class WorkspaceTests
         var rigRoot=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!Directory.Exists(rigRoot))return;
         MealTests.Run(rigRoot,bundled);
+        MouseTests.Run(rigRoot);
+        using(var preMouse=new PackageDraft(rigRoot))
+        {
+            var previous=new PackageEditor(preMouse.Root);
+            var doc=previous.Document;
+            doc.Remove("mousePresetVersion");
+            var priority=doc["rules"]!["r004"]!["selection"]![0]!["functions"]!.AsArray();
+            priority.RemoveAt(3);priority.RemoveAt(3);
+            var order=doc["functionOrder"]!.AsArray();
+            foreach(var key in previous.Functions.Select(p=>p.Key).Where(k=>k.StartsWith("f_mouse_")).ToArray())
+            {
+                previous.Functions.Remove(key);
+                order.Remove(order.Single(x=>x?.ToString()==key));
+            }
+            foreach(string name in previous.Grouped(false).Single(x=>x.Name=="鼠标交互").Ids.ToArray())previous.Modes.Remove(name);
+            previous.Save();PresetUpgrade.Run(preMouse.Root,rigRoot);
+            var upgraded=new PackageEditor(preMouse.Root);
+            Check(upgraded.Function("f_mouse_leftDown")["actions"]![0]!["modes"]![0]!.ToString()=="轻轻低头"&&
+                upgraded.Modes.ContainsKey("纸箱睡")&&upgraded.Modes.ContainsKey("短暂趴下"),"stock mouse upgrade");
+            upgraded.Function("f_mouse_leftDown")["actions"]=new JsonArray();
+            upgraded.Save();PresetUpgrade.Run(preMouse.Root,rigRoot);
+            Check(new PackageEditor(preMouse.Root).Function("f_mouse_leftDown")["actions"]!.AsArray().Count==0,"mouse action restored after removal");
+        }
+        TestComics(temp,rigRoot);
+        using(var preSleep=new PackageDraft(rigRoot))
+        {
+            var v1=new PackageEditor(preSleep.Root);
+            var pool=v1.Functions["f040"]!["actions"]![0]!["modes"]!.AsArray();
+            while(pool.Count>21)pool.RemoveAt(21);
+            v1.Document.Remove("restEdition");
+            v1.Document.Remove("boxNapEdition");
+            foreach(string n in v1.Grouped(false).Single(g=>g.Name=="睡眠与休息").Ids)v1.Modes.Remove(n);
+            v1.Mode("无语").Remove("comic");v1.Save();
+            PresetUpgrade.Run(preSleep.Root,rigRoot);
+            var v2=new PackageEditor(preSleep.Root);
+            Check(v2.Mode("无语")["comic"]==null&&v2.Preview().Candidates("menu/pool").Contains("睡觉"),"v1 menu or edits lost");
+            Check(v2.Modes.ContainsKey("纸箱睡")&&!v2.Preview().Candidates("menu/pool").Contains("纸箱睡"),"missing box or unwanted binding");
+        }
         foreach(string name in CatTemplates.Names)
         {
             var slim=Path.Combine(temp,"preset-"+name);
