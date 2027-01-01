@@ -52,11 +52,12 @@ internal sealed partial class ResidentHost:IDisposable
     private HostReply MakeSnapshot()=>new(true,null,pets.Select(p=>new LiveInstance(p.RoleId,p.InstanceId,p.InstanceNumber,p.CurrentScale,p.CurrentMonitorId,p.DebugWindowOpen)).ToArray(),world.Foods.Count,CatalogJson(),Environment.ProcessId,SnapshotTick:Environment.TickCount64);
     private HostReply PublishSnapshot(){var snapshot=MakeSnapshot();Volatile.Write(ref publishedSnapshot,snapshot);lastSnapshotAt=clock.ElapsedMilliseconds;return snapshot;}
     internal HostReply ReadSnapshot()=>Volatile.Read(ref publishedSnapshot)??throw new InvalidOperationException("常驻进程尚未初始化。");
+    private readonly int homePalette;
     private Process? settingsProcess;
     private string Today()=>DateTime.Now.ToString("yyyy-MM-dd");
     public ResidentHost(string root,HostLoop loop,string? dataRoot=null,bool probe=false)
     {
-        this.loop=loop;this.probe=probe;defaultRoot=root;storage=new(root,dataRoot:dataRoot);
+        this.loop=loop;this.probe=probe;homePalette=probe?0:HomePalette.Choose();defaultRoot=root;storage=new(root,dataRoot:dataRoot);
         typingInput=new TypingInput(()=>{if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){typing.Press(clock.ElapsedMilliseconds,Today(),catalog.Typing);typingDirty=true;}});
         thoughts.Add(typing);thoughts.Policy=catalog.ThinkingPolicy;
         world.Spawned+=OnFoodSpawned;world.Removed+=OnFoodRemoved;
@@ -169,16 +170,27 @@ internal sealed partial class ResidentHost:IDisposable
             AllowSetForegroundWindow(settingsProcess.Id);
             HostConnection.SignalSettings(id,global);return;
         }
-        settingsProcess?.Dispose();
+        requestedRole=id;requestedGlobal=global;
+        if(guide!=null){nextCheck=0;return;}
+        settingsProcess?.Dispose();settingsProcess=null;
+        session?.Dispose();session=null;
         if(!probe)try{File.Delete(HostConnection.SettingsSignalPath);}catch(IOException){}catch(UnauthorizedAccessException){}
         var path=Path.Combine(AppContext.BaseDirectory,"settings","CakePet.exe");
+        BeginWelcome();
+        if(!File.Exists(path)||!File.Exists(Path.ChangeExtension(path,".dll"))||!File.Exists(Path.ChangeExtension(path,".runtimeconfig.json")))
+        {
+            ShowGuide(RuntimeGuide.Incomplete);return;
+        }
+        if(!DesktopRuntime.Installed()){ShowGuide(RuntimeGuide.Missing);return;}
         var info=new ProcessStartInfo(path){UseShellExecute=false};info.ArgumentList.Add("--settings-client");if(id.HasValue)info.ArgumentList.Add(id.Value.ToString());else if(global)info.ArgumentList.Add("global");
+        info.Environment["DOTNET_DISABLE_GUI_ERRORS"]="1";
+        info.Environment[HomePalette.Variable]=homePalette.ToString();
         var token=Guid.NewGuid();
         info.ArgumentList.Add("--session="+token.ToString("N"));
         if(probe&&fixtureId is {} fixture)info.ArgumentList.Add("--fixture="+fixture.ToString("N"));
-        session?.Dispose();session=new SettingsSession(token);
-        settingsProcess=Process.Start(info)??throw new IOException("无法启动设置");
-        BeginWelcome();
+        session=new SettingsSession(token);
+        try{settingsProcess=Process.Start(info)??throw new IOException("无法启动设置");}
+        catch(Exception e){ReportError("settings",e);ShowGuide(RuntimeGuide.Incomplete);}
     }
     internal Dictionary<string,object?> Sample(string phase)=>MemoryDiagnostics.Sample(phase,new(){["ticks"]=ticks,["intervalMs"]=loop.IntervalMs,["trayRegistered"]=tray.Registered,["pets"]=pets.Count,["foodWindows"]=foodWindows.Count,["settingsOpen"]=settingsProcess is {HasExited:false},["loadedPackages"]=packages.Count,["imageCacheBytes"]=0L,["foodCacheBytes"]=0L,["nativeCacheBytes"]=packages.Values.Sum(p=>p.Images.Bytes)});
     // Only host-owned counters are sampled here; OS process statistics are read in settings.
@@ -292,6 +304,6 @@ internal sealed partial class ResidentHost:IDisposable
     }
     public void Dispose()
     {
-        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);presenter.Dispose();tray.Dispose();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
+        if(disposed)return;disposed=true;loop.Tick-=Tick;SaveTyping();typingInput.Dispose();world.Clear();Recall(null);presenter.Dispose();tray.Dispose();download?.Cancel();welcome?.Dispose();session?.Dispose();settingsProcess?.Dispose();
     }
 }

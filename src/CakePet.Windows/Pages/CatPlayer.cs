@@ -40,6 +40,7 @@ internal sealed partial class PackageEditorPage
         public bool Paused {get;private set;}
         public bool Mirror {get;private set;}
         public bool Bones {get;private set;}
+        public readonly ContentControl References=new(){VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right};
         public readonly StackPanel Corner=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left};
         public PreviewTimeline Time {get;private set;}=new([1]);
         public RolePackage Pack {get;private set;}=null!;
@@ -66,7 +67,9 @@ internal sealed partial class PackageEditorPage
             BuildViewport(stage);
             RowDefinitions.Add(new(){Height=GridLength.Auto});
             Grid.SetRow(Filmstrip,2);Children.Add(Filmstrip);
-            stage.Children.Add(Corner);
+            var header=new DockPanel{VerticalAlignment=VerticalAlignment.Top};
+            DockPanel.SetDock(References,Dock.Right);header.Children.Add(References);
+            header.Children.Add(Corner);stage.Children.Add(header);
             var tools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right};
             stage.Children.Add(tools);
             var wash=CakeArt.Wash("StageStart","StageEnd");

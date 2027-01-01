@@ -17,10 +17,8 @@ internal static class Ui
     {
         Source=new Uri("/CakePet;component/Themes/"+name+".xaml",UriKind.Relative)
     };
-    private static readonly (string Main,string Night,string From,string To)[] homeThemes=[
-        ("B74919","FFAE78","FFDBA5","FFD5E5"),("B23666","FFA8C9","FFD1E5","FFE1BB"),
-        ("B44830","FFB995","FFD4BA","FFE9D4"),("AC3965","FFB9D6","FFE0ED","FFCEE0")];
-    private static readonly int homeTheme=Random.Shared.Next(homeThemes.Length);
+    private static readonly int homeTheme=int.TryParse(Environment.GetEnvironmentVariable(HomePalette.Variable),out var index)
+        &&index>=0&&index<HomePalette.Pool.Length?index:Random.Shared.Next(HomePalette.Pool.Length);
     internal enum Area { Home,Material,Settings }
     private static Area area;
     private static int appliedMode;
@@ -44,33 +42,41 @@ internal static class Ui
             ColorFor("Panel","F4EDFE","393051");
             return;
         }
-        bool home=area==Area.Home;
-        void Tone(string key,string warm,string dusk,string neutral,string night)=>
-            ColorFor(key,home?warm:neutral,home?dusk:night);
-        foreach(string key in new[]{"Accent","Primary","CheckFill"})
-            Tone(key,"B74919","FFAE78","246E5D","8AD8C0");
-        Tone("Ink","503B40","FFF5EF","393643","F7F5FA");
-        Tone("Muted","795A60","E3C5BF","686571","C8C4CF");
-        Tone("Surface","FFFEFC","3C3035","FFFFFF","302F36");
-        Tone("Canvas","FFF7EF","2A2227","F8F8F6","212127");
-        Tone("Sidebar","FFE7DB","473139","F1F0F3","282830");
-        Tone("Panel","FFECD9","493336","F3F2F5","35353C");
-        Tone("Tile","FFF0E9","50353E","F8F7F9","37363E");
-        Tone("Input","FFF9F6","33262C","FCFCFB","25252A");
-        Tone("Control","FFE4EA","603646","EFEEF3","45434D");
-        Tone("AccentSoft","FFD4DF","6A3849","DDF3EA","304E48");
-        Tone("Line","EFD9D1","694E55","E7E5EC","504E5A");
-        Tone("Rail","EFD0C7","75535B","DAD8DF","66636F");
-        Tone("Grip","B58C82","CDA197","A6A2AF","A7A2B2");
-        Tone("StageStart","FFDBA5","68402C","F9F7F5","37343D");
-        Tone("StageEnd","FFD5E5","633649","E6F5EF","2F4843");
-        Tone("Cloud","FFFEF3","FFD6AE","FFFEFA","46424F");
-        if(home)
+        if(area==Area.Home)
         {
-            var colors=homeThemes[homeTheme];
-            foreach(var k in new[]{"Accent","Primary","CheckFill"})ColorFor(k,colors.Main,colors.Night);
-            ColorFor("StageStart",colors.From,homeTheme%2==0?"68402C":"633649");
-            ColorFor("StageEnd",colors.To,homeTheme%2==0?"633649":"68402C");
+            var colors=HomePalette.Pool[homeTheme];
+            foreach(var key in new[]{"Accent","Primary","CheckFill"})ColorFor(key,colors.Main,colors.Night);
+            ColorFor("OnPrimary","FFFFFF","1C1925");
+            static Color Parse(string hex)=>(Color)ColorConverter.ConvertFromString("#"+hex);
+            var baseColor=Parse(dark?"191820":"FFFFFF");
+            var first=Parse(dark?colors.Night:colors.From);var second=Parse(colors.To);
+            void Mix(string key,Color tint,double light,double night)
+            {
+                double ratio=dark?night:light;
+                byte Blend(byte a,byte b)=>(byte)Math.Round(a+(b-a)*ratio);
+                resources[key]=new SolidColorBrush(Color.FromRgb(Blend(baseColor.R,tint.R),Blend(baseColor.G,tint.G),Blend(baseColor.B,tint.B)));
+            }
+            Mix("Canvas",first,.24,.055);Mix("Surface",second,.105,.105);
+            Mix("Panel",first,.53,.16);Mix("Sidebar",second,.6,.17);
+            Mix("Tile",second,.37,.15);Mix("Input",first,.15,.075);
+            Mix("Control",second,.65,.21);Mix("AccentSoft",first,.78,.19);
+            Mix("Line",Parse(colors.Main),.18,.5);Mix("Rail",first,.94,.33);
+            Mix("Grip",Parse(dark?colors.Night:colors.Main),.57,.72);
+            Mix("StageStart",first,1,.31);Mix("StageEnd",second,1,.21);
+            ColorFor("Ink","383442","FBF8FF");ColorFor("Muted","635E6C","D8D2DF");
+            ColorFor("Cloud","FFFFFB","F6ECFF");
+        }
+        else
+        {
+            foreach(string key in new[]{"Accent","Primary","CheckFill"})ColorFor(key,"246E5D","8AD8C0");
+            ColorFor("Ink","393643","F7F5FA");ColorFor("Muted","686571","C8C4CF");
+            ColorFor("Surface","FFFFFF","302F36");ColorFor("Canvas","F8F8F6","212127");
+            ColorFor("Sidebar","F1F0F3","282830");ColorFor("Panel","F3F2F5","35353C");
+            ColorFor("Tile","F8F7F9","37363E");ColorFor("Input","FCFCFB","25252A");
+            ColorFor("Control","EFEEF3","45434D");ColorFor("AccentSoft","DDF3EA","304E48");
+            ColorFor("Line","E7E5EC","504E5A");ColorFor("Rail","DAD8DF","66636F");
+            ColorFor("Grip","A6A2AF","A7A2B2");ColorFor("StageStart","F9F7F5","37343D");
+            ColorFor("StageEnd","E6F5EF","2F4843");ColorFor("Cloud","FFFEFA","46424F");
         }
         resources[SystemColors.WindowBrushKey]=resources["Surface"];
         resources[SystemColors.ControlBrushKey]=resources["Control"];

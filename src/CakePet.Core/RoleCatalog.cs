@@ -1,7 +1,11 @@
 using System.Text.Json;
 namespace CakePet.Core;
 
-public sealed record PackEntry(Guid Id,string Name,string Directory);
+public sealed record PackEntry(Guid Id,string Name,string Directory)
+{
+    // Only the shared instance created by selecting a built-in has this key.
+    public string? Builtin {get;init;}
+}
 public sealed record RoleSettings
 {
     public int Count {get;init;}=1;
@@ -114,6 +118,8 @@ public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft }
 public sealed class RoleCatalog
 {
     public List<PackEntry> Packs {get;init;}=new();
+    public List<string> SourceOrder {get;set;}=new();
+    public List<string> TemplateOrder {get;set;}=new();
     public List<RoleEntry> Roles {get;init;}=new();
     public ThinkingDisplayPolicy ThinkingPolicy {get;set;}=ThinkingDisplayPolicy.Latest;
     public bool SingleThinking {set=>ThinkingPolicy=value?ThinkingDisplayPolicy.Latest:ThinkingDisplayPolicy.Overlap;}
@@ -139,6 +145,7 @@ public sealed class RoleCatalog
     {
         var data=JsonSerializer.Deserialize(json,CoreJson.Default.RoleCatalog)??throw new InvalidDataException("Invalid catalog.");
         if(data.Packs==null||data.Roles==null||data.Packs.Select(x=>x.Id).Distinct().Count()!=data.Packs.Count||data.Roles.Select(x=>x.Id).Distinct().Count()!=data.Roles.Count||data.Roles.Any(x=>x.Settings==null||!data.Packs.Any(p=>p.Id==x.PackId)))throw new InvalidDataException("Invalid role references.");
+        data.SourceOrder??=new();data.TemplateOrder??=new();
         data.FeatureLimits??=new();
         if(data.PreviewSource is not ("standby" or "static_pool" or "blank"))data.PreviewSource="static_pool";
         if(data.HomePreviewMode is not ("always" or "dynamic"))data.HomePreviewMode="dynamic";

@@ -43,9 +43,11 @@ internal sealed partial class CatalogStorage
                     if(p.Id==Guid.Empty||!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException();
                     var dir=Path.Combine(stage,"packs",p.Directory);var validated=RolePackage.Load(dir,GdiImageCache.IsReadable);
                     var folder=Guid.NewGuid().ToString("N");dest=Path.Combine(root,"packs",folder);Directory.CreateDirectory(dest);Copy(dir,dest);
-                    merged.Packs.RemoveAll(x=>x.Id==p.Id);merged.Packs.Add(new PackEntry(p.Id,validated.Name,folder));copied.Add(dest);packs++;
+                    merged.Packs.RemoveAll(x=>x.Id==p.Id);merged.Packs.Add(p with{Name=validated.Name,Directory=folder});copied.Add(dest);packs++;
                 }catch(Exception){if(dest!=null&&Directory.Exists(dest))Directory.Delete(dest,true);skipped++;}
             }
+            if(data["SourceOrder"] is JsonArray order)merged.SourceOrder=order.OfType<JsonValue>().Select(n=>n.ToString()).ToList();
+            if(data["TemplateOrder"] is JsonArray templates)merged.TemplateOrder=templates.OfType<JsonValue>().Select(n=>n.ToString()).ToList();
             if(data["Roles"] is JsonArray roleList)foreach(var item in roleList.OfType<JsonObject>())
             {
                 try
@@ -89,7 +91,8 @@ internal sealed partial class CatalogStorage
         var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
         try{var pack=RolePackage.Load(source,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);
             if(source==rig)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
-            var p=new PackEntry(Guid.NewGuid(),pack.Name,folder);fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name);committing=true;Commit(fresh);}
+            var p=new PackEntry(Guid.NewGuid(),pack.Name,folder){Builtin=source==rig?"白酥":null};
+            fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name,pack.ShortName);committing=true;Commit(fresh);}
         catch(Exception e){if((!remote||!committing||e is HostRejectedException)&&Directory.Exists(dest))Directory.Delete(dest,true);throw;}
         foreach(var p in old.Packs.Where(p=>!Catalog.Packs.Any(x=>x.Directory==p.Directory)))try{Directory.Delete(Resolve(p),true);}catch(IOException){}catch(UnauthorizedAccessException){}
     }

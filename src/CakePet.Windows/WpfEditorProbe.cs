@@ -123,15 +123,24 @@ internal sealed partial class PackageEditorPage
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
             Motion("落地");
-            var link=Find<Button>(page.host).Single(b=>b.Content is string t&&t.StartsWith("落地 · 关联功能")&&t.Contains("抛掷落地"));
+            var link=Find<Button>(player.References).Single();
+            Check(Equals(link.Content,"1 个引用")&&player.References.HorizontalAlignment==HorizontalAlignment.Right&&
+                player.References.VerticalAlignment==VerticalAlignment.Top,"reference badge");
+            Check(Find<Button>(tabs).Any(b=>Equals(b.Content,"指定帧")),"scope must live under the active tab");
             var viewBefore=(player.Id,player.Time.Position,player.Paused,player.View);
             var inspect=window.Dispatcher.InvokeAsync(()=>{
                 var child=Find<PackageEditorPage>(page.editorLayers).Single(x=>x!=page);
                 try{Check(child.finishFunctionEdit!=null,"reference did not open the function");}
                 finally{child.back();}
             },DispatcherPriority.Background);
+            var choose=window.Dispatcher.InvokeAsync(()=>{
+                window.UpdateLayout();
+                var open=Find<Button>(page.editorLayers).Single(b=>Equals(b.Tag,"motion-link"));
+                open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            },DispatcherPriority.Loaded);
             link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.Dispatcher.Invoke(()=>window.UpdateLayout(),DispatcherPriority.Background);
+            choose.Task.GetAwaiter().GetResult();
             inspect.Task.GetAwaiter().GetResult();
             Check(page.activeTab=="形象"&&viewBefore==(player.Id,player.Time.Position,player.Paused,player.View),"reference lost preview");
             Motion("翻滚");Motion("静坐");
@@ -265,6 +274,15 @@ internal sealed partial class Launcher
         var empty=System.Text.Json.JsonSerializer.Serialize(new CakePet.Core.RoleCatalog(),CakePet.Core.CoreJson.Default.RoleCatalog);
         using var app=new Launcher(root,new HostReply(true,null,[],0,empty));
         app.navigationHost=new ContentControl();
+        var preset=new CakePet.Core.PackEntry(Guid.NewGuid(),"共享白酥","a"){Builtin="白酥"};
+        var copy=new CakePet.Core.PackEntry(Guid.NewGuid(),"白酥","b");
+        var catalog=new CakePet.Core.RoleCatalog();catalog.Packs.AddRange([preset,copy]);
+        var order=Sources(catalog,false);
+        if(order.Contains("白酥")||!order.Contains("元咪")||!Sources(catalog,true).Contains("白酥"))
+            throw new InvalidOperationException("Shared and independent sources mixed");
+        order.Reverse();ApplySourceOrder(catalog,order);
+        if(catalog.Packs[0]!=copy||!Sources(catalog,false).SequenceEqual(order))
+            throw new InvalidOperationException("Source order lost");
         app.BuildHomePage();
         var role=app.MakeHomeCard(Guid.Empty);
         var material=app.MakeMaterialCard(Guid.NewGuid());

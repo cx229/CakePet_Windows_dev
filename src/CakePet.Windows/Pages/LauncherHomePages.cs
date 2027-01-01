@@ -154,8 +154,8 @@ internal sealed partial class Launcher
     private static void SetRoleActions(LauncherCard view,bool active)
     {
         view.Summon!.FontWeight=FontWeights.SemiBold;
-        view.Summon.Background=Ui.Brush(active?"Peach":"Control");view.Summon.Foreground=Ui.Brush("Berry");
-        view.Recall!.Background=Ui.Brush("Apricot");view.Recall.Foreground=Ui.Brush("ApricotInk");
+        view.Summon.Background=Ui.Brush(active?"Panel":"AccentSoft");view.Summon.Foreground=Ui.Brush("Accent");
+        view.Recall!.Background=Ui.Brush("Primary");view.Recall.Foreground=Ui.Brush("OnPrimary");
         view.Summon!.Content=active?"归位":"召唤";view.Recall!.Visibility=active?Visibility.Visible:Visibility.Collapsed;view.RoleActions!.ColumnDefinitions[0].Width=active?new GridLength(1.7,GridUnitType.Star):new GridLength(0);view.RoleActions.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);view.Recall.Margin=active?new Thickness(0,0,6,0):new Thickness(0);
     }
     private LauncherCard MakeMaterialCard(Guid id)
@@ -211,7 +211,7 @@ internal sealed partial class Launcher
             e.Effects=ok?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;
         };
         card.DragLeave+=(_,_)=>Highlight(false);
-        card.Drop+=(_,e)=>{Highlight(false);if(e.Data.GetData(key) is not Guid from||from==id)return;if(material)MoveCatalogItem(catalog.Packs,p=>p.Id,from,id);else MoveCatalogItem(catalog.Roles,p=>p.Id,from,id);QueueSave();RefreshCards();e.Handled=true;};
+        card.Drop+=(_,e)=>{Highlight(false);if(e.Data.GetData(key) is not Guid from||from==id)return;if(material)MoveSource(false,from.ToString("N"),id.ToString("N"));else{MoveCatalogItem(catalog.Roles,p=>p.Id,from,id);QueueSave();RefreshCards();}e.Handled=true;};
     }
     private static void MoveCatalogItem<T>(List<T> list,Func<T,Guid> key,Guid from,Guid to){int a=list.FindIndex(x=>key(x)==from),b=list.FindIndex(x=>key(x)==to);if(a<0||b<0||a==b)return;var item=list[a];list.RemoveAt(a);list.Insert(b,item);}
     private void RenameHomeRole(Guid id,Action? completed=null)=>Safe(()=>{
@@ -260,7 +260,7 @@ internal sealed partial class Launcher
             view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
             view.Note.Text=view.Author.Length==0?"未知作者":"by "+view.Author;view.Note.ToolTip=view.Note.Text;
             var badge=view.Activity!;var label=(TextBlock)badge.Child;
-            badge.Background=Ui.Brush(active?"Apricot":"Panel");label.Foreground=Ui.Brush(active?"ApricotInk":"Muted");
+            badge.Background=Ui.Brush(active?"AccentSoft":"Panel");label.Foreground=Ui.Brush(active?"Accent":"Muted");
             label.Text=active?"✦ 已召唤":"○ 未召唤";
             badge.ToolTip=active?pets.Count(p=>p.RoleId==role.Id)+" 个实例":"未召唤";
             SetRoleActions(view,active);

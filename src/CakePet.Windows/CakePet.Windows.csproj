@@ -13,7 +13,7 @@
     <Version>1.26.11.17</Version>
     <InformationalVersion>v1.26.11.17.13.33</InformationalVersion>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../CakePet.Core/CakePet.Core.csproj"/><Compile Include="../CakePet.Host/CatalogMerge.cs" Link="Shared/CatalogMerge.cs"/></ItemGroup>
+  <ItemGroup><ProjectReference Include="../CakePet.Core/CakePet.Core.csproj"/><Compile Include="../CakePet.Host/HomePalette.cs" Link="Shared/HomePalette.cs"/><Compile Include="../CakePet.Host/CatalogMerge.cs" Link="Shared/CatalogMerge.cs"/></ItemGroup>
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

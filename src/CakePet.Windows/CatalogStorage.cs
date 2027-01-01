@@ -72,7 +72,7 @@ internal sealed partial class CatalogStorage
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
         var id=Guid.NewGuid();var dest=Path.Combine(root,"packs",id.ToString("N"));
         Directory.CreateDirectory(dest);
-        var entry=new PackEntry(id,pack.Name,id.ToString("N"));
+        var entry=new PackEntry(id,pack.Name,id.ToString("N")){Builtin=stock?"白酥":null};
         bool uncertain=false;
         try
         {
@@ -116,9 +116,9 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false)
     {
-        var entry=await Task.Run(()=>PrepareImport(source,name,preset));
+        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin));
         bool uncertain=false;
         try
         {
@@ -179,10 +179,10 @@ internal sealed partial class CatalogStorage
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
-    private PackEntry PrepareImport(string source,string? name,string? preset)
+    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin)
     {
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
-        var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N"));var dest=Resolve(entry);
+        var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N")){Builtin=builtin?preset:null};var dest=Resolve(entry);
         Directory.CreateDirectory(dest);
         try
         {

@@ -207,19 +207,21 @@ internal sealed partial class PackageEditorPage
         void FitPreview()
         {
             ResizePicker();
-            double space=Math.Max(155,left.ActualHeight-94-left.RowDefinitions[3].MinHeight);
+            double space=Math.Max(155,left.ActualHeight-50-left.RowDefinitions[3].MinHeight);
             left.RowDefinitions[1].MinHeight=player.Rail.IsVisible?Math.Min(space,302):Math.Min(space,192);
         }
         left.SizeChanged+=(_,_)=>FitPreview();
         player.Rail.IsVisibleChanged+=(_,_)=>FitPreview();
         Grid.SetRow(picker,3);left.Children.Add(picker);
-        left.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var references=MotionReferences(player,Preserve);
-        Grid.SetRow(references,4);left.Children.Add(references);
-        var inspector=new DockPanel();
-        DockPanel.SetDock(range,Dock.Top);inspector.Children.Add(range);
+        player.References.Content=MotionReferences(player,Preserve);
+        player.SizeChanged+=(_,_)=>{
+            current.MaxWidth=Math.Clamp(player.ActualWidth-262,42,105);
+            link.Visibility=player.ActualWidth<305?Visibility.Collapsed:Visibility.Visible;
+        };
+        change.ToolTip="更换形象";
+        DockPanel.SetDock(range,Dock.Top);
         var tabHost=new Grid{Children={tabs}};
-        inspector.Children.Add(tabHost);right.Children.Add(inspector);
+        right.Children.Add(tabHost);
         StackPanel Section(string title,out StackPanel pinned)
         {
             var pane=new DockPanel{Margin=new Thickness(5,6,5,0)};
@@ -240,6 +242,12 @@ internal sealed partial class PackageEditorPage
         var extras=Section("装扮",out var add);
         var sizes=Section("比例",out var reset);
         var props=Section("道具",out var propHeader);
+        // Keep a single scope controller and pin it inside the selected inspector.
+        foreach(var tab in tabs.Items.Cast<TabItem>().Take(PropTab))
+        {
+            var content=(UIElement)tab.Content;tab.Content=null;
+            tab.Content=new DockPanel{Children={content}};
+        }
         string[] icons=[
             "M12 2 A10 10 0 1 0 12 22 C17 22 10 15 17 15 C25 15 22 2 12 2 Z M6 11 h.7 M10 6 h.7 M15 7 h.7",
             "M2 12 Q12 -2 22 12 Q12 26 2 12 Z M15.5 12 A3.5 3.5 0 1 0 8.5 12 A3.5 3.5 0 1 0 15.5 12",
@@ -277,7 +285,9 @@ internal sealed partial class PackageEditorPage
                 if(expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
                 player.Scope=desired;player.ScopeChanged?.Invoke();
             }
-            range.Visibility=isProp?Visibility.Collapsed:Visibility.Visible;
+            if(range.Parent is Panel oldPane)oldPane.Children.Remove(range);
+            if(!isProp&&tabs.SelectedItem is TabItem {Content:DockPanel pane})
+                pane.Children.Insert(0,range);
             // Leave the filmstrip, zoom and playhead exactly where the player put them.
             if(!isProp&&props.Children.Count>0)
             {

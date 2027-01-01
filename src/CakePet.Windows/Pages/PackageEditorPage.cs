@@ -249,7 +249,7 @@ internal sealed partial class PackageEditorPage:UserControl
     private static FrameworkElement StartPane(string label,string tip,string action,Action click)
     {
         var content=new StackPanel{MaxWidth=330,Margin=new Thickness(12),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        var mark=CakeArt.Mark();mark.HorizontalAlignment=HorizontalAlignment.Center;content.Children.Add(mark);
+        if(label!="功能"){var mark=CakeArt.Mark();mark.HorizontalAlignment=HorizontalAlignment.Center;content.Children.Add(mark);}
         var title=Ui.Text(label,20);title.FontWeight=FontWeights.SemiBold;title.TextAlignment=TextAlignment.Center;
         title.Margin=new Thickness(0,12,0,6);content.Children.Add(title);
         var text=Ui.Text(tip,13,true);text.TextAlignment=TextAlignment.Center;text.Margin=new Thickness(0,0,0,14);content.Children.Add(text);

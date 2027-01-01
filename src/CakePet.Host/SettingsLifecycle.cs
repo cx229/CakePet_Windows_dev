@@ -13,9 +13,66 @@ internal sealed partial class ResidentHost
     private bool launching,exitRequested;
     private long nextCheck,exitDeadline,openedAt;
     private int greeting=-1;
+    private Guid? requestedRole;
+    private bool requestedGlobal;
+    private RuntimeGuide? guide,lastPainted;
+    private CancellationTokenSource? download;
+    private Task<int>? install;
+    private RuntimeGuide? progress;
+
+    private void ShowGuide(RuntimeGuide value)
+    {
+        guide=value;launching=true;nextCheck=0;lastPainted=null;
+    }
+    private void CloseWelcome()
+    {
+        if(guide==null)session?.CancelStartup.Set();
+        if(download!=null)
+        {
+            download.Cancel();
+            if(install!=null)_=install.ContinueWith(t=>{_ = t.Exception;},TaskScheduler.Default);
+            download.Dispose();download=null;install=null;
+        }
+        launching=false;guide=lastPainted=null;welcome?.Dispose();welcome=null;
+    }
+    private void GuideAction(bool retry)
+    {
+        if(guide==null||install!=null)return;
+        if(retry||guide==RuntimeGuide.Incomplete||DesktopRuntime.Installed())
+        {
+            guide=null;OpenSettings(requestedRole,requestedGlobal);return;
+        }
+        var cancel=download=new CancellationTokenSource();
+        var token=cancel.Token;
+        progress=null;
+        ShowGuide(new("正在连接微软下载站","正在查询 .NET 10 Desktop Runtime x64。","下载后会校验文件并打开微软安装向导。"));
+        install=Task.Run(()=>DesktopRuntime.Install(value=>Volatile.Write(ref progress,value),token),token);
+    }
+    private void UpdateGuide()
+    {
+        if(install is {IsCompleted:true} task)
+        {
+            install=null;download?.Dispose();download=null;
+            try
+            {
+                var code=task.GetAwaiter().GetResult();
+                if(DesktopRuntime.Installed()){guide=null;OpenSettings(requestedRole,requestedGlobal);return;}
+                ShowGuide(new("尚未检测到桌面运行时","请完成微软安装向导，或稍后重新检测。",
+                    code==3010?"需要重启 Windows 后再试。":$"安装程序已退出（{code}）。","重新下载"));
+            }
+            catch(Exception e)
+            {
+                ReportError("desktop-runtime",e);
+                ShowGuide(new("运行时安装未完成",e is InvalidDataException?"下载校验失败，未运行安装程序。":"请检查网络连接，或手动安装微软运行时。",
+                    ".NET 10 Desktop Runtime · Windows x64","重试下载"));
+            }
+        }
+        else if(install!=null&&Volatile.Read(ref progress) is {} state)guide=state;
+    }
+    private WelcomeCard Card()=>welcome??=new WelcomeCard(greeting=WelcomeCard.Next(greeting),CloseWelcome,GuideAction);
     private void BeginWelcome()
     {
-        welcome?.Dispose();welcome=null;
+        guide=lastPainted=null;
         launching=true;
         openedAt=clock.ElapsedMilliseconds;nextCheck=openedAt+180;
     }
@@ -31,11 +88,27 @@ internal sealed partial class ResidentHost
     }
     private void CheckSettings(long now)
     {
-        if(now<nextCheck||session==null)return;
+        if(now<nextCheck)return;
+        if(guide!=null)
+        {
+            nextCheck=now+100;
+            UpdateGuide();
+            if(guide!=null&&lastPainted!=guide)
+            {
+                try{Card().Paint(now-openedAt,guide);lastPainted=guide;}
+                catch(Exception e){ReportError("runtime guide",e);CloseWelcome();}
+            }
+            return;
+        }
+        if(session==null)return;
         nextCheck=now+(launching?50:100);
         bool blocked=session.Blocked.WaitOne(0);
         if(blocked)exitRequested=false;
         bool exited=settingsProcess is not {HasExited:false};
+        if(exited&&launching&&!exitRequested&&settingsProcess is {} ended&&DesktopRuntime.MissingFramework(ended.ExitCode))
+        {
+            ShowGuide(RuntimeGuide.Missing);return;
+        }
         if(exited||exitRequested||session.Ready.WaitOne(0))
         {
             launching=false;welcome?.Dispose();welcome=null;
@@ -54,12 +127,7 @@ internal sealed partial class ResidentHost
         if(!launching)return;
         try
         {
-            if(welcome==null)
-            {
-                greeting=WelcomeCard.Next(greeting);
-                welcome=new WelcomeCard(greeting,()=>{session.CancelStartup.Set();launching=false;welcome?.Dispose();welcome=null;});
-            }
-            welcome.Paint(now-openedAt);
+            Card().Paint(now-openedAt);
             if(now-openedAt>18000)
             {
                 welcome.Dispose();welcome=null;launching=false;
@@ -81,7 +149,8 @@ internal sealed class WelcomeCard:IDisposable
     private readonly byte[] pixels;
     private readonly string message;
     private readonly bool dark=NativeMenu.Dark();
-    public WelcomeCard(int choice,Action cancel)
+    private RuntimeGuide? state;
+    public WelcomeCard(int choice,Action cancel,Action<bool> action)
     {
         message=messages[choice];
         var work=DesktopPlatform.Primary.Work;
@@ -90,11 +159,20 @@ internal sealed class WelcomeCard:IDisposable
         x=(int)(work.Left+work.Right-width)/2;y=(int)(work.Top+work.Bottom-height)/2;
         layer.Down+=()=>{
             var p=DesktopPlatform.Cursor();
-            if((p.X-x)/scale is >=367 and <=406&&(p.Y-y)/scale is >=10 and <=47)cancel();
+            var dx=(p.X-x)/scale;var dy=(p.Y-y)/scale;
+            if(dx is >=367 and <=406&&dy is >=10 and <=47){cancel();return;}
+            if(state==null||dy is <151 or >192)return;
+            if(dx is >=25 and <=125)cancel();
+            else if(state.Primary!=null)
+            {
+                if(dx is >=130 and <=247&&state!=RuntimeGuide.Incomplete)action(true);
+                else if(dx is >=250 and <=395)action(state==RuntimeGuide.Incomplete);
+            }
         };
     }
-    public unsafe void Paint(long elapsed)
+    public unsafe void Paint(long elapsed,RuntimeGuide? content=null)
     {
+        state=content;
         fixed(byte* data=pixels)
         {
             using var bitmap=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,(nint)data);
@@ -118,6 +196,35 @@ internal sealed class WelcomeCard:IDisposable
             Round(shadow,6,12,408,202,30);Round(shadow,8,11,404,199,28);Round(paper,9,7,402,199,27);
             using var close=new Pen(ink,1.6f);
             g.DrawLine(close,380,24,390,34);g.DrawLine(close,380,34,390,24);
+            if(content!=null)
+            {
+                using var heading=new Font("Microsoft YaHei UI",18,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var note=new Font("Microsoft YaHei UI",13,FontStyle.Regular,GraphicsUnit.Pixel);
+                using var centered=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+                g.DrawString(content.Title,heading,ink,28,22);
+                g.DrawString(content.Detail,note,ink,28,60);
+                g.DrawString(content.Status,note,ink,28,84);
+                if(content.Primary!=null&&content!=RuntimeGuide.Incomplete)
+                    g.DrawString("从微软官方下载，校验后由你确认安装。",note,blue,28,110);
+                else if(content.Primary==null)
+                {
+                    Round(shadow,30,121,358,6,3);
+                    if(content.Progress>.02f)Round(blue,30,121,358*Math.Min(1,content.Progress),6,3);
+                }
+                void Button(string text,int left,int w,bool primary=false)
+                {
+                    Round(primary?blue:shadow,left,152,w,38,15);
+                    g.DrawString(text,note,primary?(dark?Brushes.Black:Brushes.White):ink,new RectangleF(left,152,w,38),centered);
+                }
+                Button(content.Primary!=null?"稍后再说":content.Progress>=1?"关闭":"取消下载",25,100);
+                if(content.Primary is {} primary)
+                {
+                    if(content!=RuntimeGuide.Incomplete)Button("重新检测",132,110);
+                    Button(primary,250,144,true);
+                }
+            }
+            else
+            {
             using var orbit=new Pen(blue,3);
             g.TranslateTransform(210,62);g.RotateTransform(-19);
             g.DrawEllipse(orbit,-51,-13,102,26);g.FillEllipse(gold,-31,-31,62,62);
@@ -136,6 +243,7 @@ internal sealed class WelcomeCard:IDisposable
             g.DrawString(message,line,ink,210,135,center);
             Round(shadow,77,176,266,7,3.5f);
             Round(blue,77+97*(1-(float)Math.Cos(elapsed*.0038)),176,72,7,3.5f);
+            }
         }
         layer.Paint(pixels,width,height,x,y,1);layer.Show();
     }

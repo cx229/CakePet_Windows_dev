@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CakePet.Core;
@@ -55,17 +56,79 @@ internal sealed partial class Launcher
     }
 
     private sealed record Source(string Root,string Name,string ShortName,string? Preset=null,Guid? PackId=null);
+    private static string PackKey(PackEntry pack)=>pack.Id.ToString("N");
+    private static List<string> Sources(RoleCatalog data,bool templates)
+    {
+        var available=templates?new List<string>():data.Packs.Select(PackKey).ToList();
+        available.AddRange(CatTemplates.Names.Where(n=>templates||!data.Packs.Any(p=>p.Builtin==n)));
+        var order=templates?data.TemplateOrder:data.SourceOrder;
+        return order.Intersect(available).Union(available).ToList();
+    }
+    private static void ApplySourceOrder(RoleCatalog data,List<string> order)
+    {
+        data.SourceOrder=order;
+        var sorted=data.Packs.OrderBy(p=>{
+            int rank=order.IndexOf(PackKey(p));return rank<0?int.MaxValue:rank;
+        }).ToArray();
+        data.Packs.Clear();data.Packs.AddRange(sorted);
+    }
+    private void MoveSource(bool templates,string from,string to)
+    {
+        var order=Sources(catalog,templates);
+        int a=order.IndexOf(from),b=order.IndexOf(to);
+        if(a<0||b<0||a==b)return;
+        order.RemoveAt(a);order.Insert(b,from);
+        if(templates)catalog.TemplateOrder=order;
+        else ApplySourceOrder(catalog,order);
+        QueueSave();RefreshCards();
+    }
     private void CreateRole(Guid? selected=null)=>Safe(()=>PickSource(false,selected));
     private PackEntry? PickSource(bool creatingPack,Guid? selected=null)
     {
         var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,creatingPack?"新建素材包":"创建角色"){PreferredWidth=900};
         var body=new DockPanel{Margin=new Thickness(16,0,16,16)};
         var cards=new WrapPanel();
+        var hint=Ui.Text(creatingPack?"长按拖动可调整模板顺序":"长按拖动可排序，已有素材包与素材包页共用顺序。",12,true);
+        hint.Margin=new Thickness(5,0,0,6);DockPanel.SetDock(hint,Dock.Top);body.Children.Add(hint);
+        Button? active=null;
+        var keys=new Dictionary<Button,string>();
+        string format=creatingPack?"CakePet.Template":"CakePet.Source";
+        void Draggable(Button tile,string key)
+        {
+            keys[tile]=key;
+            Point start=default;long pressed=0;
+            tile.PreviewMouseLeftButtonDown+=(_,e)=>{pressed=Environment.TickCount64;start=e.GetPosition(tile);};
+            tile.PreviewMouseLeftButtonUp+=(_,_)=>pressed=0;
+            tile.LostMouseCapture+=(_,_)=>pressed=0;
+            tile.PreviewMouseMove+=(_,e)=>{
+                if(pressed==0||e.LeftButton!=MouseButtonState.Pressed||Environment.TickCount64-pressed<280||
+                    (e.GetPosition(tile)-start).Length<6)return;
+                pressed=0;e.Handled=true;tile.ReleaseMouseCapture();tile.Opacity=.5;
+                try{DragDrop.DoDragDrop(tile,new DataObject(format,key),DragDropEffects.Move);}
+                finally{tile.Opacity=1;}
+            };
+            tile.AllowDrop=true;
+            tile.DragOver+=(_,e)=>{
+                bool valid=e.Data.GetData(format) is string source&&source!=key&&keys.ContainsValue(source);
+                e.Effects=valid?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;
+                if(valid)tile.BorderBrush=Ui.Brush("Accent");
+            };
+            tile.DragLeave+=(_,_)=>Ui.SelectTile(tile,tile==active);
+            tile.Drop+=(_,e)=>{
+                Ui.SelectTile(tile,tile==active);e.Handled=true;
+                if(e.Data.GetData(format) is not string source||source==key)return;
+                var dragged=keys.FirstOrDefault(k=>k.Value==source).Key;
+                if(dragged==null)return;
+                int target=cards.Children.IndexOf(tile);
+                MoveSource(creatingPack,source,key);
+                cards.Children.Remove(dragged);cards.Children.Insert(target,dragged);
+            };
+        }
         var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
         var name=new SuggestedField(creatingPack?"素材包名称":"名称",220);
         var shortName=new SuggestedField("简称",110);
         footer.Children.Add(name);if(!creatingPack)footer.Children.Add(shortName);
-        Source? chosen=null;Button? active=null;PackEntry? result=null;RoleEntry? role=null;
+        Source? chosen=null;PackEntry? result=null;RoleEntry? role=null;
         var cancel=Ui.Light("取消",()=>dialog.DialogResult=false);
         var confirm=Ui.Button(creatingPack?"创建素材包":"创建角色",Confirm,true);confirm.IsEnabled=false;
         foreach(var b in new[]{cancel,confirm}){b.MinWidth=80;b.MinHeight=34;b.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(b);}
@@ -82,7 +145,18 @@ internal sealed partial class Launcher
                 if(creatingPack)result=await RegisterAsync(chosen.Root,name.Value,chosen.Preset);
                 else
                 {
-                    var id=chosen.PackId!.Value;
+                    Guid id;
+                    if(chosen.PackId is Guid existing)id=existing;
+                    else
+                    {
+                        var preset=chosen.Preset!;
+                        var order=Sources(catalog,false);
+                        var shared=catalog.Packs.FirstOrDefault(p=>p.Builtin==preset)
+                            ??await RegisterAsync(chosen.Root,chosen.Name,preset,builtin:true);
+                        var index=order.IndexOf(preset);
+                        if(index>=0){order[index]=PackKey(shared);ApplySourceOrder(catalog,order);}
+                        id=shared.Id;
+                    }
                     if(GetPack(id).Pack.PlayableModes.Count==0)throw new InvalidDataException("素材包没有可用动画。");
                     role=catalog.AddRole(id,name.Value,shortName.Value);QueueSave();
                 }
@@ -118,6 +192,8 @@ internal sealed partial class Launcher
                 else active.Loaded+=(_,_)=>{if(active==b)b!.BringIntoView();};
             }
             b=Tile(item.Name,note,art,Select);
+            if(item.PackId is Guid id)Draggable(b,id.ToString("N"));
+            else if(item.Preset!=null)Draggable(b,item.Preset);
             if(select)Select();
         }
         void Existing(PackEntry pack,bool select)
@@ -125,7 +201,7 @@ internal sealed partial class Launcher
             try
             {
                 var (model,cache)=GetPack(pack.Id);
-                Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
+                Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),pack.Builtin!=null?"共享 · 预装":model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
                     TemplateArt.Preview(model,cache),select);
             }
             catch(Exception e){var tile=Tile(pack.Name,"无法读取",null,()=>{});tile.IsEnabled=false;tile.ToolTip=e.Message;}
@@ -165,22 +241,22 @@ internal sealed partial class Launcher
                 AddMenu(menu,"导入 ZIP",ImportZip);
                 AddMenu(menu,"导入目录",()=>{var d=new OpenFolderDialog{Title="选择包含 modes.jsonc 的目录"};if(d.ShowDialog(window!)==true)Imported(d.FolderName);});
                 import.Click+=(_,_)=>menu.IsOpen=true;import.ContextMenu=menu;
-                var rig=RolePackage.Load(Path.GetFullPath(Path.Combine(defaultRoot,"..","baishu-rig")));
-                foreach(var preset in CatTemplates.Names)
-                    Add(new(rig.Root,CatProfiles.Display(preset),CatProfiles.Short(preset),preset),"骨骼形象",TemplateArt.Cat(rig,preset),chosen==null);
-                if(File.Exists(Path.Combine(defaultRoot,"modes.jsonc")))
-                {
-                    var classic=RolePackage.Load(defaultRoot);var cache=new WpfImageCache(classic);
-                    try{Add(new(defaultRoot,classic.Name,classic.ShortName),"经典动画",TemplateArt.Preview(classic,cache),false);}
-                    finally{cache.Clear();}
-                }
             }
             else
             {
-                Tile("新建素材包","预装角色或导入",null,()=>Safe(()=>{
+                Tile("新建素材包","从模板创建或导入",null,()=>Safe(()=>{
                     if(PickSource(true) is {} added)Existing(added,true);
                 }),true);
-                foreach(var pack in catalog.Packs.ToArray())Existing(pack,selected==pack.Id||selected==null&&chosen==null);
+            }
+            var rigRoot=Path.GetFullPath(Path.Combine(defaultRoot,"..","baishu-rig"));
+            var rig=File.Exists(Path.Combine(rigRoot,"modes.jsonc"))?RolePackage.Load(rigRoot):null;
+            foreach(var key in Sources(catalog,creatingPack))
+            {
+                if(!creatingPack&&Guid.TryParseExact(key,"N",out var id)&&FindPack(id) is {} pack)
+                    Existing(pack,selected==id||selected==null&&chosen==null);
+                else if(rig!=null&&CatTemplates.Names.Contains(key))
+                    Add(new(rig.Root,CatProfiles.Display(key),CatProfiles.Short(key),key),
+                        creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null);
             }
             if(dialog.ShowDialog()!=true)return null;
         }

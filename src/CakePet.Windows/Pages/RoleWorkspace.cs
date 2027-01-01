@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
         if(!HasUnsavedChanges)modifiedPages.Clear();
         foreach(var (name,tab) in tabs)
             tab.Button.Content=name+(modifiedPages.Contains(name)?"  ●":"");
-        modified.Visibility=HasUnsavedChanges?Visibility.Visible:Visibility.Collapsed;
+        modified.Visibility=HasUnsavedChanges?Visibility.Visible:Visibility.Hidden;
         if(packLink!=null)packLink.Content="素材包 · "+editor.Document["name"]+(modifiedPages.Contains("素材包信息")?" ●":"")+"  ›";
     }
     internal void RefreshSummon()
@@ -65,10 +65,13 @@ internal sealed partial class PackageEditorPage
     {
         var top=new DockPanel{Margin=new Thickness(0,0,0,12)};
         DockPanel.SetDock(top,Dock.Top);layout.Children.Add(top);
-        var arrow=Ui.BackButton(()=>{if(ConfirmDiscard())back();});
-        arrow.VerticalAlignment=VerticalAlignment.Top;
-        modified.Foreground=Ui.Brush("Berry");modified.Margin=new Thickness(0,3,8,0);
-        var backArea=new StackPanel{Children={arrow,modified},MinWidth=52};
+        var backArea=Ui.BackButton(()=>{if(ConfirmDiscard())back();});
+        backArea.Width=116;backArea.Height=64;backArea.Padding=new Thickness(5,4,5,4);
+        backArea.VerticalAlignment=VerticalAlignment.Top;
+        var caption=Ui.Text("‹  返回",17);caption.FontWeight=FontWeights.SemiBold;
+        caption.TextAlignment=modified.TextAlignment=TextAlignment.Center;
+        modified.Foreground=Ui.Brush("Berry");modified.Margin=new Thickness(0,2,0,0);
+        backArea.Content=new StackPanel{Children={caption,modified}};
         DockPanel.SetDock(backArea,Dock.Left);top.Children.Add(backArea);RefreshMarks();
         var area=new StackPanel();
         title.Text=role?.Name??editor.Document["name"]?.ToString()??"素材包";

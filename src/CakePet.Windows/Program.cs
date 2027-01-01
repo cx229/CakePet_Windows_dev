@@ -653,7 +653,20 @@ internal sealed partial class Launcher : IDisposable
         if(!storage.IsSoftwareBackup(d.FileName)){_=RunZipImportAsync(d.FileName);return;}
         var path=d.FileName;_=RunDataOperationAsync(s=>s.ImportZip(path),true);
     });
-    private void ResetSoftware()=>Safe(()=>{if(Notice.Show("清空角色、素材包和设置，恢复首次安装状态？请先导出备份。","重置软件",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.Reset(defaultRoot);return "已重置软件。";},true);});
+    private void ResetSoftware()=>Safe(()=>{
+        var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,"重置软件？"){PreferredWidth=444,Compact=true};
+        var panel=new StackPanel{Margin=new Thickness(18,0,18,16)};
+        panel.Children.Add(Ui.Text($"将删除 {catalog.Roles.Count} 个角色、{catalog.Packs.Count} 个素材包，并恢复默认设置。此操作无法撤销。",14));
+        panel.Children.Add(Ui.Card(Ui.Text("重置后，首页只保留骨骼版白酥。已导出的备份不受影响。",13,true)));
+        var row=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
+        bool backup=false;
+        row.Children.Add(Ui.Light("取消",()=>dialog.DialogResult=false));
+        row.Children.Add(Ui.Light("导出备份",()=>{backup=true;dialog.DialogResult=false;}));
+        var clear=Ui.Light("确认重置",()=>dialog.DialogResult=true);clear.Foreground=Ui.Brush("Berry");
+        row.Children.Add(clear);panel.Children.Add(row);dialog.Content=panel;
+        if(dialog.ShowDialog()==true)_=RunDataOperationAsync(s=>{s.Reset(defaultRoot);return "已重置软件。";},true);
+        else if(backup)ExportBackup();
+    });
     private void ExportRole(RoleEntry role)=>Safe(()=>{var path=ChooseSave("CakePet-role-settings.json","JSON 文件|*.json");if(path!=null)storage.ExportRole(catalog.Roles.Single(x=>x.Id==role.Id),path);});
     private void ImportRole(RoleEntry role,Action? completed=null)=>Safe(()=>{var d=new OpenFileDialog{Filter="角色设置|*.json"};if(d.ShowDialog(window!)!=true)return;var next=storage.ImportRole(catalog.Roles.Single(x=>x.Id==role.Id),d.FileName);catalog.Update(next);QueueSave();StartSave();RefreshCards();completed?.Invoke();});
     private void EditPack(PackEntry p,Action? returnTo=null)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
@@ -712,7 +725,7 @@ internal sealed partial class Launcher : IDisposable
             role:workspace,initialTab:tab,initialSection:section);
         navigationHost!.Content=page;
     });
-    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null)
+    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null,bool builtin=false)
     {
         if(shuttingDown||closingRequested)throw new InvalidOperationException("窗口正在关闭。");
         var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
@@ -721,7 +734,7 @@ internal sealed partial class Launcher : IDisposable
             try
             {
                 await previous;await WaitForPendingSave();await SaveStrictAsync();
-                var result=await storage.ImportAsync(source,name,preset,roleId);
+                var result=await storage.ImportAsync(source,name,preset,roleId,builtin);
                 RefreshCards();return result;
             }
             finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}

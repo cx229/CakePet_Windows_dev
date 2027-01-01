@@ -10,7 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CakePet.Core/CakePet.Core.csproj"/>
-    <Content Include="../../assets/default/**/*" Link="assets/default/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Content Include="../CakePet.Windows/Assets/CakePet.ico" Link="assets/CakePet.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <Compile Include="../CakePet.Windows/NativeLayer.cs;../CakePet.Windows/NativeMenu.cs;../CakePet.Windows/RoleMenus.cs;../CakePet.Windows/TrayIcon.cs;../CakePet.Windows/GdiSurface.cs;../CakePet.Windows/NativeSpriteCache.cs;../CakePet.Windows/SkeletalRigRenderer.cs;../CakePet.Windows/PetWindow.cs;../CakePet.Windows/FoodWindow.cs;../CakePet.Windows/FreezeWindow.cs;../CakePet.Windows/ThinkingPresenter.cs;../CakePet.Windows/TypingInput.cs;../CakePet.Windows/DesktopPlatform.cs;../CakePet.Windows/NativeDebugWindow.cs;../CakePet.Windows/PetDiagnostics.cs;../CakePet.Windows/MemoryDiagnostics.cs;../CakePet.Windows/CatalogStorage.cs;../CakePet.Windows/HostConnection.cs;../CakePet.Windows/HostJson.cs" Link="Shared/%(Filename)%(Extension)"/>
   </ItemGroup>
@@ -19,7 +18,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../CakePet.Windows/CursorRig/*.cs" Link="Shared/CursorRig/%(Filename)%(Extension)" />
-    <Content Include="../../assets/baishu-rig/**/*" Link="assets/baishu-rig/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../assets/baishu-rig/modes.jsonc" Link="assets/baishu-rig/modes.jsonc" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../assets/baishu-rig/skeletal/baisu.cp3d.json" Link="assets/baishu-rig/skeletal/baisu.cp3d.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../assets/baishu-rig/外出/白酥.png" Link="assets/baishu-rig/外出/白酥.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.6" />
     <EmbeddedResource Include="../CakePet.Windows/CursorRig/cat.hlsl" LogicalName="CakePet.CursorRig.cat.hlsl" />
   </ItemGroup>

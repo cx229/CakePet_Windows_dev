@@ -48,13 +48,15 @@ internal sealed partial class PackageEditorPage
     internal bool ConfirmLeave(bool quit)
     {
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
-        var d=EditorDialog("有未保存的修改",610,300);d.Compact=true;
-        var body=new StackPanel{Margin=new Thickness(18)};
+        var d=EditorDialog(quit?"退出前保存修改？":"返回前保存修改？",452,230);d.Compact=true;
+        var body=new StackPanel{Margin=new Thickness(16,0,16,16)};
         var chips=new WrapPanel{Margin=new Thickness(0,7,0,14)};
-        body.Children.Add(Ui.Text("以下页面有未保存的修改",14));body.Children.Add(chips);
+        body.Children.Add(chips);
         string? navigate=null;
         foreach(var label in modifiedPages.Order())
-            chips.Children.Add(Ui.Light(label,()=>{navigate=label;d.DialogResult=false;}));
+            if(label=="素材包信息"||tabs.ContainsKey(label))
+                chips.Children.Add(Ui.Light(label+" ›",()=>{navigate=label;d.DialogResult=false;}));
+            else chips.Children.Add(Ui.Text(label,13));
         var row=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
         row.Children.Add(Ui.Light("继续编辑",()=>d.DialogResult=false));
         async void SaveBeforeLeaving(bool copy)
@@ -66,18 +68,28 @@ internal sealed partial class PackageEditorPage
             finally{d.Busy=false;}
             if(ok)d.DialogResult=true;
         }
-        row.Children.Add(Ui.Button("覆盖当前素材包",()=>SaveBeforeLeaving(false),true));
+        row.Children.Add(Ui.Light(quit?"丢弃并退出":"丢弃修改",()=>d.DialogResult=true));
+        var commands=new StackPanel{Orientation=Orientation.Horizontal};
+        void Part(Button b)
+        {
+            b.Margin=new Thickness(0);b.BorderThickness=new Thickness(0);
+            b.Background=System.Windows.Media.Brushes.Transparent;commands.Children.Add(b);
+        }
+        Part(Ui.Button("覆盖当前素材包",()=>SaveBeforeLeaving(false),true));
         if(role!=null||saveCopy!=null)
         {
             var more=Ui.Button("▾",()=>{},true);more.MinWidth=28;more.Padding=new Thickness(6);
             var menu=new ContextMenu{PlacementTarget=more,Placement=PlacementMode.Bottom};
             var copy=new MenuItem{Header="另存为新素材包"};
             copy.Click+=(_,_)=>SaveBeforeLeaving(true);menu.Items.Add(copy);
-            more.Click+=(_,_)=>menu.IsOpen=true;row.Children.Add(more);
+            more.Click+=(_,_)=>menu.IsOpen=true;
+            commands.Children.Add(new Border{Width=1,Background=Ui.Brush("OnPrimary"),Opacity=.35,Margin=new Thickness(0,6,0,6)});
+            Part(more);
         }
-        row.Children.Add(Ui.Light(quit?"丢弃并退出":"丢弃修改",()=>d.DialogResult=true));
+        row.Children.Add(new Border{Child=commands,Background=Ui.Brush("Primary"),CornerRadius=new CornerRadius(14)});
         body.Children.Add(row);
-        body.Children.Add(Ui.Text(usage.Text,12,true));d.Content=body;
+        var users=Ui.Text(usage.Text,12,true);users.TextAlignment=TextAlignment.Right;users.Margin=new Thickness(0,5,0,0);
+        body.Children.Add(users);d.Content=body;
         if(d.ShowDialog()!=true)
         {
             if(navigate=="素材包信息")PackageInfo();

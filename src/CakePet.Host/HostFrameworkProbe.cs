@@ -79,7 +79,7 @@ internal static class HostFrameworkProbe
                 finally{loop.Post(loop.Stop);}
             });
             loop.Run();work.GetAwaiter().GetResult();
-            File.WriteAllText(output,"Package registration IPC passed"+(resident.CheckedQuit?" · Settings readiness, tray quit and client exit passed":""));return 0;
+            File.WriteAllText(output,"Package registration IPC passed"+(resident.CheckedQuit?" · Native guide, settings readiness, tray quit and client exit passed":""));return 0;
         }
         catch(Exception e){File.WriteAllText(output,e.ToString());return 1;}
         finally{if(Directory.Exists(dataRoot))Directory.Delete(dataRoot,true);}
@@ -161,6 +161,18 @@ internal sealed partial class ResidentHost
             {
                 if(!probe)throw new InvalidOperationException();
                 fixtureId=fixture;deadline=clock.ElapsedMilliseconds+22000;
+                string isolated=HostConnection.FixtureRoot(fixture);
+                if(DesktopRuntime.HasDesktop(isolated)||!DesktopRuntime.MissingFramework(unchecked((int)0x80008096)))
+                    throw new InvalidDataException("Runtime detection failed");
+                // Exercise the same native window without downloading or installing anything.
+                ShowGuide(RuntimeGuide.Missing);CheckSettings(clock.ElapsedMilliseconds);
+                var card=welcome??throw new InvalidDataException("Runtime card did not open");
+                ShowGuide(new RuntimeGuide("下载测试","Microsoft","50%",null,.5f));
+                CheckSettings(clock.ElapsedMilliseconds+19000);
+                if(!ReferenceEquals(card,welcome)||settingsProcess!=null)
+                    throw new InvalidDataException("Guide duplicated or timed out");
+                CloseWelcome();
+                if(welcome!=null||guide!=null||launching)throw new InvalidDataException("Guide cancellation failed");
                 OpenSettings();loop.Tick+=Watch;
             }
             catch(Exception e){done.TrySetException(e);}

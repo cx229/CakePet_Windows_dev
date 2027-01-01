@@ -51,7 +51,7 @@ internal static class CakeArt
     internal static FrameworkElement HomeStars()
     {
         var group=new Canvas{Width=42,Height=30,IsHitTestVisible=false};
-        foreach(var (x,y,size,tint) in new[]{(3,7,19,"Primary"),(24,2,11,"Berry"),(28,18,7,"Cloud")})
+        foreach(var (x,y,size,tint) in new[]{(3,7,19,"Primary"),(24,2,11,"Accent"),(28,18,7,"Cloud")})
         {
             var star=Shape("M12 0 Q13 10 24 12 Q13 13 12 24 Q11 13 0 12 Q11 10 12 0 Z",tint);
             star.Width=star.Height=size;

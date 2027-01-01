@@ -32,36 +32,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Upload skeletal preview
-        uses: actions/upload-artifact@v4
-        with:
-          name: baisu-poses
-          path: baisu-poses.png
-          retention-days: 3
-      - name: Publish desktop executable
+      - name: Publish Windows x64 Lite
         shell: pwsh
         run: |
           dotnet publish src/CakePet.Host -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:StripSymbols=true -o artifacts/CakePet "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained true -o artifacts/CakePet/settings "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
+          dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o artifacts/CakePet/settings "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Force -Path artifacts/CakePet/assets | Out-Null
-          Copy-Item -LiteralPath src/CakePet.Windows/Assets/tray.png -Destination artifacts/CakePet/assets/tray.png
-          Copy-Item -LiteralPath src/CakePet.Windows/Assets/CakePet.ico -Destination artifacts/CakePet/assets/CakePet.ico
-          git rev-parse HEAD:assets/default | Set-Content -Encoding utf8 artifacts/CakePet/assets/windows-source.txt
           $folder = 'artifacts/CakePet'
-          foreach ($dir in (Get-ChildItem $folder -Directory)) {
-            if ($dir.Name -notin @('zh-Hans','zh-Hant','en','assets','settings') -and ($dir.Name -match '^[a-z]{2}(-[A-Za-z]+)?$')) { Remove-Item $dir.FullName -Recurse -Force }
+          git rev-parse HEAD:assets/baishu-rig | Set-Content -Encoding utf8 "$folder/assets/windows-source.txt"
+          foreach ($required in @('CakePet.exe','settings/CakePet.exe','assets/CakePet.ico','assets/baishu-rig/modes.jsonc')) {
+            if (!(Test-Path "$folder/$required")) { throw "Incomplete Lite build: $required" }
           }
-          if (!(Test-Path "$folder/CakePet.exe") -or !(Test-Path "$folder/settings/CakePet.exe") -or !(Test-Path "$folder/assets/default/modes.jsonc")) { throw "Incomplete publish: $folder" }
-          if (Test-Path "$folder/coreclr.dll") { throw "Resident package still contains CoreCLR" }
-          # Other portraits and food props are already embedded in CakePet.Core.
-          # Keep the single fallback PNG referenced by the shipped manifest.
-          Get-ChildItem "$folder/assets/baishu-rig/外出" -File -Filter '*.png' | Where-Object Name -ne '白酥.png' | Remove-Item
-          Remove-Item -LiteralPath "$folder/assets/baishu-rig/支鱼" -Recurse -Force
+          if ((Test-Path "$folder/assets/default") -or (Get-ChildItem $folder -Recurse -Filter coreclr.dll) -or
+              (Get-ChildItem "$folder/assets/baishu-rig" -Recurse -File).Count -ne 3) { throw "Unexpected Lite assets or runtime" }
           Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
           $files = Get-ChildItem $folder -Recurse -File
           Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"
+          $test = Start-Process -FilePath (Resolve-Path "$folder/settings/CakePet.exe") -ArgumentList @('--validate-assets',(Resolve-Path "$folder/assets/baishu-rig").Path) -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
       - name: Verify package registration IPC
         shell: pwsh
         run: |
@@ -72,29 +61,6 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Import IPC probe failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.version.outputs.artifact }}
-          path: artifacts/CakePet
-          compression-level: 9
-      - name: Publish framework-dependent settings and standalone classic pack
-        shell: pwsh
-        run: |
-          $lite = 'artifacts/Lite'
-          New-Item -ItemType Directory -Force -Path "$lite/assets" | Out-Null
-          Copy-Item artifacts/CakePet/CakePet.exe $lite
-          Get-ChildItem artifacts/CakePet/assets | Where-Object Name -ne 'default' | Copy-Item -Destination "$lite/assets" -Recurse
-          dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o "$lite/settings" "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem $lite -Recurse -File -Filter '*.pdb' | Remove-Item
-          if (!(Test-Path "$lite/settings/CakePet.exe") -or !(Test-Path "$lite/assets/baishu-rig/modes.jsonc")) { throw "Incomplete Lite build" }
-          $test = Start-Process -FilePath (Resolve-Path "$lite/settings/CakePet.exe") -ArgumentList @('--validate-assets',(Resolve-Path "$lite/assets/baishu-rig").Path) -Wait -PassThru
-          if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
-      - uses: actions/upload-artifact@v4
-        with:
           name: ${{ steps.version.outputs.artifact }}-Lite
-          path: artifacts/Lite
-          compression-level: 9
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CakePet-classic-${{ steps.version.outputs.version }}
-          path: artifacts/CakePet/assets/default
+          path: artifacts/CakePet
           compression-level: 9
