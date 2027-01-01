@@ -82,7 +82,7 @@ internal sealed partial class PackageEditorPage
                 if(key=="黑酥")
                 {
                     var sourcePack=CakePet.Core.RolePackage.Load(storage.Resolve(first),WpfImageCache.IsReadable);
-                    var home=new CakePet.Core.PreviewPlayer(loaded,"summoned");
+                    var home=new CakePet.Core.PreviewPlayer(loaded,"summoned",false);
                     if(home.Cursor?.Mode.Id!="外出")throw new InvalidDataException("Black summoned selection failed");
                     var images=new WpfImageCache(loaded);
                     try
@@ -111,6 +111,15 @@ internal sealed partial class PackageEditorPage
                         }
                     }
                     finally{images.Clear();}
+                    // Missing legacy stock artwork must not suppress the shared skeletal pose.
+                    var legacy=new CakePet.Core.PackageEditor(dest);
+                    var away=legacy.Mode("外出");
+                    away.Remove("keyframes");away.Remove("rig");away["type"]="frames";
+                    away["frames"]=System.Text.Json.Nodes.JsonNode.Parse("""[{"res":"外出/黑酥.png","delay":120}]""");
+                    var repaired=CakePet.Core.RolePackage.FromDraft(dest,legacy.Document.ToJsonString(),WpfImageCache.IsReadable);
+                    var restored=new CakePet.Core.PreviewPlayer(repaired,"summoned",false);
+                    if(restored.Cursor?.Mode.Id!="外出"||repaired.CatAt(restored.Cursor.Current)?.Has("outing")!=true)
+                        throw new InvalidDataException("Black legacy preview did not recover");
                 }
                 if(loaded.Name!=display||loaded.ShortName!=CakePet.Core.CatProfiles.Short(key)||
                     !loaded.HasSkeletalAppearance||CakePet.Core.CatTemplates.Food(loaded.Appearance)!=food||
@@ -548,7 +557,7 @@ internal sealed partial class Launcher
                 }
                 finally{dialog.DialogResult=false;}
             },DispatcherPriority.Background);
-            links[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check.Task.GetAwaiter().GetResult();
+            links[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));check.Task.GetAwaiter().GetResult();
             window.UpdateLayout();
             if(app.launcherLayers.Children.Count!=1||app.globalShell.IsVisible!=true||app.navigationHost.Content!=shell)
                 throw new InvalidOperationException("habits replaced global settings");

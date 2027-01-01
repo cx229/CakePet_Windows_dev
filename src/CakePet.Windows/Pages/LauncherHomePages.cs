@@ -243,7 +243,29 @@ internal sealed partial class Launcher
         null,new Pen(Brushes.Gray,1.5),Geometry.Parse("M2,2 H28 V28 H2 Z M5,22 L12,14 L18,20 L23,16 L26,20 M5,5 L25,25")));
     private static void RenderPreview(LauncherCard view)
     {
-        try{var bitmap=view.Player?.Cursor is {} cursor&&view.Cache!=null?view.Cache.Get(cursor.Current,view.Cat.Sample(view.Pack!,cursor,Environment.TickCount64)):null;if(bitmap==null&&view.PreviewStyle!="blank"){view.Thumb.Source=absentPreview;return;}if(view.Thumb.Source!=bitmap)view.Thumb.Source=bitmap;}catch{view.Thumb.Source=absentPreview;}
+        if(view.PreviewStyle=="blank"){view.Thumb.Source=null;return;}
+        var cursor=view.Player?.Cursor;
+        if(view.Pack is {} pack&&view.Cache is {} cache)
+        {
+            try
+            {
+                if(cursor!=null)
+                {
+                    // Shared static poses do not need transition sampling.
+                    var sample=view.PreviewStyle=="summoned"&&pack.FixedPreview(cursor.Mode.Id)?null:view.Cat.Sample(pack,cursor,Environment.TickCount64);
+                    view.Thumb.Source=cache.Get(cursor.Current,sample);
+                    return;
+                }
+            }
+            catch(Exception error){System.Diagnostics.Trace.TraceWarning("Card preview: {0}",error.Message);}
+            if(view.PreviewStyle=="summoned"&&pack.SkeletonEnabled&&pack.IsPlayable("外出")&&
+                pack.Modes.TryGetValue("外出",out var away)&&pack.CatAt(away.Frames[0])?.Has("outing")==true)
+            {
+                try{view.Thumb.Source=cache.Get(away.Frames[0]);return;}
+                catch(Exception error){System.Diagnostics.Trace.TraceWarning("Outing preview: {0}",error.Message);}
+            }
+        }
+        view.Thumb.Source=absentPreview;
     }
     private static void ReconcileCards<T>(WrapPanel panel,Dictionary<Guid,LauncherCard> views,IEnumerable<T> items,Func<T,Guid> key,Func<Guid,LauncherCard> create,Action<LauncherCard,T> update)
     {
@@ -290,7 +312,7 @@ internal sealed partial class Launcher
             if(view.Player==null||!view.Thumb.IsVisible||!view.Card.IsLoaded)continue;
             // EnsurePreview already rendered the static portrait. Revisit it
             // only when the card changes package, appearance or preview style.
-            if(view.Thumb.Source!=null&&view.Player.Cursor is {Mode.Frames.Count:1,Mode.Loop:LoopKind.Infinite} portrait&&
+            if(view.Thumb.Source!=null&&view.Thumb.Source!=absentPreview&&view.Player.Cursor is {Mode.Frames.Count:1,Mode.Loop:LoopKind.Infinite} portrait&&
                 view.Pack is {} pack && pack.FixedPreview(portrait.Mode.Id))continue;
             try{var bounds=view.Card.TransformToAncestor(scroll).TransformBounds(new Rect(0,0,view.Card.ActualWidth,view.Card.ActualHeight));if(!bounds.IntersectsWith(viewport))continue;view.Player.Advance(dt);RenderPreview(view);}catch{}
         }

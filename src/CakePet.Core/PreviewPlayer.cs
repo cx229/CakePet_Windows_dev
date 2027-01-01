@@ -63,6 +63,9 @@ public sealed class PreviewPlayer
         foreach(var candidate in new[]{path,"standby/static_pool","standby/pool"}.Distinct())
         {
             var modes=package.Candidates(candidate).Where(CanShow).ToArray();
+            if(modes.Length==0&&candidate=="menu/summoned"&&CanShow("外出")&&
+                package.CatAt(package.Modes["外出"].Frames[0])?.Has("outing")==true)
+                modes=["外出"];
             if(modes.Length==0)continue;
             // Creation cards are stable across repeated visits.
             Cursor=new AnimationCursor(package,style=="preview"?modes[0]:modes[random.Next(modes.Length)],random);

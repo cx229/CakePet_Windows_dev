@@ -111,10 +111,21 @@ public sealed partial class RolePackage
                 var sourceFrames = type == "skeletal" ? Prop(m,"keyframes") : Prop(m,"frames");
                 if (type is not ("frames" or "skeletal") || sourceFrames.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Unknown animation type or missing keyframes.");
                 var rig = type == "skeletal" ? Str(m,"rig","") : "";
+                // A missing stock thumbnail can be reconstructed from this pack's own rig.
+                // Only do this in memory. Existing pictures and authored clips take priority.
+                const string sharedRig="skeletal/baisu.cp3d.json";
+                bool recoverOuting=entry.Name=="外出"&&type=="frames"&&loop==LoopKind.Infinite&&
+                    SkeletonEnabled&&Id=="baisu-rig"&&Appearance.ValueKind==JsonValueKind.Object&&Str(Appearance,"model","")=="baisu/2"&&
+                    sourceFrames.GetArrayLength()==1&&sourceFrames[0].ValueKind==JsonValueKind.Object&&
+                    sourceFrames[0].EnumerateObject().All(p=>p.Name is "res" or "delay")&&
+                    Str(sourceFrames[0],"res","") is string missing&&
+                    (missing=="外出/out-1.png"||CatTemplates.Names.Any(n=>missing=="外出/"+n+".png"))&&
+                    !File.Exists(ResolveAsset(missing))&&SkeletalRigAsset.HasPose(ResolveAsset(sharedRig),"外出·1");
+                if(recoverOuting){type="skeletal";rig=sharedRig;}
                 var frames = sourceFrames.EnumerateArray().Select(f => {
                     var res = type == "skeletal" ? rig : Str(f,"res","");
                     var path = ResolveAsset(res);
-                    var pose=Str(f,"pose","idle");
+                    var pose=recoverOuting?"外出·1":Str(f,"pose","idle");
                     if (type == "skeletal" ? !SkeletalRigAsset.IsAsset(path)||!SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : (SkeletalRigAsset.IsAsset(path) ? !SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : !imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
                     var frame=new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
                         Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
