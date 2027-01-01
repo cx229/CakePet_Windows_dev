@@ -54,7 +54,7 @@ internal static class CatSheet
         const int side=220,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows,96,96,PixelFormats.Pbgra32,null);
+        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows+1000*((CatTemplates.Names.Length+2)/3),96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -371,15 +371,7 @@ internal static class CatSheet
                 Put(123+n*2,t,flight.Flight(Math.Max(0,1-t*.5f),Math.Max(0,(t-3)*.5f)),look);
                 Put(124+n*2,t,touchdown.Sample(prone,"趴着",120,t*30,30+t*30)!,look);
             }
-            var still=new BitmapImage();
-            still.BeginInit();still.CacheOption=BitmapCacheOption.OnLoad;
-            still.DecodePixelWidth=side;
-            still.UriSource=new Uri(pack.ResolveAsset("外出/"+look.GetProperty("still").GetString()+".png"));
-            still.EndInit();
-            var rgba=new FormatConvertedBitmap(still,PixelFormats.Pbgra32,null,0);
-            var buffer=new byte[side*side*4];
-            rgba.CopyPixels(buffer,side*4,0);
-            sheet.WritePixels(new System.Windows.Int32Rect(side*5,(6+n)*side,side,side),buffer,side*4,0);
+            Put(6+n,5,Key("外出"),look);
             data["attachments"]=new JsonArray(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["z"]=0});
             using var dressed=JsonDocument.Parse(data.ToJsonString());
             Put(6+n,3,Key("走路",1),dressed.RootElement);
@@ -488,14 +480,11 @@ internal static class CatSheet
                 if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
                     throw new InvalidDataException("Yuan tug prop must be independent of meals");
             }
-            var home=new BitmapImage();
-            home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
-            home.DecodePixelWidth=side;
-            home.UriSource=new Uri(pack.ResolveAsset("外出/"+profiles[profile]+".png"));
-            home.EndInit();
-            var homePixels=new byte[side*side*4];
-            new FormatConvertedBitmap(home,PixelFormats.Pbgra32,null,0).CopyPixels(homePixels,side*4,0);
-            sheet.WritePixels(new System.Windows.Int32Rect((9+profile)*side,202*side,side,side),homePixels,side*4,0);
+            var home=Key("外出");
+            Put(202,9+profile,home,doc.RootElement);
+            // Native-size transparent tiles double as the portable PNG fallbacks.
+            var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

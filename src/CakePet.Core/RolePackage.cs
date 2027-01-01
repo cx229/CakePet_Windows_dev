@@ -120,6 +120,27 @@ public sealed class RolePackage
             catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
             { warnings.Add(entry.Name+": "+e.Message); }
         }
+        // Keep the portable single-image mode in the document for image-only players.
+        // Promote only the unmodified built-in portrait, never an authored sequence.
+        if(SkeletonEnabled && Appearance.ValueKind==JsonValueKind.Object &&
+            modes.TryGetValue("外出",out var away) && away is {Type:"frames",Frames.Count:1,Loop:LoopKind.Infinite} &&
+            away.Frames[0] is {Transform:"none",Pose:"idle"} still &&
+            catFrames.Keys.FirstOrDefault(f=>f.Resource=="skeletal/baisu.cp3d.json") is {} rigFrame &&
+            CatTemplates.StockPortrait(still.Resource,ResolveAsset(still.Resource)))
+        {
+            var model=SkeletalRigAsset.Model(ResolveAsset(rigFrame.Resource));
+            if(model.GetProperty("poses").TryGetProperty("外出·1",out var portrait))
+            {
+                var key=CatPose.Read(portrait);
+                if(key.HasBody&&key.Has("outing"))
+                {
+                    var frame=still with {Resource=rigFrame.Resource,Pose="外出·1",LayerMode=away.Id};
+                    catFrames[frame]=key.Timed(away.Id,0);
+                    modes[away.Id]=away with {Frames=[frame],Type="skeletal"};
+                    timedModes.Remove(away.Id);
+                }
+            }
+        }
         void Walk(JsonElement node,string path)
         {
             if(node.ValueKind==JsonValueKind.Array){functions[path]=new Function(node.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).ToArray(),Thinking.Empty);return;}

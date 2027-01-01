@@ -378,6 +378,11 @@ public sealed class CatTransition
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
+        // A portrait is a single cacheable exposure, including any attached accessories.
+        if(next?.Has("outing")==true)
+        {
+            mode=id;from=goal=current=next;return next;
+        }
         bool variant=id is "探头中" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
         CatPose? Display(CatPose? pose)=>(timed||variant)&&pose!=null?pose.Timed(id,timed?now-modeStart:0):pose;
         if(next is {Driven:true})
@@ -401,7 +406,7 @@ public sealed class CatTransition
         // Enter the ledge from below and cut on takeoff and impact. A
         // cross-fade here would drag a seated body through the ledge or
         // interpolate between an inverted limb and a grounded one.
-        if(next==null||current==null||next.HasBody!=current.HasBody||!next.HasBody||
+        if(next==null||current==null||current.Has("outing")||next.HasBody!=current.HasBody||!next.HasBody||
             (id=="探头中"&&mode!=id)||
             (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {

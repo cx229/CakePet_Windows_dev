@@ -42,6 +42,7 @@ internal sealed partial class CatSurface
         if(!pose.HasBody)return;
         // Tilt the whole face up in skull space. The jaw also drives the
         // bite, straw and attachment anchors, so they stay on the lip.
+        bool outing=pose.Has("outing");
         float gaze=Math.Clamp(pose.Gaze,0,1);
         for(int i=0;i<bones.Length;i++)
         {
@@ -74,7 +75,9 @@ internal sealed partial class CatSurface
                 v.Y-=42*gaze;
             }
             if(i==10)v.Y-=36*gaze;
-            if(i>=24)v.X*=Size("tailLength");
+            // The portrait fixes the exit through the lid. Map the length slider
+            // to a shallower arc so even the shortest tail clears the rim.
+            if(i>=24)v.X*=outing?1+.15f*(Size("tailLength")-1):Size("tailLength");
             float scale=i switch
             {
                 5=>Size("headSize")*(1-.13f*pose.Dizzy),6 or 7=>Size("earSize"),8 or 9=>Size("eyeSize"),_=>1
@@ -82,7 +85,12 @@ internal sealed partial class CatSurface
             var m=Matrix3x2.CreateScale(scale,scale*(i==5?pose.Squash:1))*
                 Matrix3x2.CreateRotation(v.Z*MathF.PI/180)*Matrix3x2.CreateTranslation(v.X,v.Y);
             if(i==5)m=Matrix3x2.CreateScale(Size("headWidth"),1)*m;
-            if(i==0)m=Matrix3x2.CreateScale(Size("bodyWidth"),1)*m;
+            if(outing&&i==5)
+            {
+                float width=Size("headSize")*Size("headWidth");
+                m=Matrix3x2.CreateScale(Math.Min(1,1.09f/width),Math.Min(1,1.12f/Size("headSize")))*m;
+            }
+            if(i==0)m=Matrix3x2.CreateScale(outing?1:Size("bodyWidth"),1)*m;
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
             if(i>=24)ConstrainTail(i);
         }
@@ -180,6 +188,7 @@ internal sealed partial class CatSurface
             graphics.SmoothingMode=SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode=PixelOffsetMode.Half;
             float scale=side/1000f;
+            if(pose.Has("outing"))facing=1;
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
@@ -195,7 +204,7 @@ internal sealed partial class CatSurface
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {
-                cat.Body();
+                if(pose.Has("outing"))cat.Outing(form);else cat.Body();
                 if(look.Scarf)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
@@ -203,6 +212,7 @@ internal sealed partial class CatSurface
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
+            if(pose.HasBody&&pose.Has("outing"))cat.OutingSign();
             if(overlay&&pose.HasBody)cat.Overlay();
         }
         return buffer;
