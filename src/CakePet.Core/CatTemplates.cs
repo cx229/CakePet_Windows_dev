@@ -80,6 +80,28 @@ public static class CatTemplates
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){return null;}
     }
+    // Called only for the bundled template. Imported packages and user copies
+    // retain their complete directory tree, including unused artwork.
+    public static void CopyPreset(string source,string dest,string name,string? display=null,Func<string,bool>? imageReady=null)
+    {
+        if(!Palettes.ContainsKey(name))throw new InvalidDataException("未知预装形象");
+        Directory.CreateDirectory(Path.Combine(dest,"skeletal"));
+        File.Copy(Path.Combine(source,"modes.jsonc"),Path.Combine(dest,"modes.jsonc"));
+        const string rig="skeletal/baisu.cp3d.json";
+        File.Copy(Path.Combine(source,rig),Path.Combine(dest,rig));
+        var editor=new PackageEditor(dest);
+        SelectStill(editor.Document,name,dest);
+        if(!File.Exists(Path.Combine(dest,"外出",name+".png")))throw new InvalidDataException("预装外出图缺失");
+        if(display!=null||name!="白酥")
+        {
+            Apply(editor.Document["appearance"]!.AsObject(),name);
+            CatProfiles.Apply(editor.Document,name);
+            editor.Document["shortName"]=CatProfiles.Short(name);
+            editor.Document["name"]=display??CatProfiles.Display(name);
+            editor.Save(imageReady);
+        }
+    }
+
     public static void SelectStill(JsonObject doc,string name,string root)
     {
         if(doc["modes"]?["外出"]?["frames"] is not JsonArray { Count:1 } frames ||

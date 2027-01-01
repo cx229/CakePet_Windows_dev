@@ -58,6 +58,22 @@ internal static class WorkspaceTests
         var rigRoot=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!Directory.Exists(rigRoot))return;
         MealTests.Run(rigRoot,bundled);
+        foreach(string name in CatTemplates.Names)
+        {
+            var slim=Path.Combine(temp,"preset-"+name);
+            CatTemplates.CopyPreset(rigRoot,slim,name,"自定义"+name);
+            var minimal=RolePackage.Load(slim);
+            Check(minimal.Name=="自定义"+name&&minimal.HasSkeletalAppearance,name+" sparse preset unreadable");
+            Check(minimal.FixedPreview("外出")&&!minimal.FixedPreview("走路"),"incorrect single frame detection");
+            Check(Directory.EnumerateFiles(slim,"*.png",SearchOption.AllDirectories).Count()==1&&
+                File.Exists(Path.Combine(slim,"外出",name+".png")),name+" copied unrelated artwork");
+            using var editCopy=new PackageDraft(slim);
+            var presetEditor=new PackageEditor(editCopy.Root);
+            string alternate=name=="元咪"?"白酥":"元咪";
+            CatTemplates.SelectStill(presetEditor.Document,alternate,editCopy.Root);
+            Check(File.Exists(Path.Combine(editCopy.Root,"外出",alternate+".png"))&&
+                !File.Exists(Path.Combine(slim,"外出",alternate+".png")),"shared draft modified source");
+        }
         using(var images=new PackageDraft(rigRoot))
         {
             var editor=new PackageEditor(images.Root);

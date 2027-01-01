@@ -128,19 +128,29 @@ internal sealed partial class Launcher
         labels.Children.Add(activity);
         var top=new DockPanel();
         var grip=CakeArt.Grip();DockPanel.SetDock(grip,Dock.Right);top.Children.Add(grip);
-        var settings=Ui.IconButton("M6,3 L13,10 L6,17","角色设置",()=>{if(FindRole(id) is {} role)Edit(role);});
-        settings.Margin=new Thickness(3,0,0,0);settings.MinHeight=36;settings.VerticalAlignment=VerticalAlignment.Center;
-        DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);top.Children.Add(imageBox);top.Children.Add(labels);
-        var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));var actions=new Grid{Margin=new Thickness(0,10,0,0)};actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(summon,1);actions.Children.Add(recall);actions.Children.Add(summon);
+        top.Children.Add(imageBox);top.Children.Add(labels);
+        var settings=StretchButton("设置",()=>{if(FindRole(id) is {} role)EditAt(role,0,"设置");});
+        settings.Margin=new Thickness(6,0,0,0);settings.MinWidth=0;settings.Padding=new Thickness(6,4,6,4);
+        settings.Background=Ui.Brush("Surface");
+        var summon=StretchButton("召唤",()=>_ = RunCommandAsync(new(pets.Any(p=>p.RoleId==id)?"home":"summon",id),RefreshCards));
+        var recall=StretchButton("召回",()=>_ = RunCommandAsync(new("recall",id),RefreshCards));
+        var actions=new Grid{Margin=new Thickness(0,10,0,0)};
+        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        actions.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(70)});
+        Grid.SetColumn(summon,1);Grid.SetColumn(settings,2);
+        actions.Children.Add(recall);actions.Children.Add(summon);actions.Children.Add(settings);
         var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity};
         SetRoleActions(view,false);
-        thumb.ToolTip="角色预览";thumb.MouseLeftButtonUp+=(_,e)=>{if(view.PreviewTap&&view.Player!=null){view.Player.Tap();RenderPreview(view);e.Handled=true;}};
+        card.Cursor=Cursors.Hand;
         var menu=new ContextMenu();
         AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
         card.ContextMenu=menu;AttachCardDrag(card,id,false);
         return view;
     }
+    private static string HomeTab(RolePackage pack)=>
+        pack.HasSkeletalAppearance&&pack.SkeletonEnabled?"形象":"设置";
     private static void SetRoleActions(LauncherCard view,bool active)
     {
         view.Summon!.FontWeight=FontWeights.SemiBold;
@@ -178,11 +188,15 @@ internal sealed partial class Launcher
         card.MouseLeave+=(_,_)=>{armed=false;Highlight(target);};
         card.PreviewMouseLeftButtonDown+=(_,e)=>{
             armed=true;start=e.GetPosition(card);
-            for(var obj=e.OriginalSource as DependencyObject;obj!=null&&obj!=card;obj=obj is Visual?VisualTreeHelper.GetParent(obj):LogicalTreeHelper.GetParent(obj))if(obj is Button||obj is Image){armed=false;break;}
+            for(var obj=e.OriginalSource as DependencyObject;obj!=null&&obj!=card;obj=obj is Visual?VisualTreeHelper.GetParent(obj):LogicalTreeHelper.GetParent(obj))if(obj is Button||(material&&obj is Image)){armed=false;break;}
         };
         card.PreviewMouseLeftButtonUp+=(_,e)=>{
             var open=armed&&!material;armed=false;
-            if(open&&FindRole(id) is {} role){e.Handled=true;Edit(role);}
+            if(open&&FindRole(id) is {} role)
+            {
+                e.Handled=true;
+                Safe(()=>EditAt(role,0,HomeTab(GetPack(role.PackId).Pack)));
+            }
         };
         card.PreviewMouseMove+=(_,e)=>{
             if(!armed||e.LeftButton!=MouseButtonState.Pressed)return;var point=e.GetPosition(card);if(Math.Abs(point.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(point.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;armed=false;
@@ -215,7 +229,7 @@ internal sealed partial class Launcher
             if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=absentPreview;view.Author="";view.Active=active;return;}
             var root=storage.Resolve(pack);var pair=GetPack(pack.Id);var authors=MaterialIdentity(pack).Authors;
             var style=catalog.PreviewSource=="blank"?"blank":active&&catalog.HomePreviewMode=="dynamic"?"summoned":catalog.PreviewSource;
-            bool tap=catalog.PreviewPat&&style!="blank"&&style!="summoned";
+            bool tap=view.RoleActions==null&&catalog.PreviewPat&&style!="blank"&&style!="summoned";
             view.Active=active;view.Author=authors;
             if(view.PackId==pack.Id&&view.Root==root&&ReferenceEquals(view.Cache,pair.Images)&&view.PreviewStyle==style&&view.PreviewTap==tap&&(style=="blank"||view.Player!=null))return;
             view.PackId=pack.Id;view.Root=root;view.Pack=pair.Pack;view.Cache=pair.Images;view.PreviewStyle=style;view.PreviewTap=tap;
@@ -260,9 +274,14 @@ internal sealed partial class Launcher
             var warning=view.Pack?.Warnings.Count??1;view.Warning!.Text=warning>0?"异常":"";view.Warning.Visibility=warning>0?Visibility.Visible:Visibility.Collapsed;view.Warning.ToolTip=view.Pack!=null?string.Join("\n",view.Pack.Warnings):"素材包无法读取";
         });
     }
+    private long previewBudget;
     private void AdvanceLauncherPreviews(long dt)
     {
         var active=navigationHost?.Content==homeShell?homeViews:navigationHost?.Content==materialShell?materialViews:null;var scroll=active==homeViews?homeScroll:materialScroll;if(active==null||scroll==null||!scroll.IsVisible)return;
+        // Thumbnails need fewer redraws than the pet. Preserve elapsed playback time.
+        previewBudget+=dt;
+        if(previewBudget<50)return;
+        dt=previewBudget;previewBudget=0;
         var viewport=new Rect(0,0,scroll.ViewportWidth,scroll.ViewportHeight);
         foreach(var view in active.Values)
         {
@@ -270,7 +289,7 @@ internal sealed partial class Launcher
             // EnsurePreview already rendered the static portrait. Revisit it
             // only when the card changes package, appearance or preview style.
             if(view.Thumb.Source!=null&&view.Player.Cursor is {Mode.Frames.Count:1,Mode.Loop:LoopKind.Infinite} portrait&&
-                view.Pack?.CatAt(portrait.Current)?.Has("outing")==true)continue;
+                view.Pack is {} pack && pack.FixedPreview(portrait.Mode.Id))continue;
             try{var bounds=view.Card.TransformToAncestor(scroll).TransformBounds(new Rect(0,0,view.Card.ActualWidth,view.Card.ActualHeight));if(!bounds.IntersectsWith(viewport))continue;view.Player.Advance(dt);RenderPreview(view);}catch{}
         }
     }

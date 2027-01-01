@@ -83,6 +83,8 @@ internal sealed class PetWindow
     private Edge inputHitEdge;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
+    private long lastPoseTime;
+    private string lastPoseMode="";
     private readonly CatTransition catTrack=new();
     private CatPose? displayedCat;
     private byte[]? catPixels;
@@ -336,7 +338,22 @@ internal sealed class PetWindow
         engine.RefreshGeometry();
         var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         long now=clock.ElapsedMilliseconds;
-        var sample=catTrack.Sample(role.Package,role.Animation,now,body,facing);
+        // Keep position, hit testing and the simulation at host cadence. Only
+        // coalesce in-between poses, never a new key or a direction change.
+        var mode=role.Animation.Mode.Id;
+        int spacing=mode switch
+        {
+            "静坐" or "趴着" or "待机" or "趴卧" or "睡觉" or "安静" => 50,
+            "走路" or "行走" or "走动短距离" => 33,
+            _ => 0
+        };
+        bool reuse=spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
+            ReferenceEquals(rendered,frame)&&renderedFacing==facing&&renderedSize==size&&
+            renderedEdge==edge&&now-lastPoseTime<spacing&&
+            body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
+            !role.Package.HasTimedLayers(mode)&&role.Package.CatAt(frame)?.HasEyeCues!=true;
+        var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
+        if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
         if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;

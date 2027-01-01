@@ -26,6 +26,14 @@ public sealed class RolePackage
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
     private readonly HashSet<string> timedModes=new(StringComparer.Ordinal);
+    public bool FixedPreview(string id)
+    {
+        if(!Modes.TryGetValue(id,out var mode)||mode.Frames.Count!=1)return false;
+        var pose=CatAt(mode.Frames[0]);
+        if(pose?.Has("outing")==true)return true;
+        if(HasTimedLayers(id)||pose?.HasEyeCues==true||pose?.Procedural==true)return false;
+        return pose==null||id is not ("摸头低落" or "摸头低落-探头" or "高兴" or "高兴-探头" or "吸引落空" or "吸引落空-探头" or "探头中");
+    }
     public bool HasTimedLayers(string mode)=>timedModes.Contains(mode);
     public static bool IsSkeletal(Mode mode)=>mode.Type=="skeletal"||mode.Frames.Any(f=>SkeletalRigAsset.IsAsset(f.Resource));
     // Legacy image packs may contain sample rig clips but no editable character.

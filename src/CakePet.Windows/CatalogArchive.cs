@@ -85,7 +85,11 @@ internal sealed partial class CatalogStorage
     {
         var old=Catalog;var fresh=new RoleCatalog();var folder=Guid.NewGuid().ToString("N");var dest=Path.Combine(root,"packs",folder);
         bool committing=false;
-        try{var pack=RolePackage.Load(bundled,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);Copy(bundled,dest);var p=new PackEntry(Guid.NewGuid(),pack.Name,folder);fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name);committing=true;Commit(fresh);}
+        var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+        var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
+        try{var pack=RolePackage.Load(source,GdiImageCache.IsReadable);Directory.CreateDirectory(dest);
+            if(source==rig)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
+            var p=new PackEntry(Guid.NewGuid(),pack.Name,folder);fresh.Packs.Add(p);fresh.AddRole(p.Id,p.Name);committing=true;Commit(fresh);}
         catch(Exception e){if((!remote||!committing||e is HostRejectedException)&&Directory.Exists(dest))Directory.Delete(dest,true);throw;}
         foreach(var p in old.Packs.Where(p=>!Catalog.Packs.Any(x=>x.Directory==p.Directory)))try{Directory.Delete(Resolve(p),true);}catch(IOException){}catch(UnauthorizedAccessException){}
     }

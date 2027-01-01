@@ -168,9 +168,12 @@ internal sealed partial class Launcher
                 var rig=RolePackage.Load(Path.GetFullPath(Path.Combine(defaultRoot,"..","baishu-rig")));
                 foreach(var preset in CatTemplates.Names)
                     Add(new(rig.Root,CatProfiles.Display(preset),CatProfiles.Short(preset),preset),"骨骼形象",TemplateArt.Cat(rig,preset),chosen==null);
-                var classic=RolePackage.Load(defaultRoot);var cache=new WpfImageCache(classic);
-                try{Add(new(defaultRoot,classic.Name,classic.ShortName),"经典动画",TemplateArt.Preview(classic,cache),false);}
-                finally{cache.Clear();}
+                if(File.Exists(Path.Combine(defaultRoot,"modes.jsonc")))
+                {
+                    var classic=RolePackage.Load(defaultRoot);var cache=new WpfImageCache(classic);
+                    try{Add(new(defaultRoot,classic.Name,classic.ShortName),"经典动画",TemplateArt.Preview(classic,cache),false);}
+                    finally{cache.Clear();}
+                }
             }
             else
             {
@@ -185,7 +188,7 @@ internal sealed partial class Launcher
         {
             foreach(var dir in imports)try{dir.Delete(true);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
-        if(role!=null)EditAt(role,0,GetPack(role.PackId).Pack.HasSkeletalAppearance?"形象":"设置");
+        if(role!=null)EditAt(role,0,HomeTab(GetPack(role.PackId).Pack));
         return result;
     }
 }

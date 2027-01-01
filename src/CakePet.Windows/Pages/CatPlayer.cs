@@ -23,9 +23,9 @@ internal sealed partial class PackageEditorPage
         private readonly TextBlock counter=Ui.Text("",12,true);
         private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22,Tag="Timeline"};
         private readonly Canvas marks=new(){Height=7,Margin=new Thickness(7,0,7,0),IsHitTestVisible=false};
-        private readonly Button play;
+        private readonly Button play,previous,nextFrame,repeat,rate;
         private readonly DockPanel bar=new(){Margin=new Thickness(2,4,2,1)};
-        private bool portrait;
+        private bool fixedPreview;
         private readonly TextBlock error=Ui.Text("",13,true);
         private readonly Func<JsonObject> form;
         private readonly Dictionary<string,int[]> lengths;
@@ -105,11 +105,11 @@ internal sealed partial class PackageEditorPage
                 b.MinWidth=29;b.Height=30;transport.Children.Add(b);return b;
             }
             void Step(int direction)=>Seek(Time.At((Index+Time.Count+direction)%Time.Count));
-            Tool("","上一帧",()=>Step(-1)).Content=Ui.Glyph("M4,4 L4,16 M16,4 L7,10 L16,16 Z",13);
+            previous=Tool("","上一帧",()=>Step(-1));previous.Content=Ui.Glyph("M4,4 L4,16 M16,4 L7,10 L16,16 Z",13);
             play=Tool("","播放",()=>SetPaused(!Paused));
             play.Background=Ui.Brush("Primary");play.Width=33;
-            Tool("","下一帧",()=>Step(1)).Content=Ui.Glyph("M16,4 L16,16 M4,4 L13,10 L4,16 Z",13);
-            var rate=Tool("1×","播放速度",()=>{});
+            nextFrame=Tool("","下一帧",()=>Step(1));nextFrame.Content=Ui.Glyph("M16,4 L16,16 M4,4 L13,10 L4,16 Z",13);
+            rate=Tool("1×","播放速度",()=>{});
             var menu=new ContextMenu{PlacementTarget=rate};
             foreach(double value in new[]{.25,.5,1,1.5,2})
             {
@@ -117,7 +117,7 @@ internal sealed partial class PackageEditorPage
                 item.Click+=(_,_)=>{speed=value;rate.Content=item.Header;};menu.Items.Add(item);
             }
             rate.Click+=(_,_)=>menu.IsOpen=true;
-            var repeat=Tool("↻","循环播放",()=>{});repeat.FontSize=17;repeat.Background=Ui.Brush("Mint");repeat.Foreground=Ui.Brush("MintInk");
+            repeat=Tool("↻","循环播放",()=>{});repeat.FontSize=17;repeat.Background=Ui.Brush("Mint");repeat.Foreground=Ui.Brush("MintInk");
             repeat.Click+=(_,_)=>{loop=!loop;repeat.Background=loop?Ui.Brush("Mint"):Brushes.Transparent;repeat.Foreground=Ui.Brush(loop?"MintInk":"Muted");};
             counter.VerticalAlignment=VerticalAlignment.Center;counter.Margin=new Thickness(6,0,2,0);
             DockPanel.SetDock(counter,Dock.Right);bar.Children.Add(counter);
@@ -143,10 +143,12 @@ internal sealed partial class PackageEditorPage
         private void Sync()
         {
             timer.Stop();last=Environment.TickCount64;
-            if(!portrait&&!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
-            play.Content=Ui.Glyph(Paused?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
+            if(!fixedPreview&&!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
+            previous.IsEnabled=nextFrame.IsEnabled=progress.IsEnabled=Time.Count>1;
+            rate.IsEnabled=repeat.IsEnabled=play.IsEnabled=!fixedPreview;
+            play.Content=Ui.Glyph((Paused||fixedPreview)?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
             ((System.Windows.Shapes.Path)play.Content).Stroke=Ui.Brush("OnPrimary");
-            play.ToolTip=Paused?"播放":"暂停";
+            play.ToolTip=fixedPreview?"单帧预览":Paused?"播放":"暂停";
         }
         public void SetPaused(bool pause)
         {
@@ -167,15 +169,20 @@ internal sealed partial class PackageEditorPage
             if(!lengths.TryGetValue(signature,out var values))
                 lengths[signature]=values=frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))).ToArray();
             Time=new(values);
-            portrait=Time.Count==1&&Pose?.Has("outing")==true;
-            bar.Visibility=portrait?Visibility.Collapsed:Visibility.Visible;
-            Time.Seek(portrait?0:position);elapsed=Time.Position;track=new();remainder=0;
+            Time.Seek(Time.Count==1?0:position);elapsed=Time.Position;track=new();remainder=0;
             updating=true;progress.Maximum=Time.Total-1;updating=false;
             progress.ToolTip=id;Markers();RefreshForm();Sync();
         }
         public void RefreshForm()
         {
-            effective.Clear();appearance=JsonSerializer.SerializeToElement(form());Render();InvalidateStrip?.Invoke();
+            effective.Clear();appearance=JsonSerializer.SerializeToElement(form());
+            if(Id!="")
+            {
+                bool still=Time.Count==1&&TrackSource.FixedPreview(Id)&&
+                    (Pose?.Has("outing")==true||!CatTemplates.NeedsClock(LookAt(Index),Id));
+                if(fixedPreview!=still){fixedPreview=still;Sync();}
+            }
+            Render();InvalidateStrip?.Invoke();
         }
         public void RefreshEyes(RolePackage pack)
         {
@@ -202,7 +209,7 @@ internal sealed partial class PackageEditorPage
         }
         private void UpdateProgress()
         {
-            updating=true;progress.Value=Time.Position;updating=false;
+            updating=true;progress.Value=Time.Count==1?progress.Maximum:Time.Position;updating=false;
         }
         private void Render()
         {

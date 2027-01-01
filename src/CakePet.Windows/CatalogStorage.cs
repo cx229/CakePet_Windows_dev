@@ -20,11 +20,12 @@ internal sealed partial class CatalogStorage
         Catalog=remote?RoleCatalog.Parse(initialCatalog??throw new ArgumentNullException(nameof(initialCatalog))):RoleCatalog.Load(FilePath);
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
         if(remote)return;
-        if(!File.Exists(FilePath)&&Catalog.Packs.Count==0&&File.Exists(Path.Combine(bundled,"modes.jsonc")))
+        if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)
         {
             var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
-            var p=Import(source);Catalog.AddRole(p.Id,p.Name,RolePackage.Load(source).ShortName);Save();
+            if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
+            var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,RolePackage.Load(source).ShortName);Save();
         }
     }
     public void Save()=>Commit(Catalog);
@@ -62,7 +63,8 @@ internal sealed partial class CatalogStorage
     public void Adopt(string json){if(json==baseline&&System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog)==baseline)return;Catalog=RoleCatalog.Parse(json);baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);Revision++;}
     public void Reload()=>Adopt(remote?HostConnection.Call(new("snapshot")).Catalog??throw new IOException("Missing catalog"):File.ReadAllText(FilePath));
     public string Resolve(PackEntry p){if(!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException("Invalid package directory.");return Path.Combine(root,"packs",p.Directory);}
-    public PackEntry Import(string source)
+    public PackEntry Import(string source)=>Import(source,false);
+    private PackEntry Import(string source,bool stock)
     {
 #if !NATIVE_HOST
         if(AsyncSaveInFlight)throw new InvalidOperationException("设置正在保存，请稍后重试。");
@@ -74,7 +76,7 @@ internal sealed partial class CatalogStorage
         bool uncertain=false;
         try
         {
-            Copy(source,dest);
+            if(stock)CatTemplates.CopyPreset(source,dest,"白酥");else Copy(source,dest);
             RolePackage.Load(dest);
             if(!remote)
             {
@@ -184,19 +186,16 @@ internal sealed partial class CatalogStorage
         Directory.CreateDirectory(dest);
         try
         {
-            Copy(source,dest);
-            if(name!=null)
+            if(preset!=null)CatTemplates.CopyPreset(source,dest,preset,name,GdiImageCache.IsReadable);
+            else
             {
-                var editor=new PackageEditor(dest);
-                editor.Document["name"]=name;
-                if(preset!=null)
+                Copy(source,dest);
+                if(name!=null)
                 {
-                    editor.Document["shortName"]=CatProfiles.Short(preset);
-                    CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),preset);
-                    CatTemplates.SelectStill(editor.Document,preset,dest);
-                    CatProfiles.Apply(editor.Document,preset);
+                    var editor=new PackageEditor(dest);
+                    editor.Document["name"]=name;
+                    editor.Save(GdiImageCache.IsReadable);
                 }
-                editor.Save(GdiImageCache.IsReadable);
             }
             RolePackage.Load(dest);
             return entry;

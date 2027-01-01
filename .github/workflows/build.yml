@@ -55,6 +55,11 @@ jobs:
           }
           if (!(Test-Path "$folder/CakePet.exe") -or !(Test-Path "$folder/settings/CakePet.exe") -or !(Test-Path "$folder/assets/default/modes.jsonc")) { throw "Incomplete publish: $folder" }
           if (Test-Path "$folder/coreclr.dll") { throw "Resident package still contains CoreCLR" }
+          # Other portraits and food props are already embedded in CakePet.Core.
+          # Keep the single fallback PNG referenced by the shipped manifest.
+          Get-ChildItem "$folder/assets/baishu-rig/外出" -File -Filter '*.png' | Where-Object Name -ne '白酥.png' | Remove-Item
+          Remove-Item -LiteralPath "$folder/assets/baishu-rig/支鱼" -Recurse -Force
+          Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
           $files = Get-ChildItem $folder -Recurse -File
           Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"
       - name: Verify package registration IPC
@@ -69,3 +74,27 @@ jobs:
         with:
           name: ${{ steps.version.outputs.artifact }}
           path: artifacts/CakePet
+          compression-level: 9
+      - name: Publish framework-dependent settings and standalone classic pack
+        shell: pwsh
+        run: |
+          $lite = 'artifacts/Lite'
+          New-Item -ItemType Directory -Force -Path "$lite/assets" | Out-Null
+          Copy-Item artifacts/CakePet/CakePet.exe $lite
+          Get-ChildItem artifacts/CakePet/assets | Where-Object Name -ne 'default' | Copy-Item -Destination "$lite/assets" -Recurse
+          dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o "$lite/settings" "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem $lite -Recurse -File -Filter '*.pdb' | Remove-Item
+          if (!(Test-Path "$lite/settings/CakePet.exe") -or !(Test-Path "$lite/assets/baishu-rig/modes.jsonc")) { throw "Incomplete Lite build" }
+          & "$lite/settings/CakePet.exe" --validate-assets "$lite/assets/baishu-rig"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.artifact }}-Lite
+          path: artifacts/Lite
+          compression-level: 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CakePet-classic-${{ steps.version.outputs.version }}
+          path: artifacts/CakePet/assets/default
+          compression-level: 9

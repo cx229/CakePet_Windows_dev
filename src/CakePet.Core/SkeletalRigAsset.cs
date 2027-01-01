@@ -12,6 +12,9 @@ public static class SkeletalRigAsset
     // One validation per revision. A single skin can back hundreds of keyframes.
     private sealed record Entry(long Ticks,long Length,JsonElement Root,Dictionary<string,JsonElement> Poses);
     private static readonly Dictionary<string,Entry> Files=new(StringComparer.Ordinal);
+    // A package revision owns its file stamp. Identical rigs may share the
+    // parsed, read-only model without ever linking user-editable files.
+    private static readonly Dictionary<string,Entry> Models=new(StringComparer.Ordinal);
     private static Entry? Read(string path)
     {
         try
@@ -43,13 +46,26 @@ public static class SkeletalRigAsset
                 using var buffer=new MemoryStream();
                 rig.CopyTo(buffer);bytes=buffer.ToArray();
             }
+            var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            lock(Files)
+            {
+                if(Models.TryGetValue(digest,out var model))
+                {
+                    var shared=model with {Ticks=ticks,Length=length};
+                    if(Files.Count>=64)Files.Remove(Files.Keys.First());
+                    Files[file.FullName]=shared;
+                    return shared;
+                }
+            }
             using var doc=JsonDocument.Parse(bytes);
             var root=doc.RootElement.Clone();
             if(!Validate(root))return null;
             var entry=new Entry(ticks,length,root,root.GetProperty("poses").EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value));
             lock(Files)
             {
-                if(Files.Count>=8)Files.Remove(Files.Keys.First());
+                if(Models.Count>=8)Models.Remove(Models.Keys.First());
+                Models[digest]=entry;
+                if(Files.Count>=64)Files.Remove(Files.Keys.First());
                 Files[file.FullName]=entry;
             }
             return entry;
