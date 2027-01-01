@@ -28,6 +28,7 @@ internal sealed partial class PackageEditorPage
         public ScopeState Scope=new(){Kind=RangeKind.Frames};
         public JsonArray? Keys=>ModeData["keyframes"] as JsonArray??ModeData["frames"] as JsonArray;
         public bool FrameEditing=>Scope.Kind==RangeKind.Frames;
+        public Action<ContextMenu,string?>? FillMenu;
         public Action? ScopeChanged,InvalidateStrip;
         public Func<string,JsonObject>? ResolveMode;
         public Func<int,JsonObject>? FrameForm;
@@ -70,7 +71,7 @@ internal sealed partial class PackageEditorPage
         var help=Ui.Text("编辑范围",12,true);
         help.VerticalAlignment=VerticalAlignment.Center;
         var info=Ui.Light("ⓘ",()=>Notice.Show(help.ToolTip?.ToString()??"","编辑范围"));
-        info.MinWidth=0;info.Width=28;info.Height=28;info.FontSize=12;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
+        info.MinWidth=0;info.Width=32;info.Height=32;info.FontSize=13;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
         var card=new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(13),
             Padding=new Thickness(6),Margin=new Thickness(0,0,0,6)};
         if(scopePanel!=null)
@@ -110,7 +111,14 @@ internal sealed partial class PackageEditorPage
             if(player.Scope.Expressions&&Notice.Show("可能改变高兴、低落、投食等动作的表现。已有动作和帧的单独设置会保留。","修改全部动作的表情？",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                 Choose(RangeKind.Whole);
         }));
-        more.ToolTip="更多表情范围";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
+        var global=(MenuItem)more.ContextMenu!.Items[0];
+        more.ContextMenu.Opened+=(_,_)=>{
+            var menu=more.ContextMenu;
+            menu.Items.Clear();
+            if(player.Scope.Expressions)menu.Items.Add(global);
+            player.FillMenu?.Invoke(menu,null);
+        };
+        more.ToolTip="更多范围与清除选项";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
         all=Add("全选",()=>{
             player.SetPaused(true);player.Scope.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
         },true);
@@ -171,7 +179,7 @@ internal sealed partial class PackageEditorPage
             else if(!player.Scope.Selected.Contains(index)&&!force)player.Scope.Selected.Clear();
             last=index;lastId=player.Id;
             bool expressions=allowWhole&&player.Scope.Expressions;
-            more.Visibility=expressions?Visibility.Visible:Visibility.Collapsed;
+            more.Visibility=allowWhole?Visibility.Visible:Visibility.Collapsed;
             if(allowWhole)
             {
                 buttons[RangeKind.Whole].Visibility=expressions?Visibility.Collapsed:Visibility.Visible;
@@ -239,9 +247,9 @@ internal sealed partial class PackageEditorPage
     }
     private static string Category(string field)=>field switch
     {
-        "foodChoice" or "foodArt"=>"道具",
-        "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
-        "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
+        "foodChoices" or "foodChoice" or "foodArt"=>"道具",
+        "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
+        "tailWidths" or "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
         "wear" or "visor" or "shades" or "earTag" or "bell" or "bow" or "scarf" or "fireflyClip" or "goldRibbon" or "dragonHorns"
             or "crownHorns" or "cloudEarring" or "tasselCollar" or "goldGuard" or "wrapPaw" or "wrapTail" or "stars" or "wrapColor"=>"装扮",
         _=>"外观"

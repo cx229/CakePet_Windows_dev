@@ -118,6 +118,10 @@ internal sealed partial class PackageEditorPage
             data["foodChoice"]=selected.Contains(value)?value:selected[0];
             record();
         }
+        tools.Children.Add(Ui.More(("恢复角色食物",()=>{
+            data.Remove("foodChoices");data.Remove("foodChoice");record();
+            body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
+        })));
         void Import(bool local)
         {
             string? path;

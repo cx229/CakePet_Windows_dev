@@ -7,8 +7,8 @@ public sealed class AppearanceLibrary
 {
     public static readonly (string Name,string Keys)[] Parts=[
         ("毛色与描边","furColor outlineColor"),
-        ("身体花纹","pattern markColor jadeScales"),
-        ("眼睛配色","irisColor pupilColor irisTop gradientEyes"),
+        ("身体花纹","pattern markColor stripeStyle stripeTipColor jadeScales"),
+        ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor"),
         ("眼型","eyeStyle"),
         ("脸型与嘴巴","faceStyle mouthColor"),
         ("耳朵","earSize earTag fireflyClip jadeEars darkEars cloudEarring"),

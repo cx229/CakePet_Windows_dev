@@ -173,9 +173,13 @@ internal sealed partial class PackageEditorPage
             Check(player.Pose?.HasEyeCues==false,"cue removal");
             Click("恢复默认");
             Check(player.Pose?.Eyes?.Left=="smile","frame inheritance");
-            Click("右眼");Click("疑惑");
+            var eyeMode=Find<ComboBox>(tabs).Single(x=>Equals(x.ToolTip,"左右眼模式"));
+            eyeMode.SelectedIndex=1;window.UpdateLayout();
+            var sides=Find<ComboBox>(tabs).Where(x=>x.IsVisible&&x.ToolTip is "左眼表情" or "右眼表情").ToArray();
+            Check(sides.Length==2,"split eye controls");
+            sides.Single(x=>Equals(x.ToolTip,"左眼表情")).SelectedItem="疑惑";window.UpdateLayout();
             Check(player.Pose?.Eyes?.Left=="round"&&player.Pose.Eyes.Right=="smile","independent eye");
-            Click("恢复默认");Click("右眼");
+            Click("恢复默认");eyeMode.SelectedIndex=0;window.UpdateLayout();
             long length=player.Time.Total;
             void Motion(string id)
             {
@@ -374,8 +378,9 @@ internal sealed partial class Launcher
                 throw new InvalidOperationException($"Recall should precede and be wider than home at {width}");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();
-        app.OpenAboutPage();window.UpdateLayout();
-        if(app.navigationHost.Content is not FrameworkElement {Tag:"关于"})throw new InvalidOperationException("missing credits");
+        app.EditDefaults();window.UpdateLayout();
+        if(app.navigationHost.Content is not RoleSettingsPage)throw new InvalidOperationException("missing software settings");
+        if(app.AboutContent() is not ScrollViewer)throw new InvalidOperationException("missing credits");
         var surface=new DockPanel();
         var tips=new TeachingBar(surface);
         var recent=new Queue<string>();

@@ -12,7 +12,6 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private JsonObject? eyeClipboard;
     private static readonly string[] eyeNames=["自动","睁眼","半眯","闭眼","微笑","低落","用力","眩晕",
         "生气","疑惑","叉眼","装傻","含泪","豆豆眼","眨眼","爱心","星星","向上","向下","向左","向右"];
 
@@ -50,15 +49,11 @@ internal sealed partial class PackageEditorPage
         var list=new StackPanel();
         var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(scroll);
-        var heading=Ui.CompactText("",13);
-
+        var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=127};
         var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
-        top.Children.Add(Ui.Pair(heading,transition));
-        var left=Small("左眼",()=>{});
-        var right=Small("右眼",()=>{});
-        var pair=new StackPanel{Orientation=Orientation.Horizontal,Children={left,right}};
+        top.Children.Add(Ui.Pair(pair,transition));
         var note=Ui.Text("",11,true);
-        top.Children.Add(Ui.Pair(pair,note));
+        top.Children.Add(note);
         var tools=new WrapPanel();top.Children.Add(tools);
         Button remove=null!,inherit=null!;
         var cues=new WrapPanel();
@@ -102,77 +97,21 @@ internal sealed partial class PackageEditorPage
             finally{writing=false;}
             if(refresh)Refresh(true);
         }
-        void Change(string field,JsonNode value,bool refresh=true)=>Write((holder,_)=>{
-            AppearanceLayers.SetEye(AppearanceLayers.Ensure(holder,"eyes"),player.Scope.Left,player.Scope.Right,field,value);
+        void Change(string field,JsonNode value,bool refresh=true,string? side=null)=>Write((holder,_)=>{
+            AppearanceLayers.SetEye(AppearanceLayers.Ensure(holder,"eyes"),side!="right",side!="left",field,value);
             if(holder["defaultEyes"] is JsonObject original&&Difference(holder,"eyes")==null)holder["eyes"]=original.DeepClone();
         },refresh);
-        void PickEye(int index,bool direct)
-        {
-            bool only=index==0?player.Scope.Left&&!player.Scope.Right:player.Scope.Right&&!player.Scope.Left;
-            if(direct)
-            {
-                player.Scope.Left=index==0||only;player.Scope.Right=index==1||only;
-            }
-            else if(index==0){player.Scope.Left=!player.Scope.Left;if(!player.Scope.Left)player.Scope.Right=true;}
-            else{player.Scope.Right=!player.Scope.Right;if(!player.Scope.Right)player.Scope.Left=true;}
-            Refresh(true);
-        }
         Button Small(string text,Action click)
         {
             var button=Ui.Light(text,click);button.Padding=new Thickness(7,4,7,4);button.Margin=new Thickness(2);
             button.Background=Ui.Brush("Sidebar");return button;
         }
-        void ClipboardAction(bool paste)
-        {
-            if(frame<0)return;
-            if(!paste)
-            {
-                eyeClipboard=Effective(frame);
-                if(!player.Scope.Left||!player.Scope.Right)
-                {
-                    var side=player.Scope.Left?"left":"right";
-                    eyeClipboard["single"]=side;
-                }
-                Notice.Toast("已复制表情");
-            }
-            else if(eyeClipboard is {} source)Write((holder,_)=>{
-                var data=AppearanceLayers.Ensure(holder,"eyes");
-                AppearanceLayers.ClearEye(data,player.Scope.Left,player.Scope.Right);
-                foreach(var side in new[]{"left","right"})
-                {
-                    if(side=="left"?!player.Scope.Left:!player.Scope.Right)continue;
-                    var from=source["single"]?.ToString()??side;
-                    AppearanceLayers.SetEye(data,side=="left",side=="right","type",source[from]!);
-                    if(source[from+"Values"] is JsonObject values)data[side+"Values"]=values.DeepClone();
-                }
-                if(player.Scope.Left&&player.Scope.Right&&source["transition"]!=null)data["transition"]=source["transition"]!.DeepClone();
-            });
-            else Notice.Toast("请先复制表情");
-        }
-        tools.Children.Add(Small("复制",()=>ClipboardAction(false)));
-        tools.Children.Add(Small("粘贴",()=>ClipboardAction(true)));
-        inherit=Small("恢复动作表情",()=>Write((holder,_)=>{
-            if(Single()&&holder==Cue()&&player.Scope.Left&&player.Scope.Right){RemovePoint();return;}
-            if(holder["eyes"] is not JsonObject current)return;
-            AppearanceLayers.ClearEye(current,player.Scope.Left,player.Scope.Right);
-            if(holder["defaultEyes"] is JsonObject original)
-            {
-                if(player.Scope.Left&&player.Scope.Right||current.Count==0){holder["eyes"]=original.DeepClone();return;}
-                var fallback=AppearanceLayers.Eyes(original);
-                var side=player.Scope.Left?"left":"right";
-                current[side]=fallback[side]!.DeepClone();
-                if(fallback[side+"Values"]!=null)current[side+"Values"]=fallback[side+"Values"]!.DeepClone();
-                if(JsonNode.DeepEquals(AppearanceLayers.Eyes(current),fallback))holder["eyes"]=original.DeepClone();
-            }
-            else if(current.Count==0)holder.Remove("eyes");
+        inherit=Small("恢复默认",()=>Write((holder,_)=>{
+            if(Single()&&holder==Cue()){RemovePoint();return;}
+            if(holder["defaultEyes"] is JsonObject original)holder["eyes"]=original.DeepClone();
+            else holder.Remove("eyes");
         }));
         tools.Children.Add(inherit);
-        tools.Children.Add(Ui.More(("清除本动作的单帧表情与表情点",()=>{
-            if(frame<0||Notice.Show("清除本动作各帧的独立表情及表情点？","表情",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            player.SetPaused(true);
-            foreach(var key in Frames().OfType<JsonObject>()){if(key["defaultEyes"] is {} preset)key["eyes"]=preset.DeepClone();else key.Remove("eyes");key.Remove("eyeCues");}
-            point=0;Commit();Refresh(true);
-        })));
         void RemovePoint()
         {
             if(point<1||Cue() is not {} cue)return;
@@ -199,10 +138,32 @@ internal sealed partial class PackageEditorPage
         });
         remove=Small("移除",()=>Write((_,_)=>RemovePoint()));
         points.Content=new StackPanel{Children={cues,new WrapPanel{Children={atBox,Ui.Text(" % ",12),add,remove}}}};
+        var shared=new StackPanel();list.Children.Add(shared);
+        var split=new Grid();list.Children.Add(split);
+        var columns=new Dictionary<string,(ComboBox Type,StackPanel Advanced)>();
+        var rows=new List<(string Side,string Key,Slider Slider,TextBlock Text,StackPanel Row)>();
+        foreach(string side in new[]{"left","right"})
+        {
+            string title=side=="left"?"左眼":"右眼";
+            var column=new StackPanel{Margin=new Thickness(4,8,4,0)};
+            Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
+            column.Children.Add(Ui.Caption(title));
+            var choice=new ComboBox{ItemsSource=eyeNames,ToolTip=title+"表情",Margin=new Thickness(0,6,0,6)};
+            choice.SelectionChanged+=(_,_)=>{if(!syncing&&choice.SelectedIndex>=0)Change("type",EyeExpression.Types[choice.SelectedIndex],true,side);};
+            column.Children.Add(choice);
+            var advanced=new StackPanel();column.Children.Add(advanced);
+            columns[side]=(choice,advanced);
+        }
+        bool separate=false;
+        void LayoutEyes()
+        {
+            shared.Visibility=separate?Visibility.Collapsed:Visibility.Visible;
+            split.Visibility=separate?Visibility.Visible:Visibility.Collapsed;
+        }
         foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
         {
-            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);list.Children.Add(label);
-            var grid=new WrapPanel();list.Children.Add(grid);
+            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);shared.Children.Add(label);
+            var grid=new WrapPanel();shared.Children.Add(grid);
             for(int i=start;i<end;i++)
             {
                 string type=EyeExpression.Types[i];
@@ -219,12 +180,20 @@ internal sealed partial class PackageEditorPage
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
             extra.Children.Add(Ui.Pair(text,Ui.ResetSlider(s,initial)));
+            foreach(var (side,column) in columns)
+            {
+                var slider=new Slider{Minimum=min,Maximum=max,Value=initial,IsSnapToTickEnabled=true,TickFrequency=1};
+                var caption=Ui.Text(label,12);
+                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={caption,Ui.ResetSlider(slider,initial)}};
+                column.Advanced.Children.Add(row);rows.Add((side,key,slider,caption,row));
+                slider.ValueChanged+=(_,_)=>{if(!syncing){caption.Text=label+"  "+slider.Value;Change(key,(int)slider.Value,false,side);}};
+            }
         }
         SliderRow("open","开合",0,100,100);SliderRow("width","宽度",60,125,100);SliderRow("height","高度",60,125,100);
         SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
         SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
         SliderRow("tears","含泪程度",0,100,100);
-        list.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
+        shared.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
         void Refresh(bool force=false)
         {
             if(writing||syncing||!root.IsVisible||player.Id=="")return;
@@ -235,10 +204,9 @@ internal sealed partial class PackageEditorPage
                 bool newClip=lastId!=player.Id;
                 if(newClip){lastId=player.Id;frame=-1;}
                 bool supported=player.Keys is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
-                heading.Text=player.Id+" · 第 "+(n+1)+" 帧";heading.ToolTip=player.Id;
                 scroll.Visibility=supported?Visibility.Visible:Visibility.Collapsed;
                 tools.IsEnabled=pair.IsEnabled=transition.IsEnabled=supported;
-                if(!supported){frame=-1;player.HighlightEye(-1);note.Text="此帧无可编辑五官";return;}
+                if(!supported){frame=-1;player.HighlightEye(-1);note.Visibility=Visibility.Visible;note.Text="此帧无可编辑五官";return;}
                 int active=Key(n)["eyeCues"] is JsonArray pts?
                     pts.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(at=>at>0&&at<100&&at*(long)player.Time.Length(n)<=player.Time.Age*100).DefaultIfEmpty().Max():0;
                 int target=Single()?active:0;
@@ -247,12 +215,13 @@ internal sealed partial class PackageEditorPage
                 bool bulk=player.Scope.Kind==RangeKind.Multiple;
                 bool empty=bulk&&player.Scope.Motions.Count==0;
                 tools.IsEnabled=transition.IsEnabled=pair.IsEnabled=scroll.IsEnabled=!empty;
-                note.Text=empty?"请勾选左侧动作":bulk?$"已选 {player.Scope.Motions.Count} 个动作":player.Scope.Kind==RangeKind.Whole?"全部动作":player.FrameEditing?$"第 {n+1} 帧":"当前动作";
+                note.Text=empty?"请勾选左侧动作":"";
+                bool newTarget=newClip||frame!=n||point!=target;
                 frame=n;point=target;
                 inherit.Content=player.Scope.Kind switch
                 {
                     RangeKind.Whole or RangeKind.Action or RangeKind.Multiple=>"恢复默认",
-                    _=>point>0&&player.Scope.Left&&player.Scope.Right?"移除表情点":"恢复默认"
+                    _=>point>0?"移除表情点":"恢复默认"
                 };
                 inherit.IsEnabled=point>0||player.Targets().Any(t=>t["eyes"]!=null&&!JsonNode.DeepEquals(t["eyes"],t["defaultEyes"]));
                 points.Visibility=Single()?Visibility.Visible:Visibility.Collapsed;
@@ -269,12 +238,6 @@ internal sealed partial class PackageEditorPage
                 if(Key(n)["eyeCues"] is JsonArray array)
                     foreach(var at in array.OfType<JsonObject>().Select(x=>ReadInt(x["at"],0)).Where(x=>x>0&&x<100).Order())Mark(at);
                 var settings=Effective(frame);
-                foreach(var (b,enabled) in new[]{(left,player.Scope.Left),(right,player.Scope.Right)})
-                {
-                    b.Background=Ui.Brush(enabled?"Primary":"Control");
-                    b.Foreground=Ui.Brush(enabled?"OnPrimary":"Muted");
-                    System.Windows.Automation.AutomationProperties.SetName(b,b.Content+(enabled?"，已选":"，未选"));
-                }
                 transition.SelectedIndex=Math.Max(0,Array.IndexOf(transitions,settings["transition"]?.ToString()));
                 IEnumerable<JsonObject> valuesByTarget=bulk&&!empty
                     ?player.Targets().Select(t=>AppearanceLayers.Eyes(BaseEyes(),t["eyes"] as JsonObject))
@@ -284,13 +247,21 @@ internal sealed partial class PackageEditorPage
                     var transitionsInUse=valuesByTarget.Select(v=>v["transition"]?.ToString()??"auto").Distinct().ToArray();
                     transition.SelectedIndex=transitionsInUse.Length==1?Array.IndexOf(transitions,transitionsInUse[0]):-1;
                 }
-                var variants=valuesByTarget
-                    .SelectMany(v=>new[]{"left","right"}.Where(s=>s=="left"?player.Scope.Left:player.Scope.Right)
+                var resolved=valuesByTarget.ToArray();
+                if(newTarget||resolved.Any(Different))separate=resolved.Any(Different);
+                pair.SelectedIndex=separate?1:0;LayoutEyes();
+                foreach(var (side,column) in columns)
+                {
+                    var selected=resolved.Select(v=>v[side]?.ToString()??"auto").Distinct().ToArray();
+                    column.Type.SelectedIndex=selected.Length==1?Array.IndexOf(EyeExpression.Types.ToArray(),selected[0]):-1;
+                }
+                var variants=resolved.SelectMany(v=>new[]{"left","right"}
                         .Select(s=>(Type:v[s]?.ToString()??"auto",Fields:v[s+"Values"] as JsonObject))).ToArray();
                 var types=variants.Select(x=>x.Type).Distinct().ToArray();
-                if(bulk&&types.Length>1)note.Text="多种表情";
+                if(bulk&&!separate&&types.Length>1)note.Text="多种表情";
+                note.Visibility=note.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
                 foreach(var tile in tiles)Ui.SelectTile(tile.Value,!empty&&(!bulk||types.Length==1)&&types.Contains(tile.Key));
-                player.HighlightEye(player.Scope.Left&&player.Scope.Right?-1:player.Scope.Left?0:1);
+                player.HighlightEye(-1);
                 var style=player.LookAt(n).TryGetProperty("eyeStyle",out var st)?st.ToString():
                     player.LookAt(n).TryGetProperty("faceStyle",out st)?st.ToString():"";
                 foreach(var (key,(s,initial,text,label)) in sliders)
@@ -308,13 +279,44 @@ internal sealed partial class PackageEditorPage
                     return visible;
                     }
                     ((FrameworkElement)((FrameworkElement)((FrameworkElement)s.Parent).Parent).Parent).Visibility=types.Any(Supports)?Visibility.Visible:Visibility.Collapsed;
+                    foreach(var row in rows.Where(row=>row.Key==key))
+                    {
+                        var numbers=resolved.Select(v=>ReadInt(v[row.Side+"Values"]?[key],initial)).Distinct().ToArray();
+                        row.Row.Visibility=resolved.Any(v=>Supports(v[row.Side]?.ToString()??"auto"))?Visibility.Visible:Visibility.Collapsed;
+                        row.Slider.Value=numbers[0];row.Text.Text=label+"  "+(numbers.Length==1?numbers[0].ToString():"不同");
+                    }
                     var values=variants.Select(x=>ReadInt(x.Fields?[key],initial)).Distinct().ToArray();
                     s.Value=values[0];text.Text=label+"  "+(values.Length>1?"不同":values[0].ToString());
                 }
             }
             finally{syncing=false;}
         }
-        left.Click+=(_,_)=>PickEye(0,false);right.Click+=(_,_)=>PickEye(1,false);
+        bool Different(JsonObject look)=>!JsonNode.DeepEquals(look["left"],look["right"])||
+            !JsonNode.DeepEquals(look["leftValues"],look["rightValues"]);
+        pair.SelectionChanged+=(_,_)=>{
+            if(syncing||frame<0)return;
+            separate=pair.SelectedIndex==1;
+            LayoutEyes();
+            if(separate)return;
+            JsonObject Resolve(JsonObject owner)=>AppearanceLayers.Eyes(BaseEyes(),
+                player.FrameEditing?Mode()["eyes"] as JsonObject:null,
+                point>0?Key(frame)["eyes"] as JsonObject:null,owner["eyes"] as JsonObject);
+            if(!Different(Effective(frame))&&!player.Targets().Any(t=>Different(Resolve(t))))return;
+            var result=Notice.Show("选择“是”以左眼为准，选择“否”以右眼为准。每个选中动作或帧分别同步。","统一左右眼",MessageBoxButton.YesNoCancel);
+            if(result==MessageBoxResult.Cancel){pair.SelectedIndex=1;return;}
+            string source=result==MessageBoxResult.Yes?"left":"right";
+            Write((owner,previous)=>{
+                var current=previous??Resolve(owner);
+                if(!Different(current))return;
+                var eyes=AppearanceLayers.Ensure(owner,"eyes");
+                AppearanceLayers.SetEye(eyes,true,true,"type",current[source]!);
+                foreach(var (key,control) in sliders)
+                {
+                    if(current["leftValues"]?[key]==null&&current["rightValues"]?[key]==null)continue;
+                    AppearanceLayers.SetEye(eyes,true,true,key,ReadInt(current[source+"Values"]?[key],control.Initial));
+                }
+            });
+        };
         player.ScopeChanged+=()=>Refresh(true);
         transition.SelectionChanged+=(_,_)=>{if(!syncing&&transition.SelectedIndex>=0)Change("transition",transitions[transition.SelectedIndex]);};
         player.PositionChanged+=()=>Refresh();
@@ -325,8 +327,12 @@ internal sealed partial class PackageEditorPage
                 return;
             }
             player.SetPaused(true);
-            player.CopyPaste=ClipboardAction;
-            player.EyePicked=index=>{if(frame>=0)PickEye(index,true);};
+            player.EyePicked=index=>{
+                if(frame<0)return;
+                pair.SelectedIndex=1;
+                columns[index==0?"left":"right"].Type.Focus();
+                player.HighlightEye(index);
+            };
             if(player.Id=="")return;
             Refresh(true);
             var pack=player.Pack;

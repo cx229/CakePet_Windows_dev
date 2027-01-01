@@ -276,6 +276,10 @@ internal sealed partial class PackageEditorPage
             overrideRow.Visibility=message!=""?Visibility.Visible:
                 !player.Paused&&!player.FrameEditing?Visibility.Hidden:Visibility.Collapsed;
         }
+        player.FillMenu=(menu,field)=>{
+            string section=(tabs.SelectedItem as TabItem)?.Header?.ToString()??"";
+            AddClearOptions(menu,player,clips.Keys,section,field,()=>{ChangedLook();BaiSuAppearance();});
+        };
         void Inspector()
         {
             bool isProp=tabs.SelectedIndex==PropTab;
@@ -357,9 +361,11 @@ internal sealed partial class PackageEditorPage
                 }
                 ChangedLook();player.RefreshForm();ResetState();
             }
+            StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field));
+                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field),
+                    tabs.SelectedIndex==1,BindProperties,key=>FieldMenu(player,key));
                 ResetState();
                 if(tabs.SelectedIndex!=1)return;
             }
@@ -379,6 +385,7 @@ internal sealed partial class PackageEditorPage
                 row.Children.Add(text);
                 var restore=Ui.Light("↺",()=>{if(whole)slider.Value=initial;else Clear(k=>k==field);});restore.ToolTip="恢复"+label;
                 restore.Padding=new Thickness(5,2,5,2);restore.Margin=new Thickness(0);
+                var menu=FieldMenu(player,field);DockPanel.SetDock(menu,Dock.Right);row.Children.Add(menu);
                 DockPanel.SetDock(restore,Dock.Right);row.Children.Add(restore);
                 var amount=new TextBox{Width=45,Padding=new Thickness(2),FontSize=12,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
                     ToolTip=$"{min:P0} ～ {max:P0}"};
@@ -413,7 +420,7 @@ internal sealed partial class PackageEditorPage
             }
             if(tabs.SelectedIndex==1)
             {
-                group=FoldGroup(face,"大小与间距");
+                group=eyePanel!;
                 Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
                 return;
             }
