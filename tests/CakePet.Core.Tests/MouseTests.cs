@@ -56,7 +56,7 @@ internal static class MouseTests
             for(int t=0;t<500&&rising.Role.PresentationProtected;t++)
             {
                 rising.Step(10);
-                Check((rising.AnchorWorld-pos).Length<1,"airborne reaction drift");
+                Check((rising.AnchorWorld-pos).Length<1,$"airborne reaction drift at {t} from {pos} to {rising.AnchorWorld} state {rising.Body.State} mode {rising.Role.Animation.Ended}");
             }
             rising.Step(10);
             Check(rising.Body.State==PhysicalState.Throwing,"reaction did not roll before falling");

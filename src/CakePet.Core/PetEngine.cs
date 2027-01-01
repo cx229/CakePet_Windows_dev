@@ -472,7 +472,7 @@ public sealed partial class PetEngine : IDisposable
     }
     private void TryAttachCurrent()
     {
-        if(FollowingMouse||Role.PresentationProtected&&AirborneFree||!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None||ForagePathSetting=="track"&&forageTarget.HasValue)return;
+        if(suspendedReaction||FollowingMouse||Role.PresentationProtected&&AirborneFree||!ClimbEnabled||Role.StaticStandby||Body.State!=PhysicalState.Free||Body.SnappedEdge!=Edge.None||ForagePathSetting=="track"&&forageTarget.HasValue)return;
         if(Space!=null){var contact=Space.Nearest(AnchorWorld,wrap:HorizontalWrap);if(contact is BoundaryContact c&&c.Distance<=.5)AttachSpace(c);return;}
         var touched=SurfaceMotion.Touching(Body.Position,Bounds);
         var open=ConnectedEdges?.Invoke()??Edge.None;
@@ -486,7 +486,7 @@ public sealed partial class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
-        if(FollowingMouse||Role.PresentationProtected&&(forageEatHolding||AirborneFree))return;
+        if(suspendedReaction||FollowingMouse||Role.PresentationProtected&&(forageEatHolding||AirborneFree))return;
         if(Role.UsesFallback||movementTarget!=null||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
@@ -592,6 +592,7 @@ public sealed partial class PetEngine : IDisposable
         RefreshGeometry();var holdForageReaction=forageEatHolding&&Role.PresentationProtected;
         if(forageEatHolding&&!holdForageReaction)forageEatHolding=false;
         bool freeze=Role.PresentationProtected&&AirborneFree&&movementTarget==null;
+        var suspendedAt=AnchorWorld;
         bool following=!holdForageReaction&&AdvanceMouse(milliseconds);
         bool tracking=ForagePathSetting=="track"&&Foraging;
         if(freeze)suspendedReaction=true;
@@ -616,6 +617,11 @@ public sealed partial class PetEngine : IDisposable
             if(automaticDecision>=1000){automaticDecision%=1000;if(Role.StateFunction==null&&!Foraging&&movementTarget==null&&!Role.PresentationProtected)Role.ChooseAutomaticFunction?.Invoke();}
         }
         Role.Advance(milliseconds);
+        if(freeze&&Body.State==PhysicalState.Free&&Body.SnappedEdge==Edge.None)
+        {
+            if(Space!=null)PlaceAnchor(suspendedAt);
+            else Body.SetPosition(suspendedAt-AnchorOffset);
+        }
         // Frame displacement can hit a wall during animation advancement. Finish that
         // flight now, after the cursor callback has unwound, without advancing time twice.
         if(Body.State==PhysicalState.Flying)AdvancePhysical(0);
