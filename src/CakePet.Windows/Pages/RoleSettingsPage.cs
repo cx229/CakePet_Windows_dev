@@ -13,7 +13,7 @@ internal sealed partial class RoleSettingsPage:UserControl
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
     internal int SelectedSection {get;private set;}
-    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<int,FrameworkElement>? software=null)
+    public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Grid? dialogRoot=null)
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
@@ -24,23 +24,29 @@ internal sealed partial class RoleSettingsPage:UserControl
         bool MoveOn()=>Limits().Move&&current().Settings.Move;
         bool FoodOn()=>Limits().Feed&&current().Settings.Feed;
         bool ClimbOn()=>MoveOn()&&Limits().Climb&&current().Settings.Climb;
-        var root=new DockPanel{Margin=embedded?new Thickness(0):new Thickness(16,8,16,12)};Content=root;
+        var root=new DockPanel{Margin=embedded?new Thickness(0):new Thickness(16,8,16,12)};
+        if(dialogRoot==null){dialogRoot=new Grid{Children={root}};Content=dialogRoot;}
+        else Content=root;
         var nav=new StackPanel();var host=new ContentControl();var overview=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,6,0)};
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
         var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);var pane=Ui.ContentPane(host);Grid.SetColumn(pane,2);columns.Children.Add(overview);columns.Children.Add(divider);columns.Children.Add(pane);
-        int selectedSection=0,lastContentSection=0;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
+        bool limitsChanged=false;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
         void Select(int index)
         {
             if(index!=SelectedSection)TeachingBar.Navigate(this,advanced?"高级":"设置");
-            if(index!=8)lastContentSection=index;selectedSection=index;SelectedSection=index;host.Content=sections[index];
-            for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==(index==8&&!advanced?lastContentSection:index)?"AccentSoft":"Surface");
+            SelectedSection=index;host.Content=sections[index];
+            for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");
             foreach(var refresh in summaries)refresh();
         }
         void OpenThreshold(int from)
         {
-            lastContentSection=from;var groups=from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
-            bool any=false;foreach(var g in thresholdGroups){bool show=groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
-            Select(8);
+            var groups=from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
+            bool any=false;foreach(var g in thresholdGroups){bool show=from<0||groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
+            var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot,"数值范围"){PreferredWidth=860,Content=sections[8]};
+            limitsChanged=false;
+            try{dialog.ShowDialog();}
+            finally{dialog.Content=null;}
+            if(limitsChanged&&!advanced)reopen?.Invoke(SelectedSection);
         }
         var menuActions=new List<(string,Action)>();
         if(defaults)
@@ -49,25 +55,26 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-            menuActions.Add(("数值范围",()=>OpenThreshold(selectedSection==8?lastContentSection:selectedSection)));
+            menuActions.Add(("数值范围",()=>OpenThreshold(SelectedSection)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
         var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=Ui.Brush("Berry");
-        var mainTitle=Ui.Caption(software!=null?"软件设置":defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption("角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
+        var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption(defaults?"新角色的初始设置":"角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
         StackPanel Section(string name,string note)
         {
             int index=sections.Count;var panel=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var layout=new DockPanel();
             var heading=Ui.Text(name,20);heading.FontWeight=FontWeights.SemiBold;var actions=new StackPanel{Orientation=Orientation.Horizontal};
-            if(index==8&&!advanced){var sectionBack=Ui.BackButton(()=>Select(lastContentSection));var sectionTitle=new DockPanel();DockPanel.SetDock(sectionBack,Dock.Left);sectionTitle.Children.Add(sectionBack);sectionTitle.Children.Add(heading);heading.Margin=new Thickness(8,0,0,0);var thresholdHeader=Ui.Pair(sectionTitle,actions);thresholdHeader.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(thresholdHeader,Dock.Top);layout.Children.Add(thresholdHeader);}
-            else if(index!=8&&name!="调试")
+            if(index!=8&&name!="调试")
             {
                 var items=new List<(string,Action)>{("数值范围",()=>OpenThreshold(index))};
                 if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name)));
                 actions.Children.Add(Ui.More(items.ToArray()));
             }
-            if(index!=8||advanced){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-            sections.Add(layout);var button=Ui.Nav(name,()=>Select(index));button.Margin=new Thickness(0,0,0,5);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
+            if(index!=8){var header=Ui.Pair(heading,actions);header.Margin=new Thickness(16,0,16,8);DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);}layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+            sections.Add(layout);var button=Ui.Nav(name,()=>{if(index==8)OpenThreshold(-1);else Select(index);});
+            if(index==8)button.ToolTip="数值范围";
+            button.Margin=new Thickness(0,0,0,5);button.Padding=new Thickness(12,8,12,8);buttons.Add(button);return panel;
         }
         void Set(Func<RoleSettings,RoleSettings> patch){change(r=>r with{Settings=patch(r.Settings)});if(refreshLimits!=null)refreshLimits();else{foreach(var refresh in dependencies)refresh();foreach(var refresh in summaries)refresh();}}
         void Summary(Func<string> state){var b=buttons[^1];var label=b.Content.ToString()??"";var text=Ui.Text(label,13);var value=Ui.Text("",11,true);var row=Ui.Pair(text,value);row.MinHeight=0;b.Content=row;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;void Refresh(){value.Text=state();value.Foreground=(value.Text.Contains("强制")||value.Text.Contains("全局")||value.Text.Contains("已关闭")&&value.Text!="已关闭")?Ui.Brush("Berry"):Ui.Brush("Muted");}summaries.Add(Refresh);Refresh();}
@@ -243,7 +250,7 @@ internal sealed partial class RoleSettingsPage:UserControl
                 }));
                 var validation=Ui.Text("",12);validation.Foreground=Ui.Brush("Berry");
                 validation.Visibility=Visibility.Collapsed;
-                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});reopen?.Invoke(100+lastContentSection);}));
+                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Foreground=Ui.Brush("Berry");validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});limitsChanged=true;validation.Text="已应用";validation.Foreground=Ui.Brush("MintInk");validation.Visibility=Visibility.Visible;}));
                 limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
             }
         }
@@ -280,7 +287,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         if(advanced)
         {
             nav.Children.Clear();
-            NavGroup("高级",(8,"数值范围","各项设置的可调范围"),(9,"调试","运行实例、状态和变量"));
+            NavGroup("高级",(9,"调试","运行实例、状态和变量"),(8,"数值范围","在弹窗中调整各项设置的范围"));
         }
         else
         {
@@ -306,35 +313,6 @@ internal sealed partial class RoleSettingsPage:UserControl
             feedMaster.SetMasterState(raw.Feed&&foodSupported,g.Feed&&foodSupported,"桌面上刷新食物，可以拖动喂给「"+petName+"」",!g.Feed?"全局投食已关闭，原设置保留":!foodSupported?"素材包缺少食物动画":null);
         }
         refreshLimits=RefreshRestrictions;RefreshRestrictions();
-        if(advanced)Select(initialSection==9?9:8);else if(initialSection>=100)OpenThreshold(Math.Clamp(initialSection-100,0,sections.Count-1));else if(initialSection==8)OpenThreshold(0);else Select(Math.Clamp(initialSection,0,sections.Count-1));
-        if(software!=null)
-        {
-            var rail=new StackPanel();
-            overview.Content=null;
-            var habits=new Expander{Header=Ui.Text("用户习惯",15),Content=nav,IsExpanded=initialSection>=0,Margin=new Thickness(0,0,0,8)};
-            topBar.Children.Remove(more);
-            nav.Children.Insert(0,Ui.Pair(Ui.Text("新角色的初始设置",12,true),more));
-            nav.Margin=new Thickness(10,6,0,0);
-            rail.Children.Add(habits);
-            var extras=new List<Button>();
-            void ShowPage(int page)
-            {
-                habits.IsExpanded=page==0;
-                for(int i=0;i<extras.Count;i++)extras[i].Background=Ui.Brush(i+1==page?"AccentSoft":"Surface");
-                if(page==0)Select(selectedSection);
-                else host.Content=software(page);
-            }
-            foreach(string title in new[]{"全局设置","关于","重置软件"})
-            {
-                int page=extras.Count+1;
-                var button=Ui.Nav(title,()=>ShowPage(page));
-                button.HorizontalContentAlignment=HorizontalAlignment.Left;
-                button.Padding=new Thickness(14,10,14,10);button.Margin=new Thickness(0,page==3?18:2,0,3);
-                if(page==3)button.Foreground=Ui.Brush("Berry");
-                extras.Add(button);rail.Children.Add(button);
-            }
-            habits.Expanded+=(_,e)=>{if(e.OriginalSource==habits)ShowPage(0);};
-            overview.Content=rail;ShowPage(initialSection<0?1:0);
-        }
+        Select(advanced?9:initialSection==8?0:Math.Clamp(initialSection,0,sections.Count-1));
     }
 }

@@ -77,7 +77,7 @@ internal sealed partial class PackageEditorPage
             DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
             overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(22),Child=shell});
             if(embedded!=null){((Border)overlay.Children[0]).Child=null;overlay.Children.Clear();embedded.Content=shell;}
-            overlay.Focusable=true;
+            overlay.Tag=this;overlay.Focusable=true;
             overlay.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;DialogResult=false;}};
         }
         public bool? ShowDialog()

@@ -20,7 +20,8 @@ internal sealed partial class PackageEditorPage
     private PackageDraft? draft;
     private bool pending,busy;
     private string activeTab="";
-    private int section,advancedSection=8;
+    internal Grid DialogRoot=>editorLayers;
+    private int section;
     internal RoleSettingsPage? SettingsPage=>host.Content as RoleSettingsPage;
 
     private Button? summonBadge,packLink;
@@ -163,14 +164,13 @@ internal sealed partial class PackageEditorPage
     private void ShowSettings()
     {
         bool advanced=activeTab=="高级";
-        if(role!=null)host.Content=role.Settings(editor.Preview(),advanced?advancedSection:section,advanced);
+        if(role!=null)host.Content=role.Settings(editor.Preview(),advanced?9:section,advanced);
     }
 
     internal void RefreshSettings(int index)
     {
         if(feedSettings!=null&&role!=null){feedSettings.Content=role.Settings(editor.Preview(),index,false);return;}
-        if(activeTab=="高级")advancedSection=index==9?9:8;
-        else section=index;
+        if(activeTab!="高级")section=index;
         if(activeTab is "设置" or "高级")ShowSettings();
     }
 
@@ -205,8 +205,7 @@ internal sealed partial class PackageEditorPage
         {
             if(SettingsPage is {} settings)
             {
-                if(activeTab=="高级")advancedSection=settings.SelectedSection;
-                else section=settings.SelectedSection;
+                if(activeTab!="高级")section=settings.SelectedSection;
             }
             if(label is not ("设置" or "高级"))await PrepareDraft();
             if(label is "图片" or "功能" or "动画" or "碎碎念")EnsureFiles();

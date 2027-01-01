@@ -415,6 +415,10 @@ internal sealed partial class Launcher : IDisposable
         launcherLayers=new Grid();launcherLayers.Children.Add(surface);
         AppWindowFrame.Attach(window!,Notice.Attach(launcherLayers));
         BuildHomePage();navigationHost.Content=homeShell;
+        BuildGlobalPage(tips);RefreshCards();
+    }
+    private void BuildGlobalPage(TeachingBar tips)
+    {
         var global=new StackPanel{Margin=new Thickness(12),MaxWidth=900};
         void GlobalGroup(string name){var t=Ui.Text(name,14,true);t.Margin=new Thickness(4,global.Children.Count==0?0:18,0,6);global.Children.Add(t);}
         SettingCard GlobalCard(){var c=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);global.Children.Add(c);return c;}
@@ -467,7 +471,7 @@ internal sealed partial class Launcher : IDisposable
         launch.Click+=(_,_)=>{catalog.AutoSummon=launch.IsChecked==true;QueueSave();};var background=GlobalCard();background.Add(Ui.Pair(Ui.Caption("启动时召唤角色","软件启动后自动召唤第一个角色"),launch));background.Add(LinkRow("托盘图标","在 Windows 设置中选择让 CakePet 始终显示在任务栏通知区域。",OpenTraySettings));
         GlobalGroup("系统与调试");global.Children.Add(performance);var diagnostic=GlobalCard();diagnostic.Add(LinkRow("调试","测试与排查软件运行问题",OpenDiagnostics));
         GlobalGroup("清理桌面");var cleanup=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);cleanup.Add(Ui.Pair(Ui.Caption("清除全部食物"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-food")))));cleanup.Add(Ui.Pair(Ui.Caption("清除全部定格"),Ui.Button("清除",()=>_ = RunCommandAsync(new("clear-freezes")))));global.Children.Add(cleanup);
-        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=globalPage;openGlobalPage=()=>EditDefaultsAt(-1);RefreshCards();
+        var globalPage=new ScrollViewer{Content=global,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};globalShell=globalPage;openGlobalPage=EditDefaults;
     }
     private void ReleaseLauncherUi()
     {
@@ -601,8 +605,7 @@ internal sealed partial class Launcher : IDisposable
         ThinkingStyleSettings.Add(page,()=>catalog.Typing.Style,patch=>Set(x=>x with{Style=patch(x.Style)}),"打字：126 次/分钟　今日：8,642 次",()=>globalEnabled&&catalog.Typing.Enabled,deps,androidLayout:true);
         navigationHost.Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     });
-    private void EditDefaults()=>EditDefaultsAt(0);
-    private void EditDefaultsAt(int section)=>Safe(()=>{
+    private void EditDefaults()=>Safe(()=>{
         Ui.SetArea(Ui.Area.Settings);
         FrameworkElement Extra(int index)
         {
@@ -619,11 +622,49 @@ internal sealed partial class Launcher : IDisposable
             panel.Children.Add(new WrapPanel{Children={Ui.Light("导出备份",ExportBackup),reset}});
             return panel;
         }
-        navigationHost.Content=new RoleSettingsPage(()=>new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults),null,patch=>{catalog.Defaults=SettingLimits.Clamp(patch(new RoleEntry(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults)).Settings.Normalize());QueueSave();},BackHome,true,true,ApplyHabits,ExportHabits,ImportHabits,ResetHabits,section,EditDefaultsAt,software:Extra);
+        var root=new DockPanel{Tag="全局设置",Margin=new Thickness(16,8,16,8)};
+        var header=new DockPanel{Margin=new Thickness(0,0,0,12)};
+        var back=Ui.BackButton(BackHome);DockPanel.SetDock(back,Dock.Left);
+        header.Children.Add(back);
+        var title=Ui.Caption("软件设置","",true);title.Margin=new Thickness(8,0,0,0);
+        header.Children.Add(title);DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
+        var rail=new StackPanel{Width=202,Margin=new Thickness(0,0,12,0)};
+        DockPanel.SetDock(rail,Dock.Left);root.Children.Add(rail);
+        var host=new ContentControl();root.Children.Add(Ui.ContentPane(host));
+        var choices=new Dictionary<int,Button>();
+        void Select(int index)
+        {
+            host.Content=Extra(index);
+            foreach(var (id,button) in choices)button.Background=Ui.Brush(id==index?"AccentSoft":"Surface");
+        }
+        foreach(var (index,label) in new[]{(1,"全局设置"),(0,"用户习惯"),(2,"关于"),(3,"重置软件")})
+        {
+            var button=Ui.Nav(label,()=>{if(index==0)OpenHabits();else Select(index);});
+            button.HorizontalContentAlignment=HorizontalAlignment.Left;
+            button.Padding=new Thickness(14,11,14,11);button.Margin=new Thickness(0,index==3?18:2,0,3);
+            if(index==0)button.ToolTip="在弹窗中设置新角色的初始习惯";
+            if(index==3)button.Foreground=Ui.Brush("Berry");
+            choices.Add(index,button);rail.Children.Add(button);
+        }
+        Select(1);navigationHost.Content=root;
+    });
+    private void OpenHabits()=>Safe(()=>{
+        var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,"用户习惯"){PreferredWidth=1040};
+        RoleEntry Current()=>new(Guid.Empty,Guid.Empty,"新角色",catalog.Defaults);
+        void Refresh(int section)
+        {
+            dialog.Content=new RoleSettingsPage(Current,null,patch=>{
+                catalog.Defaults=SettingLimits.Clamp(patch(Current()).Settings.Normalize());QueueSave();
+            },()=>dialog.DialogResult=true,defaults:true,applyHabits:ApplyHabits,exportHabits:ExportHabits,
+                importHabits:()=>ImportHabits(()=>Refresh(0)),resetHabits:()=>ResetHabits(()=>Refresh(0)),
+                initialSection:section,reopen:Refresh,embedded:true,dialogRoot:launcherLayers)
+                {Margin=new Thickness(14,0,14,14)};
+        }
+        Refresh(0);dialog.ShowDialog();
     });
     private void ExportHabits()=>Safe(()=>{var path=ChooseSave("CakePet-user-habits.json","JSON 文件|*.json");if(path!=null)ArchiveIO.Write(path,new System.Text.Json.Nodes.JsonObject{["type"]="cakepet-user-habits",["platform"]="windows",["settings"]=System.Text.Json.JsonSerializer.SerializeToNode(catalog.Defaults,ArchiveIO.Options)}.ToJsonString(ArchiveIO.Options));});
-    private void ImportHabits()=>Safe(()=>{var d=new OpenFileDialog{Filter="用户习惯|*.json"};if(d.ShowDialog(window!)!=true)return;var doc=ArchiveIO.Read(d.FileName);if(doc["type"]?.ToString()!="cakepet-user-habits"||doc["platform"]?.ToString()!="windows"||doc["settings"] is not System.Text.Json.Nodes.JsonObject fields)throw new InvalidDataException("不支持的用户习惯文件。");if(Notice.Show("导入后只影响以后新建的角色，已有角色不受影响。","导入用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=SettingLimits.Clamp(ArchiveIO.Overlay(catalog.Defaults,fields));QueueSave();EditDefaults();});
-    private void ResetHabits()=>Safe(()=>{if(Notice.Show("恢复软件自带的用户习惯？已有角色不受影响。","恢复初始设置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=new RoleSettings();QueueSave();EditDefaults();});
+    private void ImportHabits(Action refresh)=>Safe(()=>{var d=new OpenFileDialog{Filter="用户习惯|*.json"};if(d.ShowDialog(window!)!=true)return;var doc=ArchiveIO.Read(d.FileName);if(doc["type"]?.ToString()!="cakepet-user-habits"||doc["platform"]?.ToString()!="windows"||doc["settings"] is not System.Text.Json.Nodes.JsonObject fields)throw new InvalidDataException("不支持的用户习惯文件。");if(Notice.Show("导入后只影响以后新建的角色，已有角色不受影响。","导入用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=SettingLimits.Clamp(ArchiveIO.Overlay(catalog.Defaults,fields));QueueSave();refresh();});
+    private void ResetHabits(Action refresh)=>Safe(()=>{if(Notice.Show("恢复软件自带的用户习惯？已有角色不受影响。","恢复初始设置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Defaults=new RoleSettings();QueueSave();refresh();});
     private void ApplyHabits(string group)=>Safe(()=>{
         if(Notice.Show(group=="全部"?"将全部用户习惯应用到已有角色？":"将「"+(group.StartsWith("item:")?SettingLimits.Specs.First(x=>x.Key==group[5..]).Label:group)+"」的设置和阈值应用到所有已有角色？","应用用户习惯",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         foreach(var role in catalog.Roles.ToArray()){var next=group=="全部"?catalog.Defaults:group.StartsWith("item:")?SettingLimits.ApplyItem(role.Settings,catalog.Defaults,group[5..]):SettingLimits.ApplyGroup(role.Settings,catalog.Defaults,group);catalog.Update(role with{Settings=next});randomSchedule.Forget(role.Id);}
@@ -725,7 +766,7 @@ internal sealed partial class Launcher : IDisposable
                 deleteRole:()=>{if(!page!.ConfirmDiscard())return;DeleteHomeRole(entry.Id);if(FindRole(entry.Id)==null)BackHome();},
                 editFood:(command,id)=>page!.EditFood(command,id),
                 foodPreview:mode=>preview.Modes.TryGetValue(mode,out var animation)&&animation.Frames.Count>0?cache.Get(animation.Frames[0]):null,
-                embedded:true,advanced:advanced);
+                embedded:true,advanced:advanced,dialogRoot:page!.DialogRoot);
             body.Unloaded+=(_,_)=>cache.Clear();
             return body;
         }

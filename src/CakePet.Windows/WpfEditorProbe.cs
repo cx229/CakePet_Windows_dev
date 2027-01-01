@@ -87,8 +87,8 @@ internal sealed partial class PackageEditorPage
                     var images=new WpfImageCache(loaded);
                     try
                     {
-                        var sample=new CakePet.Core.CatTransition().Sample(loaded,home.Cursor,0);
-                        var card=images.Get(home.Cursor.Current,sample);
+                        var summonedSample=new CakePet.Core.CatTransition().Sample(loaded,home.Cursor,0);
+                        var card=images.Get(home.Cursor.Current,summonedSample);
                         var bytes=new byte[card.PixelWidth*card.PixelHeight*4];
                         card.CopyPixels(bytes,card.PixelWidth*4,0);
                         int fur=0,board=0;
@@ -414,7 +414,8 @@ internal sealed partial class PackageEditorPage
             PackageEditorPage linked=null!;
             var role=new RoleWorkspace(entry.Name,()=>2,()=>0,_=>Task.CompletedTask,
                 (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
-                    initialSection:section,editFood:(command,id)=>linked.EditFood(command,id),embedded:true),
+                    initialSection:section,instances:()=>[],debugInstance:_=>{},editFood:(command,id)=>linked.EditFood(command,id),
+                    embedded:true,advanced:advanced,dialogRoot:linked.DialogRoot),
                 (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
             linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
             var layers=new Grid{Children={linked}};
@@ -446,6 +447,19 @@ internal sealed partial class PackageEditorPage
             Check(linked.activeTab=="形象","nested settings replaced appearance");
             Check(linked.editor.Preview().SelectedFoods().Contains("milk")&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
+            linked.SelectTab("高级");window.UpdateLayout();
+            var debug=linked.SettingsPage;
+            Check(debug?.SelectedSection==9,"advanced page should start on debug");
+            for(int pass=0;pass<2;pass++)
+            {
+                var limits=window.Dispatcher.InvokeAsync(()=>{
+                    var dialog=(InlineEditorDialog)((Grid)linked.DialogRoot.Children[1]).Tag;
+                    try{Check(dialog.Title=="数值范围"&&Find<TextBox>(linked.DialogRoot).Any(x=>x.IsVisible),"missing editable limits");}
+                    finally{dialog.DialogResult=false;}
+                },DispatcherPriority.Background);
+                Press(linked,"数值范围");limits.Task.GetAwaiter().GetResult();
+                Check(linked.DialogRoot.Children.Count==1&&linked.SettingsPage==debug&&debug!.SelectedSection==9,"debug was replaced");
+            }
             Launcher.ValidateHomeTheme(root,window);
         }
         finally{window.Close();page.draft?.Dispose();app.Shutdown();}
@@ -504,7 +518,8 @@ internal sealed partial class Launcher
         app.roleCards.Children.Add(role.Card);
         app.roleCards.Children.Add(material.Card);
         app.navigationHost.Content=app.homeShell;
-        window.Content=app.navigationHost;
+        app.launcherLayers=new Grid{Children={app.navigationHost}};
+        window.Content=app.launcherLayers;
         foreach(int width in new[]{800,1080})
         {
             SetRoleActions(role,false);
@@ -518,8 +533,26 @@ internal sealed partial class Launcher
                 throw new InvalidOperationException($"Recall should precede and be wider than home at {width}");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();
-        app.EditDefaults();window.UpdateLayout();
-        if(app.navigationHost.Content is not RoleSettingsPage)throw new InvalidOperationException("missing software settings");
+        app.BuildGlobalPage(new TeachingBar(new DockPanel()));app.EditDefaults();window.UpdateLayout();
+        if(app.globalShell?.IsVisible!=true||app.navigationHost.Content is not DockPanel shell)
+            throw new InvalidOperationException("missing default global settings");
+        var links=shell.Children.OfType<StackPanel>().Single().Children.OfType<Button>().ToArray();
+        for(int pass=0;pass<2;pass++)
+        {
+            var check=window.Dispatcher.InvokeAsync(()=>{
+                var dialog=(PackageEditorPage.InlineEditorDialog)((Grid)app.launcherLayers.Children[1]).Tag;
+                try
+                {
+                    if(dialog.Title!="用户习惯"||dialog.Content is not RoleSettingsPage {IsVisible:true})
+                        throw new InvalidOperationException("missing user habits dialog");
+                }
+                finally{dialog.DialogResult=false;}
+            },DispatcherPriority.Background);
+            links[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check.Task.GetAwaiter().GetResult();
+            window.UpdateLayout();
+            if(app.launcherLayers.Children.Count!=1||app.globalShell.IsVisible!=true||app.navigationHost.Content!=shell)
+                throw new InvalidOperationException("habits replaced global settings");
+        }
         if(app.AboutContent() is not ScrollViewer)throw new InvalidOperationException("missing credits");
         var surface=new DockPanel();
         var tips=new TeachingBar(surface);
