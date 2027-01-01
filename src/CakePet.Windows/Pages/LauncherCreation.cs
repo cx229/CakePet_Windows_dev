@@ -92,7 +92,7 @@ internal sealed partial class Launcher
         }
         Button Tile(string text,string note,ImageSource? art,Action click,bool plus=false)
         {
-            var b=Ui.Light("",click);b.BorderThickness=new Thickness(1);b.Background=Ui.Brush("Surface");b.Width=148;b.Height=158;b.Padding=new Thickness(6);b.Margin=new Thickness(4);
+            var b=Ui.Light("",click);Ui.SelectTile(b,false);b.Width=148;b.Height=158;b.Padding=new Thickness(6);b.Margin=new Thickness(4);
             var content=new StackPanel{Width=128};
             if(plus)
             {
@@ -111,8 +111,8 @@ internal sealed partial class Launcher
             Button? b=null;
             void Select()
             {
-                if(active!=null){active.Background=Ui.Brush("Surface");active.ClearValue(Control.BorderBrushProperty);}
-                chosen=item;active=b!;active.Background=Ui.Brush("AccentSoft");active.BorderBrush=Ui.Brush("Accent");
+                if(active!=null)Ui.SelectTile(active,false);
+                chosen=item;active=b!;Ui.SelectTile(active,true);
                 name.Suggest(item.Name);shortName.Suggest(item.ShortName);confirm.IsEnabled=true;
                 if(active.IsLoaded)active.BringIntoView();
                 else active.Loaded+=(_,_)=>{if(active==b)b!.BringIntoView();};

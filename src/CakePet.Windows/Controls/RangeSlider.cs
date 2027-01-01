@@ -8,12 +8,12 @@ namespace CakePet.Windows;
 internal sealed class RangeSlider:Grid
 {
     private readonly Canvas track=new(){Height=28,MinWidth=48,Background=Brushes.Transparent};
-    private readonly Border rail=new(){Height=5,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Line")};
-    private readonly Border fill=new(){Height=5,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Accent")};
+    private readonly Border rail=new(){Height=6,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Rail")};
+    private readonly Border fill=new(){Height=6,CornerRadius=new CornerRadius(3),Background=Ui.Brush("Accent")};
     private readonly Thumb lower=Handle(),upper=Handle();
     private readonly TextBox lowBox=new(),highBox=new();private readonly StackPanel values;
     private readonly double min,max,step;private double lo,hi,dragValue;private bool dragLow;private readonly Action<double,double> changed;
-    private static Thumb Handle()=>new(){Width=18,Height=18,Cursor=System.Windows.Input.Cursors.SizeWE,Template=(ControlTemplate)Application.Current.FindResource("RangeThumb")};
+    private static Thumb Handle()=>new(){Width=20,Height=20,Cursor=System.Windows.Input.Cursors.SizeWE,Template=(ControlTemplate)Application.Current.FindResource("RangeThumb")};
     public RangeSlider(double min,double max,double low,double high,Action<double,double> changed,string unit="秒",double step=1)
     {
         this.min=min;this.max=Math.Max(min,max);this.step=Math.Max(.000001,step);lo=Math.Clamp(low,min,this.max);hi=Math.Clamp(high,lo,this.max);this.changed=changed;
@@ -31,9 +31,9 @@ internal sealed class RangeSlider:Grid
     {
         Children.Remove(values);ColumnDefinitions.Clear();ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});SetColumn(values,0);values.Margin=new Thickness(0);var p=new StackPanel();p.Children.Add(Ui.Pair(Ui.Caption(title,note),values));p.Children.Add(this);return p;
     }
-    private double WidthOfTrack=>Math.Max(1,track.ActualWidth-18);
-    private double X(double v)=>9+(v-min)/Math.Max(.000001,max-min)*WidthOfTrack;
-    private void Draw(){var a=X(lo);var b=X(hi);Canvas.SetLeft(rail,9);Canvas.SetTop(rail,12);rail.Width=WidthOfTrack;Canvas.SetLeft(fill,a);Canvas.SetTop(fill,12);fill.Width=Math.Max(0,b-a);Canvas.SetLeft(lower,a-9);Canvas.SetTop(lower,5);Canvas.SetLeft(upper,b-9);Canvas.SetTop(upper,5);lowBox.Text=lo.ToString("0.######",CultureInfo.InvariantCulture);highBox.Text=hi.ToString("0.######",CultureInfo.InvariantCulture);}
+    private double WidthOfTrack=>Math.Max(1,track.ActualWidth-20);
+    private double X(double v)=>10+(v-min)/Math.Max(.000001,max-min)*WidthOfTrack;
+    private void Draw(){var a=X(lo);var b=X(hi);Canvas.SetLeft(rail,10);Canvas.SetTop(rail,11);rail.Width=WidthOfTrack;Canvas.SetLeft(fill,a);Canvas.SetTop(fill,11);fill.Width=Math.Max(0,b-a);Canvas.SetLeft(lower,a-10);Canvas.SetTop(lower,4);Canvas.SetLeft(upper,b-10);Canvas.SetTop(upper,4);lowBox.Text=lo.ToString("0.######",CultureInfo.InvariantCulture);highBox.Text=hi.ToString("0.######",CultureInfo.InvariantCulture);}
     private void Set(bool low,double value){var a=lo;var b=hi;value=min+Math.Round((value-min)/step)*step;if(low)lo=Math.Clamp(value,min,hi);else hi=Math.Clamp(value,lo,max);Draw();if(a!=lo||b!=hi)changed(lo,hi);}
     private void StartDrag(bool low){dragLow=low;dragValue=low?lo:hi;}
     private void Move(double dx){if(lo==hi&&((dragLow&&dx>0)||(!dragLow&&dx<0))){dragLow=dx<0;dragValue=dragLow?lo:hi;}dragValue=Math.Clamp(dragValue+dx/WidthOfTrack*(max-min),min,max);Set(dragLow,dragValue);}

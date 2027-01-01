@@ -70,12 +70,12 @@ internal sealed partial class PackageEditorPage
         public InlineEditorDialog(Grid root,string title,ContentControl? embedded=null)
         {
             this.root=root;this.embedded=embedded;Title=title;heading.FontWeight=FontWeights.SemiBold;
-            overlay.Background=new SolidColorBrush(Color.FromArgb(34,0,0,0));
+            overlay.Background=new SolidColorBrush(Color.FromArgb(90,29,17,53));
             var shell=new DockPanel();
             var header=new DockPanel{Margin=new Thickness(16,12,16,10)};
             var close=Ui.CloseButton(()=>DialogResult=false);DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);header.Children.Add(heading);
             DockPanel.SetDock(header,Dock.Top);shell.Children.Add(header);shell.Children.Add(content);
-            overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=shell});
+            overlay.Children.Add(new Border{Background=Ui.Brush("Canvas"),CornerRadius=new CornerRadius(22),Child=shell});
             if(embedded!=null){((Border)overlay.Children[0]).Child=null;overlay.Children.Clear();embedded.Content=shell;}
             overlay.Focusable=true;
             overlay.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;DialogResult=false;}};
@@ -86,7 +86,7 @@ internal sealed partial class PackageEditorPage
             var focus=System.Windows.Input.Keyboard.FocusedElement;
             var inset=Math.Min(48,12*root.Children.Count);
             if(Compact)((Border)overlay.Children[0]).VerticalAlignment=VerticalAlignment.Center;
-            if(root.Children.Count>1)overlay.Background=new SolidColorBrush(Color.FromArgb(15,0,0,0));
+            if(root.Children.Count>1)overlay.Background=new SolidColorBrush(Color.FromArgb(50,29,17,53));
             System.Windows.Input.KeyboardNavigation.SetTabNavigation(overlay,System.Windows.Input.KeyboardNavigationMode.Cycle);
             bool wasEnabled=parent?.IsEnabled==true;
             ((Border)overlay.Children[0]).Margin=new Thickness(inset);

@@ -53,11 +53,11 @@ internal static class Notice
         var dialog=Dialog(title,question?424:380);
         var panel=new StackPanel{Margin=new Thickness(18,2,18,16)};
         var parts=text.Split('\n',2);
-        var accent=danger||text.Contains("失败")?Brushes.Firebrick:question?Brushes.DarkGoldenrod:Ui.Brush("Accent");
+        var accent=danger||text.Contains("失败")?Ui.Brush("Berry"):question?Ui.Brush("ApricotInk"):Ui.Brush("Accent");
         var summary=Ui.Text(parts[0].TrimEnd(),14);
-        var body=new StackPanel();
-        body.Children.Add(new Border{BorderBrush=accent,BorderThickness=new Thickness(3,0,0,0),
-            Padding=new Thickness(11,3,0,3),Child=summary});
+        summary.Foreground=accent;var body=new StackPanel();
+        body.Children.Add(new Border{Background=Ui.Brush(danger||text.Contains("失败")?"Peach":question?"Apricot":"Sky"),
+            CornerRadius=new CornerRadius(13),Padding=new Thickness(13,10,13,10),Child=summary});
         if(parts.Length>1)
         {
             var details=Ui.Text(parts[1],13,true);
@@ -74,7 +74,7 @@ internal static class Notice
             row.Children.Add(Ui.Light("放弃修改",()=>Choose(MessageBoxResult.No)));
         var action=Ui.Button(question?verb:"知道了",()=>Choose(buttons is MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel
             ?MessageBoxResult.Yes:MessageBoxResult.OK),true);
-        if(danger||discard){action.Background=danger?Brushes.Firebrick:Brushes.DarkGoldenrod;action.Foreground=Brushes.White;}
+        if(danger||discard){action.Background=Ui.Brush(danger?"BerrySolid":"AmberSolid");action.Foreground=Brushes.White;}
         action.Margin=new Thickness(0);row.Children.Add(action);panel.Children.Add(row);
         dialog.Content=panel;dialog.Loaded+=(_,_)=>row.Children[0].Focus();
         dialog.ShowDialog();return result;

@@ -9,23 +9,57 @@ internal static class Ui
     private static bool themeLoaded;
     private const string ThemeKey=@"HKEY_CURRENT_USER\Software\CakePet";
     public static int ThemePreference(){try{return Microsoft.Win32.Registry.GetValue(ThemeKey,"ThemeMode",0) is int mode&&mode>=0&&mode<=2?mode:0;}catch{return 0;}}
-    public static void SetThemePreference(int mode)=>Microsoft.Win32.Registry.SetValue(ThemeKey,"ThemeMode",mode);
+    private static ResourceDictionary? palette;
+    // C# controls retain references to these brushes. Template resources are
+    // resolved dynamically, so both kinds of control update without a restart.
+    private static readonly Dictionary<string,SolidColorBrush> liveColors=new();
+    private static ResourceDictionary ThemeFile(string name)=>new()
+    {
+        Source=new Uri("/CakePet;component/Themes/"+name+".xaml",UriKind.Relative)
+    };
+    internal static void ApplyPalette(int mode)
+    {
+        bool dark=mode==2;
+        if(mode==0)
+        {
+            try{dark=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is int value&&value==0;}
+            catch{dark=false;}
+        }
+        var next=ThemeFile(dark?"ModernDark":"Modern");
+        var dictionaries=Application.Current.Resources.MergedDictionaries;
+        if(palette==null)dictionaries.Add(next);
+        else dictionaries[dictionaries.IndexOf(palette)]=next;
+        palette=next;
+        foreach(var (key,brush) in liveColors)
+            brush.Color=((SolidColorBrush)next[key]).Color;
+    }
+    public static void SetThemePreference(int mode)
+    {
+        ApplyPalette(mode);
+        Microsoft.Win32.Registry.SetValue(ThemeKey,"ThemeMode",mode);
+    }
     public static void EnsureTheme()
     {
         if(themeLoaded)return;
-        bool dark=false;try{dark=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is int value&&value==0;}catch{}
-        int preference=ThemePreference();if(preference!=0)dark=preference==2;
-        Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CakePet;component/Themes/"+(dark?"ModernDark.xaml":"Modern.xaml"),UriKind.Relative)});
+        ApplyPalette(ThemePreference());
+        Application.Current.Resources.MergedDictionaries.Add(ThemeFile("ModernControls"));
         themeLoaded=true;
     }
-    public static Brush Brush(string key){EnsureTheme();return (Brush)Application.Current.FindResource(key);}
+    public static Brush Brush(string key)
+    {
+        EnsureTheme();
+        if(!liveColors.TryGetValue(key,out var value))
+            liveColors[key]=value=((SolidColorBrush)palette![key]).Clone();
+        return value;
+    }
     public static TextBlock Text(string text,double size=14,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap};
     public static TextBlock CompactText(string text,double size=12,bool muted=false)=>Ellipsis(text,size,muted);
     public static void SelectTile(Button button,bool selected)
     {
-        button.BorderThickness=new Thickness(1);
-        button.Background=Brush(selected?"AccentSoft":"Surface");
-        button.BorderBrush=Brush(selected?"Accent":"Line");
+        button.BorderThickness=new Thickness(2);
+        button.Background=Brush(selected?"AccentSoft":"Tile");
+        button.BorderBrush=selected?Brush("Accent"):Brushes.Transparent;
+        button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
     }
     public static Button PreviewTile(Image preview,string title,double width,Action select,string? detail=null)
     {
@@ -87,15 +121,15 @@ internal static class Ui
     public static Border DisabledBadge(Action enable)
     {
         var label=Text("禁用",10);label.Foreground=Brushes.White;label.TextWrapping=TextWrapping.NoWrap;
-        var badge=new Border{Child=label,Background=new SolidColorBrush(Color.FromRgb(179,38,30)),CornerRadius=new CornerRadius(3),Padding=new Thickness(4,2,4,2),Margin=new Thickness(5,0,0,0),VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand,Focusable=true,ToolTip="点击启用"};
+        var badge=new Border{Child=label,Background=Brush("BerrySolid"),CornerRadius=new CornerRadius(9),Padding=new Thickness(7,2,7,2),Margin=new Thickness(5,0,0,0),VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand,Focusable=true,ToolTip="点击启用"};
         System.Windows.Automation.AutomationProperties.SetName(badge,"禁用，点击启用");
         badge.MouseLeftButtonDown+=(_,e)=>{e.Handled=true;badge.Focus();};
         badge.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;enable();};
         badge.KeyDown+=(_,e)=>{if(e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space){e.Handled=true;enable();}};
         return badge;
     }
-    public static Border ContentPane(FrameworkElement child)=>new(){Child=child,Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(12),Margin=new Thickness(8,0,0,0)};
-    public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
+    public static Border ContentPane(FrameworkElement child)=>new(){Child=child,Background=Brush("Panel"),CornerRadius=new CornerRadius(18),Padding=new Thickness(12),Margin=new Thickness(8,0,0,0)};
+    public static Border Card(UIElement child)=>new(){Background=Brush("Surface"),CornerRadius=new CornerRadius(18),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,0,0,10),Child=child};
     public static Border EditableCard(UIElement content,Action edit)
     {
         var card=Card(content);card.Cursor=System.Windows.Input.Cursors.Hand;
@@ -183,7 +217,7 @@ internal sealed class SettingCard:Border
     private readonly bool androidLayout,headerless;private readonly Grid header;private TextBlock? restrictionNote;private Grid? headerFrame;private bool? drawnExpanded;private readonly List<FrameworkElement> following=new();private int depth;
     public SettingCard(string title,string note,bool? enabled=null,Action<bool>? toggle=null,bool available=true,bool collapsible=true,bool initiallyExpanded=true,bool androidLayout=false,bool headerless=false)
     {
-        this.androidLayout=androidLayout;this.headerless=headerless;this.collapsible=collapsible&&!headerless;Background=Ui.Brush("Surface");BorderBrush=Ui.Brush("Line");BorderThickness=new Thickness(1);CornerRadius=new CornerRadius(12);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
+        this.androidLayout=androidLayout;this.headerless=headerless;this.collapsible=collapsible&&!headerless;Background=Ui.Brush("Surface");CornerRadius=new CornerRadius(17);Padding=new Thickness(16,12,16,12);Margin=new Thickness(0,0,0,10);
         var label=Ui.Caption(title,note,true);heading=(TextBlock)label.Children[0];if(label.Children.Count==1)label.Children.Add(Ui.Text("",12,true));remark=(TextBlock)label.Children[1];
         var controls=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         if(enabled.HasValue){master=Ui.Switch(enabled.Value,available);master.Click+=(_,_)=>{toggle?.Invoke(master.IsChecked==true);if(!androidLayout&&!KeepDisabledRows)requestedExpanded=master.IsChecked==true;UpdateFold();};controls.Children.Add(master);}
@@ -193,7 +227,7 @@ internal sealed class SettingCard:Border
             Padding=new Thickness(0,8,0,8);Margin=new Thickness(0,0,0,8);
             heading.FontSize=14;heading.FontWeight=FontWeights.SemiBold;remark.FontSize=12;
             header=Ui.Pair(label,controls);header.Margin=new Thickness(20,0,20,0);header.MinHeight=44;
-            restrictionNote=Ui.Text("",11,true);restrictionNote.Foreground=Brushes.IndianRed;restrictionNote.Visibility=Visibility.Collapsed;label.Children.Add(restrictionNote);
+            restrictionNote=Ui.Text("",11,true);restrictionNote.Foreground=Ui.Brush("Berry");restrictionNote.Visibility=Visibility.Collapsed;label.Children.Add(restrictionNote);
             headerFrame=new Grid{Background=Brushes.Transparent,MinHeight=44};headerFrame.Children.Add(header);
             if(arrow!=null){arrow.Width=18;arrow.Margin=new Thickness(2,0,0,0);arrow.HorizontalAlignment=HorizontalAlignment.Left;arrow.VerticalAlignment=VerticalAlignment.Center;Panel.SetZIndex(arrow,1);headerFrame.Children.Add(arrow);}
             if(headerless)headerFrame.Visibility=Visibility.Collapsed;
@@ -223,7 +257,7 @@ internal sealed class SettingCard:Border
     public void AddChild(SettingCard card,bool indent=true)
     {
         if(androidLayout&&card.androidLayout){card.SetDepth(depth+(indent?1:0));card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.CornerRadius=new CornerRadius(0);card.Margin=new Thickness(0);card.Padding=new Thickness(0,4,0,0);AddSeparator(card);body.Children.Add(card);return;}
-        card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(1);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);
+        card.Padding=new Thickness(10,6,10,6);card.Background=Ui.Brush("Sidebar");card.BorderThickness=new Thickness(0);card.Margin=new Thickness(16,7,0,0);body.Children.Add(card);
     }
     public void AddGroup(FrameworkElement label){label.Margin=androidLayout?new Thickness(20+(depth+1)*10,12,0,6):new Thickness(16,8,0,4);body.Children.Add(label);}
     // Android master rows fold later modules, not their outer card boundaries.
@@ -240,11 +274,11 @@ internal sealed class SettingCard:Border
         if(arrow!=null){if(androidLayout){if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);arrow.ToolTip=expanded?"收起详细设置":"展开详细设置";}arrow.IsEnabled=permitted;}else{if(drawnExpanded!=expanded){drawnExpanded=expanded;arrow.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);}arrow.IsEnabled=CanExpand||KeepDisabledRows;}}
     }
     public void ForceOn(string message){forcedOn=true;SetWarning(message);if(master!=null){master.IsChecked=true;master.IsEnabled=false;}UpdateFold();}
-    public void SetWarning(string message){warning=message;heading.Foreground=Brushes.IndianRed;if(restrictionNote!=null){restrictionNote.Text=message;restrictionNote.Visibility=Visibility.Visible;}else{remark.Foreground=Brushes.IndianRed;remark.Text=message;}}
+    public void SetWarning(string message){warning=message;heading.Foreground=Ui.Brush("Berry");if(restrictionNote!=null){restrictionNote.Text=message;restrictionNote.Visibility=Visibility.Visible;}else{remark.Foreground=Ui.Brush("Berry");remark.Text=message;}}
     public void SetMasterState(bool value,bool available,string note,string? restriction=null)
     {
-        forcedOn=false;warning=restriction;heading.Foreground=restriction==null?Ui.Brush("Ink"):Brushes.IndianRed;
-        if(restrictionNote!=null){remark.Foreground=Ui.Brush("Muted");remark.Text=note;restrictionNote.Text=restriction??"";restrictionNote.Visibility=restriction==null?Visibility.Collapsed:Visibility.Visible;}else{remark.Foreground=restriction==null?Ui.Brush("Muted"):Brushes.IndianRed;remark.Text=restriction??note;}
+        forcedOn=false;warning=restriction;heading.Foreground=restriction==null?Ui.Brush("Ink"):Ui.Brush("Berry");
+        if(restrictionNote!=null){remark.Foreground=Ui.Brush("Muted");remark.Text=note;restrictionNote.Text=restriction??"";restrictionNote.Visibility=restriction==null?Visibility.Collapsed:Visibility.Visible;}else{remark.Foreground=restriction==null?Ui.Brush("Muted"):Ui.Brush("Berry");remark.Text=restriction??note;}
         if(master!=null)master.IsChecked=value;SetAvailable(available);
     }
     public void SetAvailable(bool value){permitted=value;if(master!=null)master.IsEnabled=value&&!forcedOn;Opacity=1;UpdateFold();}

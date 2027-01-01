@@ -56,6 +56,17 @@ internal sealed partial class PackageEditorPage
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
             Tab("表情");
+            var paper=(SolidColorBrush)Ui.Brush("Canvas");
+            var ink=(SolidColorBrush)Ui.Brush("Ink");
+            foreach(int mode in new[]{2,1})
+            {
+                Ui.ApplyPalette(mode);window.UpdateLayout();
+                Check((paper.Color.R<ink.Color.R)==(mode==2),"live palette");
+                Check(Find<TabItem>(tabs).Count()==5,"editor tab strip");
+                var bar=Find<System.Windows.Controls.Primitives.ScrollBar>(player.Filmstrip).First(x=>x.Orientation==Orientation.Horizontal);
+                Check(double.IsNaN(bar.Width)&&bar.Height>0,"horizontal scrollbar has vertical metrics");
+                Check(ReferenceEquals(Ui.Brush("Canvas"),paper),"stale colors");
+            }
             var scope=Find<ComboBox>(tabs).Single(x=>x.Items.Contains("整个动作"));
             scope.SelectedIndex=1;Click("微笑");
             Check(player.Pose?.Eyes?.Left=="smile","action eye preview");
