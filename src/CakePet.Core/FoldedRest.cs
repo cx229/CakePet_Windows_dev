@@ -1,0 +1,78 @@
+using System.Numerics;
+
+namespace CakePet.Core;
+
+public sealed partial class CatPose
+{
+    public bool FoldedRest=>RestStyle is "loaf" or "coil" or "flop";
+
+    // The wrists and ankles belong to the support plane, even when tucked
+    // out of sight. Let the ribcage move between them and the head.
+    private CatPose FoldOnFloor(string style,float t)
+    {
+        bool coil=style=="coil",flop=style=="flop";
+        float phase=t%(flop?5000:6000);
+        float breath=MathF.Sin(MathF.Tau*phase/(flop?5000:3000));
+        float nod=Pulse(phase,760,1880,3260);
+        float ear=Pulse(phase,3280,3410,3720);
+        float tip=Pulse(phase,3690,4110,4780);
+        var face=style switch
+        {
+            "loaf"=>new HeadGesture(.21f,-.22f-.1f*nod,0,.32f),
+            "coil"=>new HeadGesture(-.77f,-.28f-.08f*nod,0,.46f),
+            _=>new HeadGesture(0,-.16f,0,.9f+.1f*nod)
+        };
+        var q=TurnHead(face);
+        q.RestAmount=1;q.RestStyle=style;q.Breath=breath;
+        q.shape[0]=flop?.58f+.1f*nod+.42f*Pulse(phase,2520,2810,3230):1;
+        q.shape[5]=coil?1:0;
+        q.shape[6]=flop?.9f-.035f*nod:.97f;
+        q.local[6].Z-=ear*11+2*breath;
+        q.local[7].Z+=3*breath+5*nod;
+        switch(style)
+        {
+            case "loaf":
+            {
+                var hip=new Vector2(386,826);
+                var chest=new Vector2(565,830-6*breath);
+                var head=new Vector2(582,693-4*breath+10*nod);
+                q.RestChain(hip,new(464,792-9*breath),chest,head,1.6f*nod);
+                q.RestLimb(11,chest,new(490,821),new(451,922),new(525,943));
+                q.RestLimb(14,chest,new(627,822),new(678,918),new(608,943));
+                q.RestLimb(17,hip,new(330,842),new(300,911),new(386,942));
+                q.RestLimb(20,hip,new(420,849),new(443,909),new(474,930));
+                q.RestPlume(new(-68,5),[177,160,138,99,29,-7],44,-10*tip);
+                break;
+            }
+            case "coil":
+            {
+                // The spine arcs up the back, across the shoulders, then
+                // in toward the tucked hind feet. The tail cradles the jaw.
+                var hip=new Vector2(360,755);
+                var chest=new Vector2(581,709-4*breath);
+                var head=new Vector2(596-7*nod,751+8*nod-2*breath);
+                q.RestChain(hip,new(457,669-10*breath),chest,head,15+2*nod);
+                q.RestLimb(11,chest,new(521,763),new(504,864),new(434,894));
+                q.RestLimb(14,chest,new(631,769),new(675,873),new(595,914));
+                q.RestLimb(17,hip,new(313,786),new(357,845),new(410,891));
+                q.RestLimb(20,hip,new(411,787),new(421,868),new(502,909));
+                q.RestPlume(new(-103,-8),[94,58,30,7,-6,-21],80,-6*tip+2*nod);
+                break;
+            }
+            default:
+            {
+                var hip=new Vector2(517,813);
+                var chest=new Vector2(546,879+5*nod);
+                var head=new Vector2(547,850+6*nod);
+                q.RestChain(hip,new(529,786-7*breath+13*nod),chest,head,0);
+                q.RestLimb(11,chest,new(435,855),new(362,916),new(289,949));
+                q.RestLimb(14,chest,new(655,855),new(730,916),new(805,949));
+                q.RestLimb(17,hip,new(408,825),new(335,863),new(370,921));
+                q.RestLimb(20,hip,new(623,826),new(710,863),new(685,921));
+                q.RestPlume(new(-98,7),[168,155,150,162,179,183],55,13*tip-2*nod);
+                break;
+            }
+        }
+        return q;
+    }
+}

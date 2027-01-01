@@ -8,8 +8,8 @@ internal sealed partial class CatSurface
     private void RestCoat(Contour edge,params int[] tips)
     {
         // The breast faces the ground during a stretch and is hidden by
-        // the upper arm when reclining. Keep the chin patch on the head.
-        if(look.Firefly&&(pose.LongStretch||pose.Reclining))
+        // the arms or chin in folded rests. Keep the chin patch on the head.
+        if(look.Firefly)
         {
             using var mask=new GraphicsPath();
             mask.AddPolygon(edge.Points.ToArray());

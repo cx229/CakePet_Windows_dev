@@ -51,20 +51,18 @@ internal static class CatSheet
         Save("reference",pack.CatAt(pack.Modes["趴着"].Frames[0])!);
         Save("walk",pack.CatAt(pack.Modes["走路"].Frames[0])!);
         Save("sit",pack.CatAt(pack.Modes["静坐"].Frames[0])!);
-        foreach(var (id,file) in new[]{("趴着睡","prone"),("伸懒腰","stretch")})
+        foreach(var (id,file) in new[]{("香箱睡","loaf"),("盘成一团","coil"),("瘫了","flop")})
         {
             var cursor=new AnimationCursor(pack,id,new Random(17));
             var track=new CatTransition();
-            int frames=id=="伸懒腰"?96:192;
+            const int frames=fps*5;
             var contacts=new Dictionary<int,System.Numerics.Vector2>();
             for(int i=0;i<frames;i++)
             {
                 int ms=i*1000/fps;
                 cursor.Advance(ms-cursor.ModeElapsed);
                 var sample=track.Sample(pack,cursor,ms)??throw new InvalidDataException(id);
-                if(id=="趴着睡"&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
-                    throw new InvalidDataException($"Missing prone contact at {ms}");
-                if(id=="伸懒腰"?!sample.LongStretch:!sample.Asleep)
+                if(sample.RestStyle!=file||sample.Asleep!=(file!="flop"))
                     throw new InvalidDataException($"Unexpected pose {id} at {ms}");
                 // Test the actual sampled chain, including the respiratory
                 // offsets. Supporting feet may flex but must not slide.

@@ -9,12 +9,10 @@ internal sealed partial class CatSurface
     private void RestTail(float length)
     {
         float w=pose.RestAmount;
-        if(w<=0||pose.IsProneNap||pose.Reclining||pose.LongStretch)return;
+        if(w<=0||pose.IsProneNap||pose.Reclining||pose.LongStretch||pose.FoldedRest)return;
         Vector2[] guide=pose.RestStyle switch
         {
-            "coil"=>[new(271,733),new(248,805),new(272,875),new(346,922),new(439,931),new(530,915),new(616,870)],
-            "loaf"=>[new(302,832),new(295,889),new(349,925),new(420,935),new(495,937),new(570,934),new(637,925)],
-            "flop"=>[new(383,859),new(320,879),new(261,901),new(202,918),new(146,923),new(108,916),new(77,896)],
+            "wake"=>[new(302,832),new(295,889),new(349,925),new(420,935),new(495,937),new(570,934),new(637,925)],
             "sprawl"=>[new(311,870),new(260,879),new(213,895),new(172,917),new(134,926),new(100,920),new(68,904)],
             _=>[new(318,851),new(243,872),new(174,897),new(117,891),new(83,849),new(80,793),new(104,741)]
         };
@@ -30,7 +28,7 @@ internal sealed partial class CatSurface
             target.X=Math.Clamp(target.X,79,922);
             target.Y=Math.Clamp(target.Y,75,933);
             ref var bone=ref bones[23+i];
-            float follow=pose.RestStyle is "loaf" or "coil"?w:Math.Clamp((w-.21f)*1.32f,0,1);
+            float follow=pose.RestStyle=="wake"?w:Math.Clamp((w-.21f)*1.32f,0,1);
             bone.Translation=Vector2.Lerp(bone.Translation,V(B(0,target.X-500,target.Y-802)),follow);
             bone.Translation=Vector2.Clamp(bone.Translation,new Vector2(68),new Vector2(932));
         }
@@ -40,16 +38,14 @@ internal sealed partial class CatSurface
     {
         string style=pose.RestStyle;
         float w=pose.RestAmount;
-        if(w<=0||pose.IsProneNap||pose.Reclining||pose.LongStretch)return;
+        if(w<=0||pose.IsProneNap||pose.Reclining||pose.LongStretch||pose.FoldedRest)return;
         PointF C(float x,float y)=>B(0,x-500,y-802);
         float rise=9*pose.Breath;
         Contour edge;
         (float x,float rx,float top,float bottom)=style switch
         {
-            "coil"=>(462,238,534,952),
-            "loaf"=>(493,229,633,979),
+            "wake"=>(493,229,633,979),
             "sprawl"=>(477,247,749,980),
-            "flop"=>(498,221,720,982),
             _=>(483,258,670,980)
         };
         top-=rise;float mid=(top+bottom)*.5f;
@@ -93,13 +89,12 @@ internal sealed partial class CatSurface
     private void SleepingPaws()
     {
         float w=pose.RestAmount;
-        if(w<.01f||pose.IsProneNap||pose.RestStyle is "loaf" or "coil")return;
+        if(w<.01f||pose.IsProneNap||pose.RestStyle=="wake")return;
         foreach(int j in new[]{16,13})
         {
             bool left=j==13;
             PointF root=pose.RestStyle switch
             {
-                "flop"=>B(j,left?114:-114,-49),
                 "sprawl"=>B(j,-122,-24),
                 _=>B(j,0,-91)
             };

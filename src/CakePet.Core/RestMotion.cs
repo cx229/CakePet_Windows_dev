@@ -69,39 +69,35 @@ public sealed partial class CatPose
         if(Drive!="rest"||Peek>.01f||Side>.12f||Hang>.12f||Dizzy>.1f)return this;
         if(gesture is "sideNap" or "cover")return SideSleep(gesture,ms);
         if(gesture=="stretch")return cycle&&t>=3100?this:PlayStretch(t);
-        bool flop=gesture=="flop",wake=gesture=="wake";
-        float w=wake?1-S((t-810)/1320):sustain?S(t/1140):S(t/(flop?530:1140))*(1-S((t-(cycle?14900:flop?3890:10300))/(flop?830:1420)));
+        if(gesture is "loaf" or "coil" or "flop")return FoldOnFloor(gesture,t);
+        bool wake=gesture=="wake";
+        float w=wake?1-S((t-810)/1320):sustain?S(t/1140):S(t/1140)*(1-S((t-10300)/1420));
         if(w<=0)return this;
-        string style=wake?"loaf":gesture;
+        string style=gesture;
         float breath=MathF.Sin(MathF.Tau*(t%3540)/3540);
         float twitch=S((t%6700-2520)/110)*(1-S((t%6700-2630)/240));
-        float sigh=flop?S((t-1100)/480)*(1-S((t-1580)/990)):0;
-        float yaw=style switch{"coil"=>-.31f,"prone"=>.22f,_=>0};
-        var q=TurnHead(new HeadGesture(yaw,flop?-.28f:-.1f,0,flop?.9f:.37f).Scale(w));
+        var q=TurnHead(new HeadGesture(style=="prone"?.22f:0,-.1f,0,.37f).Scale(w));
         q.RestAmount=w;q.RestStyle=style;q.Breath=breath;
-        q.shape[0]=Math.Max(Blink,flop?.66f*w:wake?1-S((t-460)/710):S(w*1.32f));
-        q.shape[6]=1-w*(flop?.14f:.04f);
+        q.shape[0]=Math.Max(Blink,wake?1-S((t-460)/710):S(w*1.32f));
+        q.shape[6]=1-w*.04f;
         q.local[6].Z-=w*(twitch*14+3*breath);
         q.local[7].Z+=w*twitch*5;
         // Coordinates in the unscaled canvas. Rebuild local chains so artwork,
         // mount points, outlines and the skeleton overlay all use the same joints.
         Vector2 hip,head,fore,far;
-        float roll=0;
         switch(style)
         {
-            case "coil": hip=new(402,788);head=new(559,752);roll=-29;fore=new(505,914);far=new(626,913);break;
             case "prone": hip=new(407,855);head=new(634,793);fore=new(546,953);far=new(687,953);break;
             case "sprawl": hip=new(396,880);head=new(625,819);fore=new(884,949);far=new(807,921);break;
-            case "flop": hip=new(485,869);head=new(512,820+5*sigh);roll=6;fore=new(296,948);far=new(735,948);break;
             default: hip=new(462,849);head=new(509,736);fore=new(474,913);far=new(564,913);break;
         }
         hip.Y-=breath*7;
-        head.Y-=breath*(flop?1:3);
+        head.Y-=breath*3;
         var chest=Vector2.Lerp(hip,head,.69f)+new Vector2(0,38);
         var spine=Vector2.Lerp(hip,chest,.5f)-new Vector2(0,18+breath*5);
         void Set(int j,Vector2 v,float angle=0)=>q.local[j]=Vector3.Lerp(q.local[j],new Vector3(v,angle),w);
         Set(1,hip-new Vector2(500,802));Set(2,spine-hip);Set(3,chest-spine);
-        Set(4,(head-chest)*.47f);Set(5,(head-chest)*.53f,roll);
+        Set(4,(head-chest)*.47f);Set(5,(head-chest)*.53f);
         void Leg(int j,Vector2 basePoint,Vector2 toe,float sign)
         {
             var start=new Vector2(sign*46,16);
@@ -112,7 +108,7 @@ public sealed partial class CatPose
         Leg(11,chest,fore,-1);Leg(14,chest,far,1);
         Leg(17,hip,new(hip.X-80,952),-1);
         Leg(20,hip,new(hip.X+40,947),1);
-        if(style is not ("loaf" or "coil"))q.shape[5]*=1-S(w*2.45f);
+        if(!wake)q.shape[5]*=1-S(w*2.45f);
         return q;
     }
 }

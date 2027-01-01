@@ -290,6 +290,12 @@ internal sealed partial class CatSurface
         float side=pose.Side,peek=pose.Peek,hang=pose.Hang,flat=pose.Flat,leap=pose.Reach,curl=pose.Dizzy;
         float upright=Math.Max(0,1-side-peek-hang-curl);
         if(peek<=0)Tail(false);
+        if(pose.FoldedRest)
+        {
+            if(!tailOnly)FoldedSkin();
+            else if(pose.RestStyle=="coil")Tail(true);
+            return;
+        }
         if(pose.Reclining||pose.LongStretch)
         {
             if(!tailOnly){if(pose.LongStretch)StretchSkin();else SideSkin();}
@@ -572,7 +578,21 @@ internal sealed partial class CatSurface
                 g.FillPolygon(bands,strip.ToArray());
             }
         }
-        if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
+        if(front&&pose.RestStyle=="coil")
+        {
+            // Continue the outside of the haunch down into the tail.
+            var start=B(1,-149,-32);
+            var tangent=Unit(V(edgeA[6])-V(edgeA[4]));
+            var handle=P(V(edgeA[5])-tangent*31);
+            using var join=new GraphicsPath();
+            join.AddBezier(start,OffsetRoot(start,-5,34),handle,edgeA[5]);
+            join.AddLine(edgeB[5],B(1,-28,-24));
+            g.FillPath(fur,join);
+            g.DrawBezier(stroke,start,OffsetRoot(start,-5,34),handle,edgeA[5]);
+            Trace(edgeA,stroke,5,edgeA.Count-1);
+            Trace(edgeB,ink,7,edgeB.Count-1);
+        }
+        else if(front && (pose.Procedural||pose.TailFront>.85f) && edgeA.Count>16)
         {
             var root=B(23,-26,8-16*seat);
             // Join the actual haunch, carrying its tangent into the ribbon.
