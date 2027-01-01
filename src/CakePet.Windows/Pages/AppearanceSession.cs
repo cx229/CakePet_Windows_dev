@@ -54,7 +54,9 @@ internal sealed partial class PackageEditorPage
         }
         mergingGesture=dragging;
         lastState=state;redoLooks.Clear();
-        Changed();historyRevision=editorRevision;updateHistoryTools?.Invoke();
+        Changed();historyRevision=editorRevision;
+        if(!pending&&state==cleanState){dirty=false;status.Text="";RefreshMarks();}
+        updateHistoryTools?.Invoke();
     }
     private void NavigateEdit(bool redo)
     {

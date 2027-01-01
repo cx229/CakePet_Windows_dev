@@ -114,8 +114,7 @@ internal sealed partial class PackageEditorPage
     }
 
     private readonly List<string> recentClips=[];
-    private static bool CustomEyes(JsonNode? owner)=>owner?["eyeCues"] is JsonArray {Count:>0}||
-        owner?["eyes"] is JsonObject eyes&&!JsonNode.DeepEquals(eyes,owner["defaultEyes"]);
+    private static bool CustomEyes(JsonNode? owner)=>Difference(owner,"eyes")!=null||Difference(owner,"eyeCues")!=null;
     private FrameworkElement MotionPicker(CatPlayer player,RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
         System.Windows.Threading.DispatcherTimer? refreshTimer=null)
     {
@@ -238,7 +237,7 @@ internal sealed partial class PackageEditorPage
         {
             var art=new Image{Height=46};
             var button=Ui.PreviewTile(art,key,90,()=>Pick(key));
-            var badge=Ui.Text("●",10);badge.Foreground=Ui.Brush("Accent");badge.ToolTip="已设表情";
+            var badge=Ui.Text("",13);
             badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
             var stack=(StackPanel)button.Content;button.Content=null;
             var check=Ui.Light("",()=>Toggle(key));

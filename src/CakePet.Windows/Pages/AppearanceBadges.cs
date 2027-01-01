@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using CakePet.Core;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -18,7 +19,13 @@ internal sealed partial class PackageEditorPage
     private static JsonNode? Difference(JsonNode? item,string field)
     {
         var value=item?[field];
-        if(field=="eyes"&&JsonNode.DeepEquals(value,item?["defaultEyes"]))return null;
+        if(field=="eyes"&&value is JsonObject eyes)
+        {
+            if(JsonNode.DeepEquals(value,item?["defaultEyes"]))return null;
+            var effective=AppearanceLayers.Eyes(eyes);
+            if(item?["defaultEyes"] is JsonObject original&&JsonNode.DeepEquals(effective,AppearanceLayers.Eyes(original)))return null;
+            return effective;
+        }
         return value is JsonObject {Count:0} or JsonArray {Count:0}?null:value;
     }
     private static Badge CompareBadge(JsonNode? item,JsonNode? saved)

@@ -104,6 +104,7 @@ internal sealed partial class PackageEditorPage
         }
         void Change(string field,JsonNode value,bool refresh=true)=>Write((holder,_)=>{
             AppearanceLayers.SetEye(AppearanceLayers.Ensure(holder,"eyes"),player.Scope.Left,player.Scope.Right,field,value);
+            if(holder["defaultEyes"] is JsonObject original&&Difference(holder,"eyes")==null)holder["eyes"]=original.DeepClone();
         },refresh);
         void PickEye(int index,bool direct)
         {

@@ -197,7 +197,7 @@ internal sealed partial class PackageEditorPage
         panel.Children.Add(Ui.Pair(Ui.Text("名称",13),name,215));
         var angle=new RotateTransform();
         var scale=new ScaleTransform();
-        var preview=new Image{Width=106,Height=106,Source=bitmap,RenderTransformOrigin=new Point(.5,.5),
+        var preview=new Image{Width=106,Height=106,Source=bitmap,RenderTransformOrigin=new System.Windows.Point(.5,.5),
             RenderTransform=new TransformGroup{Children={scale,angle}}};
         panel.Children.Add(new Grid{Height=212,ClipToBounds=true,Children={preview}});
         Slider Control(string title,double min,double max,double initial)

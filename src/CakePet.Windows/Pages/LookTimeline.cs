@@ -90,7 +90,7 @@ internal sealed partial class PackageEditorPage
         string lastId="";
         Button Add(string name,Action run,bool multi=false)
         {
-            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1,1,1,1);b.FontSize=12;(multi?selection:bar).Children.Add(b);return b;
+            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(5,4,5,4);b.Margin=new Thickness(1,1,1,1);b.FontSize=12;(multi?selection.Children:bar.Children).Add(b);return b;
         }
         Button all=null!,clear=null!;
         void Choose(RangeKind kind)
