@@ -51,7 +51,7 @@ internal sealed partial class PackageEditorPage
         root.Children.Add(scroll);
         var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=127};
         var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
-        top.Children.Add(Ui.Pair(pair,transition));
+        top.Children.Add(Ui.Pair(pair,new StackPanel{Orientation=Orientation.Horizontal,Children={transition,FieldMenu(player,"both:transition")}}));
         var note=Ui.Text("",11,true);
         top.Children.Add(note);
         var tools=new WrapPanel();top.Children.Add(tools);
@@ -149,7 +149,7 @@ internal sealed partial class PackageEditorPage
             string title=side=="left"?"左眼":"右眼";
             var column=new StackPanel{Margin=new Thickness(4,8,4,0)};
             Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
-            column.Children.Add(Ui.Caption(title));
+            column.Children.Add(Ui.Pair(Ui.Caption(title),FieldMenu(player,side+":type")));
             var choice=new ComboBox{ItemsSource=eyeNames,ToolTip=title+"表情",Margin=new Thickness(0,6,0,6)};
             choice.SelectionChanged+=(_,_)=>{if(!syncing&&choice.SelectedIndex>=0)Change("type",EyeExpression.Types[choice.SelectedIndex],true,side);};
             column.Children.Add(choice);
@@ -163,7 +163,8 @@ internal sealed partial class PackageEditorPage
         }
         foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
         {
-            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);shared.Children.Add(label);
+            var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);
+            if(start==0)shared.Children.Add(Ui.Pair(label,FieldMenu(player,"both:type")));else shared.Children.Add(label);
             var grid=new WrapPanel();shared.Children.Add(grid);
             for(int i=start;i<end;i++)
             {
@@ -180,12 +181,12 @@ internal sealed partial class PackageEditorPage
 
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
-            extra.Children.Add(Ui.Pair(text,Ui.ResetSlider(s,initial)));
+            extra.Children.Add(Ui.Pair(Ui.Pair(text,FieldMenu(player,"both:"+key)),Ui.ResetSlider(s,initial)));
             foreach(var (side,column) in columns)
             {
                 var slider=new Slider{Minimum=min,Maximum=max,Value=initial,IsSnapToTickEnabled=true,TickFrequency=1};
                 var caption=Ui.Text(label,12);
-                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={caption,Ui.ResetSlider(slider,initial)}};
+                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={Ui.Pair(caption,FieldMenu(player,side+":"+key)),Ui.ResetSlider(slider,initial)}};
                 column.Advanced.Children.Add(row);rows.Add((side,key,slider,caption,row));
                 slider.ValueChanged+=(_,_)=>{if(!syncing){caption.Text=label+"  "+slider.Value;Change(key,(int)slider.Value,false,side);}};
             }

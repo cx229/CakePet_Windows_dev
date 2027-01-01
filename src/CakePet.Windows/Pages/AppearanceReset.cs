@@ -17,6 +17,52 @@ internal sealed partial class PackageEditorPage
         return button;
     }
 
+    // A numeric setting may be inherited from a common key. Preserve it on
+    // the other side when clearing only one eye, including inside a cue.
+    private static void ClearEyeSetting(JsonObject owner,string field)
+    {
+        if(owner["eyes"] is not JsonObject eyes)return;
+        var parts=field.Split(':',2);
+        string target=parts[0],key=parts[1];
+        var preset=owner["defaultEyes"] as JsonObject;
+        var defaults=AppearanceLayers.Eyes(preset);
+        if(key=="transition")
+        {
+            if(preset?["transition"] is {} transition)eyes[key]=transition.DeepClone();
+            else eyes.Remove(key);
+        }
+        else
+        {
+            var prior=AppearanceLayers.Eyes(eyes);
+            if(key=="type"&&eyes["independent"]==null&&eyes["left"]!=null&&eyes["right"]==null)
+                eyes["right"]=eyes["left"]!.DeepClone();
+            if(key=="type")eyes["independent"]=true;
+            foreach(string side in new[]{"left","right"})
+            {
+                bool selected=target=="both"||target==side;
+                if(key=="type")
+                {
+                    if(!selected)continue;
+                    if(preset?[side]!=null||side=="right"&&preset?["left"]!=null&&preset?["independent"]?.ToString()!="true")
+                        eyes[side]=defaults[side]!.DeepClone();
+                    else eyes.Remove(side);
+                    continue;
+                }
+                if(!selected&&eyes[key]==null)continue;
+                var value=(selected?defaults:prior)[side+"Values"]?[key];
+                if(value!=null)AppearanceLayers.Ensure(eyes,side+"Values")[key]=value.DeepClone();
+                else if(eyes[side+"Values"] is JsonObject overrides)
+                {
+                    overrides.Remove(key);
+                    if(overrides.Count==0)eyes.Remove(side+"Values");
+                }
+            }
+            if(key!="type")eyes.Remove(key);
+        }
+        if(!eyes.Any(p=>p.Key!="independent"))owner.Remove("eyes");
+        else if(preset!=null&&JsonNode.DeepEquals(AppearanceLayers.Eyes(eyes),defaults))owner["eyes"]=preset.DeepClone();
+    }
+
     private void AddClearOptions(ContextMenu menu,CatPlayer player,IEnumerable<string> ids,string section,string? field,Action completed)
     {
         string? wearable=field?.StartsWith("wear:")==true?field[5..]:null;
@@ -34,7 +80,27 @@ internal sealed partial class PackageEditorPage
         }
         void Add(string name,IEnumerable<JsonObject> owners,bool confirm)
         {
-            var targets=owners.Distinct().Where(Has).ToArray();
+            if(expression&&field!=null)
+            {
+                owners=owners.SelectMany(t=>t["eyeCues"] is JsonArray points?points.OfType<JsonObject>().Prepend(t):new[]{t});
+            }
+            bool Affected(JsonObject owner)
+            {
+                if(!Has(owner))return false;
+                if(!expression||field==null)return true;
+                var before=owner["eyes"] as JsonObject;
+                if(before==null)return false;
+                var probe=new JsonObject{["eyes"]=before.DeepClone(),["defaultEyes"]=owner["defaultEyes"]?.DeepClone()};
+                ClearEyeSetting(probe,field);
+                if(JsonNode.DeepEquals(before,owner["defaultEyes"]))return false;
+                if(probe["eyes"]==null)return true;
+                var oldLook=AppearanceLayers.Eyes(before);
+                var newLook=AppearanceLayers.Eyes(probe["eyes"] as JsonObject);
+                if(!JsonNode.DeepEquals(oldLook,newLook))return true;
+                // An explicit "auto" still masks a parent layer.
+                return field.EndsWith(":type")&&new[]{"left","right"}.Any(side=>before[side]!=null&&probe["eyes"]?[side]==null);
+            }
+            var targets=owners.Distinct().Where(Affected).ToArray();
             var item=new MenuItem{Header="清除"+name+"的"+(field==null?section:"此项")+"设置",IsEnabled=targets.Length>0};
             item.Click+=(_,_)=>{
                 player.SetPaused(true);
@@ -43,6 +109,7 @@ internal sealed partial class PackageEditorPage
                 {
                     if(expression)
                     {
+                        if(field!=null){ClearEyeSetting(owner,field);continue;}
                         if(owner["defaultEyes"] is {} original)owner["eyes"]=original.DeepClone();
                         else owner.Remove("eyes");
                         owner.Remove("eyeCues");

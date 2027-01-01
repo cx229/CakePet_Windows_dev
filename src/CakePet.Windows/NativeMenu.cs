@@ -21,8 +21,8 @@ internal sealed class NativeMenu
             if(menu==0)throw new System.ComponentModel.Win32Exception();
             try
             {
-            Fill(menu,list);
-            return menu;
+                Fill(menu,list);
+                return menu;
             }
             catch{DestroyMenu(menu);throw;}
         }
@@ -31,7 +31,7 @@ internal sealed class NativeMenu
             foreach(var item in list)
             {
                 if(item.Label==null){AppendMenu(menu,0x800,0,null);continue;}
-                uint flags=(item.Enabled&&item.Label!=null?0u:1u)|(item.Checked?8u:0u);
+                uint flags=(item.Enabled?0u:1u)|(item.Checked?8u:0u);
                 nuint value;
                 if(item.Lazy is {} lazy)
                 {

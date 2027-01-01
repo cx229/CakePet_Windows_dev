@@ -25,7 +25,7 @@ internal sealed partial class PackageEditorPage
 
     private Button? summonBadge,packLink;
     private readonly ContentControl skeletonSlot=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,12,0)};
-    private readonly TextBlock modified=Ui.Text("素材包已修改",11);
+    private readonly TextBlock modified=Ui.Text("与素材包不同",11);
     private readonly HashSet<string> modifiedPages=new();
     private void MarkPage(string name)
     {

@@ -108,6 +108,13 @@ internal sealed partial class PackageEditorPage
             player.Seek(0);
             // Exercise the rendered eye bases on real gesture samples, including
             // the closed-eye preset. Projection may move the eyes but cannot shear them.
+            var eyeOverrides=System.Text.Json.Nodes.JsonNode.Parse("""{"eyes":{"left":"smile","width":85,"tilt":10}}""")!.AsObject();
+            ClearEyeSetting(eyeOverrides,"left:width");
+            var isolated=CakePet.Core.AppearanceLayers.Eyes(eyeOverrides["eyes"]!.AsObject());
+            Check(isolated["leftValues"]?["width"]==null&&isolated["rightValues"]?["width"]?.ToString()=="85"&&
+                  isolated["leftValues"]?["tilt"]?.ToString()=="10","clearing a single eye affected its neighbour");
+            ClearEyeSetting(eyeOverrides,"right:type");
+            Check(eyeOverrides["eyes"]?["left"]?.ToString()=="smile"&&eyeOverrides["eyes"]?["right"]==null,"clearing a single expression");
             var reaction=player.Pack.Modes["吸引落空"];
             var startKey=reaction.Frames.Select(player.Pack.CatAt).First(p=>p?.Has("wait")==true)!;
             var motion=new CakePet.Core.CatTransition();
