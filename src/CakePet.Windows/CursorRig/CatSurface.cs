@@ -586,7 +586,7 @@ internal sealed partial class CatSurface
             var handle=P(V(edgeA[5])-tangent*31);
             using var join=new GraphicsPath();
             join.AddBezier(start,OffsetRoot(start,-5,34),handle,edgeA[5]);
-            join.AddLine(edgeB[5],B(1,-28,-24));
+            join.AddLine(edgeB[5],B(1,-87,-27));
             g.FillPath(fur,join);
             g.DrawBezier(stroke,start,OffsetRoot(start,-5,34),handle,edgeA[5]);
             Trace(edgeA,stroke,5,edgeA.Count-1);
@@ -965,6 +965,17 @@ internal sealed partial class CatSurface
         g.ScaleTransform(1-(look.EyeStyle is "wolf" or "snow" ? .03f : .04f)*far,1);
         using var glint=new SolidBrush(look.Glint);
         {
+            // A heavy upper lid masks a full iris. Flattening the whole
+            // eye here would turn its highlights into horizontal streaks.
+            bool tired=pose.RestStyle=="flop"&&style=="auto";
+            var underLid=tired?g.Save():null;
+            float lidY=-36*open;
+            if(tired)
+            {
+                g.SetClip(new RectangleF(-100,lidY,200,140),CombineMode.Intersect);
+                g.TranslateTransform(0,lidY-8);
+                open=Math.Min(1,2.1f*open);
+            }
             if(look.EyeStyle=="firefly")FireflyEye(j,open,style);
             else if(look.EyeStyle=="coffee")CoffeeEye(j,open,iris,pupilInk);
             else if(look.EyeStyle=="wolf")WolfEye(j,open);
@@ -1020,6 +1031,12 @@ internal sealed partial class CatSurface
                     if(look.EyeStyle=="snow")
                         g.FillEllipse(glint,x-13,(top+2)*open,26*(settings?.Shine??1),27*open*(settings?.Shine??1));
                 }
+            }
+            if(underLid!=null)
+            {
+                g.Restore(underLid);
+                using var rim=Stroke(look.Line,11);
+                g.DrawLine(rim,-54,lidY,54,lidY);
             }
         }
         g.Restore(state);
