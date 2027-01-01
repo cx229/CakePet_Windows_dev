@@ -9,6 +9,8 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
+    private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
+    private static readonly string[] FoodArtLabels=["跟随形象","白酥的鱼","芝麻酥的鱼","珍珠奶茶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"];
     private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action update)
     {
         panel.Children.Clear();
@@ -19,17 +21,16 @@ internal sealed partial class PackageEditorPage
             panel.Children.Add(heading);
         }
         Group("毛色与花纹");
-        string[] foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         var food=new ComboBox
         {
-            ItemsSource=new[]{"跟随形象","白酥的鱼","芝麻酥的鱼","牛奶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"},
-            SelectedIndex=Math.Max(0,Array.IndexOf(foods,form["foodChoice"]?.ToString())),Width=140
+            ItemsSource=FoodArtLabels,
+            SelectedIndex=Math.Max(0,Array.IndexOf(FoodArtIds,form["foodChoice"]?.ToString())),Width=140
         };
         food.SelectionChanged+=(_,_)=>
         {
             if(food.SelectedIndex<0)return;
             if(food.SelectedIndex==0)form.Remove("foodChoice");
-            else form["foodChoice"]=foods[food.SelectedIndex];
+            else form["foodChoice"]=FoodArtIds[food.SelectedIndex];
             update();
         };
         panel.Children.Add(Ui.Pair(Ui.Caption("投喂食物"),food));

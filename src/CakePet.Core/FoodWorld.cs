@@ -4,10 +4,21 @@ namespace CakePet.Core;
 
 public readonly record struct FoodExtent(double Width,double Height);
 
+// Value snapshot only. Animation queues must not retain the food window or its owner.
+public readonly record struct ConsumedFood(Guid Id,string? Art);
+
 public sealed class FoodInstance
 {
     internal FoodInstance(PetEngine owner,AnimationCursor animation,Point center,FoodExtent extent,long? lifetime)
-    {Owner=owner;Animation=animation;Center=center;Extent=extent;RemainingMs=lifetime;}
+    {
+        Owner=owner;Animation=animation;Center=center;Extent=extent;RemainingMs=lifetime;
+        var pack=owner.Role.Package;
+        var frame=animation.Current;
+        if(pack.CatAt(frame)?.Has("food")==true)Art=CatTemplates.Food(pack.Appearance);
+        else if(frame.Resource=="支鱼/fish-1.png"&&pack.Id=="baiasu")Art="白酥";
+    }
+    public string? Art {get;}
+    internal ConsumedFood Snapshot=>new(Id,Art);
     public Guid Id { get; }=Guid.NewGuid();
     public PetEngine Owner { get; }
     public AnimationCursor Animation { get; }
@@ -66,7 +77,9 @@ public sealed class FoodWorld
     private static Dictionary<string,object?> FoodFacts(PetEngine a,FoodInstance f)
     {
         var px=Gap(a,f.Center,f.Width,f.Height);
-        return new(){["object"]=f,["source"]="food",["name"]=f.Name,["ownerName"]=f.Owner.InstanceName,["packName"]=f.Owner.Role.Package.Name,["owner"]=f.Owner,["x"]=f.Center.X,["y"]=f.Center.Y,["relativeX"]=f.Center.X-a.Center.X,["relativeY"]=f.Center.Y-a.Center.Y,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["routeDistance"]=a.ForageDistance(f.Center),["held"]=f.Held,["viewWidth"]=f.Width,["viewHeight"]=f.Height,["inActivityRange"]=InRange(a,f),["opacity"]=f.Opacity};
+        return new(){["object"]=f,["source"]="food",["name"]=f.Name,
+            ["art"]=f.Art,["definitionId"]=f.DefinitionId,["mode"]=f.StartMode,
+            ["ownerName"]=f.Owner.InstanceName,["packName"]=f.Owner.Role.Package.Name,["owner"]=f.Owner,["x"]=f.Center.X,["y"]=f.Center.Y,["relativeX"]=f.Center.X-a.Center.X,["relativeY"]=f.Center.Y-a.Center.Y,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["routeDistance"]=a.ForageDistance(f.Center),["held"]=f.Held,["viewWidth"]=f.Width,["viewHeight"]=f.Height,["inActivityRange"]=InRange(a,f),["opacity"]=f.Opacity};
     }
     private static Dictionary<string,object?> RoleData(PetEngine a,PetEngine b)
     {
@@ -161,7 +174,9 @@ public sealed class FoodWorld
     }
     private static Dictionary<string,object?> FoodData(PetEngine pet,FoodInstance food)
     {
-        var facts=FoodFacts(pet,food);return new(){["food"]=facts,["food.name"]=food.Name,["food.ownerName"]=food.Owner.InstanceName,["relativeX"]=food.Center.X-pet.Center.X,["relativeY"]=food.Center.Y-pet.Center.Y,["foodOwner.config.feedGrowEnabled"]=food.Owner.GrowOnFeed,["foodOwner.config.feedGrowFactor"]=food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes};
+        var facts=FoodFacts(pet,food);return new(){["food"]=facts,["food.name"]=food.Name,
+            ["food.art"]=food.Art,["food.definitionId"]=food.DefinitionId,["food.mode"]=food.StartMode,
+            ["food.packName"]=food.Owner.Role.Package.Name,["food.ownerName"]=food.Owner.InstanceName,["relativeX"]=food.Center.X-pet.Center.X,["relativeY"]=food.Center.Y-pet.Center.Y,["foodOwner.config.feedGrowEnabled"]=food.Owner.GrowOnFeed,["foodOwner.config.feedGrowFactor"]=food.Owner.FeedGrowth/food.Owner.Role.Package.AnchorRes};
     }
     private readonly Dictionary<PetEngine,Guid> owners=new();
     private Guid Group(PetEngine p)=>owners.GetValueOrDefault(p);

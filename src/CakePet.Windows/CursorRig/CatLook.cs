@@ -15,7 +15,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool Stars {get;init;}
     public string EyeStyle {get;init;}="";
     public string? FishArt=>Food switch {"芝麻酥"=>"Food.Sesame","雪花酥"=>"Food.Snow",_=>null};
-    public bool Milk=>Food=="milk";
+    // Keep the original food key for existing packs and explicit overrides.
+    public bool MilkTea=>Food=="milk";
     public Color WrapSeam(bool tail)=>Wrap.ToArgb()==Color.White.ToArgb()
         ? (tail?Color.FromArgb(155,163,172):Color.FromArgb(160,162,164))
         : Color.FromArgb(Wrap.R*2/3,Wrap.G/2,Wrap.B/2);

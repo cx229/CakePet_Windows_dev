@@ -242,7 +242,7 @@ internal sealed partial class CatSurface
             case "still": Original("Still."+look.Still,false);break;
             case "food":
                 if(look.Food=="狼咪"){Handheld(head,-12,1.35f);break;}
-                if(look.Milk){MilkJar(new PointF(500,285),1.08f,0);break;}
+                if(look.MilkTea){BubbleTea(new PointF(500,500-TeaHeight/2),1);break;}
                 if(look.FishArt is {} fishArt)Original(fishArt,false,true);
                 else Fish(head,42,1);
                 break;
@@ -294,7 +294,7 @@ internal sealed partial class CatSurface
                 break;
             case "feed":
                 if(look.Food=="狼咪"){FeedHandheld(head,t);break;}
-                if(look.Milk){SipMilk(head,t,false);break;}
+                if(look.MilkTea){SipTea(head,t,false);break;}
                 // The cavity and upper rim are already painted. Bring the
                 // complete prop to the jaw, then draw only the near lip over it.
                 float startX=Math.Min(282,839-head.X);
@@ -320,7 +320,7 @@ internal sealed partial class CatSurface
                     Handheld(new PointF(head.X,Math.Min(head.Y+39,941)),-5+10*t,.56f);
                     break;
                 }
-                if(look.Milk){SipMilk(head,t,true);break;}
+                if(look.MilkTea){SipTea(head,t,true);break;}
                 // Keep the nose of the fish at the jaw. The tail stays low as
                 // the head leans back, then swings free on the last pull.
                 float angle=-99-14*t;

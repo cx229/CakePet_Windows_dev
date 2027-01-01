@@ -21,6 +21,8 @@ internal sealed partial class PackageEditorPage
         private readonly Slider progress=new(){Minimum=0,IsMoveToPointEnabled=true,Height=22};
         private readonly Canvas marks=new(){Height=7,Margin=new Thickness(8,0,8,0),IsHitTestVisible=false};
         private readonly Button play;
+        private readonly DockPanel bar=new(){Margin=new Thickness(2,4,2,1)};
+        private bool portrait;
         private readonly TextBlock error=Ui.Text("",13,true);
         private readonly Func<JsonObject> form;
         private long last,elapsed;
@@ -67,7 +69,6 @@ internal sealed partial class PackageEditorPage
             }
             Toggle("镜像","水平翻转预览",()=>Mirror,v=>Mirror=v);
             Toggle("骨骼","显示骨骼辅助线",()=>Bones,v=>Bones=v);
-            var bar=new DockPanel{Margin=new Thickness(2,4,2,1)};
             Grid.SetRow(bar,1);Children.Add(bar);
             var transport=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             DockPanel.SetDock(transport,Dock.Left);bar.Children.Add(transport);
@@ -115,7 +116,7 @@ internal sealed partial class PackageEditorPage
         private void Sync()
         {
             timer.Stop();last=Environment.TickCount64;
-            if(!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
+            if(!portrait&&!Paused&&IsLoaded&&IsVisible&&IsEnabled&&Id!="")timer.Start();
             play.Content=Ui.Glyph(Paused?"M5,3 L16,10 L5,17 Z":"M6,4 L6,16 M14,4 L14,16",14);
             play.ToolTip=Paused?"播放":"暂停";
         }
@@ -134,7 +135,9 @@ internal sealed partial class PackageEditorPage
         {
             Pack=pack;editedTrack=null;ModeData=mode;Id=id;
             Time=new(pack.Modes[id].Frames.Select(f=>Math.Max(20,f.Delay.Sample(Random.Shared))));
-            Time.Seek(position);elapsed=Time.Position;track=new();remainder=0;
+            portrait=Time.Count==1&&Pose?.Has("outing")==true;
+            bar.Visibility=portrait?Visibility.Collapsed:Visibility.Visible;
+            Time.Seek(portrait?0:position);elapsed=Time.Position;track=new();remainder=0;
             updating=true;progress.Maximum=Time.Total-1;updating=false;
             progress.ToolTip=id;Markers();RefreshForm();Sync();
         }

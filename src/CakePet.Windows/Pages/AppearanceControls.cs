@@ -17,7 +17,11 @@ internal sealed partial class PackageEditorPage
         if(!enabled)
         {
             var model=editor.Preview();
-            if(!model.PlayableModes.Any(id=>!RolePackage.IsSkeletal(model.Modes[id])))
+            // A stock outing is promoted only at runtime. Its PNG becomes
+            // playable again on disable, so it needs no generated duplicate.
+            bool hasStill=model.PlayableModes.Any(id=>!RolePackage.IsSkeletal(model.Modes[id])||
+                (model.CatAt(model.Modes[id].Frames[0])?.Has("outing")==true&&editor.Mode(id)["frames"] is JsonArray));
+            if(!hasStill)
             {
                 // A skeleton-only pack still needs a drawable standby frame.
                 var cache=new WpfImageCache(model);

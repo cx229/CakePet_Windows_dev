@@ -57,6 +57,30 @@ internal static class WorkspaceTests
 
         var rigRoot=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
         if(!Directory.Exists(rigRoot))return;
+        MealTests.Run(rigRoot,bundled);
+        using(var images=new PackageDraft(rigRoot))
+        {
+            var editor=new PackageEditor(images.Root);
+            foreach(string name in CatTemplates.Names)
+            {
+                CatTemplates.Apply(editor.Document["appearance"]!.AsObject(),name);
+                CatTemplates.SelectStill(editor.Document,name,images.Root);
+                var pack=editor.Preview();
+                var preview=new PreviewPlayer(pack,"summoned");
+                var frame=preview.Cursor!.Current;
+                var pose=pack.CatAt(frame);
+                Check(pose is {HasBody:true}&&pose.Has("outing")&&pose.Joint(29).X>0,name+" missing portrait");
+                var transition=new CatTransition();
+                preview.Advance(3000);
+                Check(ReferenceEquals(pose,transition.Sample(pack,preview.Cursor!,3000)),name+" portrait not cacheable");
+            }
+            var frames=editor.Frames("外出");
+            frames.Add(frames[0]!.DeepClone());
+            Check(editor.Preview().Modes["外出"].Frames.Count==2,"custom sequence replaced");
+            frames.RemoveAt(1);
+            File.WriteAllText(Path.Combine(images.Root,frames[0]!["res"]!.ToString()),"custom");
+            Check(!RolePackage.IsSkeletal(editor.Preview().Modes["外出"]),"user artwork replaced");
+        }
         using var rig=new PackageDraft(rigRoot);
         var source=new PackageEditor(rig.Root);
         var originalBindings=source.Functions.ToJsonString();

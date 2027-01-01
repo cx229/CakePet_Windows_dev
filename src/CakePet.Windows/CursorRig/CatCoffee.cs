@@ -128,6 +128,14 @@ internal sealed partial class CatSurface
         using var edge=Stroke(Fade(Color.FromArgb(31,21,30),show),8);
         using var thread=Stroke(Fade(Color.FromArgb(244,220,203),show),4);
         var knot=g.Save();
+        if(pose.Has("outing"))
+        {
+            // Wind lifts the loose end clear of the sign below the paws.
+            g.TranslateTransform(-104,18);
+            g.RotateTransform(23);
+            g.ScaleTransform(.90f,.70f);
+            g.TranslateTransform(104,-18);
+        }
         g.TranslateTransform(-106,20);
         g.ScaleTransform(1-.58f*pose.Hang,1-.69f*pose.Hang);
         g.TranslateTransform(106,-20);

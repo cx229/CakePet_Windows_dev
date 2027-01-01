@@ -54,7 +54,7 @@ internal static class CatSheet
         const int side=220,columns=6,mealRow=203;
         string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
-        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows,96,96,PixelFormats.Pbgra32,null);
+        var sheet=new WriteableBitmap(side*(9+CatTemplates.Names.Length),side*rows+1000*((CatTemplates.Names.Length+2)/3),96,96,PixelFormats.Pbgra32,null);
         void Put(int row,int column,CatPose p,JsonElement form,bool overlay=false,int facing=1,bool tailOnly=false)
         {
             var data=CursorRig.CatSurface.Draw(p,form,side,facing,overlay,pack,tailOnly);
@@ -384,15 +384,7 @@ internal static class CatSheet
                 Put(123+n*2,t,flight.Flight(Math.Max(0,1-t*.5f),Math.Max(0,(t-3)*.5f)),look);
                 Put(124+n*2,t,touchdown.Sample(prone,"趴着",120,t*30,30+t*30)!,look);
             }
-            var still=new BitmapImage();
-            still.BeginInit();still.CacheOption=BitmapCacheOption.OnLoad;
-            still.DecodePixelWidth=side;
-            still.UriSource=new Uri(pack.ResolveAsset("外出/"+look.GetProperty("still").GetString()+".png"));
-            still.EndInit();
-            var rgba=new FormatConvertedBitmap(still,PixelFormats.Pbgra32,null,0);
-            var buffer=new byte[side*side*4];
-            rgba.CopyPixels(buffer,side*4,0);
-            sheet.WritePixels(new System.Windows.Int32Rect(side*5,(6+n)*side,side,side),buffer,side*4,0);
+            Put(6+n,5,Key("外出"),look);
             data["attachments"]=new JsonArray(new JsonObject{["kind"]="bell",["mount"]="脖子",["width"]=72,["z"]=0});
             using var dressed=JsonDocument.Parse(data.ToJsonString());
             Put(6+n,3,Key("走路",1),dressed.RootElement);
@@ -424,6 +416,34 @@ internal static class CatSheet
             }
         }
         // Same clock and keys across the profiles, one row per key.
+        var homeFrame=new PreviewPlayer(pack,"summoned").Cursor!.Current;
+        var homeCache=new WpfImageCache(pack);
+        var thumbnail=homeCache.Get(homeFrame);
+        if(!thumbnail.IsFrozen||!ReferenceEquals(thumbnail,homeCache.Get(homeFrame,pack.CatAt(homeFrame))))
+            throw new InvalidDataException("The summoned portrait must reuse its frozen thumbnail");
+        // Exercise both ends of the appearance sliders. The exposed tail
+        // and the chest must share the custom fur, even across the lid.
+        foreach(double size in new[]{.65,1.35})
+        {
+            var custom=new JsonObject{["furColor"]="38BF75",["bodyWidth"]=size,["headSize"]=size,
+                ["headWidth"]=size,["tailLength"]=size,["tailWidths"]=new JsonArray(size,size,size,size,size,size,size)};
+            using var sample=JsonDocument.Parse(custom.ToJsonString());
+            var pixelsOut=CursorRig.CatSurface.Draw(Key("外出"),sample.RootElement,side,1,pack:pack);
+            int CountFur(int left,int top,int right,int bottom)
+            {
+                int total=0;
+                for(int y=top;y<bottom;y++)
+                for(int x=left;x<right;x++)
+                {
+                    int i=(y*side+x)*4;
+                    if(pixelsOut[i]==117&&pixelsOut[i+1]==191&&pixelsOut[i+2]==56)total++;
+                }
+                return total;
+            }
+            if(CountFur(136,0,191,41)<100||CountFur(100,80,155,125)<200||CountFur(150,44,188,51)>0)
+                throw new InvalidDataException("Portrait coat or box occlusion mismatch");
+            Put(202,size<1?6:7,Key("外出"),sample.RootElement);
+        }
         var profiles=CatTemplates.Names;
         for(int profile=0;profile<profiles.Length;profile++)
         {
@@ -459,8 +479,20 @@ internal static class CatSheet
             {
                 preset["foodChoice"]=meals[meal];
                 using var chosen=JsonDocument.Parse(preset.ToJsonString());
-                Put(mealRow+meal,9+profile,Key("投食",1),chosen.RootElement);
-                Put(mealRow+meals.Length+meal,9+profile,Key("投食-探头",1),chosen.RootElement);
+                // Render an incoming meal without touching the receiving appearance.
+                // The result must match explicitly choosing this prop in the editor.
+                void Incoming(string mode,int row)
+                {
+                    var cursor=new AnimationCursor(pack,mode,new Random(1)){Meal=new ConsumedFood(Guid.Empty,meals[meal])};
+                    cursor.Advance(cursor.FrameDuration);
+                    var sample=new CatTransition().Sample(pack,cursor,100)!;
+                    var actual=CursorRig.CatSurface.Draw(sample,doc.RootElement,side,1,pack:pack);
+                    var expected=CursorRig.CatSurface.Draw(Key(mode,1),chosen.RootElement,side,1,pack:pack);
+                    if(!actual.SequenceEqual(expected))throw new InvalidDataException($"Incoming {meals[meal]} on {profiles[profile]} / {mode}");
+                    Put(row,9+profile,sample,doc.RootElement);
+                }
+                Incoming("投食",mealRow+meal);
+                Incoming("投食-探头",mealRow+meals.Length+meal);
                 Put(mealRow+2*meals.Length+meal,9+profile,Key("扒鱼",3).Timed("扒鱼",0),chosen.RootElement);
             }
             var touchdownTrack=new CatTransition();
@@ -489,14 +521,11 @@ internal static class CatSheet
                 if(meals.Skip(1).Any(meal=>!whiteFish.SequenceEqual(PullWith(meal))))
                     throw new InvalidDataException("Yuan tug prop must be independent of meals");
             }
-            var home=new BitmapImage();
-            home.BeginInit();home.CacheOption=BitmapCacheOption.OnLoad;
-            home.DecodePixelWidth=side;
-            home.UriSource=new Uri(pack.ResolveAsset("外出/"+profiles[profile]+".png"));
-            home.EndInit();
-            var homePixels=new byte[side*side*4];
-            new FormatConvertedBitmap(home,PixelFormats.Pbgra32,null,0).CopyPixels(homePixels,side*4,0);
-            sheet.WritePixels(new System.Windows.Int32Rect((9+profile)*side,202*side,side,side),homePixels,side*4,0);
+            var home=Key("外出");
+            Put(202,9+profile,home,doc.RootElement);
+            // Native-size transparent tiles double as the portable PNG fallbacks.
+            var portrait=CursorRig.CatSurface.Draw(home,doc.RootElement,1000,1,pack:pack);
+            sheet.WritePixels(new System.Windows.Int32Rect(profile%3*1000,rows*side+profile/3*1000,1000,1000),portrait,4000,0);
         }
         var preview=PreviewImage(pack,"吸引");
         var pixels=new byte[320*1280*4];

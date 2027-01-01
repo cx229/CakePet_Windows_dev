@@ -42,6 +42,7 @@ internal sealed partial class CatSurface
         if(!pose.HasBody)return;
         // Tilt the whole face up in skull space. The jaw also drives the
         // bite, straw and attachment anchors, so they stay on the lip.
+        bool outing=pose.Has("outing");
         float gaze=Math.Clamp(pose.Gaze,0,1);
         for(int i=0;i<bones.Length;i++)
         {
@@ -70,10 +71,13 @@ internal sealed partial class CatSurface
             if(i is 8 or 9)
             {
                 v.X*=Size("eyeSpacing")*(look.Gradient&&!SesameEyes?1.045f:1);
+                if(look.Wolf)v.Y+=12;
                 v.Y-=42*gaze;
             }
             if(i==10)v.Y-=36*gaze;
-            if(i>=24)v.X*=Size("tailLength");
+            // The portrait fixes the exit through the lid. Map the length slider
+            // to a shallower arc so even the shortest tail clears the rim.
+            if(i>=24)v.X*=outing?1+.15f*(Size("tailLength")-1):Size("tailLength");
             float scale=i switch
             {
                 5=>Size("headSize")*(1-.13f*pose.Dizzy),6 or 7=>Size("earSize"),8 or 9=>Size("eyeSize"),_=>1
@@ -81,7 +85,12 @@ internal sealed partial class CatSurface
             var m=Matrix3x2.CreateScale(scale,scale*(i==5?pose.Squash:1))*
                 Matrix3x2.CreateRotation(v.Z*MathF.PI/180)*Matrix3x2.CreateTranslation(v.X,v.Y);
             if(i==5)m=Matrix3x2.CreateScale(Size("headWidth"),1)*m;
-            if(i==0)m=Matrix3x2.CreateScale(Size("bodyWidth"),1)*m;
+            if(outing&&i==5)
+            {
+                float width=Size("headSize")*Size("headWidth");
+                m=Matrix3x2.CreateScale(Math.Min(1,1.09f/width),Math.Min(1,1.12f/Size("headSize")))*m;
+            }
+            if(i==0)m=Matrix3x2.CreateScale(outing?1:Size("bodyWidth"),1)*m;
             bones[i]=i==0?m:m*bones[CatPose.Parent(i)];
             if(i>=24)ConstrainTail(i);
         }
@@ -152,6 +161,7 @@ internal sealed partial class CatSurface
             using var graphics=Graphics.FromImage(bitmap);
             var look=CatLook.Read(form);
             var original=pose;
+            if(pose.MealArt is {} art)look=look with { Food=art };
             // Yuan's tug prop is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
             if(look.Still=="元咪"&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
@@ -160,7 +170,7 @@ internal sealed partial class CatSurface
                 ?pack.CatAt(mode.Frames[0]):null;
             if(pose.Mode=="扒鱼")
             {
-                if(look.Milk&&First("趴着") is {} prone)pose=pose.DrinkOnGround(prone);
+                if(look.MilkTea&&First("趴着") is {} prone)pose=pose.DrinkOnGround(prone);
                 else if(pose.Has("recoil"))pose=First("快速向左提起")??pose;
                 else if(pose.Flat>.99f&&!pose.Has("catch")&&!pose.Has("pull"))pose=First("趴着")??pose;
             }
@@ -179,6 +189,7 @@ internal sealed partial class CatSurface
             graphics.SmoothingMode=SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode=PixelOffsetMode.Half;
             float scale=side/1000f;
+            if(pose.Has("outing"))facing=1;
             using var view=new Matrix(facing<0?-scale:scale,0,0,scale,facing<0?side:0,0);
             graphics.Transform=view;
             if(drop>0)graphics.TranslateTransform(0,drop);
@@ -194,14 +205,15 @@ internal sealed partial class CatSurface
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
             {
-                cat.Body();
+                if(pose.Has("outing"))cat.Outing(form);else cat.Body();
                 if(look.Scarf)cat.CoffeeScarf();
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
-                if(pose.Sip>0)cat.GroundMilk();
+                if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
+            if(pose.HasBody&&pose.Has("outing"))cat.OutingSign();
             if(overlay&&pose.HasBody)cat.Overlay();
         }
         return buffer;
@@ -728,13 +740,30 @@ internal sealed partial class CatSurface
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);
         }
         for(int j=8;j<=9;j++)Eye(j);
-        if(look.Milk)
+        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan)
+        {
+            if(look.Nuomi)
+                g.DrawLines(fine,new[]{At(10,-12,0),At(10,0,-15),At(10,12,0)});
+            else if(look.Wolf)
+            {
+                using var smile=new SolidBrush(look.Mouth);
+                var mouth=new[]{At(10,-22,-10),At(10,22,-10),At(10,0,21)};
+                g.FillPolygon(smile,mouth);g.DrawPolygon(fine,mouth);
+            }
+            else
+            {
+                g.DrawBezier(fine,At(10,-29,-6),At(10,-27,14),At(10,-3,12),At(10,0,-3));
+                g.DrawBezier(fine,At(10,0,-3),At(10,4,12),At(10,26,12),At(10,29,-6));
+            }
+            return;
+        }
+        if(look.MilkTea)
         {
             // Keep the straw at the jaw through the two alternating swallow
-            // keys. During a blend the feed layer may already own the jar.
-            if(!pose.Has("feed")&&!pose.Has("joy")&&Math.Abs(pose.Chew)>.01f)
+            // keys. During a blend the feed layer may already own the cup.
+            if(!pose.Has("feed")&&!pose.Has("joy")&&(pose.MealArt!=null||Math.Abs(pose.Chew)>.01f))
             {
-                SipMilk(P(Mount("嘴巴").Translation),1,false);
+                SipTea(P(Mount("嘴巴").Translation),1,false);
                 return;
             }
             if(pose.Has("feed"))return;
@@ -819,8 +848,19 @@ internal sealed partial class CatSurface
             {
                 float h=67*open;
                 using var ring=new GraphicsPath();
-                ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
-                ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
+                if(pose.Has("outing")&&!look.Nuomi)
+                {
+                    // The sloping lid travels with each eye in the diving pose.
+                    int sign=j==8?1:-1;
+                    ring.AddBezier(-54,1,-54,-18,-53,-32-17*sign,-47,-32-17*sign);
+                    ring.AddBezier(-47,-32-17*sign,-11,-27,15,-22,47,-32+17*sign);
+                    ring.AddBezier(47,-32+17*sign,53,-32+17*sign,54,-18,54,0);
+                }
+                else
+                {
+                    ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
+                    ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
+                }
                 ring.AddBezier(54,0,54,h*.58f,31,h+1,0,h);
                 ring.AddBezier(0,h,-31,h,-54,h*.56f,-54,1);
                 if(accent)EyeAccent(new(54,0),new(54,h*.58f),new(31,h+1),new(0,h),

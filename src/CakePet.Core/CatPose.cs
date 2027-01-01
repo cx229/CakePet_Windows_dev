@@ -139,6 +139,15 @@ public sealed partial class CatPose
     public float Gaze=>shape[2];
     public float Mouth=>shape[3];
     public float Chew {get;private set;}
+    public string? MealArt {get;private set;}
+    internal CatPose WithMeal(string art)
+    {
+        // The shared key and motor output stay pristine. This render-only
+        // sample also bypasses the cache of poses shared by all instances.
+        var sample=(CatPose)MemberwiseClone();
+        sample.MealArt=art;
+        return sample;
+    }
     public float Dizzy=>shape[4];
     public float TailFront=>shape[5];
     public float Squash=>shape[6];
@@ -362,6 +371,8 @@ public sealed class CatTransition
         var sample=Sample(key,cursor.Mode.Id,cursor.FrameDuration,cursor.FrameElapsed,now,package.HasTimedLayers(cursor.Mode.Id));
         if(original!=null&&original!=key&&sample!=null)sample=original.SampleEyes(sample,cursor.FrameElapsed,cursor.FrameDuration);
         sample=Follow(sample,body,now,facing);
+        if(cursor.Meal?.Art is {} art && sample!=null && key!=null && (key.Has("feed")||Math.Abs(key.Chew)>.01f))
+            sample=sample.WithMeal(art);
         if(sample==null||sample.Reach<=.3f||body?.State!=PhysicalState.Flying||body.LeapTarget is not {} target)return sample;
         var seconds=(target-body.WorldPosition).Length/Math.Max(1,body.Velocity.Length);
         float land=Math.Clamp(1-(float)seconds/.14f,0,1);
@@ -371,6 +382,13 @@ public sealed class CatTransition
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false)
     {
         if(mode!=id||current==null)modeStart=now-frameAge;
+        // A portrait is a single cacheable exposure, including any attached accessories.
+        if(next?.Has("outing")==true)
+        {
+            // Do not carry an expression across a static portrait.
+            eyeKey=null;priorEyes=lastEyes=null;
+            mode=id;from=goal=current=next;return next;
+        }
         bool variant=id is "探头中" or "炸毛" or "扒鱼" or "落地" or "吸引落空" or "吸引落空-探头" or "摸头低落" or "摸头低落-探头";
         if(eyeKey!=next||mode!=id){priorEyes=lastEyes;eyeKey=next;}
         CatPose? Display(CatPose? pose)
@@ -402,7 +420,7 @@ public sealed class CatTransition
         // Enter the ledge from below and cut on takeoff and impact. A
         // cross-fade here would drag a seated body through the ledge or
         // interpolate between an inverted limb and a grounded one.
-        if(next==null||current==null||next.HasBody!=current.HasBody||!next.HasBody||
+        if(next==null||current==null||current.Has("outing")||next.HasBody!=current.HasBody||!next.HasBody||
             (id=="探头中"&&mode!=id)||
             (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {

@@ -215,6 +215,10 @@ internal sealed partial class Launcher
         foreach(var view in active.Values)
         {
             if(view.Player==null||!view.Thumb.IsVisible||!view.Card.IsLoaded)continue;
+            // EnsurePreview already rendered the static portrait. Revisit it
+            // only when the card changes package, appearance or preview style.
+            if(view.Thumb.Source!=null&&view.Player.Cursor is {Mode.Frames.Count:1,Mode.Loop:LoopKind.Infinite} portrait&&
+                view.Pack?.CatAt(portrait.Current)?.Has("outing")==true)continue;
             try{var bounds=view.Card.TransformToAncestor(scroll).TransformBounds(new Rect(0,0,view.Card.ActualWidth,view.Card.ActualHeight));if(!bounds.IntersectsWith(viewport))continue;view.Player.Advance(dt);RenderPreview(view);}catch{}
         }
     }

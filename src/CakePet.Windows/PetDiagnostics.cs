@@ -66,9 +66,9 @@ internal static class PetDiagnostics
             "当前功能："+FunctionName(role,role.FunctionPath),"持续功能："+FunctionName(role,role.StateFunction),
             "状态："+State(body.State)+" · 吸附 "+Side(body.SnappedEdge)+" · 静止 "+Yes(role.StaticStandby),
             "交互动画保护："+Yes(role.PresentationProtected)+" · 使用后备动画："+Yes(role.UsesFallback));
-        Add("动画与帧","动画链："+string.Join(" > ",animation.Chain),$"当前动画：{animation.Mode.Id} · {animation.FrameIndex+1}/{animation.Mode.Frames.Count} 帧",
+        Add("动画与帧","动画链："+string.Join(" > ",animation.Chain.Concat(role.QueuedModes)),$"当前动画：{animation.Mode.Id} · {animation.FrameIndex+1}/{animation.Mode.Frames.Count} 帧",
             $"帧计时：{animation.FrameElapsed}/{animation.FrameDuration} ms · 动画计时：{animation.ModeElapsed}/{animation.TargetDuration?.ToString()??"不限"} ms",
-            "播放循环："+(animation.Mode.Loop switch{LoopKind.Infinite=>"无限循环",LoopKind.Timed=>"定时循环",_=>"播放一次"})+" · "+(animation.Ended?"已结束":"播放中")+" · 后续动画："+(animation.Mode.Next??"无"),
+            "播放循环："+(animation.Mode.Loop switch{LoopKind.Infinite=>"无限循环",LoopKind.Timed=>"定时循环",_=>"播放一次"})+" · "+(animation.Ended?"已结束":"播放中")+" · 后续动画："+(animation.Mode.Next??role.QueuedModes.FirstOrDefault()??"无"),
             "当前图片："+frame.Resource,"帧位移："+Position(new Point(frame.Dx,frame.Dy))+" · 图片变换："+(frame.Transform switch{"flipX"=>"左右镜像","flipY"=>"上下镜像","rotate90"=>"旋转90°","rotate180"=>"旋转180°","rotate270"=>"旋转270°",_=>"无"}));
         Add("位置与物理","世界锚点："+Position(engine.AnchorWorld)+" · 窗口左上角："+Position(geometry.Origin),
             "渲染锚点偏移："+Position(geometry.Offset)+$" · 渲染画布：{geometry.Size}×{geometry.Size} px",

@@ -8,6 +8,7 @@ public sealed class AnimationCursor
     private long frameElapsed, modeElapsed, target;
     private int delay;
     public string StartMode {get;}
+    public ConsumedFood? Meal {get;init;}
     public long FrameElapsed=>frameElapsed;
     public int FrameDuration=>delay;
     public long ModeElapsed=>modeElapsed;

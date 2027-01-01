@@ -1602,9 +1602,35 @@
         {
           "type": "animation.set",
           "modes": [
+            "高兴"
+          ],
+          "conditions": {
+            "compare": [
+              "[self.snapped]",
+              "==",
+              false
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
             "投食-探头"
           ],
           "interrupt": true,
+          "conditions": {
+            "compare": [
+              "[self.snapped]",
+              "==",
+              true
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "高兴-探头"
+          ],
           "conditions": {
             "compare": [
               "[self.snapped]",
@@ -3318,7 +3344,6 @@
     },
     "投食": {
       "loopMode": "off",
-      "nextMode": "高兴",
       "groups": [
         "投喂"
       ],
@@ -3377,7 +3402,6 @@
     },
     "投食-探头": {
       "loopMode": "off",
-      "nextMode": "高兴-探头",
       "groups": [
         "探头",
         "投喂"
