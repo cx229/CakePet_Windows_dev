@@ -9,7 +9,7 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵"];
+    private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"];
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
     private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,Action<string>? inherit)
     {

@@ -169,7 +169,7 @@ internal sealed partial class CatSurface
             if(pose.MealArt is {} art)look=look with { Food=art };
             // The tug prop for these presets is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
-            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
                 look=look with { Food="白酥" };
             CatPose? First(string id)=>pack!=null&&pack.Modes.TryGetValue(id,out var mode)&&mode.Frames.Count>0
                 ?pack.CatAt(mode.Frames[0]):null;
@@ -814,7 +814,8 @@ internal sealed partial class CatSurface
         }
         for(int j=8;j<=9;j++)Eye(j);
         if(look.StarPatch)StarPatch(c.Points);
-        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan&&!look.Robin)
+        bool noRestingMouth=look.Robin||look.Ranger;
+        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan&&!noRestingMouth)
         {
             if(look.Nuomi)
                 g.DrawLines(fine,new[]{At(10,-12,0),At(10,0,-15),At(10,12,0)});
@@ -836,11 +837,6 @@ internal sealed partial class CatSurface
             DrinkPotion(P(Mount("嘴巴").Translation),1,true);
             return;
         }
-        if(look.Ranger&&pose.Mouth<=.01f&&!pose.Has("feed"))
-        {
-            g.DrawLine(thin,At(10,-2,-16),At(10,2,-16));
-            g.DrawLines(fine,new[]{At(10,-14,8),At(10,0,0),At(10,14,8)});
-        }
         if(look.Mint&&pose.Mouth<=.01f&&!pose.Has("feed"))
         {
             g.DrawBezier(thin,At(10,-22,-3),At(10,-19,6),At(10,-8,6),At(10,0,-2));
@@ -858,7 +854,7 @@ internal sealed partial class CatSurface
             if(pose.Has("feed"))return;
         }
         // Keep the bite anchor and chewing animation independent of the resting mouth.
-        if((look.Nuomi||look.Coffee||look.Robin)&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
+        if((look.Nuomi||look.Coffee||noRestingMouth)&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;

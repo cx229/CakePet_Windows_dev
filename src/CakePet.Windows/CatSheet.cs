@@ -52,7 +52,7 @@ internal static class CatSheet
     public static void Write(RolePackage pack,string output)
     {
         const int side=220,columns=6,mealRow=203;
-        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵"];
+        string[] meals=["白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途"];
         int patRow=mealRow+3*meals.Length,rows=patRow+15;
         // Optional baseline for the diagnostic contact sheet only.
         const int eyeTile=420,moodHeight=165;
@@ -577,7 +577,7 @@ internal static class CatSheet
                 Put(patRow+i,firstPreset+profile,patTrack.Sample(Key("摸摸头",i/3),"摸摸头",120,40*(i%3),40+i*40)!,doc.RootElement);
             for(int k=0;k<6;k++)
                 Put(218+k,profile,Key("翻滚",k),doc.RootElement,false,-1);
-            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵")
+            if(profiles[profile] is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途")
             {
                 var tug=Key("扒鱼",3).Timed("扒鱼",0);
                 byte[] PullWith(string meal)

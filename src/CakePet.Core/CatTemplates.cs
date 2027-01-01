@@ -16,7 +16,7 @@ public static class CatTemplates
     public static string Default(string field,string? preset)=>
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵";
+    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途";
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)
@@ -26,6 +26,9 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice))return choice;
         string art=Field("foodArt");
+        // Ranger originally shipped with a white fish placeholder.
+        if(art=="不死途"||art is ("" or "白酥")&&(Field("preset")=="不死途"||Field("preset")==""&&Field("faceStyle")=="ranger"))
+            return "不死途";
         if(art=="谐乐小喵"||art==""&&(Field("preset")=="谐乐小喵"||Field("faceStyle")=="robin"))return "谐乐小喵";
         if(art=="薄荷猫"||art==""&&(Field("preset")=="薄荷猫"||Field("faceStyle")=="mint"))return "薄荷猫";
         if(art=="萤绒绒"||art==""&&(Field("preset")=="萤绒绒"||Field("faceStyle")=="firefly"))return "萤绒绒";
@@ -72,6 +75,7 @@ public static class CatTemplates
             var digest=System.Security.Cryptography.SHA256.HashData(file);
             var legacy=name switch
             {
+                "不死途"=>"6B18D4460265872BD7B1C31AB82FF931FD56B0481CDA3E1C7E6A2DBDA9F4015A",
                 "谐乐小喵"=>"6C9409B67CD243B20D469730243EFFC11DB7B1DD735920DBD13BAC30382F1CBA",
                 "薄荷猫"=>"C740A7F69575F4BF978E1D5A6EE0569F90B91C8D4101BC78B7026218FCA1C2D0",
                 "元咪"=>"D19F9B9F3C02D8C03EA152B619924791B1FB4267089B4EE9212CB8144360910C",

@@ -101,7 +101,7 @@
     "pupilColor": "C6528A", "markColor": "EFEDF6", "pattern": "plain",
     "gradientEyes": true, "irisTop": "4D4B64", "wrapPaw": false, "wrapTail": false,
     "wrapColor": "FFFFFF", "pads": true, "padColor": "F2A799", "still": "不死途",
-    "mouthColor": "EB929E", "foodArt": "白酥", "faceStyle": "ranger", "eyeStyle": "ranger",
+    "mouthColor": "EB929E", "foodArt": "不死途", "faceStyle": "ranger", "eyeStyle": "ranger",
     "rangerHat": true, "crescentCollar": true, "whiteTip": true
   }
 }
