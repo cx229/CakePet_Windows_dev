@@ -30,6 +30,7 @@ internal sealed partial class CatSurface
         far.AddBezier(F(22,-61,-77),F(22,-45,6),F(22,25,57),F(22,32,25));
         far.AddBezier(F(22,32,25),F(22,39,-4),F(22,29,-54),F(22,18,-82));
         g.FillPath(fur,far);
+        if(look.Firefly)MintTip(far,F(22,0,12));
         g.DrawPath(line,far);
         var back=B(2,0,-178+36*t);
         var c=new Contour(back);
@@ -370,6 +371,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Q(-5,38),Q(28,39),Q(46,-13),Q(47,-83));
             using var skin=new SolidBrush(Fade(look.Fur,amount));
             g.FillPath(skin,hand);
+            if(look.Firefly)MintTip(hand,Q(0,14),amount);
             if(look.Wolf)WolfSock(hand,Q,amount);
             if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(x,y-8),amount);
             using var ink=Stroke(Fade(look.Line,amount),look.Stroke);
@@ -398,15 +400,23 @@ internal sealed partial class CatSurface
         right.AddBezier(R(0,sole),R(20,sole),R(34,24),R(38,7));
         right.AddBezier(R(38,7),R(45,-24),R(40,-84),R(53,-120));
         using var crease=Stroke(Fade(Detail,opacity),10);
-        if(look.Wolf)
+        if(look.Wolf||look.Firefly)
         {
             // Close each cuff up the shared centre line before clipping.
             using var near=(GraphicsPath)left.Clone();
             near.AddLine(join,M(0,-132));
             using var far=(GraphicsPath)right.Clone();
             far.AddLine(R(53,-120),M(0,-132));
-            WolfSock(near,L,opacity,true);
-            WolfSock(far,R,opacity,true);
+            if(look.Firefly)
+            {
+                MintTip(near,L(0,14),opacity);
+                MintTip(far,R(0,14),opacity);
+            }
+            else
+            {
+                WolfSock(near,L,opacity,true);
+                WolfSock(far,R,opacity,true);
+            }
         }
         if(look.WrapPaw)
         {
@@ -451,6 +461,7 @@ internal sealed partial class CatSurface
                     g.DrawPath(ink,sole);
                     sole.AddBezier(R(47,15),R(44,52),R(-36,57),R(-43,20));
                 }
+                if(look.Firefly)MintTip(sole,Q(0,12),show);
                 if(show>.01f)ProtectPaw(sole);
                 Pads(j,sole,paw,show);
             }
@@ -469,6 +480,7 @@ internal sealed partial class CatSurface
                 if(hang>.5f)g.FillPath(fur,arch);
                 g.DrawPath(edge,arch);
                 arch.AddBezier(Q(41,4),Q(38,42),Q(-36,47),Q(-43,9));
+                if(look.Firefly)MintTip(arch,Q(0,12),hang);
                 Pads(j,arch,paw,hang);
             }
         }
@@ -507,6 +519,7 @@ internal sealed partial class CatSurface
                 hand.AddBezier(Q(-43,-13),Q(-36,14),Q(-20,26),Q(0,29));
                 hand.AddBezier(Q(0,29),Q(23,27),Q(39,2),Q(51,-8));
             }
+            if(look.Firefly&&hang>.01f)MintTip(hand,Q(0,18),hang);
             if(look.Wolf&&hang>.5f)WolfSock(hand,Q,hang);
             if(wrapped&&paired<.5f)Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
@@ -535,6 +548,7 @@ internal sealed partial class CatSurface
             hand.AddBezier(Cuff(-47,72),Cuff(-44,25),Cuff(-35,-29),Cuff(0,-29));
             hand.AddBezier(Cuff(0,-29),Cuff(34,-29),Cuff(47,24),Cuff(47,72));
             g.FillPath(fur,hand);
+            if(look.Firefly)MintTip(hand,Cuff(0,-12),w);
             if(look.WrapPaw)Wrap(hand,(x,y)=>Cuff(x,y+10),w);
         }
         else
@@ -552,6 +566,7 @@ internal sealed partial class CatSurface
             sleeve.AddPath(inside,true);
             using var fill=new SolidBrush(Fade(look.Fur,w));
             g.FillPath(fill,sleeve);
+            if(look.Firefly)MintTip(sleeve,end,w);
             if(look.Wolf)WolfSock(sleeve,Q,w);
             if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
             using var innerInk=Stroke(Fade(look.Line,w*t),8);

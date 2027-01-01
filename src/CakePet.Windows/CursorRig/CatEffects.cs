@@ -33,6 +33,7 @@ internal sealed partial class CatSurface
         }
         if(look.Wolf||look.Visor)WolfAccessories();
         if(look.Coffee||look.Shades)CoffeeAccessories();
+        if(look.FireflyClip)FireflyClip();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
         if(look.Yuan)
@@ -241,6 +242,7 @@ internal sealed partial class CatSurface
         {
             case "still": Original("Still."+look.Still,false);break;
             case "food":
+                if(look.Food=="萤绒绒"){OakRoll(head,-12,1.45f);break;}
                 if(look.Food=="狼咪"){Handheld(head,-12,1.35f);break;}
                 if(look.MilkTea){BubbleTea(new PointF(500,500-TeaHeight/2),1);break;}
                 if(look.FishArt is {} fishArt)Original(fishArt,false,true);
@@ -301,6 +303,7 @@ internal sealed partial class CatSurface
                 ShakeHead(head,t);
                 break;
             case "feed":
+                if(look.Food=="萤绒绒"){FeedOakRoll(head,t);break;}
                 if(look.Food=="狼咪"){FeedHandheld(head,t);break;}
                 if(look.MilkTea){SipTea(head,t,false);break;}
                 // The cavity and upper rim are already painted. Bring the
