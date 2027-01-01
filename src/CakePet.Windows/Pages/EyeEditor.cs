@@ -63,6 +63,11 @@ internal sealed partial class PackageEditorPage
         var previews=new Dictionary<string,Image>();
         var sliders=new Dictionary<string,(Slider Slider,int Initial,TextBlock Text,string Label)>();
         string[] transitions=["auto","cut","smooth"];
+        var shared=new StackPanel();
+        var split=new Grid();
+        var columns=new Dictionary<string,(ComboBox Type,StackPanel Advanced)>();
+        var rows=new List<(string Side,string Key,Slider Slider,TextBlock Text,StackPanel Row)>();
+        bool separate=false;
         int frame=-1,point=0;
         string lastId="";
         bool syncing=false,writing=false;
@@ -138,10 +143,7 @@ internal sealed partial class PackageEditorPage
         });
         remove=Small("移除",()=>Write((_,_)=>RemovePoint()));
         points.Content=new StackPanel{Children={cues,new WrapPanel{Children={atBox,Ui.Text(" % ",12),add,remove}}}};
-        var shared=new StackPanel();list.Children.Add(shared);
-        var split=new Grid();list.Children.Add(split);
-        var columns=new Dictionary<string,(ComboBox Type,StackPanel Advanced)>();
-        var rows=new List<(string Side,string Key,Slider Slider,TextBlock Text,StackPanel Row)>();
+        list.Children.Add(shared);list.Children.Add(split);
         foreach(string side in new[]{"left","right"})
         {
             string title=side=="left"?"左眼":"右眼";
@@ -154,7 +156,6 @@ internal sealed partial class PackageEditorPage
             var advanced=new StackPanel();column.Children.Add(advanced);
             columns[side]=(choice,advanced);
         }
-        bool separate=false;
         void LayoutEyes()
         {
             shared.Visibility=separate?Visibility.Collapsed:Visibility.Visible;

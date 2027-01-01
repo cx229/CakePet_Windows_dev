@@ -154,18 +154,30 @@ internal sealed partial class ResidentHost:IDisposable
     {
         var entry=catalog.Roles.Single(r=>r.Id==id);
         var live=pets.Where(p=>p.RoleId==id).OrderBy(p=>p.InstanceNumber).ToArray();
+        var affected=instance==null?live:new[]{instance};
         return RoleMenus.Build(entry.Settings,catalog.FeatureLimits,pack??MenuPack(entry),live,instance,
             ()=>Summon(catalog.Roles.Single(r=>r.Id==id)),()=>Recall(id),()=>OpenSettings(id),patch=>ChangeRole(id,patch),
-            ()=>{foreach(var p in pets.Where(p=>p.RoleId==id).ToArray())world.Clear(p.Engine);},
-            live.Any(p=>world.Foods.Any(f=>f.Owner==p.Engine)));
+            ()=>{foreach(var p in affected)world.Clear(p.Engine);},
+            affected.Any(p=>world.Foods.Any(f=>f.Owner==p.Engine)),catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None);
     }
     private IReadOnlyList<NativeMenu.Item> BuildTrayMenu()
     {
         var roles=catalog.Roles.ToArray();
-        var packs=roles.ToDictionary(r=>r.Id,MenuPack);
-        var children=roles.Select(r=>new NativeMenu.Item(r.Name.Replace("&","&&"),Children:BuildRoleMenu(r.Id,pack:packs[r.Id]))).ToList();
-        
-        var items=new List<NativeMenu.Item>{new("打开 CakePet",()=>OpenSettings()),new("全局设置",()=>OpenSettings(global:true)),new(null),new("角色",Enabled:children.Count>0,Children:children),new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0),new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0),new("召回全部",()=>Recall(null),pets.Count>0),new(null)};
+        var counts=pets.GroupBy(p=>p.RoleId).ToDictionary(g=>g.Key,g=>g.Count());
+        NativeMenu.Item Group(string title,bool active)
+        {
+            var group=roles.Where(r=>counts.ContainsKey(r.Id)==active).Select(r=>{
+                int n=counts.GetValueOrDefault(r.Id);
+                return new NativeMenu.Item(r.Name+(n>1?$"  × {n}":""),Lazy:()=>BuildRoleMenu(r.Id));
+            }).ToArray();
+            return new($"{title}  {group.Length}",Enabled:group.Length>0,Children:group);
+        }
+        var items=new List<NativeMenu.Item>{
+            new("打开首页",()=>OpenSettings()),new("软件设置",()=>OpenSettings(global:true)),new(null),
+            Group("已召唤",true),Group("未召唤",false),new(null),
+            new("召唤全部",()=>{foreach(var r in catalog.Roles.ToArray())Summon(r);},roles.Length>0),
+            new("归位全部",()=>{foreach(var p in pets.ToArray())p.ReturnHome();},pets.Count>0),
+            new("召回全部",()=>Recall(null),pets.Count>0),new(null)};
         var gates=new List<NativeMenu.Item>();
         foreach(var feature in RoleMenus.Switches)
         {

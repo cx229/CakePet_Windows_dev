@@ -122,6 +122,8 @@ internal sealed partial class PackageEditorPage
                 var button=Find<Button>(page.host).Single(x=>Equals(x.Content,name)&&x.IsVisible);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             }
+            foreach(float scale in new[]{1f,1.25f,1.5f,2f,3f})
+                Check(NativeMenu.MenuWidth(scale,10)>=220*scale&&NativeMenu.MenuWidth(scale,2000)==360*scale,"native menu measurement");
             Tab("表情");
             Check(new[]{"落地","扒鱼","生气"}.All(id=>page.MotionBadge(id)==Badge.None),"preset badges");
             Check(player.Scope.Kind==RangeKind.Action,"expression scope must open on this action");

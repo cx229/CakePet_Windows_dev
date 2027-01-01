@@ -54,6 +54,7 @@ internal sealed class NativeTray : IDisposable
     }
     private nint OnMessage(nint window,uint message,nint w,nint l)
     {
+        if(NativeMenu.Handle(window,message,w,l))return 1;
         if(message==taskbarCreated&&taskbarCreated!=0){if(!disposed&&hwnd!=0)Add();return 0;}
         if(message==Callback)
         {
