@@ -14,6 +14,7 @@ internal static class MouseTests
         draft.Document["name"]="芝麻酥";
         CatProfiles.Apply(draft.Document,"芝麻酥");
         var pack=draft.Preview();
+        Check(!pack.Modes.ContainsKey("摊平睡")&&draft.Document["hiddenModes"]?["摊平睡"]!=null,"hidden rest preserved");
         var trial=Directory.CreateTempSubdirectory("cakepet-upgrade-");
         try
         {
@@ -45,6 +46,21 @@ internal static class MouseTests
             role.Initialize();
             pet.ReturnHome();
             return pet;
+        }
+        using(var rising=Create())
+        {
+            rising.SetClimbing(false);
+            rising.Body.Reset(new Point(480,210));
+            rising.Role.PlayExternal(new[]{"高兴"});
+            var pos=rising.AnchorWorld;
+            for(int t=0;t<500&&rising.Role.PresentationProtected;t++)
+            {
+                rising.Step(10);
+                Check((rising.AnchorWorld-pos).Length<1,"airborne reaction drift");
+            }
+            rising.Step(10);
+            Check(rising.Body.State==PhysicalState.Throwing,"reaction did not roll before falling");
+            world.Remove(rising);
         }
         var settings=new RoleSettings();
         Check(!settings.MouseFollow,"opt in");
