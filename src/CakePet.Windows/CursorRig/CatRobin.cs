@@ -53,9 +53,13 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.ScaleTransform(1,open);
         using var rim=new GraphicsPath();
-        rim.AddEllipse(-52,-60,104,120);
-        using var blue=new LinearGradientBrush(new PointF(0,-63),new PointF(0,63),
-            look.Gradient?look.IrisTop:look.Pupil,look.Iris);
+        rim.AddEllipse(-46,-49,92,98);
+        using var blue=new LinearGradientBrush(new PointF(0,-52),new PointF(0,52),
+            look.Gradient?look.IrisTop:look.Pupil,look.Iris)
+        {
+            // Keep the upper iris blue. Reserve mint for the reflected light below.
+            Blend=new Blend {Positions=[0,.38f,.72f,1],Factors=[0,.12f,.45f,1]}
+        };
         g.FillPath(blue,rim);
         var clip=g.Save();
         g.SetClip(rim,CombineMode.Intersect);
@@ -68,28 +72,29 @@ internal sealed partial class CatSurface
         using var green=new SolidBrush(look.Iris);
         using var aqua=new SolidBrush(Color.FromArgb(112,212,255));
         using var glint=new SolidBrush(Color.FromArgb(224,255,164));
-        g.FillEllipse(center,Box(new(x,y-9),24*size,32*size));
+        g.FillEllipse(center,Box(new(x,y-5),18*size,21*size));
         using var pool=new GraphicsPath();
-        pool.AddBezier(-57,48,-38,0,-11,38,7,26);
-        pool.AddBezier(7,26,28,21,40,0,56,32);
-        pool.AddLine(56,74,-57,74);pool.CloseFigure();
+        pool.AddBezier(-48,36,-35,2,-16,27,0,22);
+        pool.AddBezier(0,22,18,20,28,-7,49,24);
+        pool.AddLine(49,54,-48,54);pool.CloseFigure();
         g.FillPath(green,pool);
         if(shine>0)
         {
-            g.FillEllipse(Brushes.White,Box(new(x-15,y-36),16*shine,14*shine));
-            g.FillEllipse(aqua,Box(new(x+14,y-34),6*shine,6*shine));
-            g.FillEllipse(glint,Box(new(x+9,y+44),10*shine,7*shine));
+            g.FillEllipse(Brushes.White,Box(new(x-13,y-29),17*shine,14*shine));
+            g.FillEllipse(aqua,Box(new(x+14,y-28),5*shine,5*shine));
+            g.FillEllipse(glint,Box(new(x+5,y+35),4*shine,6*shine));
+            g.FillEllipse(glint,Box(new(x+15,y+32),3*shine,5*shine));
         }
         g.Restore(clip);
-        using var edge=Stroke(look.Line,7);
+        using var edge=Stroke(look.Line,5);
         g.DrawPath(edge,rim);
+        // Mirror only the upper lid. Light falls from the same side in both eyes.
         if(j==8)g.ScaleTransform(-1,1);
         using var lashes=new GraphicsPath();
-        lashes.AddBezier(-47,-21,-14,-97,39,-48,73,-54);
-        lashes.AddBezier(73,-54,68,-40,60,-36,49,-36);
-        lashes.AddLine(49,-36,64,-29);
-        lashes.AddBezier(64,-29,64,-20,54,-18,48,-19);
-        lashes.AddBezier(48,-19,26,-67,-20,-66,-47,-21);
+        lashes.AddBezier(-47,-3,-46,-36,-22,-57,4,-55);
+        lashes.AddBezier(4,-55,31,-54,42,-32,66,-34);
+        lashes.AddBezier(66,-34,64,-23,58,-19,45,-21);
+        lashes.AddBezier(45,-21,25,-58,-29,-57,-47,-3);
         using var ink=new SolidBrush(look.Line);
         g.FillPath(ink,lashes);
         g.Restore(state);

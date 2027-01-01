@@ -814,7 +814,7 @@ internal sealed partial class CatSurface
         }
         for(int j=8;j<=9;j++)Eye(j);
         if(look.StarPatch)StarPatch(c.Points);
-        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan)
+        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan&&!look.Robin)
         {
             if(look.Nuomi)
                 g.DrawLines(fine,new[]{At(10,-12,0),At(10,0,-15),At(10,12,0)});
@@ -841,7 +841,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,At(10,-2,-16),At(10,2,-16));
             g.DrawLines(fine,new[]{At(10,-14,8),At(10,0,0),At(10,14,8)});
         }
-        if((look.Mint||look.Robin)&&pose.Mouth<=.01f&&!pose.Has("feed"))
+        if(look.Mint&&pose.Mouth<=.01f&&!pose.Has("feed"))
         {
             g.DrawBezier(thin,At(10,-22,-3),At(10,-19,6),At(10,-8,6),At(10,0,-2));
             g.DrawBezier(thin,At(10,0,-2),At(10,8,6),At(10,19,6),At(10,22,-3));
@@ -857,8 +857,8 @@ internal sealed partial class CatSurface
             }
             if(pose.Has("feed"))return;
         }
-        // Only show a mouth during bites and chewing for these two faces.
-        if((look.Nuomi||look.Coffee)&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
+        // Keep the bite anchor and chewing animation independent of the resting mouth.
+        if((look.Nuomi||look.Coffee||look.Robin)&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
@@ -919,6 +919,7 @@ internal sealed partial class CatSurface
         var m=bones[j];
         using var transform=new Matrix(m.M11,m.M12,m.M21,m.M22,m.M31,m.M32);
         g.MultiplyTransform(transform,MatrixOrder.Prepend);
+        if(look.EyeStyle=="song")g.TranslateTransform(j==8?-6:6,0);
         // Foreshorten the far eyelid and both eyes on the vertical arc.
         float far=pose.TurningFace?Math.Max(0,(j==8?-1:1)*pose.Yaw):0;
         g.ScaleTransform(1-.16f*far,1+.105f*pose.Flat-.14f*pose.HeadPitch*pose.HeadPitch);
