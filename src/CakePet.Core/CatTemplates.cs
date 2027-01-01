@@ -16,7 +16,7 @@ public static class CatTemplates
     public static string Default(string field,string? preset)=>
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]!.ToString();
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途";
+    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕";
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)
@@ -26,6 +26,7 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice))return choice;
         string art=Field("foodArt");
+        if(art=="焦糖糕"||art==""&&(Field("preset")=="焦糖糕"||Field("faceStyle")=="caramel"))return "焦糖糕";
         // Ranger originally shipped with a white fish placeholder.
         if(art=="不死途"||art is ("" or "白酥")&&(Field("preset")=="不死途"||Field("preset")==""&&Field("faceStyle")=="ranger"))
             return "不死途";
@@ -53,7 +54,7 @@ public static class CatTemplates
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
+            "nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

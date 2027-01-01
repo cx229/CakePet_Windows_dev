@@ -36,6 +36,8 @@ internal sealed partial class CatSurface
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
         if(look.RangerHat)RangerHat();
+        if(look.MoonHook)MoonHook();
+        if(look.NightFlower)NightFlower();
         if(look.RubyDrop)RubyDrop();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
@@ -121,6 +123,12 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
+        if(look.Food=="焦糖糕")
+        {
+            NightFish(degrees);
+            g.Restore(state);
+            return;
+        }
         if(look.Food=="不死途")
         {
             Banana();

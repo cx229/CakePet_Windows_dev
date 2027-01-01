@@ -65,8 +65,8 @@ internal static class CatSheet
         int moodRows=(240+2*presetCount+15)/16;
         int tile=Math.Min(344,(65535-joyY-moodRows*moodHeight)/(3*presetCount));
         int moodY=joyY+(reference==null?0:3*tile*presetCount);
-        // Fit six sets of poses and the accessory checks below the PNG height limit.
-        const int sampleSize=460;
+        // Fit seven sets of poses and the accessory checks below the PNG height limit.
+        const int sampleSize=396;
         // Landing and mirrored rolls use one column per cat on the left.
         // Keep feeding samples to the right even after the ninth preset.
         int firstPreset=Math.Max(9,presetCount);
@@ -626,9 +626,39 @@ internal static class CatSheet
             ("食物",0),("投食",1),("投食-探头",1),("高兴",0),("扒鱼",3),("落地",1),
             ("外出",0),("摸摸头",1),("炸毛",0),("跳起",0),("蠕动",0),("走路",2)};
         int sampleRow=0;
-        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途"})
+        // Render the draft before registering it, including its image-only fallback.
+        var caramel=JsonNode.Parse("""
         {
-            var appearance=AppearanceLayers.Freeze(AppearanceLibrary.Builtin(name));
+            "furColor": "FFC6DE",
+            "outlineColor": "3C1C36",
+            "irisColor": "FF234C",
+            "pupilColor": "5A1033",
+            "markColor": "FFFCFB",
+            "pattern": "plain",
+            "gradientEyes": true,
+            "irisTop": "9A103A",
+            "wrapPaw": false,
+            "wrapTail": false,
+            "wrapColor": "FFFFFF",
+            "pads": true,
+            "padColor": "F684A7",
+            "still": "焦糖糕",
+            "mouthColor": "F27894",
+            "foodArt": "焦糖糕",
+            "faceStyle": "caramel",
+            "eyeStyle": "crimson",
+            "nightFlower": true,
+            "moonHook": true,
+            "petalCollar": true,
+            "model": "baisu/2",
+            "preset": "焦糖糕"
+        }
+        """)!.AsObject();
+        var still=CursorRig.CatSurface.Draw(Key("外出"),AppearanceLayers.Freeze(caramel),1000,1,pack:pack);
+        sheet.WritePixels(new System.Windows.Int32Rect(1000,rows*side+4000,1000,1000),still,4000,0);
+        foreach(var name in new[]{"萤绒绒","月咪","腾咪","薄荷猫","谐乐小喵","不死途","焦糖糕"})
+        {
+            var appearance=AppearanceLayers.Freeze(name=="焦糖糕"?caramel:AppearanceLibrary.Builtin(name));
             foreach(var (mode,frame) in shots)
             {
                 var pose=Key(mode,frame).Timed(mode,0);
@@ -718,6 +748,18 @@ internal static class CatSheet
                 var key=Key(mode,k).Timed(mode,0);
                 var bite=CursorRig.CatSurface.Draw(key,clothed,biteSize,facing,pack:pack);
                 sheet.WritePixels(new System.Windows.Int32Rect(cakeX,sampleRow*sampleSize+cakeRow++*biteSize,biteSize,biteSize),bite,biteSize*4,0);
+            }
+        }
+        foreach(int facing in new[]{1,-1})
+        {
+            var seat=Key("静坐");
+            var dressed=CursorRig.CatSurface.Draw(seat,AppearanceLayers.Freeze(caramel),side,facing,pack:pack);
+            foreach(string item in new[]{"nightFlower","moonHook","petalCollar"})
+            {
+                caramel[item]=false;
+                var bare=CursorRig.CatSurface.Draw(seat,AppearanceLayers.Freeze(caramel),side,facing,pack:pack);
+                if(bare.SequenceEqual(dressed))throw new InvalidDataException($"Missing {item} {facing}");
+                caramel[item]=true;
             }
         }
         // Compare silhouettes on the same motion sample, with the same pale
