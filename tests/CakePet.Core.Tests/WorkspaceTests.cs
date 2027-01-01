@@ -79,6 +79,30 @@ internal static class WorkspaceTests
             editCopy.Materialize();
             Check(editCopy.Root!=slim&&RolePackage.Load(editCopy.Root).Name=="测试","lazy materialization");
         }
+        // Upgrade only byte-identical orphaned stock images in experimental installs.
+        var priorRoot=Path.Combine(temp,"earlier-builtin");
+        CatTemplates.CopyPreset(rigRoot,priorRoot,"白酥");
+        var prior=new PackageEditor(priorRoot);
+        prior.RenameMode("炸毛","炸毛-立毛");prior.RenameMode("生气","炸毛");
+        prior.Mode("炸毛").Remove("eyes");prior.Mode("炸毛").Remove("defaultEyes");
+        prior.Modes["外出"]=JsonNode.Parse("""{"type":"frames","loopMode":"infinite","frames":[{"delay":120,"res":"外出/白酥.png"}]}""");
+        CatTemplates.SelectStill(prior.Document,"白酥",priorRoot);
+        Directory.CreateDirectory(Path.Combine(priorRoot,"支鱼"));
+        using(var stockFish=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Food.Sesame")!)
+        using(var targetFile=File.Create(prior.ResourcePath("支鱼/芝麻酥.png")))stockFish.CopyTo(targetFile);
+        File.WriteAllText(prior.ResourcePath("支鱼/雪花酥.png"),"custom");
+        prior.Save();
+        PresetUpgrade.Run(priorRoot);PresetUpgrade.Run(priorRoot);
+        var upgraded=new PackageEditor(priorRoot);
+        Check(upgraded.Mode("外出")["frames"]==null&&upgraded.Mode("生气")["eyes"]?["right"]?.ToString()=="angry"&&
+            !File.Exists(prior.ResourcePath("外出/白酥.png"))&&!File.Exists(prior.ResourcePath("支鱼/芝麻酥.png"))&&
+            File.ReadAllText(prior.ResourcePath("支鱼/雪花酥.png"))=="custom","preset cleanup damaged or retained artwork");
+        using(var conflict=new PackageDraft(priorRoot,lazy:true))
+        {
+            File.AppendAllText(prior.ResourcePath("支鱼/雪花酥.png")," edit");
+            try{conflict.PublishManifest(upgraded.Document.ToJsonString());throw new Exception("stale manifest published");}
+            catch(IOException){}
+        }
         using(var images=new PackageDraft(rigRoot))
         {
             var editor=new PackageEditor(images.Root);

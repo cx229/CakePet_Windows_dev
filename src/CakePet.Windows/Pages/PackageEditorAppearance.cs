@@ -360,7 +360,8 @@ internal sealed partial class PackageEditorPage
             if(tabs.SelectedIndex!=4)
             {
                 CatPalette(palette,face,view,field=>RefreshForm(field),pack,whole?null:field=>Clear(k=>k==field));
-                ResetState();return;
+                ResetState();
+                if(tabs.SelectedIndex!=1)return;
             }
             var sliders=new List<(Slider Slider,double Initial,string Field)>();
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
@@ -410,9 +411,12 @@ internal sealed partial class PackageEditorPage
                     if(!batch){RefreshForm(field);ShowNumber();}
                 };
             }
-            group=FoldGroup(face,"大小与间距");
-            Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
-            sliders.Clear();
+            if(tabs.SelectedIndex==1)
+            {
+                group=FoldGroup(face,"大小与间距");
+                Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
+                return;
+            }
             Group("头部");
             Control("headSize","头部大小",.9,1.1);Control("headWidth","脸宽",.9,1.1);Control("earSize","耳朵大小",.75,1.25);
             Group("身体与四肢");

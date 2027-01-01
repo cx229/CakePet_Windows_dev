@@ -47,6 +47,28 @@ internal sealed partial class PackageEditorPage
                     loaded.Modes["外出"].Type!="skeletal"||Directory.GetFiles(dest,"*.png",SearchOption.AllDirectories).Length!=0)
                     throw new InvalidDataException("Incomplete or duplicated built-in resources: "+display);
             }
+            // Import a known picture into an isolated package, then render the same
+            // food on a different character without copying it to the eater.
+            var sampleRoot=storage.Resolve(first);
+            var sample=new CakePet.Core.PackageEditor(sampleRoot);
+            const string custom="custom-probe";
+            using(var source=typeof(CakePet.Core.CatTemplates).Assembly.GetManifestResourceStream("CakePet.Food.Sesame")!)
+            using(var dest=File.Create(sample.ResourcePath("food.png")))source.CopyTo(dest);
+            sample.Document["foodImages"]=System.Text.Json.Nodes.JsonNode.Parse("""[{"id":"custom-probe","name":"试吃","res":"food.png","scale":0.8,"angle":45}]""");
+            sample.Document["appearance"]!["foodChoices"]=new System.Text.Json.Nodes.JsonArray(custom,"milk");
+            var uploaded=sample.Save(WpfImageCache.IsReadable);
+            var picture=uploaded.Picture(custom);
+            Check(picture is {Angle:45}&&uploaded.FoodLabel(custom)=="试吃"&&sample.ImageReferenced("food.png"),"custom food metadata");
+            var other=CakePet.Core.RolePackage.Load(Path.Combine(data.FullName,"builtin","腾咪"));
+            foreach(var mode in new[]{"食物","投食","投食-探头"})
+            {
+                bool different=other.Modes[mode].Frames.Any(f=>{
+                    var pose=other.CatAt(f)!;
+                    byte[] Pixels(CakePet.Core.FoodPicture? p)=>CursorRig.CatSurface.Draw(pose.WithMeal(custom,p),other.Appearance,112,1,pack:other);
+                    return !Pixels(picture).SequenceEqual(Pixels(null));
+                });
+                Check(different,"missing custom meal in "+mode);
+            }
             storage.Reset(bundled);
             var stock=storage.Catalog.Packs.Single();
             if(stock.Builtin!="白酥"||storage.Catalog.Roles.Single().PackId!=stock.Id||
@@ -107,6 +129,10 @@ internal sealed partial class PackageEditorPage
             player.Scope.Motions.Add("翻滚");player.ScopeChanged?.Invoke();
             Click("微笑");
             Check(page.MotionBadge("翻滚")==Badge.Pending,"missing pending badge");
+            var beforeSave=page.savedModes;
+            page.CaptureSaved();
+            Check(page.MotionBadge("翻滚")==Badge.Saved,"missing saved badge");
+            page.savedModes=beforeSave;
             Check(page.editor.Mode("翻滚")["eyes"]?["left"]?.ToString()=="smile"&&page.editor.Document["appearance"]?["eyes"]==null,"batch expression isolation");
             Click("恢复默认");Scope("指定帧");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
@@ -179,7 +205,9 @@ internal sealed partial class PackageEditorPage
             Check(page.activeTab=="形象"&&viewBefore==(player.Id,player.Time.Position,player.Paused,player.View),"reference lost preview");
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
-            Tab("五官");Scope("当前动作");Click("弯弯眼");
+            Tab("五官");Scope("当前动作");
+            Check(Find<Slider>(tabs).Any(s=>s.Minimum==.75&&s.Maximum==1.2)&&Find<Slider>(tabs).Any(s=>s.Minimum==.9&&s.Maximum==1.1),"eye controls missing");
+            Click("弯弯眼");
             Check(page.editor.Mode("静坐")["look"]?["eyeStyle"]?.ToString()=="yuan","action appearance");
             Scope("指定帧");Click("椭圆眼");
             Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
