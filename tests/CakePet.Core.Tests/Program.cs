@@ -6,12 +6,13 @@ try
 {
  Assert(CatProfiles.Display("萤绒绒")=="萤绒绒"&&CatProfiles.Short("萤绒绒")=="咪"&&
         CatProfiles.Prop("萤绒绒")=="橡木卷"&&CatTemplates.IsFoodArt("萤绒绒"),"firefly names and food");
- Assert(CatProfiles.Display("月咪")=="月咪"&&CatProfiles.Short("月咪")=="咪"&&
+ Assert(CatProfiles.Display("糯米团")=="糯米团"&&CatProfiles.Short("糯米团")=="糯","Nuomi names");
+ Assert(CatProfiles.Display("月咪")=="饮月咪"&&CatProfiles.Short("月咪")=="糯"&&
         CatProfiles.Prop("月咪")==CatProfiles.Prop("糯米团")&&CatProfiles.Prop("月咪")=="云鱼","Yue shares Nuomi's fish");
  var yue=AppearanceLibrary.Builtin("月咪");
  var nuomi=AppearanceLibrary.Builtin("糯米团");
  var teng=AppearanceLibrary.Builtin("腾咪");
- Assert(CatProfiles.Display("腾咪")=="腾咪"&&CatProfiles.Short("腾咪")=="咪"&&
+ Assert(CatProfiles.Display("腾咪")=="腾荒咪"&&CatProfiles.Short("腾咪")=="糯"&&
         CatProfiles.Prop("腾咪")==CatProfiles.Prop("糯米团"),"Teng names and fish");
  foreach(var field in new[]{"furColor","irisColor","pupilColor","markColor","irisTop","gradientEyes","foodArt"})
   Assert(teng[field]!.ToString()==nuomi[field]!.ToString(),"Teng and Nuomi share "+field);
