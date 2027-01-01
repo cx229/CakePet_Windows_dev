@@ -13,39 +13,37 @@ internal sealed partial class CatSurface
         PointF Far(float x,float y)=>At(6,x,y);
         PointF Near(float x,float y)=>At(7,x,y);
         using var fine=Stroke(Detail,8);
-        var c=new Contour(H(-166,76));
+        var c=new Contour(H(-165,72));
         if(buried)
         {
-            // Round occiput, with the ear backs facing out. The neck disappears
-            // into the shoulder, so leave the line open on that side.
-            c.To(H(-184,49),H(-181,4),Far(-42,18));
-            c.To(Far(-32,-79),Far(9,-94),Far(53,4));
-            c.To(H(-6,-178),H(146,-129),H(170,-23));
-            c.To(H(194,93),H(109,165),H(6,165));
-            c.To(H(-78,165),H(-126,132),H(-166,76));
+            // In this view the rounded crown faces the viewer. The two
+            // backs of the ears share a diagonal axis across the crown.
+            c.To(H(-198,20),H(-167,-24),Far(-56,11));
+            c.To(Far(-42,-78),Far(-5,-97),Far(59,-2));
+            c.To(H(40,-155),H(103,-107),Near(-51,2));
+            c.To(Near(-6,-88),Near(38,-84),Near(58,20));
+            c.To(H(83,132),H(47,158),H(-38,147));
+            c.To(H(-98,139),H(-147,103),H(-165,72));
             Coat(c.Points,5);
-            Trace(c.Points,line,0,41);
-            Trace(c.Points,line,54,100);
-            var ear=new Contour(Near(-62,6));
-            ear.To(Near(-44,-40),Near(-3,-94),Near(21,-66));
-            ear.To(Near(44,-43),Near(48,5),Near(53,23));
-            g.FillPolygon(fur,ear.Points.ToArray());
-            Trace(ear.Points,line,0,40);
-            g.DrawBezier(fine,Far(-33,14),Far(-9,4),Far(18,3),Far(39,7));
+            Trace(c.Points,line,0,42);
+            Trace(c.Points,fine,42,46);
+            Trace(c.Points,line,56,120);
+            g.DrawBezier(fine,Far(-42,18),Far(-34,12),Far(-18,9),Far(-5,11));
+            g.DrawBezier(fine,Near(32,17),Near(40,20),Near(48,24),Near(56,32));
         }
         else
         {
-            c.To(H(-198,43),H(-164,-10),Far(-38,19));
-            c.To(Far(-42,-80),Far(11,-95),Far(58,-3));
-            c.To(H(-41,-133),H(-19,-133),Near(-58,1));
-            c.To(Near(-18,-82),Near(32,-103),Near(53,19));
-            c.To(H(155,-78),H(185,-20),H(171,48));
-            c.To(H(159,121),H(97,157),H(4,155));
-            c.To(H(-83,153),H(-145,127),H(-166,76));
+            c.To(H(-193,47),H(-152,-18),Far(-37,17));
+            c.To(Far(-38,-74),Far(15,-85),Far(58,-1));
+            c.To(H(-39,-132),H(-20,-132),Near(-57,-1));
+            c.To(Near(-7,-86),Near(38,-92),Near(59,17));
+            c.To(H(145,-66),H(176,-32),H(171,39));
+            c.To(H(166,152),H(97,176),H(2,177));
+            c.To(H(-87,178),H(-145,118),H(-165,72));
             Coat(c.Points,5);
             Trace(c.Points,line,0,15);Dot(c.Points[17],4);
-            Trace(c.Points,line,19,81);
-            Trace(c.Points,line,94,140);
+            Trace(c.Points,line,19,82);
+            Trace(c.Points,line,91,140);
             Eye(9);
         }
         if(look.EarTag)EarTag(Near(44,8),bones[7]);
@@ -70,23 +68,25 @@ internal sealed partial class CatSurface
             c.To(B(18,-36,53),B(1,-167,111),B(1,-151,1));
             c.To(B(1,-137,-85),B(2,-154,-143),back);
             RestCoat(c);
-            // A single short crease where the near elbow folds underneath.
-            g.DrawBezier(crease,B(12,5,-4),B(12,9,17),B(13,-52,7),B(13,-25,6));
         }
         else if(pose.CurledUp)
         {
             var back=B(2,0,-123);
             var c=new Contour(back);
-            c.To(B(2,162,-130),B(3,147,-86),B(3,148,65));
-            c.To(B(15,97,14),B(16,78,9),B(16,-16,10));
+            // Continue the back into the weight-bearing cheek. Sink the
+            // remaining body edge under the skull instead of outlining it twice.
+            bool deep=pose.RestStyle=="deepCoil";
+            if(deep)c.To(B(2,160,-123),B(3,100,-62),At(5,121,-33));
+            else c.To(B(2,175,-125),B(3,125,-48),At(5,167,-3));
+            c.To(B(15,36,-55),B(16,22,-26),B(16,-54,-25));
             c.To(B(19,-19,55),B(18,-203,181),B(1,-149,-32));
             c.To(B(1,-136,-134),B(2,-139,-119),back);
             RestCoat(c);
             // The raised knee separates flank and chest, then rounds into
             // the hollow under the cheek. The paws fold below that curve.
-            var knee=B(18,-18,-97-3*pose.Breath);
-            g.DrawBezier(crease,B(18,-116,-16),B(18,-105,-66),B(18,-71,-94),knee);
-            g.DrawBezier(crease,knee,B(18,55,-103),B(18,73,-27),B(19,-9,-35));
+            var knee=B(18,-45,-94-3*pose.Breath);
+            g.DrawBezier(crease,B(18,-119,-18),B(18,-110,-62),B(18,-88,-91),knee);
+            g.DrawBezier(crease,knee,B(18,34,-99),B(18,21,2),B(19,-44,-59));
         }
         else
         {

@@ -57,15 +57,17 @@ internal static class CatSheet
         {
             var cursor=new AnimationCursor(pack,id,new Random(17));
             var track=new CatTransition();
+            // Use the same idle key and comic options for the two curl variants.
+            var original=pack.CatAt(cursor.Current)??throw new InvalidDataException(id);
+            var variant=file=="deepCoil"&&original.Comic is {} cue
+                ?original.WithComic(cue with {Gesture=file}):null;
             var contacts=new Dictionary<int,System.Numerics.Vector2>();
             for(int i=0;i<frames;i++)
             {
                 int ms=i*1000/fps;
                 cursor.Advance(ms-cursor.ModeElapsed);
-                var key=pack.CatAt(cursor.Current)??throw new InvalidDataException(id);
-                if(file=="deepCoil"&&key.Comic is {} cue)
-                    key=key.WithComic(cue with {Gesture=file});
-                var sample=track.Sample(key,id,cursor.FrameDuration,cursor.FrameElapsed,ms,true,cursor.ModeElapsed)
+                var sample=(variant==null?track.Sample(pack,cursor,ms):
+                    track.Sample(variant,id,cursor.FrameDuration,cursor.FrameElapsed,ms,true,cursor.ModeElapsed))
                     ??throw new InvalidDataException(id);
                 if(id=="趴着睡"&&(!sample.IsProneNap||!sample.Asleep||sample.Flat<.99f))
                     throw new InvalidDataException($"Missing prone contact at {ms}");

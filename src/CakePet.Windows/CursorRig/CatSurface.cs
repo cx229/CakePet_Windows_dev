@@ -124,12 +124,12 @@ internal sealed partial class CatSurface
         if(pose.CurledUp)
         {
             // The eye pair no longer defines the screen axis in profile.
-            bones[9]=Matrix3x2.CreateRotation(-.56f)*bones[9];
+            bones[9]=Matrix3x2.CreateScale(.84f,1)*Matrix3x2.CreateRotation(-.68f)*bones[9];
             if(pose.RestStyle=="coil")bones[6]=Matrix3x2.CreateScale(.72f)*bones[6];
         }
         if(pose.RestStyle=="loaf")
         {
-            bones[9]=Matrix3x2.CreateScale(.70f,1)*bones[9];
+            bones[9]=Matrix3x2.CreateScale(.62f,1)*bones[9];
             bones[7]=Matrix3x2.CreateScale(.86f)*bones[7];
         }
         FitTailMotion();
