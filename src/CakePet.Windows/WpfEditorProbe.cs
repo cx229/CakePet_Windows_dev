@@ -118,16 +118,22 @@ internal sealed partial class Launcher
         app.navigationHost=new ContentControl();
         app.BuildHomePage();
         var role=app.MakeHomeCard(Guid.Empty);
+        var material=app.MakeMaterialCard(Guid.NewGuid());
+        var pack=CakePet.Core.RolePackage.Load(root);
+        var cache=new WpfImageCache(pack);
+        try{role.Thumb.Source=material.Thumb.Source=cache.Get(pack.Modes["静坐"].Frames[0]);}
+        finally{cache.Clear();}
         role.Name.Text="元咪";role.Note.Text="CakePet";
+        material.Name.Text=pack.Name;
         app.roleCards.Children.Add(role.Card);
-        app.roleCards.Children.Add(app.MakeMaterialCard(Guid.NewGuid()).Card);
+        app.roleCards.Children.Add(material.Card);
         app.navigationHost.Content=app.homeShell;
         window.Content=app.navigationHost;
         foreach(int width in new[]{800,1080})
         {
             window.Width=width;Ui.ApplyPalette(width==800?2:1);window.UpdateLayout();
             window.Dispatcher.Invoke(()=>window.UpdateLayout(),DispatcherPriority.Background);
-            if(role.Thumb.ActualWidth<60||role.Summon!.ActualWidth<60)
+            if(role.Thumb.ActualWidth<60||material.Thumb.ActualWidth<48||role.Summon!.ActualWidth<60)
                 throw new InvalidOperationException($"Home layout clipped at {width} ({role.Thumb.ActualWidth}, {role.Summon?.ActualWidth})");
         }
         app.OpenPersonalizationPage();window.UpdateLayout();

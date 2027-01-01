@@ -63,7 +63,7 @@ internal static class CakeArt
         {
             0=>"Peach",1=>"Sky",2=>"Apricot",3=>"Mint",_=>"AccentSoft"
         };
-        var panel=new Grid();
+        var panel=new Grid{Width=image.Width,Height=image.Height};
         var star=Shape("M9 0 Q10 8 18 9 Q10 10 9 18 Q8 10 0 9 Q8 8 9 0 Z","Cloud");
         star.Width=star.Height=14;star.HorizontalAlignment=HorizontalAlignment.Left;star.VerticalAlignment=VerticalAlignment.Top;
         star.Margin=new Thickness(7);panel.Children.Add(star);
