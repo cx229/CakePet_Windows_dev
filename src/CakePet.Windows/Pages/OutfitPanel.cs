@@ -23,7 +23,7 @@ internal sealed partial class PackageEditorPage
         Path.GetFileNameWithoutExtension(item["res"]?.ToString())??"铃铛";
     private static JsonObject? ById(JsonNode? items,string id)=>(items as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x=>x["uid"]?.ToString()==id);
     private static JsonArray Items(JsonObject obj,string field)=>(obj[field]??=new JsonArray()).AsArray();
-    private void CatExtras(StackPanel panel,StackPanel pinned,Grid right,JsonObject form,Action record,CatPlayer player,Action editing)
+    private void CatExtras(StackPanel panel,StackPanel pinned,Grid right,JsonObject form,Action record,CatPlayer player,Action<bool> editing)
     {
         var outfits=new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","狼咪"),("头部","shades","圆墨镜","咖啡喵"),("耳部","earTag","红色耳饰","雪花酥"),
@@ -31,7 +31,8 @@ internal sealed partial class PackageEditorPage
             ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
 
         var search=new TextBox();
-        var clear=Ui.Light("",()=>{
+        var clear=Ui.Light("",()=>{});
+        clear.Click+=(_,_)=>{
             foreach(var owner in player.Targets())
             {
                 if(AppearanceLayers.Layer(owner) is not {} patch)continue;
@@ -39,7 +40,7 @@ internal sealed partial class PackageEditorPage
                 if(patch.Count==0)owner.Remove("look");
             }
             Update();
-        });
+        };
         clear.Margin=new Thickness(4,0,0,0);
         var header=new DockPanel();DockPanel.SetDock(clear,Dock.Right);header.Children.Add(clear);
         header.Children.Add(Ui.Search(search,"搜索装扮或来源"));pinned.Children.Add(header);
@@ -169,7 +170,7 @@ internal sealed partial class PackageEditorPage
 
     // Only this panel sees the temporary wardrobe and replacement patches.
     // Browsing clips never creates a patch or commits a change.
-    private void EditOutfit(Grid right,JsonObject form,CatPlayer player,string group,JsonObject? original,Action editing,Action record)
+    private void EditOutfit(Grid right,JsonObject form,CatPlayer player,string group,JsonObject? original,Action<bool> editing,Action record)
     {
         if(editingOutfit)return;
         var wardrobe=(editor.Document["wardrobe"]?.DeepClone() as JsonArray)??new JsonArray();

@@ -184,7 +184,7 @@ internal sealed partial class PackageEditorPage
         private void Markers()
         {
             marks.Children.Clear();
-            if(ModeData["keyframes"] is not JsonArray frames||marks.ActualWidth<=0)return;
+            if(Keys is not JsonArray frames||marks.ActualWidth<=0)return;
             void Mark(long ms,bool eye)
             {
                 var dot=new Border{Width=eye?5:1,Height=5,CornerRadius=new CornerRadius(eye?3:0),Background=Ui.Brush(eye?"Accent":"Line")};
@@ -221,7 +221,7 @@ internal sealed partial class PackageEditorPage
                 {
                     var model=SkeletalRigAsset.Model(Pack.ResolveAsset(frame.Resource));
                     var pose=model.GetProperty("poses").GetProperty(frame.Pose??"idle");
-                    pixels=BaiSuSkin.Draw(model,pose,appearance,400,Mirror?-1:1,Bones);
+                    pixels=BaiSuSkin.Draw(model,pose,LookAt(Index),400,Mirror?-1:1,Bones);
                 }
                 bitmap.WritePixels(new Int32Rect(0,0,400,400),pixels,1600,0);
                 DrawSelection();error.Text="";

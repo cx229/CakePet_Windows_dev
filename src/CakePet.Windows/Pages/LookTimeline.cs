@@ -74,6 +74,7 @@ internal sealed partial class PackageEditorPage
         {
             var b=Ui.Light(name,run);b.Padding=new Thickness(8,4,8,4);b.Margin=new Thickness(2,1,2,1);bar.Children.Add(b);return b;
         }
+        Button all=null!,clear=null!;
         foreach(var (kind,name) in new[]{(RangeKind.Whole,"整体形象"),(RangeKind.Action,"当前动作"),(RangeKind.Frames,"帧编辑")})
         {
             if(!allowWhole&&kind==RangeKind.Whole)continue;
@@ -84,10 +85,10 @@ internal sealed partial class PackageEditorPage
                 Update(true);player.ScopeChanged?.Invoke();
             });
         }
-        var all=Add("全选",()=>{
+        all=Add("全选",()=>{
             player.SetPaused(true);state.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();
         });
-        var clear=Add("清空",()=>{state.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();});
+        clear=Add("清空",()=>{state.Selected.Clear();Update(true);player.ScopeChanged?.Invoke();});
         bar.Children.Add(count);
         void Draw()
         {
@@ -112,8 +113,7 @@ internal sealed partial class PackageEditorPage
             else
             {
                 if(!ctrl)state.Selected.Clear();
-                else if(!supported&&player.FrameEditing)state.Kind=RangeKind.Action;
-            if(state.Selected.Count<2)state.Selected.Add(player.Index);
+                else if(state.Selected.Count<2)state.Selected.Add(player.Index);
                 if(!state.Selected.Add(i))state.Selected.Remove(i);
                 state.Anchor=i;
             }

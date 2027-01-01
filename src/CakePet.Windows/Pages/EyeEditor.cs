@@ -54,8 +54,8 @@ internal sealed partial class PackageEditorPage
         var targets=player.Scope;
         var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
         top.Children.Add(Ui.Pair(heading,transition));
-        var left=Small("左眼",()=>PickEye(0,false));
-        var right=Small("右眼",()=>PickEye(1,false));
+        var left=Small("左眼",()=>{});
+        var right=Small("右眼",()=>{});
         var pair=new StackPanel{Orientation=Orientation.Horizontal,Children={left,right}};
         var note=Ui.Text("",11,true);
         top.Children.Add(Ui.Pair(pair,note));
@@ -72,7 +72,7 @@ internal sealed partial class PackageEditorPage
         string lastId="";
         bool syncing=false,writing=false;
         JsonObject Mode()=>player.ModeData;
-        JsonArray Frames()=>Mode()["keyframes"]!.AsArray();
+        JsonArray Frames()=>player.Keys!;
         JsonObject Key(int n)=>Frames()[n]!.AsObject();
         JsonObject? Cue()=> (Key(frame)["eyeCues"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x=>ReadInt(x["at"],0)==point);
         JsonObject? BaseEyes()=>editor.Document["appearance"]?["eyes"] as JsonObject;
@@ -223,7 +223,7 @@ internal sealed partial class PackageEditorPage
                 int n=player.Index;
                 bool newClip=lastId!=player.Id;
                 if(newClip){lastId=player.Id;frame=-1;}
-                bool supported=Mode()["keyframes"] is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
+                bool supported=player.Keys is JsonArray a&&a.Count==player.Time.Count&&player.Pose?.HasBody==true;
                 heading.Text=player.Id+" · 第 "+(n+1)+" 帧";heading.ToolTip=player.Id;
                 scroll.Visibility=supported?Visibility.Visible:Visibility.Collapsed;
                 tools.IsEnabled=pair.IsEnabled=transition.IsEnabled=supported;
@@ -290,6 +290,7 @@ internal sealed partial class PackageEditorPage
             }
             finally{syncing=false;}
         }
+        left.Click+=(_,_)=>PickEye(0,false);right.Click+=(_,_)=>PickEye(1,false);
         player.ScopeChanged+=()=>Refresh(true);
         transition.SelectionChanged+=(_,_)=>{if(!syncing&&transition.SelectedIndex>=0)Change("transition",transitions[transition.SelectedIndex]);};
         player.PositionChanged+=()=>Refresh();

@@ -14,7 +14,8 @@ public sealed class FoodInstance
         Owner=owner;Animation=animation;Center=center;Extent=extent;RemainingMs=lifetime;
         var pack=owner.Role.Package;
         var frame=animation.Current;
-        if(pack.CatAt(frame)?.Has("food")==true)Art=CatTemplates.Food(pack.Appearance);
+        if(pack.CatAt(frame) is {} pose&&pose.Has("food"))
+            Art=CatTemplates.Food(pose.FrameLook.ValueKind==JsonValueKind.Object?pose.FrameLook:pack.Appearance);
         else if(frame.Resource=="支鱼/fish-1.png"&&pack.Id=="baiasu")Art="白酥";
     }
     public string? Art {get;}

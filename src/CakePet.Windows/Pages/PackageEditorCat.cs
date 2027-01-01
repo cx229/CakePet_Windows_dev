@@ -11,7 +11,7 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵"];
     private static readonly string[] FoodArtLabels=["跟随形象","白酥的鱼","芝麻酥的鱼","珍珠奶茶","糯米团的绿鱼","雪花酥的浅紫鱼","狼咪的 Switch","咖啡喵的黑尾鱼"];
-    private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action update,Action<string> selectMotion,RolePackage pack,Action<string>? inherit)
+    private void CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,Action<string> selectMotion,RolePackage pack,Action<string>? inherit)
     {
         panel.Children.Clear();
         var outer=panel;
@@ -22,7 +22,7 @@ internal sealed partial class PackageEditorPage
         var baseline=SessionLibrary().Original(AppearanceLibrary.Name(form));
         var patterns=new[]{"plain","tabby","spots","mask"};
         var choice=new ComboBox{ItemsSource=new[]{"纯色","条纹","斑点","面罩"},SelectedIndex=Math.Max(0,Array.IndexOf(patterns,form["pattern"]?.ToString())),Width=120};
-        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];form.Remove("preset");update();}};
+        choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex>=0){form["pattern"]=patterns[choice.SelectedIndex];form.Remove("preset");update("pattern");}};
         panel.Children.Add(Ui.Pair(Ui.Caption("花纹"),choice));
         void Paint(string key,string label)
         {
@@ -45,13 +45,13 @@ internal sealed partial class PackageEditorPage
                 if(!NativeColorDialog.TryChoose(Window.GetWindow(buttonOwner),0xff000000u|Convert.ToUInt32(value,16),out var argb,colors))return;
                 form[key]=value=(argb&0xffffff).ToString("X6");
                 form.Remove("preset");
-                Display();update();
+                Display();update(key);
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
             var reset=Ui.Light("↺",()=>{
                 if(inherit!=null){inherit(key);return;}
                 value=baseline[key]?.ToString()?.TrimStart('#')??CatTemplates.Default(key);
-                form[key]=value;Display();update();
+                form[key]=value;Display();update(key);
             });
             reset.ToolTip="恢复"+label;reset.Padding=new Thickness(5,2,5,2);
             panel.Children.Add(Ui.Pair(Ui.Caption(label),new StackPanel{Orientation=Orientation.Horizontal,Children={button,reset}}));
@@ -73,7 +73,7 @@ internal sealed partial class PackageEditorPage
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial.Remove("attachments");
             var image=new Image{Height=42,Source=EyeCloseup(idle.WithEyes(null),System.Text.Json.JsonSerializer.SerializeToElement(trial),pack)};
-            var tile=Ui.PreviewTile(image,title,88,()=>{form["eyeStyle"]=style;SelectEyes();update();});
+            var tile=Ui.PreviewTile(image,title,88,()=>{form["eyeStyle"]=style;SelectEyes();update("eyeStyle");});
             styles[style]=tile;eyes.Children.Add(tile);
         }
         SelectEyes();
@@ -82,8 +82,8 @@ internal sealed partial class PackageEditorPage
         void Toggle(string key,string label)
         {
             var toggle=Ui.Switch(bool.TryParse(form[key]?.ToString(),out var enabled)&&enabled);
-            toggle.Checked+=(_,_)=>{form[key]=true;update();};
-            toggle.Unchecked+=(_,_)=>{form[key]=false;update();};
+            toggle.Checked+=(_,_)=>{form[key]=true;update(key);};
+            toggle.Unchecked+=(_,_)=>{form[key]=false;update(key);};
             panel.Children.Add(Ui.Pair(Ui.Caption(label),toggle));
         }
         Toggle("gradientEyes","眼睛渐变");Paint("irisTop","眼睛上色");
@@ -112,7 +112,7 @@ internal sealed partial class PackageEditorPage
                 var icon=new Image{Height=48,Source=DrawCat(prop,System.Text.Json.JsonSerializer.SerializeToElement(trial),pack,120)};
                 var b=Ui.PreviewTile(icon,FoodArtLabels[i],91,()=>{
                     if(index==0)form.Remove("foodChoice");else form["foodChoice"]=FoodArtIds[index];
-                    FoodSelection();update();
+                    FoodSelection();update("foodChoice");
                 });
                 foodCards.Add(b);foodTiles.Children.Add(b);
             }
@@ -123,7 +123,7 @@ internal sealed partial class PackageEditorPage
             var foodChoice=new ComboBox{ItemsSource=FoodArtLabels,SelectedIndex=Math.Max(0,Array.IndexOf(FoodArtIds,form["foodChoice"]?.ToString()))};
             foodChoice.SelectionChanged+=(_,_)=>{
                 if(foodChoice.SelectedIndex<=0)form.Remove("foodChoice");else form["foodChoice"]=FoodArtIds[foodChoice.SelectedIndex];
-                update();
+                update("foodChoice");
             };
             panel.Children.Add(foodChoice);
         }
@@ -137,7 +137,7 @@ internal sealed partial class PackageEditorPage
         group.Expanded+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=true;};
         group.Collapsed+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=false;};
         var grid=new Grid{Children={group}};
-        if(extra!=null){extra.VerticalAlignment=VerticalAlignment.Top;extra.HorizontalAlignment=HorizontalAlignment.Right;grid.Children.Add(extra);}
+        if(extra!=null){extra.Margin=new Thickness(0,1,31,0);extra.VerticalAlignment=VerticalAlignment.Top;extra.HorizontalAlignment=HorizontalAlignment.Right;grid.Children.Add(extra);}
         var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(6);parent.Children.Add(card);
         return body;
     }

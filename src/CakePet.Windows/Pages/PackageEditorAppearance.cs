@@ -282,7 +282,6 @@ internal sealed partial class PackageEditorPage
             lastClip=player.Id;lastIndex=player.Index;
             foreach(var pane in new[]{palette,face,sizes,reset,colors,eyes})pane.Children.Clear();
             var view=player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,player.Index);
-            var prior=view.DeepClone().AsObject();
             bool whole=appearanceScope.Kind==RangeKind.Whole;
             string inherit=player.FrameEditing?"跟随动作":"跟随形象";
             void Clear(Func<string,bool> match)
@@ -298,23 +297,23 @@ internal sealed partial class PackageEditorPage
             if(!whole)
                 foreach(var (pane,title) in new[]{(colors,"外观"),(eyes,"五官")})
                     pane.Children.Add(Ui.Pair(Ui.Caption(title),Ui.Light(inherit,()=>Clear(k=>Category(k)==title))));
-            void RefreshForm()
+            void RefreshForm(params string[] fields)
             {
                 if(player.FrameEditing)player.SetPaused(true);
-                foreach(var field in prior.Select(x=>x.Key).Union(view.Select(x=>x.Key)))
+                foreach(var owner in player.Targets())
                 {
-                    if(!whole&&field=="preset"||JsonNode.DeepEquals(prior[field],view[field]))continue;
-                    foreach(var owner in player.Targets())
+                    var patch=player.Patch(owner);
+                    if(whole&&view["preset"]==null)patch.Remove("preset");
+                    foreach(var field in fields)
                     {
-                        if(whole&&view[field]==null)owner.Remove(field);
-                        else player.Patch(owner)[field]=view[field]?.DeepClone();
+                        if(whole&&view[field]==null)patch.Remove(field);
+                        else patch[field]=view[field]?.DeepClone();
                     }
                 }
-                prior=view.DeepClone().AsObject();
                 ChangedLook();player.RefreshForm();
             }
-            CatPalette(palette,face,view,RefreshForm,PreviewProp,pack,whole?null:field=>Clear(k=>k==field));
-            var sliders=new List<(Slider Slider,double Initial)>();
+            CatPalette(palette,face,view,field=>RefreshForm(field),PreviewProp,pack,whole?null:field=>Clear(k=>k==field));
+            var sliders=new List<(Slider Slider,double Initial,string Field)>();
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
             bool batch=false;
             var group=new StackPanel();
@@ -324,7 +323,7 @@ internal sealed partial class PackageEditorPage
                 var value=double.TryParse(view[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
                 var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
                 double initial=double.TryParse(defaults[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var orig)?Math.Clamp(orig,min,max):1;
-                sliders.Add((slider,initial));
+                sliders.Add((slider,initial,field));
                 var row=new DockPanel{Margin=new Thickness(0,2,0,2)};
                 var text=Ui.Text(label,12);text.Width=61;text.VerticalAlignment=VerticalAlignment.Center;
                 row.Children.Add(text);
@@ -359,7 +358,7 @@ internal sealed partial class PackageEditorPage
                 slider.ValueChanged+=(_,_)=>{
                     if(slider.IsMouseCaptureWithin&&Math.Abs(slider.Value-1) is >.001 and <.012){slider.Value=1;return;}
                     ShowNumber();view[field]=Math.Round(slider.Value,2);
-                    if(!batch)RefreshForm();
+                    if(!batch){RefreshForm(field);ShowNumber();}
                 };
             }
             group=FoldGroup(face,"大小与间距");
@@ -373,9 +372,9 @@ internal sealed partial class PackageEditorPage
             void ResetSizes(bool uniform)
             {
                 batch=true;
-                try{foreach(var (slider,initial) in sliders)slider.Value=uniform?1:initial;}
+                try{foreach(var (slider,initial,field) in sliders){slider.Value=uniform?1:initial;view[field]=slider.Value;}}
                 finally{batch=false;}
-                RefreshForm();
+                RefreshForm(sliders.Select(s=>s.Field).ToArray());
             }
             reset.Children.Add(Ui.Pair(Ui.Caption("身体比例"),new StackPanel{Orientation=Orientation.Horizontal,Children={
                 Ui.Light(whole?"恢复形象比例":inherit,()=>{if(whole)ResetSizes(false);else Clear(k=>Category(k)=="比例");}),Ui.More(("统一设为 100%",()=>ResetSizes(true)))}}));

@@ -121,7 +121,7 @@ internal sealed partial class PackageEditorPage
         var current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
         var categories=keys.SelectMany(k=>editor.Membership(false,k)).Distinct().ToList();
         if(keys.Any(k=>!editor.Membership(false,k).Any()))categories.Add("未分组");
-        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览","已设表情"}.Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
+        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览","已设表情","已调形象"}.Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
         var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
         var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
         DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
@@ -131,7 +131,16 @@ internal sealed partial class PackageEditorPage
         var cards=new Dictionary<string,(Button Button,Image Image,TextBlock Mark)>();
         var cache=new WpfImageCache(pack);
         bool Edited(string key)=>editor.Mode(key)["eyes"]!=null||
-            editor.Mode(key)["keyframes"] is JsonArray frames&&frames.Any(x=>x?["eyes"]!=null||x?["eyeCues"]!=null);
+            (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray frames&&frames.Any(x=>x?["eyes"]!=null||x?["eyeCues"]!=null);
+        bool Styled(string key)=>editor.Mode(key)["look"]!=null||
+            (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray list&&list.Any(x=>x?["look"]!=null);
+        void Mark(string key,TextBlock badge)
+        {
+            bool eyes=Edited(key),look=Styled(key);
+            badge.Visibility=eyes||look?Visibility.Visible:Visibility.Collapsed;
+            badge.Foreground=Ui.Brush(look?"MintInk":"Accent");
+            badge.ToolTip=look?(eyes?"已调形象和表情":"已调形象"):"已设表情";
+        }
         void DrawVisible()
         {
             if(!scroll.IsVisible||scroll.ActualHeight<=0)return;
@@ -154,7 +163,7 @@ internal sealed partial class PackageEditorPage
             string group=category.SelectedItem?.ToString()??"全部动作";
             var names=keys.Where(k=>k.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&
                 (group switch{
-                    "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),
+                    "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
                     "未分组"=>!editor.Membership(false,k).Any(),_=>editor.Membership(false,k).Contains(group)
                 }));
             if(group=="最近预览")names=names.OrderBy(k=>recentClips.IndexOf(k));
@@ -162,7 +171,7 @@ internal sealed partial class PackageEditorPage
             foreach(var key in names)
             {
                 var (button,_,mark)=cards[key];Ui.SelectTile(button,key==current);
-                mark.Visibility=Edited(key)?Visibility.Visible:Visibility.Collapsed;
+                Mark(key,mark);
                 tiles.Children.Add(button);
             }
             if(tiles.Children.Count==0)tiles.Children.Add(Ui.Text("没有匹配的动作",12,true));
@@ -195,9 +204,9 @@ internal sealed partial class PackageEditorPage
             foreach(var (key,card) in cards)
             {
                 card.Image.Source=null;
-                card.Mark.Visibility=Edited(key)?Visibility.Visible:Visibility.Collapsed;
+                Mark(key,card.Mark);
             }
-            if(category.SelectedIndex==2)Refresh(false);
+            if(category.SelectedIndex is 2 or 3)Refresh(false);
             else scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         };
         area.Unloaded+=(_,_)=>cache.Clear();
