@@ -169,7 +169,7 @@ internal sealed partial class PackageEditorPage
         var name=Ui.CompactText(key,15);name.FontWeight=FontWeights.SemiBold;
         var commands=new StackPanel{Orientation=Orientation.Horizontal};
         var player=new CatPlayer(()=>data,appearancePaused,appearanceMirror,appearanceBones,previewLengths){Scope=appearanceScope};
-        player.FrameForm=i=>player.View(data,editor.Document["wardrobe"] as JsonArray,i,true);
+        player.FrameForm=i=>player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,i,true);
         HistoryControls(commands,layout,player);
         commands.Children.Add(SkeletonSwitch(true));
         if(!Staged){var save=Ui.Button("保存",Save,true);save.Margin=new Thickness(12,0,0,0);commands.Children.Add(save);}
@@ -281,7 +281,7 @@ internal sealed partial class PackageEditorPage
         {
             lastClip=player.Id;lastIndex=player.Index;
             foreach(var pane in new[]{palette,face,sizes,reset,colors,eyes})pane.Children.Clear();
-            var view=player.View(data,editor.Document["wardrobe"] as JsonArray,player.Index);
+            var view=player.ScopedForm(data,editor.Document["wardrobe"] as JsonArray,player.Index);
             var prior=view.DeepClone().AsObject();
             bool whole=appearanceScope.Kind==RangeKind.Whole;
             string inherit=player.FrameEditing?"跟随动作":"跟随形象";

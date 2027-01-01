@@ -27,7 +27,7 @@ internal sealed partial class PackageEditorPage
         public bool FrameEditing=>Scope.Kind==RangeKind.Frames;
         public Action? ScopeChanged,InvalidateStrip;
         public Func<int,JsonObject>? FrameForm;
-        public JsonObject View(JsonObject basis,JsonArray? wardrobe,int index,bool playback=false)
+        public JsonObject ScopedForm(JsonObject basis,JsonArray? wardrobe,int index,bool playback=false)
         {
             var mode=playback||Scope.Kind!=RangeKind.Whole?AppearanceLayers.Layer(ModeData):null;
             var key=(playback||FrameEditing)&&Keys is {} keys&&index>=0&&index<keys.Count?AppearanceLayers.Layer(keys[index] as JsonObject):null;

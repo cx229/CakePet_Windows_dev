@@ -44,7 +44,7 @@ internal sealed partial class PackageEditorPage
         var header=new DockPanel();DockPanel.SetDock(clear,Dock.Right);header.Children.Add(clear);
         header.Children.Add(Ui.Search(search,"搜索装扮或来源"));pinned.Children.Add(header);
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
-        JsonObject Current()=>player.View(form,LibraryItems(),player.Index);
+        JsonObject Current()=>player.ScopedForm(form,LibraryItems(),player.Index);
         void Update(){record();player.RefreshForm();Redraw();}
         void Switch(JsonObject item,bool wear)
         {

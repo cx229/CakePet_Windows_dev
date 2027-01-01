@@ -63,6 +63,15 @@ internal sealed partial class PackageEditorPage
             Tab("表情");Scope("帧编辑");
             var paper=(SolidColorBrush)Ui.Brush("Canvas");
             var ink=(SolidColorBrush)Ui.Brush("Ink");
+            var accent=(SolidColorBrush)Ui.Brush("Primary");
+            foreach(int theme in new[]{1,2})
+            {
+                Ui.ApplyPalette(theme);
+                Ui.SetArea(Ui.Area.Home);var blue=accent.Color;
+                Ui.SetArea(Ui.Area.Settings);var green=accent.Color;
+                Ui.SetArea(Ui.Area.Material);
+                Check(blue.B>blue.G&&green.G>green.B&&accent.Color.R>accent.Color.G,"area palette");
+            }
             foreach(int mode in new[]{2,1})
             {
                 Ui.ApplyPalette(mode);window.UpdateLayout();
@@ -98,6 +107,36 @@ internal sealed partial class PackageEditorPage
             }
             Motion("翻滚");Motion("静坐");
             Check(player.Paused&&player.Time.Total==length&&player.Pose?.Eyes?.Left=="smile","switching lost timeline or edits");
+            Tab("五官");Scope("当前动作");Click("元咪");
+            Check(page.editor.Mode("静坐")["look"]?["eyeStyle"]?.ToString()=="yuan","action appearance");
+            Scope("帧编辑");Click("咖啡喵");
+            Check(player.LookAt(0).GetProperty("eyeStyle").GetString()=="coffee"&&
+                player.LookAt(1).GetProperty("eyeStyle").GetString()=="yuan","isolated frame appearance");
+            Tab("比例");Scope("全选");
+            var scale=Find<Slider>(tabs).First(s=>s.Maximum==1.1);
+            scale.Value=1.07;
+            Check(page.editor.Mode("静坐")["keyframes"]!.AsArray().All(f=>f?["look"]?["headSize"]!=null),"batch proportions");
+            Scope("清空");Tab("装扮");
+            void Outfit(string caption)
+            {
+                var button=Find<Button>(page.host).Single(b=>Equals(b.Content,caption)&&b.IsVisible);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+            }
+            void Add()
+            {
+                Click("新建头部装扮");
+                var source=Find<ComboBox>(page.host).Single(x=>Equals(x.ToolTip,"选择素材包中的图片或动画"));
+                source.SelectedItem="动画 · 静坐";window.UpdateLayout();
+                Check(page.editingOutfit&&player.LookAt(0).GetProperty("attachments").GetArrayLength()>0,"live local draft");
+            }
+            string baseline=page.editor.Document.ToJsonString();
+            Add();Motion("翻滚");Scope("当前动作");Outfit("取消");
+            Check(!page.editingOutfit&&baseline==page.editor.Document.ToJsonString(),"cancelled outfit changed manifest");
+            Motion("静坐");Scope("帧编辑");Add();Outfit("保存装扮");
+            Check(page.editor.Document["wardrobe"]?.AsArray().Count==1&&page.editor.Mode("静坐")["keyframes"]?[0]?["look"]?["wear"]!=null,"outfit was not saved");
+            Click("静坐 · 摘下");Click("静坐 · 佩戴");
+            Check(page.editor.Document["wardrobe"]?.AsArray().Count==1,"reattaching duplicated the saved item");
+            Tab("表情");
             player.SetView(2,0,0);
             Check(player.View.Item1==2,"zoom");
             Scope("全选");Click("疑惑");

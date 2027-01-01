@@ -243,7 +243,7 @@ internal sealed partial class PackageEditorPage
         side.Children.Add(Ui.Pair(Ui.Caption("姿态"),poseBox));
         side.Children.Add(Ui.Pair(Ui.Caption("关键姿态"),keyIndex));
         var player=new CatPlayer(()=>editor.Document["appearance"] as JsonObject??new JsonObject(),true){Margin=new Thickness(0,0,12,0)};
-        player.FrameForm=i=>player.View(editor.Document["appearance"] as JsonObject??new JsonObject(),editor.Document["wardrobe"] as JsonArray,i,true);
+        player.FrameForm=i=>player.ScopedForm(editor.Document["appearance"] as JsonObject??new JsonObject(),editor.Document["wardrobe"] as JsonArray,i,true);
         Timeline(player,false);
         eyes=new TabItem{Header="表情",Content=EyePanel(player,()=>{
             keys=draft["keyframes"]!.DeepClone().AsArray();
