@@ -51,12 +51,30 @@ public sealed class RoleRuntime
         "self.foodLureActive"=>SystemValue?.Invoke(key)??(StateFunction is "feed/lure" or "snap/feed/lure"),"self.forageTravelActive"=>SystemValue?.Invoke(key)??(StateFunction==PetEngine.ForagePath),
         "self.config.moveEnabled"=>!StaticStandby,"self.relativeVx"=>relativeVx,
         "self.timeMinute"=>DateTime.Now.Hour*60d+DateTime.Now.Minute,"self.weekday"=>(double)(((int)DateTime.Now.DayOfWeek+6)%7+1),"self.date"=>DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),"self.animation"=>Animation?.Mode.Id,_=>SystemValue?.Invoke(key)};
+    public void Configure(RoleSettings settings)
+    {
+        if(Functions==null)return;
+        if(Functions.Configure(settings)){
+            pendingAnimations.Clear();rhythm.Reset();ambient=false;authoredThinking=null;
+            if(initialized){
+                Functions.Dispatch("role.initialized");
+                if(Physics==PhysicalState.Free)eventReaction=false;
+            }
+        }
+        if(initialized)RefreshFunctions(true);
+    }
     public void Initialize()
     {
         if(initialized||Functions==null)return;initialized=true;
         Functions.Dispatch("role.instanceCreated");Functions.Dispatch("role.initialized");RefreshFunctions(true);
     }
-    public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null){if(initialized)Functions?.Dispatch(evt,data);}
+    internal Action<string>? Observed;
+    public void Dispatch(string evt,IReadOnlyDictionary<string,object?>? data=null)
+    {
+        if(!initialized)return;
+        Functions?.Dispatch(evt,data);
+        if(evt is "input.dragStart" or "physics.rollEntered" or "food.consumed")Observed?.Invoke(evt);
+    }
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
     public bool PlayExternal(IEnumerable<string> modes){var valid=modes.Where(Package.IsPlayable).Distinct().ToArray();if(valid.Length==0)return false;pendingAnimations.Clear();eventReaction=true;return Play("external",valid[random.Next(valid.Length)]);}
@@ -83,15 +101,17 @@ public sealed class RoleRuntime
                     candidates.Length==1&&candidates[0]==Animation.Mode.Id&&
                     Package.Authored!.Functions.TryGetValue(id,out var binding)&&Field(binding,"keepCurrentReaction").ValueKind==JsonValueKind.True)
                     return true;
-                if(id=="f001"&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
-                    Package.Authored!.Variables.TryGetValue("mood",out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
+                var idleKey=Text(Field(Package.Authored!.Functions.GetValueOrDefault(id),"idleVariable"));
+                if(idleKey.Length==0&&Package.Version!="1.30"&&id=="f001")idleKey="mood";
+                if(idleKey.Length>0&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
+                    Package.Authored!.Variables.TryGetValue(idleKey,out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
                     animationDispatch!=Functions.DispatchSerial)
                 {
                     bool wall=Physics==PhysicalState.Climbing;
                     if(ambient&&!Animation.Ended&&rhythm.Same(candidates,wall))return true;
-                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var value);
+                    TryNumber(Functions.Values.GetValueOrDefault(idleKey),out var value);
                     bool Supplemental(string m)=>Package.IsPlayable(m)&&Package.Modes[m].Loop!=LoopKind.Infinite&&Package.Modes[m].Next==null;
-                    var pick=rhythm.Choose(candidates,config,value,wall,Supplemental,random);
+                    var pick=rhythm.Choose(candidates,config,value,wall,Supplemental,random,Functions.Parameter);
                     animationDispatch=Functions.DispatchSerial;pendingAnimations.Clear();eventReaction=false;stateAnimationOwned=true;
                     Play(id,pick.Mode,idle:true);
                     Animation.SetIdleTarget(pick.HoldMs);
@@ -101,9 +121,9 @@ public sealed class RoleRuntime
                 if(Field(action,"avoidCurrent").ValueKind==JsonValueKind.True&&candidates.Length>1)candidates=candidates.Where(x=>x!=Animation.Mode.Id).ToArray();
                 // The package owns weights (repeated entries) and thresholds.
                 // Keep locomotion, edge poses and authored one-shots independent.
-                if(id=="f001"&&!explicitEvent&&!Snapped&&candidates.Contains("静坐")&&
-                    Package.Authored!.Variables.TryGetValue("mood",out var definition)&&
-                    TryNumber(Functions.Values.GetValueOrDefault("mood"),out var mood))
+                if(idleKey.Length>0&&!explicitEvent&&!Snapped&&candidates.Contains("静坐")&&
+                    Package.Authored!.Variables.TryGetValue(idleKey,out var definition)&&
+                    TryNumber(Functions.Values.GetValueOrDefault(idleKey),out var mood))
                     foreach(var band in Items(Field(definition,"idlePools")))
                     {
                         if(Field(band,"from") is not {ValueKind:JsonValueKind.Number} min||
@@ -245,7 +265,7 @@ public sealed class RoleRuntime
     {
         if(!CanTrigger(path))return false;
         if(Functions==null)return Select(path,meal:MealFor(data?.GetValueOrDefault("food")));
-        if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
+        if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)(Package.Authored?.PatClicks??2)}});
         else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
         else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);
         else return false;

@@ -1,5 +1,5 @@
 {
-  "version": "1.21",
+  "version": "1.30",
   "id": "baisu-rig",
   "name": "白酥",
   "shortName": "酥",
@@ -41,7 +41,10 @@
           "炸毛",
           "宕机-探头"
         ],
-        "accentChance": 0.5
+        "accentChance": 0.5,
+        "activityParameter": "activity",
+        "sleepParameter": "sleep",
+        "continueParameter": "again"
       },
       "min": -10,
       "max": 10,
@@ -474,7 +477,8 @@
             }
           }
         }
-      ]
+      ],
+      "idleVariable": "mood"
     },
     "f_mouse_walk": {
       "name": "追赶鼠标",
@@ -1176,10 +1180,43 @@
               "event": "input.clicks",
               "filters": [
                 {
-                  "compare": [
-                    "[event.count]",
-                    "==",
-                    2
+                  "any": [
+                    {
+                      "all": [
+                        {
+                          "compare": [
+                            "[self.platform]",
+                            "==",
+                            "windows"
+                          ]
+                        },
+                        {
+                          "compare": [
+                            "[event.count]",
+                            "==",
+                            1
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "all": [
+                        {
+                          "compare": [
+                            "[self.platform]",
+                            "==",
+                            "android"
+                          ]
+                        },
+                        {
+                          "compare": [
+                            "[event.count]",
+                            "==",
+                            2
+                          ]
+                        }
+                      ]
+                    }
                   ]
                 }
               ]
@@ -1206,14 +1243,16 @@
                 "compare": [
                   "[self.vars.pat_count]",
                   ">=",
-                  3
+                  "[self.params.pats]"
                 ]
               },
               "actions": [
                 {
                   "type": "animation.set",
                   "modes": [
-                    "宕机"
+                    "宕机",
+                    "摇头",
+                    "高兴"
                   ],
                   "interrupt": true,
                   "conditions": {
@@ -1297,12 +1336,6 @@
                   "variable": "pat_count",
                   "operation": "set",
                   "value": 0
-                },
-                {
-                  "type": "variable.set",
-                  "variable": "mood",
-                  "operation": "subtract",
-                  "value": 2
                 }
               ]
             },
@@ -1542,7 +1575,7 @@
         {
           "type": "timer.start",
           "timer": "连续摸头",
-          "seconds": 8
+          "seconds": 3.5
         }
       ]
     },
@@ -1667,12 +1700,6 @@
         ]
       },
       "actions": [
-        {
-          "type": "variable.set",
-          "variable": "mood",
-          "operation": "subtract",
-          "value": 1
-        },
         {
           "type": "animation.set",
           "modes": [
@@ -2409,7 +2436,8 @@
         {
           "type": "size.reset"
         }
-      ]
+      ],
+      "platform": "android"
     },
     "f_instance_init": {
       "name": "初始化角色",
@@ -2446,7 +2474,9 @@
         {
           "type": "animation.set",
           "modes": [
-            "高兴"
+            "高兴",
+            "侧尾",
+            "抬头回应"
           ],
           "interrupt": true,
           "conditions": {
@@ -2470,12 +2500,6 @@
               true
             ]
           }
-        },
-        {
-          "type": "variable.set",
-          "variable": "mood",
-          "operation": "add",
-          "value": 1
         }
       ]
     },
@@ -2621,6 +2645,163 @@
       ],
       "groups": [
         "玩家交互"
+      ],
+      "platform": "android"
+    },
+    "watch_lift": {
+      "name": "围观提起",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.attention]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "input.dragStart"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    4
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "抬头回应"
+          ],
+          "interrupt": true
+        }
+      ]
+    },
+    "watch_throw": {
+      "name": "围观抛掷",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.attention]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "physics.rollEntered"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    5
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "摇头"
+          ],
+          "interrupt": true
+        }
+      ]
+    },
+    "watch_meal": {
+      "name": "围观进食",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.attention]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "food.consumed"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    3
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "侧尾"
+          ],
+          "interrupt": true
+        }
       ]
     }
   },
@@ -2660,7 +2841,31 @@
     }
   },
   "interactionEdition": 1,
-  "hiddenModes": {"摊平睡": {"type": "skeletal", "rig": "skeletal/baisu.cp3d.json", "loopMode": "off", "groups": ["睡眠与休息"], "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}], "comic": {"gesture": "sprawl", "zzz": true}, "defaultComic": {"gesture": "sprawl", "zzz": true}}},
+  "hiddenModes": {
+    "摊平睡": {
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json",
+      "loopMode": "off",
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 12000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "sprawl",
+        "zzz": true
+      },
+      "defaultComic": {
+        "gesture": "sprawl",
+        "zzz": true
+      }
+    }
+  },
   "tailAnchorEdition": 1,
   "comicEdition": 1,
   "restEdition": 1,
@@ -2866,8 +3071,16 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "生气": {
-      "defaultEyes": { "left": "angry", "right": "angry", "transition": "cut" },
-      "eyes": { "left": "angry", "right": "angry", "transition": "cut" },
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
       "loopMode": "timed",
       "duration": {
         "min": 1000,
@@ -3047,8 +3260,14 @@
           "anchorY": -234,
           "verticalAlign": "top",
           "pose": "落地·1",
-          "defaultEyes": { "left": "squeeze", "transition": "cut" },
-          "eyes": { "left": "squeeze", "transition": "cut" }
+          "defaultEyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          },
+          "eyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          }
         },
         {
           "delay": [
@@ -3058,8 +3277,14 @@
           "anchorY": -117,
           "verticalAlign": "top",
           "pose": "落地·2",
-          "defaultEyes": { "left": "squeeze", "transition": "cut" },
-          "eyes": { "left": "squeeze", "transition": "cut" }
+          "defaultEyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          },
+          "eyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          }
         },
         {
           "delay": [
@@ -3706,15 +3931,27 @@
           ],
           "verticalAlign": "top",
           "pose": "扒鱼·4",
-          "defaultEyes": { "left": "squeeze", "transition": "cut" },
-          "eyes": { "left": "squeeze", "transition": "cut" }
+          "defaultEyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          },
+          "eyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          }
         },
         {
           "delay": 70,
           "verticalAlign": "top",
           "pose": "扒鱼·5",
-          "defaultEyes": { "left": "squeeze", "transition": "cut" },
-          "eyes": { "left": "squeeze", "transition": "cut" }
+          "defaultEyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          },
+          "eyes": {
+            "left": "squeeze",
+            "transition": "cut"
+          }
         },
         {
           "delay": 70,
@@ -3884,8 +4121,15 @@
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "infinite",
-      "groups": ["角色展示"],
-      "keyframes": [{ "delay": 120, "pose": "外出·1" }]
+      "groups": [
+        "角色展示"
+      ],
+      "keyframes": [
+        {
+          "delay": 120,
+          "pose": "外出·1"
+        }
+      ]
     },
     "吸引": {
       "loopMode": "infinite",
@@ -3921,8 +4165,14 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空": {
-      "defaultEyes": { "left": "round", "transition": "cut" },
-      "eyes": { "left": "round", "transition": "cut" },
+      "defaultEyes": {
+        "left": "round",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "round",
+        "transition": "cut"
+      },
       "loopMode": "timed",
       "duration": {
         "min": 1000,
@@ -3980,8 +4230,14 @@
       "rig": "skeletal/baisu.cp3d.json"
     },
     "吸引落空-探头": {
-      "defaultEyes": { "left": "round", "transition": "cut" },
-      "eyes": { "left": "round", "transition": "cut" },
+      "defaultEyes": {
+        "left": "round",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "round",
+        "transition": "cut"
+      },
       "loopMode": "timed",
       "duration": {
         "min": 1000,
@@ -4291,232 +4547,698 @@
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "comic": {"tail": "curl"},
-      "defaultComic": {"tail": "curl"}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "tail": "curl"
+      },
+      "defaultComic": {
+        "tail": "curl"
+      }
     },
     "拍尾": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "comic": {"tail": "tap", "side": -1},
-      "defaultComic": {"tail": "tap", "side": -1}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "tail": "tap",
+        "side": -1
+      },
+      "defaultComic": {
+        "tail": "tap",
+        "side": -1
+      }
     },
     "不满": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
-      "eyes": {"left": "half", "right": "half", "transition": "cut"},
-      "comic": {"gesture": "sulk", "tail": "curl", "bubble": "dots", "dots": 3, "delay": 380},
-      "defaultComic": {"gesture": "sulk", "tail": "curl", "bubble": "dots", "dots": 3, "delay": 380}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "sulk",
+        "tail": "curl",
+        "bubble": "dots",
+        "dots": 3,
+        "delay": 380
+      },
+      "defaultComic": {
+        "gesture": "sulk",
+        "tail": "curl",
+        "bubble": "dots",
+        "dots": 3,
+        "delay": 380
+      }
     },
     "闹脾气": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "sulk", "tail": "tap", "side": -1},
-      "defaultComic": {"gesture": "sulk", "tail": "tap", "side": -1}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "sulk",
+        "tail": "tap",
+        "side": -1
+      },
+      "defaultComic": {
+        "gesture": "sulk",
+        "tail": "tap",
+        "side": -1
+      }
     },
     "很生气": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "angry", "tail": "tap", "bubble": "scribble", "anger": true, "delay": 390},
-      "defaultComic": {"gesture": "angry", "tail": "tap", "bubble": "scribble", "anger": true, "delay": 390}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "angry",
+        "tail": "tap",
+        "bubble": "scribble",
+        "anger": true,
+        "delay": 390
+      },
+      "defaultComic": {
+        "gesture": "angry",
+        "tail": "tap",
+        "bubble": "scribble",
+        "anger": true,
+        "delay": 390
+      }
     },
     "暴怒": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "rage", "tail": "lash", "side": -1, "anger": true, "smoke": true, "delay": 220},
-      "defaultComic": {"gesture": "rage", "tail": "lash", "side": -1, "anger": true, "smoke": true, "delay": 220}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "rage",
+        "tail": "lash",
+        "side": -1,
+        "anger": true,
+        "smoke": true,
+        "delay": 220
+      },
+      "defaultComic": {
+        "gesture": "rage",
+        "tail": "lash",
+        "side": -1,
+        "anger": true,
+        "smoke": true,
+        "delay": 220
+      }
     },
     "气得发抖": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "tremble", "tail": "shake", "bubble": "scribble", "frame": "burst", "delay": 320},
-      "defaultComic": {"gesture": "tremble", "tail": "shake", "bubble": "scribble", "frame": "burst", "delay": 320}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "tremble",
+        "tail": "shake",
+        "bubble": "scribble",
+        "frame": "burst",
+        "delay": 320
+      },
+      "defaultComic": {
+        "gesture": "tremble",
+        "tail": "shake",
+        "bubble": "scribble",
+        "frame": "burst",
+        "delay": 320
+      }
     },
     "气急败坏": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "eyes": {"left": "angry", "right": "angry", "transition": "cut"},
-      "comic": {"gesture": "stomp", "tail": "lash", "anger": true, "smoke": true, "delay": 250},
-      "defaultComic": {"gesture": "stomp", "tail": "lash", "anger": true, "smoke": true, "delay": 250}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "angry",
+        "right": "angry",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "stomp",
+        "tail": "lash",
+        "anger": true,
+        "smoke": true,
+        "delay": 250
+      },
+      "defaultComic": {
+        "gesture": "stomp",
+        "tail": "lash",
+        "anger": true,
+        "smoke": true,
+        "delay": 250
+      }
     },
     "尖叫": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "squeeze", "right": "squeeze", "transition": "cut"},
-      "eyes": {"left": "squeeze", "right": "squeeze", "transition": "cut"},
-      "comic": {"gesture": "scream", "waves": true, "delay": 340},
-      "defaultComic": {"gesture": "scream", "waves": true, "delay": 340}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "squeeze",
+        "right": "squeeze",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "squeeze",
+        "right": "squeeze",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "scream",
+        "waves": true,
+        "delay": 340
+      },
+      "defaultComic": {
+        "gesture": "scream",
+        "waves": true,
+        "delay": 340
+      }
     },
     "赌气": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "closed", "right": "closed", "transition": "cut"},
-      "eyes": {"left": "closed", "right": "closed", "transition": "cut"},
-      "comic": {"gesture": "sulk", "bubble": "dots", "frame": "cloud", "dots": 4, "delay": 420},
-      "defaultComic": {"gesture": "sulk", "bubble": "dots", "frame": "cloud", "dots": 4, "delay": 420}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "closed",
+        "right": "closed",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "closed",
+        "right": "closed",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "sulk",
+        "bubble": "dots",
+        "frame": "cloud",
+        "dots": 4,
+        "delay": 420
+      },
+      "defaultComic": {
+        "gesture": "sulk",
+        "bubble": "dots",
+        "frame": "cloud",
+        "dots": 4,
+        "delay": 420
+      }
     },
     "气消了": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
-      "eyes": {"left": "half", "right": "half", "transition": "cut"},
-      "comic": {"gesture": "cool", "tail": "curl", "smoke": true, "delay": 580},
-      "defaultComic": {"gesture": "cool", "tail": "curl", "smoke": true, "delay": 580}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "cool",
+        "tail": "curl",
+        "smoke": true,
+        "delay": 580
+      },
+      "defaultComic": {
+        "gesture": "cool",
+        "tail": "curl",
+        "smoke": true,
+        "delay": 580
+      }
     },
     "无语": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["情绪"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "defaultEyes": {"left": "half", "right": "half", "transition": "cut"},
-      "eyes": {"left": "half", "right": "half", "transition": "cut"},
-      "comic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240},
-      "defaultComic": {"gesture": "blank", "bubble": "dots", "dots": 6, "sweat": true, "delay": 240}
+      "groups": [
+        "情绪"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "defaultEyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "eyes": {
+        "left": "half",
+        "right": "half",
+        "transition": "cut"
+      },
+      "comic": {
+        "gesture": "blank",
+        "bubble": "dots",
+        "dots": 6,
+        "sweat": true,
+        "delay": 240
+      },
+      "defaultComic": {
+        "gesture": "blank",
+        "bubble": "dots",
+        "dots": 6,
+        "sweat": true,
+        "delay": 240
+      }
     },
     "睡觉": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 26000, "verticalAlign": "top"}],
-      "comic": {"gesture": "sleepCycle", "zzz": true},
-      "defaultComic": {"gesture": "sleepCycle", "zzz": true}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 26000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "sleepCycle",
+        "zzz": true
+      },
+      "defaultComic": {
+        "gesture": "sleepCycle",
+        "zzz": true
+      }
     },
     "打瞌睡": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "comic": {"gesture": "doze", "bubble": "dots", "dots": 3, "delay": 600},
-      "defaultComic": {"gesture": "doze", "bubble": "dots", "dots": 3, "delay": 600}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "doze",
+        "bubble": "dots",
+        "dots": 3,
+        "delay": 600
+      },
+      "defaultComic": {
+        "gesture": "doze",
+        "bubble": "dots",
+        "dots": 3,
+        "delay": 600
+      }
     },
     "点头惊醒": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 2800, "verticalAlign": "top"}],
-      "comic": {"gesture": "startle", "bubble": "alert", "frame": "burst", "delay": 1530},
-      "defaultComic": {"gesture": "startle", "bubble": "alert", "frame": "burst", "delay": 1530}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 2800,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "startle",
+        "bubble": "alert",
+        "frame": "burst",
+        "delay": 1530
+      },
+      "defaultComic": {
+        "gesture": "startle",
+        "bubble": "alert",
+        "frame": "burst",
+        "delay": 1530
+      }
     },
     "打哈欠": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 2900, "verticalAlign": "top"}],
-      "comic": {"gesture": "yawn"},
-      "defaultComic": {"gesture": "yawn"}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 2900,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "yawn"
+      },
+      "defaultComic": {
+        "gesture": "yawn"
+      }
     },
     "香箱睡": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "loaf", "zzz": true},
-      "defaultComic": {"gesture": "loaf", "zzz": true}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 12000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "loaf",
+        "zzz": true
+      },
+      "defaultComic": {
+        "gesture": "loaf",
+        "zzz": true
+      }
     },
     "趴着睡": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "prone", "puff": true},
-      "defaultComic": {"gesture": "prone", "puff": true}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 12000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "prone",
+        "puff": true
+      },
+      "defaultComic": {
+        "gesture": "prone",
+        "puff": true
+      }
     },
     "盘成一团": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 12000, "verticalAlign": "top"}],
-      "comic": {"gesture": "coil", "zzz": true},
-      "defaultComic": {"gesture": "coil", "zzz": true}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 12000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "coil",
+        "zzz": true
+      },
+      "defaultComic": {
+        "gesture": "coil",
+        "zzz": true
+      }
     },
     "纸箱睡": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [
-        {"pose": "idle", "delay": 700, "verticalAlign": "top"},
-        {"pose": "跳起·1", "delay": 600, "verticalAlign": "top"},
-        {"pose": "idle", "delay": 10700, "verticalAlign": "top"}
+      "groups": [
+        "睡眠与休息"
       ],
-      "comic": {"gesture": "boxNap", "zzz": true},
-      "defaultComic": {"gesture": "boxNap", "zzz": true}
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 700,
+          "verticalAlign": "top"
+        },
+        {
+          "pose": "跳起·1",
+          "delay": 600,
+          "verticalAlign": "top"
+        },
+        {
+          "pose": "idle",
+          "delay": 10700,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "boxNap",
+        "zzz": true
+      },
+      "defaultComic": {
+        "gesture": "boxNap",
+        "zzz": true
+      }
     },
     "瘫了": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 5000, "verticalAlign": "top"}],
-      "comic": {"gesture": "flop", "sigh": true, "bubble": "dots", "dots": 6, "delay": 620},
-      "defaultComic": {"gesture": "flop", "sigh": true, "bubble": "dots", "dots": 6, "delay": 620}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 5000,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "flop",
+        "sigh": true,
+        "bubble": "dots",
+        "dots": 6,
+        "delay": 620
+      },
+      "defaultComic": {
+        "gesture": "flop",
+        "sigh": true,
+        "bubble": "dots",
+        "dots": 6,
+        "delay": 620
+      }
     },
     "醒来": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 2450, "verticalAlign": "top"}],
-      "comic": {"gesture": "wake"},
-      "defaultComic": {"gesture": "wake"}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 2450,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "wake"
+      },
+      "defaultComic": {
+        "gesture": "wake"
+      }
     },
     "伸懒腰": {
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json",
       "loopMode": "off",
-      "groups": ["睡眠与休息"],
-      "keyframes": [{"pose": "idle", "delay": 3200, "verticalAlign": "top"}],
-      "comic": {"gesture": "stretch"},
-      "defaultComic": {"gesture": "stretch"}
+      "groups": [
+        "睡眠与休息"
+      ],
+      "keyframes": [
+        {
+          "pose": "idle",
+          "delay": 3200,
+          "verticalAlign": "top"
+        }
+      ],
+      "comic": {
+        "gesture": "stretch"
+      },
+      "defaultComic": {
+        "gesture": "stretch"
+      }
     },
     "轻轻低头": {
       "loopMode": "off",
@@ -5034,10 +5756,202 @@
     "f_landscape_quiet",
     "f024",
     "f028",
-    "f022"
+    "f022",
+    "watch_lift",
+    "watch_throw",
+    "watch_meal"
   ],
   "appearance": {
     "model": "baisu/2"
   },
-  "mousePresetVersion": 1
+  "mousePresetVersion": 1,
+  "gestures": {
+    "windowsPatClicks": 1
+  },
+  "behavior": {
+    "default": "life",
+    "modules": {
+      "greetings": {
+        "name": "相遇打招呼",
+        "functions": [
+          "f_role_encounter"
+        ]
+      },
+      "meals": {
+        "name": "投食与觅食",
+        "functions": [
+          "f020",
+          "f021",
+          "f023",
+          "f018",
+          "f_food_unreachable",
+          "f_food_create_three"
+        ]
+      },
+      "watch": {
+        "name": "好奇围观",
+        "functions": [
+          "watch_lift",
+          "watch_meal",
+          "watch_throw"
+        ]
+      }
+    },
+    "parameters": {
+      "activity": {
+        "name": "自主活动概率",
+        "note": "每段安静待机结束后，做个小动作的概率。",
+        "type": "number",
+        "default": 0.52,
+        "min": 0,
+        "max": 1
+      },
+      "sleep": {
+        "name": "入睡概率",
+        "note": "安静一段时间后，可能睡觉，也可能继续玩。",
+        "type": "number",
+        "default": 0.36,
+        "min": 0,
+        "max": 1
+      },
+      "again": {
+        "name": "继续睡的概率",
+        "note": "一觉结束后，可能换个姿势再睡一会儿。",
+        "type": "number",
+        "default": 0.38,
+        "min": 0,
+        "max": 0.85
+      },
+      "pats": {
+        "name": "连续摸头次数",
+        "note": "短时间内摸到这个次数，可能会晕乎乎。",
+        "type": "number",
+        "default": 8,
+        "min": 4,
+        "max": 24
+      },
+      "attention": {
+        "name": "围观概率",
+        "note": "附近有小伙伴被提起、抛出或吃东西时，偶尔看一眼。",
+        "type": "number",
+        "default": 0.48,
+        "min": 0,
+        "max": 1
+      }
+    },
+    "pages": [
+      {
+        "name": "日常生活",
+        "note": "闲逛、打盹和自然醒来",
+        "keys": [
+          "activity",
+          "sleep",
+          "again"
+        ]
+      },
+      {
+        "name": "摸摸头",
+        "note": "单击摸头，继续单击可以连摸",
+        "keys": [
+          "pats"
+        ]
+      },
+      {
+        "name": "好奇围观",
+        "note": "只关注附近的小伙伴",
+        "keys": [
+          "attention"
+        ]
+      }
+    ],
+    "profiles": {
+      "quiet": {
+        "name": "极简陪伴",
+        "note": "留在原地陪你，可以摸头和拖动。",
+        "modules": [],
+        "settings": {
+          "moveEnabled": false,
+          "autoForage": false,
+          "feedingEnabled": false,
+          "watchCursor": false
+        },
+        "values": {
+          "activity": 0.06,
+          "sleep": 0,
+          "again": 0
+        },
+        "hide": [
+          "feed",
+          "forage",
+          "attention",
+          "sleep",
+          "again"
+        ]
+      },
+      "classic": {
+        "name": "经典桌宠",
+        "note": "自由走动、找食物，偶尔打个盹。",
+        "modules": [
+          "meals"
+        ],
+        "settings": {
+          "moveEnabled": true,
+          "autoForage": true,
+          "feedingEnabled": true,
+          "watchCursor": true
+        },
+        "values": {
+          "activity": 0.28,
+          "sleep": 0.2,
+          "again": 0.15
+        },
+        "hide": [
+          "attention"
+        ]
+      },
+      "life": {
+        "name": "自然生活",
+        "note": "活泼好动，偶尔休息，也会留意身边的小伙伴。",
+        "modules": [
+          "meals",
+          "greetings",
+          "watch"
+        ],
+        "settings": {
+          "moveEnabled": true,
+          "autoForage": true,
+          "feedingEnabled": true,
+          "watchCursor": true
+        },
+        "values": {
+          "activity": 0.52,
+          "sleep": 0.36,
+          "again": 0.38
+        },
+        "hide": []
+      },
+      "party": {
+        "name": "热闹派对",
+        "note": "更爱活动，也更爱凑热闹。",
+        "modules": [
+          "meals",
+          "greetings",
+          "watch"
+        ],
+        "settings": {
+          "moveEnabled": true,
+          "autoForage": true,
+          "feedingEnabled": true,
+          "watchCursor": true
+        },
+        "values": {
+          "activity": 0.82,
+          "sleep": 0.14,
+          "again": 0.2,
+          "attention": 0.86
+        },
+        "hide": []
+      }
+    }
+  }
 }

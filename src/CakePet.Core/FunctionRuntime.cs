@@ -31,6 +31,24 @@ public sealed class FunctionRuntime
     public bool IsRestricted(string type)=>restrictions.Contains(type);
     public Action<bool,bool>? StatePresentationSelected {get;set;}
     public void ForgetObject(object identity){foreach(var key in values.Keys.ToArray())if(ReferenceEquals(values[key],identity))values[key]=null;}
+    private HashSet<string> disabled=new();
+    private Dictionary<string,object> parameters=new();
+    private (string Id,string Data)? applied;
+    public bool Allows(string id)=>!disabled.Contains(id);
+    public object? Parameter(string name)=>parameters.GetValueOrDefault(name);
+    internal bool Configure(RoleSettings s)
+    {
+        if(applied==(s.ProfileId,s.ProfileData))return false;
+        bool switched=applied is {} prev&&prev.Id!=s.ProfileId;
+        applied=(s.ProfileId,s.ProfileData);
+        parameters=program.Profiles.Values(s);
+        disabled=program.Profiles.Disabled(s);
+        if(switched){
+            active.Clear();timers.Clear();pausedTimers.Clear();restrictions.Clear();scene="";
+            foreach(var p in program.Variables)values[p.Key]=Literal(Field(p.Value,"default"));
+        }
+        return switched;
+    }
     private bool running;
     public Func<string,object?> ReadSystem {get;set;}=_=>null;
     public Func<object?,IReadOnlyDictionary<string,object?>?>? LiveObject {get;set;}
@@ -42,11 +60,13 @@ public sealed class FunctionRuntime
     public (string Name,bool Running,double RemainingSeconds)[] DebugTimers()=>timers.OrderBy(pair=>pair.Key,StringComparer.Ordinal).Select(pair=>(pair.Key,!pausedTimers.Contains(pair.Key),pair.Value/1000d)).ToArray();
     public FunctionRuntime(FunctionProgram program,Random random,string scope="role",string? onlyFunction=null)
     {
-        this.program=program;this.random=random;this.scope=scope;this.onlyFunction=onlyFunction;
+        this.program=program;Configure(new RoleSettings());this.random=random;this.scope=scope;this.onlyFunction=onlyFunction;
         foreach(var pair in program.Variables)values[pair.Key]=Literal(Field(pair.Value,"default"));
     }
     private object? Read(string key,IReadOnlyDictionary<string,object?> data)
     {
+        if(key=="self.platform")return "windows";
+        if(key.StartsWith("self.params.",StringComparison.Ordinal))return Parameter(key[12..]);
         if(key.StartsWith("self.vars.",StringComparison.Ordinal))
         {
             var name=key[10..];
@@ -135,7 +155,7 @@ public sealed class FunctionRuntime
         object? ReadValue(string key)=>Read(key,data);
         var snapshot=new Dictionary<string,object?>();
         object? ReadSnapshot(string key){if(!snapshot.TryGetValue(key,out var value))snapshot[key]=value=ReadValue(key);return value;}
-        bool Allowed(KeyValuePair<string,JsonElement> f)=>(onlyFunction==null||f.Key==onlyFunction)&&
+        bool Allowed(KeyValuePair<string,JsonElement> f)=>Allows(f.Key)&&(onlyFunction==null||f.Key==onlyFunction)&&
             (evt!="role.nearEntered"||data.ContainsKey("pairedGreeting")==(Field(f.Value,"pairGreeting").ValueKind==JsonValueKind.True));
         var candidates=program.Functions.Where(f=>Allowed(f)&&Scope(f.Value)==scope&&program.Enabled(f.Value)).OrderBy(f=>f.Key,StringComparer.Ordinal).ToArray();
         var states=candidates.Select(f=>(Function:f,Context:program.Evaluate(Field(f.Value,"conditions"),null,ReadSnapshot))).Where(x=>x.Context.Matched==true).ToArray();
@@ -187,7 +207,7 @@ public sealed class FunctionRuntime
     }
     private bool Execute(string id,JsonElement action,string? evt,Func<string,object?> read,bool effects,bool refresh,int depth,ref int budget)
     {
-        if(depth>48||budget--<=0)return false;
+        if(!OnWindows(action)||depth>48||budget--<=0)return false;
         var evaluator=externalSource??program;
         bool crossPack=externalSource!=null&&!ReferenceEquals(externalSource,program);
         var condition=Field(action,"conditions");

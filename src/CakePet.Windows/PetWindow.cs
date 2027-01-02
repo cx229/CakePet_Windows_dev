@@ -155,7 +155,8 @@ internal sealed class PetWindow
         if(automatic!=foodWorld.IsAutomatic(engine)||(automatic&&(old.FoodMinSeconds!=settings.FoodMinSeconds||old.FoodMaxSeconds!=settings.FoodMaxSeconds)))foodWorld.SetAutomatic(engine,automatic,new Interval(settings.FoodMinSeconds*1000,settings.FoodMaxSeconds*1000),()=>SpawnFood());
         foreach(var food in foodWorld.Foods.Where(f=>f.Owner==engine))food.Opacity=settings.FoodOpacity;
         if(!engine.FeedingEnabled)foodWorld.Clear(engine);
-        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);role.Initialize();Render();
+        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);if(!wasConfigured||oldRaw.ProfileId!=value.ProfileId||oldRaw.ProfileData!=value.ProfileData)role.Configure(value);
+        role.Initialize();Render();
         if(wasConfigured&&role.Functions!=null)
         {
             var current=rawSettings;
@@ -300,6 +301,7 @@ internal sealed class PetWindow
         {
             var elapsed=(clock.ElapsedMilliseconds-pressedSince)/1000d;
             if(releaseThreshold is double minimum&&elapsed>=minimum){clickCount=0;role.Dispatch("input.holdReleased",new Dictionary<string,object?>{{"seconds",elapsed}});}
+            else if(!HoldConsumed&&role.Package.Authored?.PatClicks==1){clickCount=1;FlushClicks();}
             else if(!HoldConsumed){var now=clock.ElapsedMilliseconds;if(clickCount>0&&now-lastClick>300)FlushClicks();clickCount++;lastClick=now;}
         }
         Render();

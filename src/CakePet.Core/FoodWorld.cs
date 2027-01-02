@@ -91,7 +91,7 @@ public sealed class FoodWorld
     private static Dictionary<string,object?> RoleFacts(PetEngine a,PetEngine b)
     {
         var px=Gap(a,b.Center,b.DisplaySize,b.DisplaySize);
-        return new(){["object"]=b,["source"]="role",["name"]=b.InstanceName,["packName"]=b.Role.Package.Name,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["scale"]=b.DisplaySize/b.Role.Package.AnchorRes,["viewWidth"]=b.DisplaySize,["viewHeight"]=b.DisplaySize,["x"]=b.Center.X,["y"]=b.Center.Y,["relativeX"]=b.Center.X-a.Center.X,["relativeY"]=b.Center.Y-a.Center.Y,["snapped"]=b.Role.Snapped,["dragging"]=b.Body.State==PhysicalState.Dragging,["throwing"]=b.Body.State==PhysicalState.Throwing,["flying"]=b.Body.State==PhysicalState.Flying,["climbing"]=b.Body.State==PhysicalState.Climbing,["vx"]=b.Body.Velocity.X,["vy"]=b.Body.Velocity.Y,["facing"]=b.Facing<0?"left":"right",["inActivityRange"]=a.Space!=null?a.InActivitySpace(b.Center):b.Center.X>=a.Bounds.Left&&b.Center.X<=a.Bounds.Right+a.DisplaySize&&b.Center.Y>=a.Bounds.Top&&b.Center.Y<=a.Bounds.Bottom+a.DisplaySize};
+        return new(){["object"]=b,["source"]="role",["animation"]=b.Role.Animation.Mode.Id,["function"]=b.Role.FunctionPath,["name"]=b.InstanceName,["packName"]=b.Role.Package.Name,["distance"]=px/Math.Max(1,a.DisplaySize),["distancePx"]=px,["scale"]=b.DisplaySize/b.Role.Package.AnchorRes,["viewWidth"]=b.DisplaySize,["viewHeight"]=b.DisplaySize,["x"]=b.Center.X,["y"]=b.Center.Y,["relativeX"]=b.Center.X-a.Center.X,["relativeY"]=b.Center.Y-a.Center.Y,["snapped"]=b.Role.Snapped,["dragging"]=b.Body.State==PhysicalState.Dragging,["throwing"]=b.Body.State==PhysicalState.Throwing,["flying"]=b.Body.State==PhysicalState.Flying,["climbing"]=b.Body.State==PhysicalState.Climbing,["vx"]=b.Body.Velocity.X,["vy"]=b.Body.Velocity.Y,["facing"]=b.Facing<0?"left":"right",["inActivityRange"]=a.Space!=null?a.InActivitySpace(b.Center):b.Center.X>=a.Bounds.Left&&b.Center.X<=a.Bounds.Right+a.DisplaySize&&b.Center.Y>=a.Bounds.Top&&b.Center.Y<=a.Bounds.Bottom+a.DisplaySize};
     }
     private static Dictionary<string,object?> FoodFacts(PetEngine a,FoodInstance f)
     {
@@ -116,9 +116,28 @@ public sealed class FoodWorld
     private readonly Dictionary<(PetEngine A,PetEngine B),long> pairReady=new();
     private readonly Dictionary<PetEngine,long> petReady=new();
     private static bool Greets(PetEngine p)=>p.Role.Package.Authored is {} program&&
-        program.Functions.TryGetValue("f_role_encounter",out var f)&&program.Enabled(f)&&
-        Field(f,"pairGreeting").ValueKind==JsonValueKind.True&&
-        Nodes(Field(f,"actions")).Any(n=>Text(Field(n,"type"))=="animation.set"&&Items(Field(n,"modes")).Select(Text).Any(p.Role.Package.IsPlayable));
+        program.Functions.Any(pair=>Field(pair.Value,"pairGreeting").ValueKind==JsonValueKind.True&&
+            p.Role.Functions!.Allows(pair.Key)&&program.Enabled(pair.Value)&&
+            Nodes(Field(pair.Value,"actions")).Any(n=>Text(Field(n,"type"))=="animation.set"&&Items(Field(n,"modes")).Select(Text).Any(p.Role.Package.IsPlayable)));
+    // Only direct events are observable. Reactions are never broadcast as new input.
+    private bool observing;
+    private void Observe(PetEngine source,string action)
+    {
+        if(observing||pets.Count<2)return;
+        observing=true;
+        try{
+            foreach(var other in pets.ToArray()){
+                if(other==source||!other.CanInteract||other.Foraging||other.FollowingMouse||other.IsLuring||
+                    other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true||
+                    other.Role.Package.CatAt(other.Role.Animation.Current)?.Asleep==true||
+                    clockMs<petReady.GetValueOrDefault(other)||other.Role.Functions==null)continue;
+                var data=RoleData(other,source);
+                data["action"]=action;
+                other.Role.Dispatch("role.observed",data);
+                if(other.Role.PresentationProtected)petReady[other]=clockMs+5000;
+            }
+        }finally{observing=false;}
+    }
     private void Greet(PetEngine a,PetEngine b)
     {
         var pair=(a,b);
@@ -258,12 +277,12 @@ public sealed class FoodWorld
     public void Add(PetEngine pet,Guid ownerId=default)
     {
         if(pets.Contains(pet))return;
-        pets.Add(pet);pet.Neighbours=pets;owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
+        pet.Role.Observed=action=>Observe(pet,action);pets.Add(pet);pet.Neighbours=pets;owners[pet]=ownerId;pet.ChooseForage=()=>ChooseForage(pet);Configure(pet);
     }
     public void Remove(PetEngine pet)
     {
         if(!pets.Remove(pet))return;
-        pet.Neighbours=null;
+        pet.Role.Observed=null;pet.Neighbours=null;
         encounters.RemoveWhere(x=>x.A==pet||x.B==pet);
         foreach(var key in pairReady.Keys.Where(x=>x.A==pet||x.B==pet).ToArray())pairReady.Remove(key);
         petReady.Remove(pet);flightMeals.Remove(pet);

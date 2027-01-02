@@ -1,0 +1,120 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using static CakePet.Core.FunctionProgram;
+
+namespace CakePet.Core;
+
+// One immutable definition per material. All edits belong to the role, never the shared pack.
+public sealed class BehaviorProfiles
+{
+    public sealed record Choice(string Id,string Name,string Note,JsonElement Data)
+    {
+        public override string ToString()=>Name;
+    }
+    public sealed record Parameter(string Id,string Name,string Note,string Type,object Initial,double Min,double Max,string[] Options);
+    public sealed record Page(string Name,string Note,string[] Keys);
+    public IReadOnlyList<Choice> Choices {get;}
+    public IReadOnlyDictionary<string,Parameter> Parameters {get;}
+    public IReadOnlyList<Page> Pages {get;}
+    public string DefaultId {get;}
+    private readonly Dictionary<string,string[]> modules=new();
+    private readonly HashSet<string> managed=new();
+    private readonly HashSet<string> nativeKeys=new();
+    public static BehaviorProfiles Empty {get;}=new(default);
+    private static IEnumerable<JsonProperty> Fields(JsonElement n)=>n.ValueKind==JsonValueKind.Object?n.EnumerateObject():Enumerable.Empty<JsonProperty>();
+    static string Label(JsonElement node,string fallback)=>Text(Field(node,"name")) is {Length:>0} name?name:fallback;
+    static string[] Strings(JsonElement node,string key)=>Items(Field(node,key)).Select(Text).Where(x=>x.Length>0).ToArray();
+    static double Numeric(JsonElement node,string key,double fallback)=>TryNumber(Literal(Field(node,key)),out var v)?v:fallback;
+    public BehaviorProfiles(JsonElement root)
+    {
+        var schema=Field(root,"behavior");
+        foreach(var p in Fields(Field(schema,"modules")))
+        {
+            var ids=Strings(p.Value,"functions");
+            managed.UnionWith(ids);
+            if(OnWindows(p.Value))modules[p.Name]=ids;
+        }
+        var pars=new Dictionary<string,Parameter>();
+        foreach(var p in Fields(Field(schema,"parameters")))
+        {
+            var n=p.Value;if(!OnWindows(n))continue;
+            string type=Text(Field(n,"type"));
+            double min=Numeric(n,"min",0),max=Numeric(n,"max",100);
+            if(min>max)continue;
+            var options=Strings(n,"options");
+            object? value=type switch{
+                "boolean"=>Field(n,"default").ValueKind==JsonValueKind.True,
+                "number"=>Math.Clamp(Numeric(n,"default",min),min,max),
+                "string"=>options.Length>0&&!options.Contains(Text(Field(n,"default")))?options[0]:Text(Field(n,"default")),
+                _=>null};
+            if(value!=null)pars[p.Name]=new(p.Name,Label(n,p.Name),Text(Field(n,"note")),type,value,min,max,options);
+        }
+        Parameters=pars;
+        Pages=Items(Field(schema,"pages")).Where(OnWindows)
+            .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"))).ToArray();
+        Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&OnWindows(p.Value))
+            .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value)).ToArray();
+        DefaultId=Find(Text(Field(schema,"default")))?.Id??Choices.FirstOrDefault()?.Id??"";
+        foreach(var choice in Choices)
+            foreach(var p in Fields(Field(choice.Data,"settings")))
+                if(RoleSettingCapabilities.Entries.ContainsKey(p.Name))nativeKeys.Add(p.Name);
+    }
+    public Choice? Find(string? id)=>Choices.FirstOrDefault(c=>c.Id==id);
+    public Choice? Active(RoleSettings s)=>Find(s.ProfileId)??Find(DefaultId);
+    public bool Shows(RoleSettings s,string key)=>Active(s) is not {} c||!Strings(c.Data,"hide").Contains(key);
+    public HashSet<string> Disabled(RoleSettings s)
+    {
+        var result=new HashSet<string>();
+        if(Active(s) is not {} c||Field(c.Data,"modules").ValueKind!=JsonValueKind.Array)return result;
+        result.UnionWith(managed);
+        foreach(var key in Strings(c.Data,"modules"))if(modules.TryGetValue(key,out var ids))result.ExceptWith(ids);
+        return result;
+    }
+    private static JsonObject Read(string? text)
+    {
+        if(string.IsNullOrEmpty(text))return new();
+        try{return JsonNode.Parse(text) as JsonObject??new();}catch(JsonException){return new();}
+    }
+    private static object? Scalar(JsonNode? n)=>n is not JsonValue v?null:
+        v.TryGetValue<bool>(out var b)?b:v.TryGetValue<double>(out var d)&&double.IsFinite(d)?d:v.TryGetValue<string>(out var t)?t:null;
+    private static JsonNode? Node(object? v)=>v switch{bool b=>JsonValue.Create(b),double d=>JsonValue.Create(d),string t=>JsonValue.Create(t),_=>null};
+    private static JsonObject Bucket(JsonObject store,string id)
+    {
+        if(store[id] is JsonObject bucket)return bucket;
+        var next=new JsonObject();store[id]=next;return next;
+    }
+    public RoleSettings Switch(RoleSettings s,string id,bool reset=false)
+    {
+        if(Find(id) is not {} next)return s;
+        var store=Read(s.ProfileData);
+        if(Find(s.ProfileId) is {} previous){
+            var old=Bucket(store,previous.Id);
+            foreach(var key in nativeKeys)old["config."+key]=Node(RoleSettingCapabilities.Read(s,key));
+        }
+        if(reset)store.Remove(id);
+        var bucket=Bucket(store,id);
+        foreach(var key in nativeKeys){
+            var value=Scalar(bucket["config."+key])??Literal(Field(Field(next.Data,"settings"),key));
+            if(value!=null&&RoleSettingCapabilities.TryApply(s,key,"set",value,out var updated))s=updated;
+        }
+        return s with{ProfileId=id,ProfileData=store.ToJsonString()};
+    }
+    private static object? Valid(Parameter p,object? v)=>v switch{
+        double n when p.Type=="number"&&double.IsFinite(n)=>Math.Clamp(n,p.Min,p.Max),
+        bool flag when p.Type=="boolean"=>flag,
+        string t when p.Type=="string"&&(p.Options.Length==0||p.Options.Contains(t))=>t,
+        _=>null};
+    public RoleSettings Write(RoleSettings s,string key,object value)
+    {
+        if(!Parameters.TryGetValue(key,out var p)||Valid(p,value) is not {} v)return s;
+        var store=Read(s.ProfileData);
+        Bucket(store,Active(s)?.Id??"")["param."+key]=Node(v);
+        return s with{ProfileData=store.ToJsonString()};
+    }
+    public Dictionary<string,object> Values(RoleSettings s)
+    {
+        var c=Active(s);var local=Read(s.ProfileData)[c?.Id??""] as JsonObject;
+        var defaults=Field(c?.Data??default,"values");
+        return Parameters.Values.ToDictionary(p=>p.Id,p=>Valid(p,Scalar(local?["param."+p.Id]))??Valid(p,Literal(Field(defaults,p.Id)))??p.Initial);
+    }
+}

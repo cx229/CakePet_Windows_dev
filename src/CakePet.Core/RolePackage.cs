@@ -20,7 +20,8 @@ public sealed record Function(IReadOnlyList<string> Modes, Thinking Thinking);
 
 public sealed partial class RolePackage
 {
-    public const string ContractVersion = "1.21";
+    public const string ContractVersion = "1.30";
+    public BehaviorProfiles Profiles=>Authored?.Profiles??BehaviorProfiles.Empty;
     public FunctionProgram? Authored {get;}
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
@@ -276,7 +277,7 @@ public sealed partial class RolePackage
         var evt=path switch{"feed/food"=>"object.created","menu/pool"=>"menu.actionSelected","pat_head/pat_head" or "snap/pat_head/pat_head"=>"input.clicks",_=>null};
         var style=path switch{"menu/summoned"=>"summoned","menu/preview"=>"preview","standby/static_pool"=>"static_pool",_=>"standby"};
         object? Read(string key)=>key switch{
-            "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>2d,
+            "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>(double)Authored.PatClicks,
             "self.snapped"=>path.StartsWith("snap/"),"self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing" or "self.mouseWalking" or "self.mouseParked"=>false,
             "self.config.moveEnabled"=>style!="static_pool",_=>null};
         return Authored.PresentationModes(scope,evt,Read).Where(IsPlayable).ToArray();

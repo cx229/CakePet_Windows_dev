@@ -69,6 +69,7 @@ internal sealed partial class PackageEditorPage
     private string ReferenceLabel(string reference)=>"["+(reference.Trim('[',']').StartsWith("self.vars.")?"":"_")+ReferenceName(reference)+"]"+(VariableCompatibility(reference) is string tag?" · "+tag:"");
     private string ReferenceName(string reference)
     {
+        if(reference.Trim('[',']') is string path&&path.StartsWith("self.params."))return editor.Document["behavior"]?["parameters"]?[path[12..]]?["name"]?.ToString()??path;
         var key=reference.Trim('[',']');
         var authored=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(authored!=null)return authored.Name;
         if(VariableLabels.TryGetValue(key,out var label))return label;
@@ -90,6 +91,8 @@ internal sealed partial class PackageEditorPage
     }
     private IEnumerable<string> VariableReferences()
     {
+        if(editor.Document["behavior"]?["parameters"] is JsonObject inputs)
+            foreach(var item in inputs)yield return "[self.params."+item.Key+"]";
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.food.art","event.food.definitionId","event.food.mode","event.food.packName","event.count","event.timer"})yield return "["+name+"]";
         foreach(var key in new[]{"self.name","self.weekday","self.date","self.animation","self.pressed","self.holdSeconds","event.role.distancePx","event.food","event.seconds","event.range","event.unit","event.target"})yield return "["+key+"]";
         foreach(var d in AndroidVariables.Where(x=>!HiddenPickerVariables.Contains(x.Id)))yield return "["+d.Id+"]";
@@ -255,6 +258,7 @@ internal sealed partial class PackageEditorPage
         new("self.edgeRight","距右边缘","role","self","number","角色与右侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
         new("self.edgeTop","距上边缘","role","self","number","角色与上侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
         new("self.edgeBottom","距下边缘","role","self","number","角色与下侧活动边缘的间距，单位为角色显示宽度。",new PickerParameter[]{}),
+        new("self.platform","运行平台","role","self","string","Windows 为 windows，Android 为 android。",new PickerParameter[]{}),
         new("self.animation","当前动画","role","self","string","角色当前播放的动画。",new PickerParameter[]{}),
         new("self.target","当前移动目标","role","self","object","角色当前的移动目标，可以读取对象属性或将其作为行为目标。",new PickerParameter[]{}),
         new("self.targetDistance","当前目标距离","role","self","number","角色与当前移动目标的距离。",new PickerParameter[]{}),
@@ -439,9 +443,11 @@ internal sealed partial class PackageEditorPage
     private static JsonObject SignalFilter(string field,JsonNode? value,string op="==")=>new(){["compare"]=new JsonArray(JsonValue.Create("[event."+field+"]"),JsonValue.Create(op),value?.DeepClone())};
     private static JsonObject SignalNode(string id)=>new(){["signal"]=new JsonObject{["event"]=id}};
     private static readonly (string Id,string Label,string Type)[] PickerObjectProperties={
-        ("name","名称","string"),("packName","素材包名称","string"),("ownerName","投放者名称","string"),("art","食物外观","string"),("definitionId","食物功能 ID","string"),("mode","食物展示动画","string"),("scale","大小","number"),("x","横向位置","number"),("y","纵向位置","number"),("relativeX","相对横向位置","number"),("relativeY","相对纵向位置","number"),("distance","距离","number"),("distancePx","距离（像素）","number"),("viewWidth","显示宽度","number"),("viewHeight","显示高度","number"),("alpha","透明度","number"),("held","持有状态","boolean"),("snapped","吸附状态","boolean"),("dragging","拖动状态","boolean"),("throwing","抛掷状态","boolean"),("flying","飞跃状态","boolean"),("climbing","攀岩状态","boolean"),("inActivityRange","处于活动范围","boolean"),("vx","横向速度","number"),("vy","纵向速度","number"),("facing","朝向","string"),("routeDistance","沿墙距离","number")};
+        ("animation","当前动画","string"),("function","当前功能","string"),("name","名称","string"),("packName","素材包名称","string"),("ownerName","投放者名称","string"),("art","食物外观","string"),("definitionId","食物功能 ID","string"),("mode","食物展示动画","string"),("scale","大小","number"),("x","横向位置","number"),("y","纵向位置","number"),("relativeX","相对横向位置","number"),("relativeY","相对纵向位置","number"),("distance","距离","number"),("distancePx","距离（像素）","number"),("viewWidth","显示宽度","number"),("viewHeight","显示高度","number"),("alpha","透明度","number"),("held","持有状态","boolean"),("snapped","吸附状态","boolean"),("dragging","拖动状态","boolean"),("throwing","抛掷状态","boolean"),("flying","飞跃状态","boolean"),("climbing","攀岩状态","boolean"),("inActivityRange","处于活动范围","boolean"),("vx","横向速度","number"),("vy","纵向速度","number"),("facing","朝向","string"),("routeDistance","沿墙距离","number")};
     private IEnumerable<PickerEntry> ConditionEntries(string scope)
     {
+        if(scope=="role"&&editor.Document["behavior"]?["parameters"] is JsonObject inputs)
+            foreach(var item in inputs)yield return new("方案参数",item.Value?["name"]?.ToString()??item.Key,"由玩家在设置页调整",Comparison("self.params."+item.Key,item.Value?["type"]?.ToString()??"number"));
         foreach(var (id,label) in new[]{("all","同时满足"),("any","任一满足"),("not","不满足")})
             yield return new("逻辑组合",label,id switch{"all"=>"组合中的所有条件均满足时成立。","any"=>"组合中任一条件满足时成立。",_=>"选定条件不满足时成立。"},new JsonObject{[id]=id=="not"?(JsonNode)new JsonObject():new JsonArray()},Immediate:true);
         if(editor.Document["variables"] is JsonObject vars)foreach(var pair in vars)

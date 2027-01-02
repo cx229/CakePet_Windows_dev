@@ -118,7 +118,7 @@ public static class PackageMigration
         root["functionGroups"]=new JsonArray(groups.Select(g=>(JsonNode?)JsonValue.Create(g)).ToArray());
         root["functionOrder"]=new JsonArray(functions.Select(f=>(JsonNode?)JsonValue.Create(f.Key)).ToArray());
         root["variables"]=new JsonObject();root["compoundConditions"]=new JsonObject();root["rules"]=new JsonObject();
-        root["version"]="1.21";
+        root["version"]=RolePackage.ContractVersion;
         root["usage"]="功能由条件与行为组成；物理、窗口与屏幕能力由引擎和设置提供。";
         return true;
     }
@@ -183,7 +183,7 @@ public static class PackageMigration
             if(selection.Count==0)rules.Remove(entry.Key);
         }
         root["legacyFunctions"]=original.DeepClone();root["functions"]=output;
-        root["functionGroups"]=template["functionGroups"]!.DeepClone();root["compoundConditions"]=template["compoundConditions"]!.DeepClone();root["rules"]=rules;root["variables"]=new JsonObject();root["gestureSchema"]=1;root["version"]="1.20";
+        root["functionGroups"]=template["functionGroups"]!.DeepClone();root["compoundConditions"]=template["compoundConditions"]!.DeepClone();root["rules"]=rules;root["variables"]=new JsonObject();root["gestureSchema"]=1;root["version"]=RolePackage.ContractVersion;
         root["functionOrder"]=new JsonArray(output.Select(p=>(JsonNode?)JsonValue.Create(p.Key)).ToArray());
         if(retained.Count>0)root["legacyUnmappedFunctions"]=retained;
         return true;

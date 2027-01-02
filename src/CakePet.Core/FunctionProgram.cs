@@ -13,8 +13,12 @@ public sealed class FunctionProgram
     public IReadOnlySet<string> DisabledGroups { get; }
     public bool HasMouseButtons {get;}
     public bool HasMouseWheel {get;}
+    public BehaviorProfiles Profiles {get;}
+    public int PatClicks {get;}
     public FunctionProgram(JsonElement root)
     {
+        Profiles=new(root);
+        PatClicks=Field(Field(root,"gestures"),"windowsPatClicks") is {ValueKind:JsonValueKind.Number} count&&count.TryGetInt32(out int clicks)&&clicks==1?1:2;
         // Keep the authored JSON intact. All runtime consumers (including
         // mouse subscriptions, previews and food) see only local bindings.
         var functions=Map(Field(root,"functions"));
@@ -23,7 +27,7 @@ public sealed class FunctionProgram
         Functions=functions;
         Variables=Map(Field(root,"variables"));
         Compounds=Map(Field(root,"compoundConditions"));
-        var rules=Map(Field(root,"rules"));
+        var rules=Map(Field(root,"rules")).Where(p=>OnWindows(p.Value)).ToDictionary(p=>p.Key,p=>p.Value);
         if(excluded.Count>0)
             foreach(var (id,rule) in rules.ToArray())
             {
@@ -67,7 +71,7 @@ public sealed class FunctionProgram
     public static IEnumerable<JsonElement> Items(JsonElement node)=>node.ValueKind==JsonValueKind.Array?node.EnumerateArray().ToArray():Array.Empty<JsonElement>();
     private static Dictionary<string,JsonElement> Map(JsonElement node)=>node.ValueKind==JsonValueKind.Object?node.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value.Clone(),StringComparer.Ordinal):new(StringComparer.Ordinal);
     public static string Scope(JsonElement node)=>Text(Field(node,"scope")) is {Length:>0} scope?scope:"role";
-    private static bool OnWindows(JsonElement node)
+    internal static bool OnWindows(JsonElement node)
     {
         var target=Field(node,"platform");
         return target.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ||
@@ -161,7 +165,8 @@ public sealed class FunctionProgram
     private bool? EvaluateNode(JsonElement condition,string? evt,Func<string,object?> system,ConditionResult context,int depth)
     {
         if(depth>48||condition.ValueKind!=JsonValueKind.Object)return null;
-        object? Read(string key)=>ReadBound(context.Bindings,key,system);
+        if(!OnWindows(condition))return false;
+        object? Read(string key)=>key=="self.platform"?"windows":ReadBound(context.Bindings,key,system);
         bool? MatchChild(JsonElement child,ConditionResult branch)=>EvaluateNode(child,evt,system,branch,depth+1);
         var time=Field(condition,"timeRange");
         if(time.ValueKind==JsonValueKind.Object&&TryNumber(Literal(Field(time,"start")),out var start)&&TryNumber(Literal(Field(time,"end")),out var end)&&TryNumber(Read("self.timeMinute"),out var minute))

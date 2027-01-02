@@ -8,6 +8,9 @@ public sealed record PackEntry(Guid Id,string Name,string Directory)
 }
 public sealed record RoleSettings
 {
+    public string ProfileId {get;init;}="";
+    public string ProfileData {get;init;}="";
+    public bool WatchCursor {get;init;}=true;
     public int Count {get;init;}=1;
     public double Scale {get;init;}=1.4;
     public double Opacity {get;init;}=1;

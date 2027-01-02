@@ -10,6 +10,7 @@ public static class RoleSettingCapabilities
     private static AuthoredSetting Num(string key,string name,string group,string limit,double factor,Func<RoleSettings,double> read,Func<RoleSettings,double,RoleSettings> write)
         =>new(key,name,group,"number",s=>read(s)*factor,(s,v)=>write(s,(double)v/factor),limit,factor);
     public static IReadOnlyDictionary<string,AuthoredSetting> Entries {get;}=new AuthoredSetting[]{
+        Bool("watchCursor","视线跟随鼠标","鼠标交互",s=>s.WatchCursor,(s,v)=>s with{WatchCursor=v}),
         Bool("moveEnabled","移动开关","移动",s=>s.Move,(s,v)=>s with{Move=v}),
         Bool("gravityEnabled","重力开关","移动",s=>s.GravityEnabled,(s,v)=>s with{GravityEnabled=v}),
         Bool("reboundEnabled","反弹开关","移动",s=>s.BounceEnabled,(s,v)=>s with{BounceEnabled=v}),

@@ -19,11 +19,12 @@ internal sealed class IdleRhythm
     public static bool Eligible(string[] modes)=>modes.Contains("探头")||modes.Contains("静坐")&&modes.Contains("趴着");
 
     public (string Mode,int HoldMs) Choose(string[] modes,JsonElement definition,double mood,bool wall,
-        Func<string,bool> playable,Random random)
+        Func<string,bool> playable,Random random,Func<string,object?> parameter)
     {
         if(!Same(modes,wall))Reset();
         pool=modes;climbing=wall;
         var plan=Field(definition,"idleRhythm");
+        double Chance(string binding,double fallback)=>parameter(Text(Field(plan,binding))) is double p?Math.Clamp(p,0,1):fallback;
         bool edge=modes.Contains("探头");
         string[] Valid(string key)=>Items(Field(plan,key)).Select(Text).Where(playable).ToArray();
         string Pick(string[] options)=>options[random.Next(options.Length)];
@@ -37,12 +38,14 @@ internal sealed class IdleRhythm
         if(phase==Phase.Rest)
         {
             quiet=0;
+            var resting=Valid("restModes");
+            if(resting.Length>0&&random.NextDouble()<Chance("continueParameter",0))return (Pick(resting),0);
             var wake=Valid("wakeModes");
             if(wake.Length>0){phase=Phase.Wake;return (Pick(wake),0);}
         }
         if(phase==Phase.Hold)
         {
-            if(!edge&&!wall&&mood>-7&&quiet>=Number(Field(plan,"restAfterMs"),90000))
+            if(!edge&&!wall&&mood>-7&&quiet>=Number(Field(plan,"restAfterMs"),90000)&&random.NextDouble()<Chance("sleepParameter",1))
             {
                 phase=Phase.Rest;
                 var rest=Valid("restModes");
@@ -50,6 +53,7 @@ internal sealed class IdleRhythm
             }
             var chance=Field(plan,"accentChance");
             double p=chance.ValueKind==JsonValueKind.Number?Math.Clamp(chance.GetDouble(),0,1):.35;
+            p=Chance("activityParameter",p);
             if(random.NextDouble()<(edge?.18:Math.Abs(mood)>=3?Math.Min(1,p+.20):p))
             {
                 var low=Items(Field(plan,"lowMoodOnly")).Select(Text).ToArray();
