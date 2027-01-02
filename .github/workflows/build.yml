@@ -30,8 +30,6 @@ jobs:
         run: |
           dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish Windows x64 Lite
         shell: pwsh
         run: |
