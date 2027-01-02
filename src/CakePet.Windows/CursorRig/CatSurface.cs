@@ -192,10 +192,15 @@ internal sealed partial class CatSurface
         bones[index].Translation=Vector2.Clamp(end,new Vector2(60),new Vector2(940));
     }
 
-    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false,Action<int,float[],float,float>? geometry=null,bool useTrack=true)
+    public static unsafe byte[] Draw(CatPose pose,JsonElement form,int side,int facing,bool overlay=false,RolePackage? pack=null,bool tailOnly=false,Action<int,float[],float,float>? geometry=null,bool useTrack=true,byte[]? destination=null)
     {
         if(useTrack&&pose.FrameLook.ValueKind==JsonValueKind.Object)form=pose.FrameLook;
-        var buffer=new byte[checked(side*side*4)];
+        int bytes=checked(side*side*4);
+        var buffer=destination??new byte[bytes];
+        if(destination!=null){
+            if(buffer.Length!=bytes)throw new ArgumentException("Unexpected surface size",nameof(destination));
+            Array.Clear(buffer);
+        }
         fixed(byte* ptr=buffer)
         {
             using var bitmap=new Bitmap(side,side,side*4,PixelFormat.Format32bppPArgb,(IntPtr)ptr);

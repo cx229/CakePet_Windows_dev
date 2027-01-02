@@ -57,9 +57,10 @@ internal sealed partial class PackageEditorPage
         private Button? hovered;
         private Popup? large;
         private Action? paintLarge;
+        private bool largeNeedsClock;
         private void HideLarge()
         {
-            dwell.Stop();hovered=null;paintLarge=null;
+            dwell.Stop();hovered=null;paintLarge=null;largeNeedsClock=false;
             if(large!=null){large.IsOpen=false;large.PlacementTarget=null;large=null;}
         }
         public void Preview(Button button,string name,Action<JsonObject> candidate,Func<CatPose,CatPose>? modify=null)
@@ -80,7 +81,11 @@ internal sealed partial class PackageEditorPage
                 if(hovered!=button)return;
                 dwell.Stop();
                 if(!button.IsVisible||!button.IsMouseOver||displayedPose==null){HideLarge();return;}
-                var picture=new Image{Width=218,Height=210,Stretch=Stretch.Uniform};
+                const int side=344;
+                var bitmap=new WriteableBitmap(side,side,96,96,PixelFormats.Pbgra32,null);
+                var image=new Image{Source=bitmap,Width=side,Height=side};
+                var viewport=new Canvas{ClipToBounds=true,Width=side,Height=side,Children={image}};
+                var picture=new Viewbox{Width=218,Height=210,Stretch=Stretch.Uniform,Child=viewport};
                 var title=Ui.Text(name,14);title.TextAlignment=TextAlignment.Center;title.MaxWidth=216;
                 var subtitle=Ui.Text("",11,true);subtitle.TextAlignment=TextAlignment.Center;
                 var panel=new StackPanel{Children={picture,title,subtitle}};
@@ -91,38 +96,66 @@ internal sealed partial class PackageEditorPage
                 large=popup;
                 var owner=Window.GetWindow(button);
                 void Close(object? s,EventArgs e)=>Leave();
-                if(owner!=null)owner.Deactivated+=Close;
+                popup.Opened+=(_,_)=>{if(owner!=null)owner.Deactivated+=Close;};
                 popup.Closed+=(_,_)=>{if(owner!=null)owner.Deactivated-=Close;};
-                const int side=344;
+                var pixels=new byte[side*side*4];
                 Int32Rect? view=null;
-                long last=-100;string clip="";JsonElement cached=default,trial=default;
-                var bitmap=new WriteableBitmap(side,side,96,96,PixelFormats.Pbgra32,null);
-                void Paint(){
-                    if(displayedPose==null||!button.IsVisible||!button.IsMouseOver){HideLarge();return;}
-                    long now=Environment.TickCount64;
-                    if(!Paused&&clip==Id&&now-last<36)return;
-                    last=now;
+                string clip="";
+                var trials=new Dictionary<JsonElement,JsonElement>();
+                bool busy=false,pending=false;
+                // One in flight, one replaceable request. UI state and candidate callbacks
+                // stay on the dispatcher. A slow raster cannot queue a backlog of old poses.
+                async void Paint(){
+                    if(large!=popup)return;
+                    pending=true;
+                    if(busy)return;
+                    busy=true;
                     try{
-                        var look=LookAt(Index);
-                        if(!look.Equals(cached)){
-                            var data=JsonNode.Parse(look.GetRawText())!.AsObject();
-                            candidate(data);trial=AppearanceLayers.Freeze(data);cached=look;
+                        while(pending&&large==popup){
+                            pending=false;
+                            if(displayedPose==null||!button.IsVisible||!button.IsMouseOver){HideLarge();return;}
+                            var look=LookAt(Index);
+                            if(!trials.TryGetValue(look,out var trial)){
+                                var data=JsonNode.Parse(look.GetRawText())!.AsObject();
+                                candidate(data);
+                                if(trials.Count>=64)trials.Clear();
+                                trials[look]=trial=AppearanceLayers.Freeze(data);
+                            }
+                            var pose=modify?.Invoke(displayedPose)??displayedPose;
+                            var pack=Pack;var mode=Id;int facing=Mirror?-1:1;
+                            largeNeedsClock=CatTemplates.NeedsClock(trial,mode);
+                            Int32Rect Draw(){
+                                CatSurface.Draw(pose,trial,side,facing,false,pack,useTrack:false,destination:pixels);
+                                return InkBounds(pixels,side);
+                            }
+                            // Nested motion clips can use the editor's mutable rig caches.
+                            bool nested=CatTemplates.HasAttachments(trial)&&trial.GetProperty("attachments").EnumerateArray()
+                                .Any(item=>item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("clip",out _));
+                            var rect=nested?Draw():await Task.Run(Draw);
+                            if(large!=popup)return;
+                            if(mode!=Id||pack!=Pack||facing!=(Mirror?-1:1)||pending&&Paused)continue;
+                            if(!Paused&&clip==mode&&view is {} old){
+                                int x=Math.Min(old.X,rect.X),y=Math.Min(old.Y,rect.Y);
+                                rect=new(x,y,Math.Max(old.X+old.Width,rect.X+rect.Width)-x,Math.Max(old.Y+old.Height,rect.Y+rect.Height)-y);
+                            }
+                            bitmap.WritePixels(new Int32Rect(0,0,side,side),pixels,side*4,0);
+                            if(view!=rect){
+                                Canvas.SetLeft(image,-rect.X);Canvas.SetTop(image,-rect.Y);
+                                viewport.Width=rect.Width;viewport.Height=rect.Height;
+                                view=rect;
+                            }
+                            clip=mode;
+                            var label=Paused?$"{mode} · 第 {Index+1} 帧":mode;
+                            if(subtitle.Text!=label)subtitle.Text=label;
+                            if(!popup.IsOpen)popup.IsOpen=true;
                         }
-                        var pose=modify?.Invoke(displayedPose)??displayedPose;
-                        var pixels=CatSurface.Draw(pose,trial,side,Mirror?-1:1,false,Pack,useTrack:false);
-                        bitmap.WritePixels(new Int32Rect(0,0,side,side),pixels,side*4,0);
-                        var rect=InkBounds(pixels,side);
-                        if(!Paused&&clip==Id&&view is {} old){
-                            int x=Math.Min(old.X,rect.X),y=Math.Min(old.Y,rect.Y);
-                            rect=new(x,y,Math.Max(old.X+old.Width,rect.X+rect.Width)-x,Math.Max(old.Y+old.Height,rect.Y+rect.Height)-y);
-                        }
-                        if(view!=rect)picture.Source=new CroppedBitmap(bitmap,rect);
-                        view=rect;clip=Id;subtitle.Text=Paused?$"{Id} · 第 {Index+1} 帧":Id;
-                    }catch(Exception error){System.Diagnostics.Trace.TraceError(error.ToString());HideLarge();}
+                    }catch(Exception error){
+                        System.Diagnostics.Trace.TraceError(error.ToString());
+                        if(large==popup)HideLarge();
+                    }finally{busy=false;}
                 }
                 paintLarge=Paint;Paint();
-                if(large==popup)popup.IsOpen=true;
-                else if(owner!=null)owner.Deactivated-=Close;
+
             }
         }
     }

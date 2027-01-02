@@ -110,7 +110,8 @@ public sealed class PhysicsBody
             if(SnapEnabled&&(MotionEnabled?velocity.Length:0)<=SnapSpeed)
             {
                 var p=activity.HasValue?(pointer??original+anchor):worldPosition;var rect=activity??b;
-                var sides=new[]{(Edge.Bottom,Math.Abs(rect.Bottom-p.Y)),(Edge.Left,Math.Abs(p.X-rect.Left)),(Edge.Right,Math.Abs(rect.Right-p.X)),(Edge.Top,Math.Abs(p.Y-rect.Top))};
+                double Distance(double depth)=>SnapDistance<0?depth:Math.Abs(depth);
+                var sides=new[]{(Edge.Bottom,Distance(rect.Bottom-p.Y)),(Edge.Left,Distance(p.X-rect.Left)),(Edge.Right,Distance(rect.Right-p.X)),(Edge.Top,Distance(p.Y-rect.Top))};
                 var nearest=sides.Where(x=>SnapEdges.HasFlag(x.Item1)&&x.Item2<=SnapDistance).OrderBy(x=>x.Item2).FirstOrDefault();
                 if(nearest.Item1!=Edge.None)
                 {
@@ -193,7 +194,7 @@ public sealed class PhysicsBody
         Gravity*((GravityEdges.HasFlag(Edge.Right)?1:0)-(GravityEdges.HasFlag(Edge.Left)?1:0)),
         Gravity*((GravityEdges.HasFlag(Edge.Bottom)?1:0)-(GravityEdges.HasFlag(Edge.Top)?1:0)));
     public Edge GravitySurface=>Acceleration.Y>0?Edge.Bottom:Acceleration.Y<0?Edge.Top:Acceleration.X<0?Edge.Left:Acceleration.X>0?Edge.Right:Edge.None;
-    private double Collide(double velocity,Edge edge)=>State==PhysicalState.Throwing&&BounceEnabled&&BounceEdges.HasFlag(edge)?-velocity*Math.Clamp(Bounce,0,1):0;
+    private double Collide(double velocity,Edge edge)=>State==PhysicalState.Throwing&&BounceEnabled&&BounceEdges.HasFlag(edge)?Math.Clamp(-velocity*Math.Clamp(Bounce,0,30),-MaxSpeed,MaxSpeed):0;
     public bool Advance(double seconds,Bounds bounds)
     {
         if(!double.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));

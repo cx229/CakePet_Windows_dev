@@ -9,7 +9,8 @@ namespace CakePet.Windows;
 
 internal static partial class Ui
 {
-    internal sealed record RangeEdit(double Floor,double Ceiling,double Factory,Action<double,double,double> Commit);
+    internal sealed record RangeEdit(double Floor,double Ceiling,double Factory,Action<double,double,double> Commit,
+        double? InitialLow=null,double? InitialHigh=null);
     internal static FrameworkElement ResetSlider(Slider slider,double value,string unit="",RangeEdit? range=null,
         Action<double,double,bool>? display=null)
     {
@@ -18,28 +19,29 @@ internal static partial class Ui
         var reset=Light("↺",()=>slider.Value=normal);
         reset.Margin=new Thickness(3,0,0,0);reset.Padding=new Thickness(5,2,5,2);reset.MinWidth=26;
         DockPanel.SetDock(reset,Dock.Right);dock.Children.Add(reset);
-        var group=new StackPanel();
-        var lane=new Canvas{Height=range==null?8:18,Margin=new Thickness(slider.Margin.Left,-2,slider.Margin.Right,0)};
+        // Reserve distinct hit areas beside the track. The default always has its own
+        // lane, so moving it onto either end never changes the height of this row.
+        var group=new Grid{Margin=slider.Margin};
+        slider.Margin=new Thickness(0);
+        double gutter=range==null?0:20;
+        group.ColumnDefinitions.Add(new(){Width=new GridLength(gutter)});
+        group.ColumnDefinitions.Add(new());
+        group.ColumnDefinitions.Add(new(){Width=new GridLength(gutter)});
+        group.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        group.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var lane=new Canvas{Height=range==null?8:18};
+        Grid.SetColumn(slider,1);Grid.SetColumn(lane,1);Grid.SetRow(lane,1);
         group.Children.Add(slider);group.Children.Add(lane);dock.Children.Add(group);
         string Format(double n)=>n.ToString("0.###",CultureInfo.InvariantCulture)+unit;
         var marks=new FrameworkElement[3];
         string[] names=["下界","默认值","上界"];
         double Read(int i)=>i==0?low:i==1?normal:high;
-        double Travel()=>Math.Max(1,lane.ActualWidth-18);
+        double Travel()=>Math.Max(1,lane.ActualWidth-20);
         void Place(){
             reset.ToolTip="恢复默认值 "+Format(normal);
             for(int i=0;i<3;i++){
                 if(marks[i] is not {} m)continue;
-                double left=Travel()*(Read(i)-low)/Math.Max(high-low,1e-9);
-                // Keep the diamond exactly under its value, even at either endpoint.
-                if(i==1&&range!=null){
-                    bool stacked=left<18||Travel()-left<18;
-                    lane.Height=stacked?34:18;
-                    Canvas.SetTop(m,stacked?16:0);
-                    if(marks[0]!=null)marks[0].Height=stacked?16:18;
-                    if(marks[2]!=null)marks[2].Height=stacked?16:18;
-                }
-                Canvas.SetLeft(m,left);
+                if(i==1)Canvas.SetLeft(m,1+Travel()*(normal-low)/Math.Max(high-low,1e-9));
                 if(range!=null){
                     m.ToolTip=names[i]+"  "+Format(Read(i))+" · 左右拖动或双击输入";
                     System.Windows.Automation.AutomationProperties.SetName(m,names[i]+" "+Format(Read(i)));
@@ -98,7 +100,14 @@ internal static partial class Ui
                 Child=new System.Windows.Shapes.Path{Data=Geometry.Parse(i switch{
                     0=>"M10,0 L1,5 L10,10 Z",1=>"M5,0 L10,5 L5,10 L0,5 Z",_=>"M0,0 L9,5 L0,10 Z"}),
                     Fill=Brush(i==1?"Accent":"Muted"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-            marks[i]=mark;lane.Children.Add(mark);
+            marks[i]=mark;
+            if(i==1)lane.Children.Add(mark);
+            else{
+                mark.Width=gutter;mark.Height=double.NaN;
+                Grid.SetColumn(mark,i);group.Children.Add(mark);
+                mark.MouseEnter+=(_,_)=>((System.Windows.Shapes.Path)mark.Child).Fill=Brush("Accent");
+                mark.MouseLeave+=(_,_)=>((System.Windows.Shapes.Path)mark.Child).Fill=Brush("Muted");
+            }
             ToolTipService.SetInitialShowDelay(mark,180);
             double start=0,origin=0;
             void End(bool cancel){
@@ -133,7 +142,7 @@ internal static partial class Ui
             };
             mark.MouseWheel+=(_,e)=>{if(!mark.IsMouseCaptured&&mark.IsKeyboardFocused){e.Handled=true;Change(i,Read(i)+Math.Sign(e.Delta)*step);Save();}};
             var factory=new MenuItem{Header="恢复初始范围和默认值"};
-            factory.Click+=(_,_)=>{low=range.Floor;high=range.Ceiling;normal=Math.Clamp(range.Factory,low,high);Save();};
+            factory.Click+=(_,_)=>{low=range.InitialLow??range.Floor;high=range.InitialHigh??range.Ceiling;normal=Math.Clamp(range.Factory,low,high);Save();};
             mark.ContextMenu=new ContextMenu{Items={factory}};
         }
         Add(0);Add(1);Add(2);Place();

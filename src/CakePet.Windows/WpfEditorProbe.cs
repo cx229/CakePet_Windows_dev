@@ -55,7 +55,7 @@ internal sealed partial class PackageEditorPage
     {
         double actual=1.8,normal=.8,low=.5,high=3;
         var row=Ui.NumberRow("大小","",actual,low,high,.01,"倍",v=>actual=v,androidLayout:true,
-            defaultValue:normal,range:new Ui.RangeEdit(.5,3,1.4,(a,b,d)=>{low=a;high=b;normal=d;}));
+            defaultValue:normal,range:new Ui.RangeEdit(.01,30,1.4,(a,b,d)=>{low=a;high=b;normal=d;},.5,3));
         window.Content=row;window.UpdateLayout();
         static IEnumerable<DependencyObject> Nodes(DependencyObject node){
             yield return node;
@@ -76,6 +76,21 @@ internal sealed partial class PackageEditorPage
         if(actual!=.81)throw new InvalidOperationException("Stale slider reset value");
         Nudge("下界",System.Windows.Input.Key.Left);Nudge("上界",System.Windows.Input.Key.Right);
         if(low!=.5||high!=3)throw new InvalidOperationException("Cannot widen slider bounds");
+        Nudge("下界",System.Windows.Input.Key.Left);Nudge("上界",System.Windows.Input.Key.Right);
+        if(low!=.49||high!=3.01)throw new InvalidOperationException("Factory span used as hard limits");
+        var minMark=controls.OfType<Border>().Single(x=>x.ToolTip is string t&&t.StartsWith("下界  "));
+        var maxMark=controls.OfType<Border>().Single(x=>x.ToolTip is string t&&t.StartsWith("上界  "));
+        var diamond=controls.OfType<Border>().Single(x=>x.ToolTip is string t&&t.StartsWith("默认值  "));
+        var slider=controls.OfType<Slider>().Single();
+        var lane=(Canvas)diamond.Parent;
+        double height=lane.ActualHeight;
+        for(int i=0;i<32;i++)Nudge("默认值",System.Windows.Input.Key.Left);
+        window.UpdateLayout();
+        if(normal!=low||lane.ActualHeight!=height||Grid.GetColumn(minMark)!=0||Grid.GetColumn(maxMark)!=2||
+            Grid.GetColumn(slider)!=1||Grid.GetRow(lane)<=Grid.GetRow(slider)||Canvas.GetLeft(diamond)>2)
+            throw new InvalidOperationException("Default must stay below the track at its endpoint");
+        ((MenuItem)minMark.ContextMenu!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if(low!=.5||high!=3||normal!=1.4)throw new InvalidOperationException("Factory span not restored");
         window.Content=null;
     }
     internal static void ValidateRolePanels(string root)

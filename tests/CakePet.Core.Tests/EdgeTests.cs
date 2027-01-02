@@ -109,6 +109,15 @@ internal static class EdgeTests
             pet.SetDesktopSpace(screens,true);
             Check(pet.PressureEdge(seam,new(15,0),screens)==Edge.None,"wrap seam");
             pet.SetDesktopSpace(new DesktopSpace([walls with{Bottom=750}]),false);
+            pet.Body.SnapDistance=-20;
+            var shallow=new Point(600,762);
+            pet.BeginPointerDrag(shallow,new(600,750));pet.UpdatePlacement(shallow,0,400);
+            Check(pet.Placement?.Snap!=true,"negative margin not reached");
+            var outside=new Point(600,775);
+            pet.DragPointerTo(outside,0);pet.UpdatePlacement(outside,0,400);
+            Check(pet.Placement?.Snap==true,"negative margin past inset edge");
+            pet.CancelPlacement();pet.EndDrag(default);
+            pet.Body.SnapDistance=100;
             var bottom=new Point(600,799);
             pet.BeginPointerDrag(bottom,new Point(600,750));
             pet.UpdatePlacement(bottom,default(Point),0,pet.PressureEdge(bottom,new(0,15),screens));

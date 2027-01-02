@@ -109,7 +109,7 @@ public sealed record RoleSettings
     public double OffsetBottom {get;init;}
     public string MonitorId {get;init;}="";
     private static double N(double v,double min,double max,double fallback)=>double.IsFinite(v)?Math.Clamp(v,min,max):fallback;
-    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
+    public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=N(Scale,.01,30,1.4),Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
         RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
         MouseLeft=MouseClicks??MouseLeft,MouseRight=MouseClicks??MouseRight,MouseClicks=null,
         GazeMode=GazeMode is "glance" or "often" or "always"?GazeMode:"natural",
@@ -118,15 +118,15 @@ public sealed record RoleSettings
         FollowMode=FollowMode is "focus" or "free"?FollowMode:"natural",
         FollowDelay=N(FollowDelay,0,2000,500),TypingResume=N(TypingResume,1,15,3),
         MouseSpeed=N(MouseSpeed,.5,8,3),MouseDistance=N(MouseDistance,.7,2,.85),
-        Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
+        Gravity=N(Gravity,0,80000,3000),MaxSpeed=N(MaxSpeed,0,80000,7100),Bounce=N(Bounce,0,30,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
-        ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
+        ThrowCoefficient=N(ThrowCoefficient,0,10,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,-4000,4000,100),
         ForageStrategy=ForageStrategy is "free" or "far" or "avoid"?ForageStrategy:"smart",
         ForageMinDistance=N(ForageMinDistance,0,8,1),ForageLandingRange=N(ForageLandingRange,.25,4,1),
         ForageLandingLimit=Math.Clamp(ForageLandingLimit,1,10),ForageLeapInterval=N(ForageLeapInterval,0,60,3),
-        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,0,5,1),
-        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,1.4),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
-        OffsetLeft=N(OffsetLeft,-500,600,0),OffsetRight=N(OffsetRight,-500,600,0),OffsetTop=N(OffsetTop,-500,1200,0),OffsetBottom=N(OffsetBottom,-500,1200,0),MonitorId=MonitorId??""};
+        ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,0,20,1),
+        FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.01,30,1.4),FoodOpacity=N(FoodOpacity,0,1,.7),FeedGrowth=N(FeedGrowth,0,10,.03),MaxScale=Math.Max(N(Scale,.01,30,1.4),N(MaxScale,.01,30,3)),
+        OffsetLeft=N(OffsetLeft,-4000,4000,0),OffsetRight=N(OffsetRight,-4000,4000,0),OffsetTop=N(OffsetTop,-4000,4000,0),OffsetBottom=N(OffsetBottom,-4000,4000,0),MonitorId=MonitorId??""};
     public Bounds ApplyOffsets(Bounds area)
     {
         var left=area.Left+OffsetLeft;var top=area.Top+OffsetTop;

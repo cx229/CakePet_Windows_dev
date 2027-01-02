@@ -16,6 +16,7 @@ internal sealed partial class PackageEditorPage
     private sealed partial class CatPlayer : Grid
     {
         private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
+        private readonly byte[] framePixels=new byte[400*400*4];
         private readonly WriteableBitmap bitmap=new(400,400,96,96,PixelFormats.Pbgra32,null);
         private readonly Image frameView=new(){Width=400,Height=400,Stretch=Stretch.Uniform,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
         private WpfImageCache? stills;
@@ -137,7 +138,13 @@ internal sealed partial class PackageEditorPage
                 if(!Time.Advance((long)delta,loop)){SetPaused(true);return;}
                 // Keep the scrubber moving without redrawing an idle 400px bitmap.
                 if(old!=Index||track.Moving||CatTemplates.NeedsClock(LookAt(Index),Id))Render();
-                else UpdateProgress();
+                else{
+                    UpdateProgress();
+                    if(largeNeedsClock&&displayedPose!=null){
+                        displayedPose=displayedPose.Timed(Id,Time.Position);
+                        paintLarge?.Invoke();
+                    }
+                }
             };
             Loaded+=(_,_)=>{Render();Sync();};Unloaded+=(_,_)=>{timer.Stop();HideLarge();};
             IsVisibleChanged+=(_,_)=>Sync();IsEnabledChanged+=(_,_)=>Sync();
@@ -241,7 +248,7 @@ internal sealed partial class PackageEditorPage
                         if(Paused)sample=sample.WithEyes(sample.Eyes);
                         if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
                         displayedPose=sample;
-                        pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null);
+                        pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null,destination:framePixels);
                     }
                     else
                     {

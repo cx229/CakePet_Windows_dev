@@ -78,15 +78,16 @@ internal sealed class DesktopSettingsGuide
                 if(key=="SnapDistance")
                 {
                     var enabled=space.Edges.Where((e,i)=>settings.Snap&&settings.SnapEdges.HasFlag(e.Side)&&space.IsWalkable(i,settings.HorizontalWrap)).ToArray();
-                    if(settings.SnapDistance>0&&enabled.Length>0)
+                    if(settings.SnapDistance!=0&&enabled.Length>0)
                     {
                         // Same finite boundary segments and Euclidean distance as DesktopSpace.Nearest.
-                        var stroke=new Pen(Brushes.Black,2*settings.SnapDistance){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+                        var stroke=new Pen(Brushes.Black,2*Math.Abs(settings.SnapDistance)){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
                         Geometry? band=null;
                         foreach(var e in enabled){var g=Lines(new[]{e}).GetWidenedPathGeometry(stroke);band=band==null?g:Geometry.Combine(band,g,GeometryCombineMode.Union,null);}
                         if(band!=null)
                         {
-                            var inside=Geometry.Combine(area,band,GeometryCombineMode.Intersect,null);
+                            var inside=settings.SnapDistance>0?Geometry.Combine(area,band,GeometryCombineMode.Intersect,null)
+                                :Geometry.Combine(band,area,GeometryCombineMode.Exclude,null);
                             var fill=new SolidColorBrush(Color.FromArgb(42,30,220,110));
                             dc.DrawGeometry(fill,null,inside);
                             dc.PushClip(inside);
@@ -97,7 +98,7 @@ internal sealed class DesktopSettingsGuide
                                 for(double x=bounds.Left-bounds.Height;x<bounds.Right;x+=32)dc.DrawLine(hatch,new P(x,bounds.Bottom),new P(x+bounds.Height,bounds.Top));
                             }
                             dc.Pop();Alternating(dc,inside,Brushes.LimeGreen,Brushes.OrangeRed,2);
-                            if(Geometry.Combine(area,band,GeometryCombineMode.Exclude,null).IsEmpty())Label(dc,space,"整个活动区域均可触发吸附",Edge.Bottom);
+                            if(settings.SnapDistance>0&&Geometry.Combine(area,band,GeometryCombineMode.Exclude,null).IsEmpty())Label(dc,space,"整个活动区域均可触发吸附",Edge.Bottom);
                         }
                     }
                     Alternating(dc,outline,Brushes.White,Brushes.Black,3);

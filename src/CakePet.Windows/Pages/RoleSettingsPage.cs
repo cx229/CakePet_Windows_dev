@@ -119,14 +119,14 @@ internal sealed partial class RoleSettingsPage:UserControl
         Ui.RangeEdit? RangeFor(string? key,double factor)
         {
             if(key==null||SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is not {} spec)return null;
-            return new(spec.Min*factor,spec.Max*factor,SettingLimits.FactoryValue(key)*factor,(low,high,normal)=>{
+            return new(spec.Floor*factor,spec.Ceiling*factor,SettingLimits.FactoryValue(key)*factor,(low,high,normal)=>{
                 Set(r=>{
                     var map=new Dictionary<string,SettingLimit>(r.Limits??new());
                     map[key]=new(low/factor,high/factor,normal/factor);
                     return SettingLimits.Clamp(r with{Limits=map});
                 });
                 if(thresholdRefresh.TryGetValue(key,out var refresh))refresh();
-            });
+            },spec.Min*factor,spec.Max*factor);
         }
         void Number(SettingCard c,string name,string note,double value,double min,double max,double step,string unit,Func<RoleSettings,double,RoleSettings> setter,string? key=null,double factor=1)
         {
@@ -167,7 +167,7 @@ internal sealed partial class RoleSettingsPage:UserControl
                 var latest=current().Settings;
                 var bounds=SettingLimits.Get(latest,SettingLimits.Specs.First(x=>x.Key=="Scale"));
                 if(bounds!=scaleLimit){scaleLimit=bounds;previousMax=-1;}
-                double maximum=Math.Max(scaleLimit.Min,latest.MaxScale);
+                double maximum=Math.Max(scaleLimit.Max,latest.MaxScale);
                 if(!previous.SequenceEqual(ids)||previousMax!=maximum)
                 {
                     previous=ids;previousMax=maximum;instancePanel.Children.Clear();refreshRows.Clear();
@@ -261,7 +261,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         LinkFunctions(forage,"觅食移动与飞跃","motion.forage food.forageStarted");LinkFunctions(forage,"食物够不着","food.unreachable");LinkFunctions(forage,"吸引与落空","food.lure food.lureStarted food.lureLost");LinkFunctions(forage,"进食与后续动作","food.consumed");
         var climbing=Section("吸附边缘","贴在边缘休息一会儿");Summary(()=>current().Settings.Snap?"已开启":"已关闭");
         Group(climbing,"吸附边缘");var snap=Card(climbing,"吸附边缘","拖到屏幕边缘松手时吸附，拖出时解除。",s.Snap,(r,v)=>r with{Snap=v});
-        Directions(snap,"四边吸附","",s.SnapEdges,(r,v)=>r with{SnapEdges=v});Number(snap,"吸附距离","拖拽松手时，数值越大，越容易被吸附在边缘",s.SnapDistance,0,500,5,"px",(r,v)=>r with{SnapDistance=v},"SnapDistance",1);Number(snap,"吸附速度","允许吸附的松手速度上限。",s.SnapSpeed,0,5000,25,"px/s",(r,v)=>r with{SnapSpeed=v},"SnapSpeed",1);
+        Directions(snap,"四边吸附","",s.SnapEdges,(r,v)=>r with{SnapEdges=v});Number(snap,"吸附距离","正值向活动区内延伸，负值需要拖出活动边界后才能吸附。",s.SnapDistance,0,500,5,"px",(r,v)=>r with{SnapDistance=v},"SnapDistance",1);Number(snap,"吸附速度","允许吸附的松手速度上限。",s.SnapSpeed,0,5000,25,"px/s",(r,v)=>r with{SnapSpeed=v},"SnapSpeed",1);
         LinkFunctions(climbing,"吸附与探头","snap physics.snapEntered physics.snapExited");
         var feeding=Section("投食","给「"+petName+"」喂点吃的");bool foodSupported=defaults||pack?.HasFood(s)!=false;Func<bool> foodOn=FoodOn;Summary(()=>!Limits().Feed?"全局关闭":!foodSupported?"强制关闭":FoodOn()?"已开启":"已关闭");Group(feeding,"投食");
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
@@ -272,7 +272,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         Group(feedDetails,"刷新范围");var scope=Card(feedDetails,"","",details:false,plain:true);Flag(scope,"边缘刷新","开启后「"+foodName+"」刷新在边缘",s.FoodAtEdge,(r,v)=>r with{FoodAtEdge=v});
         if(pack?.HasAuthoredFoodEffects!=true){Group(feedDetails,"投食变大");var grow=Card(feedDetails,"投喂变大","投食成功后「"+petName+"」会变大",s.Grow,(r,v)=>r with{Grow=v},expanded:false);
         Number(grow,"变大系数","每次投喂后胖一圈",s.FeedGrowth*100,0,100,1,"%",(r,v)=>r with{FeedGrowth=v/100},"FeedGrowth",100);}
-        var maxSize=feedMaster;Number(maxSize,"最大大小","角色大小的上限。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
+        var maxSize=feedMaster;Number(maxSize,"最大大小","投喂后能长到的最大倍数。",s.MaxScale,.5,10,.05,"倍",(r,v)=>r with{MaxScale=v},"MaxScale",1);
         Group(feedDetails,"随机掉落");var drop=Card(feedDetails,"","",details:false,plain:true);Number(drop,"最大数量","同屏「"+foodName+"」的上限",s.FoodLimit,1,100,1,"个",(r,v)=>r with{FoodLimit=(int)v},"FoodLimit",1);
         var auto=Card(feedDetails,"自动刷新食物","隔一段时间，桌面上会出现「"+foodName+"」",s.AutoFeed,(r,v)=>r with{AutoFeed=v},foodSupported);feedDetails.Children.Remove(auto);drop.AddChild(auto,indent:false);
         auto.Add(new RangeSlider(1,Math.Max(300,s.FoodMaxSeconds),s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
@@ -326,8 +326,8 @@ internal sealed partial class RoleSettingsPage:UserControl
                 }));
                 var validation=Ui.Text("",12);validation.Foreground=Ui.Brush("Berry");
                 validation.Visibility=Visibility.Collapsed;
-                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Min||b/factor>spec.Max||(b-a)/factor<spec.Step-1e-9){validation.Foreground=Ui.Brush("Berry");validation.Text=$"请输入 {spec.Min*factor}～{spec.Max*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});limitsChanged=true;validation.Text="已应用";validation.Foreground=Ui.Brush("MintInk");validation.Visibility=Visibility.Visible;}));
-                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Min*factor)+"–"+(spec.Max*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
+                values.Children.Add(Ui.Light("应用",()=>{if(!double.TryParse(lo.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var a)||!double.TryParse(hi.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var b)||!double.TryParse(def.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var d)||!double.IsFinite(d)||d<a||d>b||!double.IsFinite(a)||!double.IsFinite(b)||a/factor<spec.Floor||b/factor>spec.Ceiling||(b-a)/factor<spec.Step-1e-9){validation.Foreground=Ui.Brush("Berry");validation.Text=$"请输入 {spec.Floor*factor}～{spec.Ceiling*factor} 范围内的数值，上限需大于下限，默认值需在范围内";validation.Visibility=Visibility.Visible;return;}validation.Visibility=Visibility.Collapsed;Set(r=>{var map=new Dictionary<string,SettingLimit>(r.Limits??new());map[spec.Key]=new(a/factor,b/factor,d/factor);return SettingLimits.Clamp(r with{Limits=map});});limitsChanged=true;validation.Text="已应用";validation.Foreground=Ui.Brush("MintInk");validation.Visibility=Visibility.Visible;}));
+                limitsCard.Add(Ui.Pair(Ui.Caption(spec.Label,(spec.Floor*factor)+"–"+(spec.Ceiling*factor)+" "+(factor==100?"%":spec.Unit)),values));limitsCard.Add(validation);
             }
         }
         if(!defaults&&instances!=null&&debugInstance!=null)

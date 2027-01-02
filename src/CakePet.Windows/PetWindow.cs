@@ -437,7 +437,7 @@ internal sealed class PetWindow
         followIntent.Released(clock.ElapsedMilliseconds,true);
         Render();
     }
-    internal void SetInstanceScale(double scale){if(closed||!double.IsFinite(scale))return;var min=SettingLimits.Get(settings,SettingLimits.Specs.First(x=>x.Key=="Scale")).Min;engine.Resize(role.Package.AnchorRes*Math.Clamp(scale,min,Math.Max(min,settings.MaxScale)));Render();}
+    internal void SetInstanceScale(double scale){if(closed||!double.IsFinite(scale))return;var bounds=SettingLimits.Get(settings,SettingLimits.Specs.First(x=>x.Key=="Scale"));engine.Resize(role.Package.AnchorRes*Math.Clamp(scale,bounds.Min,Math.Max(bounds.Max,settings.MaxScale)));Render();}
     internal void ResetSize(){if(!closed){engine.RestoreSize();Render();}}
     internal void ClearFreezes(){foreach(var freeze in freezes.ToArray())freeze.Close();}
     internal void ReturnHome(){if(!closed){engine.ReturnHome();Render();}}

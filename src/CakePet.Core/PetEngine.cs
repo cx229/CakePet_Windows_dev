@@ -297,6 +297,8 @@ public sealed partial class PetEngine : IDisposable
             var scale=DisplaySize/Role.Package.AnchorRes;
             var next=type switch{"size.add"=>scale+value,"size.subtract"=>scale-value,"size.multiply"=>scale*value,_=>value};
             if(!double.IsFinite(next)||next<=0)return false;
+            // A reset or manual resize may already exceed the growth cap.
+            if(type=="size.add"&&value>0&&DisplaySize>=MaxDisplaySize)return true;
             Resize(Math.Clamp(next*Role.Package.AnchorRes,1,Math.Max(1,MaxDisplaySize)));return true;
         }
         return HostAction?.Invoke(action,resolve)==true;
@@ -358,7 +360,7 @@ public sealed partial class PetEngine : IDisposable
         else if(Space!=null)
         {
             var snap=Body.SnapEnabled&&(!Body.MotionEnabled||velocity.Length<=Body.SnapSpeed)?Space.Nearest(pointer??AnchorWorld,Body.SnapEdges,wrap:HorizontalWrap):null;
-            if(snap is BoundaryContact contact&&contact.Distance<=Body.SnapDistance){var edge=Space.Edges[contact.Segment];var world=edge.Closest(AnchorWorld);AttachSpace(new BoundaryContact(contact.Segment,world,0),true);Role.SetEnvironment(true,PhysicalState.Free);}
+            if(snap is BoundaryContact contact&&(Body.SnapDistance<0?Outward(contact.Position-(pointer??AnchorWorld),Space.Edges[contact.Segment].Side):contact.Distance)<=Body.SnapDistance){var edge=Space.Edges[contact.Segment];var world=edge.Closest(AnchorWorld);AttachSpace(new BoundaryContact(contact.Segment,world,0),true);Role.SetEnvironment(true,PhysicalState.Free);}
             else{var world=Space.Clamp(AnchorWorld);Body.Release(velocity);PlaceAnchor(world);Role.SetEnvironment(false,Body.State);}
         }
         else{Body.Release(velocity,Bounds,ActivityArea,AnchorOffset,pointer);Role.SetEnvironment(Body.SnappedEdge!=Edge.None,Body.State);}
@@ -503,7 +505,8 @@ public sealed partial class PetEngine : IDisposable
         Resize(Math.Min(Math.Max(DisplaySize,MaxDisplaySize),DisplaySize+amount));
     }
     public double? DefaultScale {get;set;}
-    public void RestoreSize()=>Resize(Math.Clamp(Role.Package.AnchorRes*(DefaultScale??SettingLimits.ResetValue(Role.AppliedSettings,"Scale")),1,Math.Max(1,MaxDisplaySize)));
+    // The feeding cap limits growth, not the user's reset marker.
+    public void RestoreSize()=>Resize(Role.Package.AnchorRes*(DefaultScale??SettingLimits.ResetValue(Role.AppliedSettings,"Scale")));
     public void Resize(double size)
     {
         if(!double.IsFinite(size)||size<=0||size==DisplaySize)return;

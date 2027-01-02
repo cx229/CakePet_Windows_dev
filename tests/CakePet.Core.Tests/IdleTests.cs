@@ -5,6 +5,21 @@ internal static class IdleTests
     public static void Run(RolePackage pack)
     {
         static void Check(bool ok,string reason){if(!ok)throw new Exception(reason);}
+        var scale=SettingLimits.Specs.Single(x=>x.Key=="Scale");
+        Check(SettingLimits.Get(new(),scale)==new SettingLimit(.5,3),"comfortable initial scale range");
+        var extended=new RoleSettings{Scale=30,FoodScale=.01,MaxSpeed=80000,Gravity=80000,Bounce=30,
+            FoodOpacity=0,FoodLimit=100,FeedGrowth=10,OffsetLeft=-4000,OffsetRight=4000,
+            Limits=new(){["Scale"]=new(.01,30,30),["FoodScale"]=new(.01,30,.01)}};
+        var roundtrip=SettingLimits.Clamp(extended.Normalize()).Normalize();
+        Check(roundtrip.Scale==30&&roundtrip.MaxScale==30&&roundtrip.FoodScale==.01&&
+            roundtrip.FoodOpacity==0&&roundtrip.FoodLimit==100&&roundtrip.FeedGrowth==10&&
+            roundtrip.MaxSpeed==80000&&roundtrip.Gravity==80000&&roundtrip.Bounce==30&&
+            roundtrip.OffsetLeft==-4000&&roundtrip.OffsetRight==4000,"extended limits survive settings roundtrip");
+        Check(SettingLimits.ResetValue(roundtrip,"Scale")==30&&SettingLimits.ResetValue(roundtrip,"FoodScale")==.01,
+            "defaults can coincide with both ends");
+        Check(SettingLimits.Get(new(){Limits=new(){["Scale"]=new(-100,90,45)}},scale)==new SettingLimit(.01,30,30),
+            "imported overrides respect hard limits");
+        Check(SettingLimits.ApplyItem(new(),extended,"Scale").Scale==30,"copy extended scale");
         var profiles=pack.Profiles;
         Check(pack.Version=="1.30"&&profiles.Choices.Count==4&&profiles.DefaultId=="life","default life profile");
         var life=profiles.Switch(new RoleSettings{Scale=1.7},"life");
@@ -30,6 +45,10 @@ internal static class IdleTests
             Check(Math.Abs(pet.DisplaySize-.8*pack.AnchorRes)<.01&&custom.Scale==1.7,"four clicks use marker, not configured or live scale");
             pet.DefaultScale=1.15;pet.Resize(custom.Scale*pack.AnchorRes);sized.CompleteClicks(4);
             Check(Math.Abs(pet.DisplaySize-1.15*pack.AnchorRes)<.01,"updated marker works without feeding");
+            foreach(var endpoint in new[]{30d,.01}){
+                pet.DefaultScale=endpoint;sized.CompleteClicks(4);
+                Check(Math.Abs(pet.DisplaySize-endpoint*pack.AnchorRes)<.001,"reset at scale endpoint");
+            }
             pet.DefaultScale=null;sized.Configure(life);pet.RestoreSize();
             Check(Math.Abs(pet.DisplaySize-SettingLimits.FactoryValue("Scale")*pack.AnchorRes)<.01,"factory fallback");
         }
