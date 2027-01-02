@@ -574,7 +574,9 @@ internal sealed partial class Launcher : IDisposable
             catch(Exception e){LogSyncError("instance update",e);return;}
             if(!dirty&&reply.Catalog!=null)
             {
-                try{var priorLimits=catalog.FeatureLimits;storage.AdoptIfChanged(reply.Catalog);if(priorLimits!=catalog.FeatureLimits){foreach(var sync in globalGateRefresh)sync();if(CurrentSettings is {} rolePage)rolePage.RefreshGlobalLimits();}}
+                try{var priorLimits=catalog.FeatureLimits;
+                    if(storage.AdoptIfChanged(reply.Catalog)&&navigationHost?.Content is PackageEditorPage active)active.SyncPlan();
+                    if(priorLimits!=catalog.FeatureLimits){foreach(var sync in globalGateRefresh)sync();if(CurrentSettings is {} rolePage)rolePage.RefreshGlobalLimits();}}
                 catch(Exception e){LogSyncError("catalog parsing",e);}
             }
             try

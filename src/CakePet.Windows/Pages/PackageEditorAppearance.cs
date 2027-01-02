@@ -211,7 +211,10 @@ internal sealed partial class PackageEditorPage
         change.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={current,link,Ui.Glyph("M7,4 L13,10 L7,16",10)}};
         change.Margin=new Thickness(0);change.Background=Ui.Brush("Surface");change.Padding=new Thickness(9,6,9,6);
         player.Corner.Children.Add(change);
-        var saveLook=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))));
+        var saveLook=Ui.More(("保存为新形象",()=>Safe(()=>SaveLook(data))),
+            ("从其他素材包借用…",()=>Safe(()=>{Preserve();ImportAppearance(data,false);})),
+            ("从 ZIP 导入形象…",()=>Safe(()=>{Preserve();ImportAppearance(data,true);})),
+            ("导出当前形象…",()=>Safe(()=>ExportAppearance(data))));
         saveLook.Background=Ui.Brush("Surface");player.Corner.Children.Add(saveLook);
         var refreshTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
         var picker=MotionPicker(player,pack,clips.Keys,next=>{

@@ -11,8 +11,12 @@ internal sealed partial class PackageEditorPage
     private bool EditBehavior()
     {
         if(!editor.IsAuthored){Notice.Show("请先升级经典素材包的功能格式。");return false;}
-        var dialog=EditorDialog("玩法方案与设置页",620,620);
-        var list=new StackPanel();
+        var dialog=EditorDialog("玩法方案与设置页",890,640);
+        var shell=new DockPanel();
+        var sidebar=new StackPanel{Width=168,Margin=new Thickness(0,0,16,0)};
+        DockPanel.SetDock(sidebar,Dock.Left);shell.Children.Add(sidebar);
+        string activeGroup="玩法方案";
+        var list=new StackPanel();shell.Children.Add(list);
         var draft=editor.Document["behavior"]?.DeepClone() as JsonObject??new();
         JsonObject Table(string key)=>(draft[key]??=new JsonObject()).AsObject();
         var modules=Table("modules");
@@ -98,6 +102,18 @@ internal sealed partial class PackageEditorPage
                 fields.Children.Add(Ui.Caption("参数预设","留空沿用参数默认值。"));
                 foreach(var (key,definition) in parameters){
                     if(definition is not JsonObject spec)continue;
+                    if(spec["type"]?.ToString()=="boolean"){
+                        var toggle=LabeledChoice(new[]{"","true","false"},k=>k=="true"?"开启":k=="false"?"关闭":"沿用默认",values[key]?.ToString().ToLowerInvariant()??"");
+                        FieldRow(fields,Name(parameters,key),toggle);
+                        apply.Add(()=>{var selected=ChoiceValue(toggle);if(selected=="")values.Remove(key);else values[key]=selected=="true";return true;});
+                        continue;
+                    }
+                    if(spec["type"]?.ToString()=="string"&&spec["options"] is JsonArray {Count:>0} options){
+                        var pick=LabeledChoice(new[]{""}.Concat(options.Select(v=>v?.ToString()??"")),s=>s==""?"沿用默认":s,values[key]?.ToString()??"");
+                        FieldRow(fields,Name(parameters,key),pick);
+                        apply.Add(()=>{var selected=ChoiceValue(pick);if(selected=="")values.Remove(key);else values[key]=selected;return true;});
+                        continue;
+                    }
                     var input=Input(values[key]?.ToString());FieldRow(fields,Name(parameters,key),input);
                     apply.Add(()=>{
                         if(input.Text.Length==0){values.Remove(key);return true;}
@@ -107,9 +123,6 @@ internal sealed partial class PackageEditorPage
                                     Notice.Show(Name(parameters,key)+" 的预设值超出范围。");return false;
                                 }
                                 values[key]=n;break;
-                            case "boolean":
-                                if(!bool.TryParse(input.Text,out var flag)){Notice.Show("开关预设请填 true 或 false。");return false;}
-                                values[key]=flag;break;
                             case "string":values[key]=input.Text;break;
                         }
                         return true;
@@ -140,14 +153,29 @@ internal sealed partial class PackageEditorPage
         }
         void Refresh()
         {
-            list.Children.Clear();
+            list.Children.Clear();sidebar.Children.Clear();
+            foreach(var category in new[]{"玩法方案","功能模块","方案参数","设置页"}){
+                var tab=Ui.Light(category,()=>{activeGroup=category;Refresh();});
+                tab.Background=Ui.Brush(activeGroup==category?"AccentSoft":"Surface");tab.Margin=new Thickness(0,2,0,4);sidebar.Children.Add(tab);
+            }
+            sidebar.Children.Add(new Separator{Margin=new Thickness(0,10,0,10)});
+            sidebar.Children.Add(Ui.Light("预览玩家设置",()=>Safe(()=>PreviewPlan(draft))));
+            sidebar.Children.Add(Ui.Light("检查关联",()=>Safe(()=>CheckSchema(draft))));
             void Group(string title,string hint,JsonObject? table)
             {
+                if(activeGroup!=title)return;
                 list.Children.Add(Ui.Pair(Ui.Caption(title,hint),Ui.Light("＋ 新建",()=>Edit(title,table,null,null))));
                 void Row(string? id,JsonObject obj){
                     var text=obj["name"]?.ToString()??id??title;
                     if(table==profiles&&draft["default"]?.ToString()==id)text+=" · 默认";
                     var actions=new StackPanel{Orientation=Orientation.Horizontal};
+                    if(table==profiles){
+                        actions.Children.Add(Ui.Light("预览",()=>Safe(()=>PreviewPlan(draft,id))));
+                        actions.Children.Add(Ui.Light("复制",()=>{
+                            var clone=obj.DeepClone().AsObject();clone["name"]=(obj["name"]?.ToString()??title)+" 副本";
+                            Edit(title,profiles,null,clone);
+                        }));
+                    }
                     actions.Children.Add(Ui.Light("编辑",()=>Edit(title,table,id,obj)));
                     actions.Children.Add(Ui.Light("删除",()=>{
                         if(table!=null&&id!=null){
@@ -169,7 +197,13 @@ internal sealed partial class PackageEditorPage
                         }
                         Refresh();
                     }));
-                    list.Children.Add(Ui.Pair(Ui.Caption(text,obj["note"]?.ToString()??""),actions));
+                    var note=obj["note"]?.ToString()??"";
+                    if(table==parameters&&id!=null){
+                        var names=editor.Preview().Profiles.FunctionsFor(id).Select(k=>Name(editor.Functions,k));
+                        var labels=string.Join("、",names);
+                        if(labels.Length>0)note+=(note.Length>0?" · ":"")+"用于 "+labels;
+                    }
+                    list.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(text,note),actions)));
                 }
                 if(table==null){foreach(var page in pages.OfType<JsonObject>())Row(null,page);}
                 else foreach(var (id,n) in table)if(n is JsonObject obj)Row(id,obj);
@@ -180,7 +214,7 @@ internal sealed partial class PackageEditorPage
             Group("设置页","选择玩家可以调整的参数。",null);
         }
         Refresh();
-        DialogBody(dialog,list,()=>{editor.Document["behavior"]=draft;Changed();dialog.DialogResult=true;});
+        DialogBody(dialog,shell,()=>{editor.Document["behavior"]=draft;Changed();dialog.DialogResult=true;});
         return dialog.ShowDialog()==true;
     }
 }

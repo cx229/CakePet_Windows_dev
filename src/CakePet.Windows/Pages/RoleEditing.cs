@@ -29,7 +29,7 @@ internal sealed partial class PackageEditorPage
     {
         if(role==null||busy||OutfitPending()||baseLook==null)return false;
         if(!HasUnsavedChanges)return true;
-        busy=true;UpdateLookSave();
+        busy=true;host.IsEnabled=false;UpdateLookSave();
         try{
             if(editor.Preview().PlayableModes.Count==0)throw new InvalidDataException("请至少保留一个可播放的动作。");
             await role.SaveLook(editor,RoleLook.Capture(baseLook,editor.Document));
@@ -37,7 +37,7 @@ internal sealed partial class PackageEditorPage
             try{PublishLooks(LibraryKey,false);}catch(Exception ex){Notice.Show("形象已保存，个人形象记录同步失败。"+ex.Message);}
             Notice.Toast("角色形象已保存");return true;
         }catch(Exception e){Notice.Show(e.Message,"保存形象");return false;}
-        finally{busy=false;UpdateLookSave();}
+        finally{busy=false;host.IsEnabled=true;UpdateLookSave();}
     }
 
     // Package editing owns a separate draft. Rebase the visual edits only after a successful publish.
@@ -79,9 +79,18 @@ internal sealed partial class PackageEditorPage
             RefreshUsage();tabs[activeTab].Open();
         });
     }
+    private (string Id,string Data) shownPlan;
+    internal void SyncPlan()
+    {
+        if(role==null||busy||editorLayers.Children.Count>1||activeTab is not ("功能" or "设置"))return;
+        var actual=role.Current().Settings;
+        if(shownPlan==(actual.ProfileId,actual.ProfileData))return;
+        section=0;RefreshUsage();tabs[activeTab].Open();
+    }
     private void RoleHeader()
     {
         if(role==null)return;
+        var state=role.Current().Settings;shownPlan=(state.ProfileId,state.ProfileData);
         publishPanel.Children.Clear();lookSave=null;
         if(activeTab=="形象"){
             var tools=new StackPanel{Orientation=Orientation.Horizontal};

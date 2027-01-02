@@ -479,7 +479,9 @@ internal sealed partial class PackageEditorPage
                 (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,f=>entry=f(entry),()=>{},
                     initialSection:section,instances:()=>[],debugInstance:_=>{},editFood:(command,id)=>linked.EditFood(command,id),
                     embedded:true,advanced:advanced,dialogRoot:()=>linked.DialogRoot),
-                (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{});
+                (_,_)=>throw new InvalidOperationException("unexpected publish"),_=>{},
+                ()=>entry,()=>root,()=>null,(_,look)=>{entry=entry with{Look=look};return Task.CompletedTask;},
+                value=>entry=entry with{Settings=value});
             linked=new PackageEditorPage(root,()=>published=true,()=>{},role:role,initialSection:4);
             var layers=new Grid{Children={linked}};
             Check(linked.SettingsPage?.SelectedSection==4,"role settings failed during initial navigation");
@@ -504,7 +506,15 @@ internal sealed partial class PackageEditorPage
                 var dialog=(InlineEditorDialog)((Grid)linked.DialogRoot.Children[1]).Tag;
                 try
                 {
-                    Check(dialog.Title=="鼠标交互 · 功能"&&Find<TextBox>(linked.DialogRoot).Any(x=>x.IsVisible&&x.Text=="鼠标左键按下"),
+                    var child=(PackageEditorPage)dialog.Content!;
+                    if(child.busy){
+                        var wait=new DispatcherFrame();
+                        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
+                        var deadline=DateTime.UtcNow.AddSeconds(15);
+                        timer.Tick+=(_,_)=>{if(!child.busy||DateTime.UtcNow>=deadline){timer.Stop();wait.Continue=false;}};
+                        timer.Start();Dispatcher.PushFrame(wait);window.UpdateLayout();
+                    }
+                    Check(dialog.Title.StartsWith("编辑素材包")&&Find<TextBox>(linked.DialogRoot).Any(x=>x.IsVisible&&x.Text=="鼠标左键按下"),
                         "mouse editor did not open the bound function");
                 }
                 finally{dialog.DialogResult=false;}
@@ -529,6 +539,7 @@ internal sealed partial class PackageEditorPage
             Check(linked.editor.Preview().SelectedFoods().Contains("milk")&&
                 linked.editor.Document["appearance"]?["foodChoice"]?.ToString()=="milk"&&!published&&before==File.ReadAllText(manifest),"role override modified package");
             phase="advanced";
+            Check(linked.SaveRoleLook().GetAwaiter().GetResult()&&entry.Look.Length>0&&before==File.ReadAllText(manifest),"private look save");
             linked.SelectTab("高级");window.UpdateLayout();
             var debug=linked.SettingsPage;
             Check(debug?.SelectedSection==9,"advanced page should start on debug");

@@ -129,6 +129,10 @@ public static class RoleLook
         if(!e.IsAuthored)throw new InvalidDataException("请先在素材包编辑器升级功能格式。");
         doc["id"]=Guid.NewGuid().ToString("N");doc["name"]=name.Trim();
         doc["shortName"]=role.ShortName;doc["note"]=note.Trim();
+        if(doc["appearance"]?["sourceAuthors"] is JsonArray credits){
+            var names=(doc["authors"]??=new JsonArray()).AsArray();
+            foreach(var value in credits)if(value!=null&&!names.Any(a=>a?.ToString()==value.ToString()))names.Add(value.DeepClone());
+        }
         if(!string.IsNullOrWhiteSpace(author)){
             var authors=(doc["authors"]??=new JsonArray()).AsArray();
             if(!authors.Any(a=>a?.ToString()==author.Trim()))authors.Insert(0,JsonValue.Create(author.Trim()));
