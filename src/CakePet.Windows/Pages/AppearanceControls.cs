@@ -129,11 +129,22 @@ internal sealed partial class PackageEditorPage
         var categories=editor.Groups(false).Concat(membership.Values.SelectMany(x=>x)).Where(used.Contains).Distinct().ToList();
         // One tile per action in the overview. Filters still use every membership.
         string MainGroup(string key)=>membership[key].FirstOrDefault(g=>g!="待机")??"待机";
-        var featured=new[]{"睡眠与休息","情绪"}.Where(categories.Contains);
-        var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览"}.Concat(featured)
-            .Concat(new[]{"已设表情","已调形象","已设漫画"}).Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
+        string category="全部";
         var search=new TextBox{MinHeight=28,Padding=new Thickness(6,2,6,2)};
-        var bar=Ui.Pair(Ui.Search(search,"搜索动作"),category);
+        var bar=new DockPanel();
+        var field=Ui.Search(search,"搜索动作");field.Visibility=Visibility.Collapsed;
+        var modes=new WrapPanel();
+        var magnifier=Ui.Light("",()=>{
+            bool show=field.Visibility!=Visibility.Visible;
+            field.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+            modes.Visibility=show?Visibility.Collapsed:Visibility.Visible;
+            if(show)search.Focus();else search.Clear();
+        });
+        magnifier.Content=Ui.Glyph("M14 8 A6 6 0 1 1 2 8 A6 6 0 1 1 14 8 M12 12 L18 18",16);
+        magnifier.ToolTip="搜索动作";DockPanel.SetDock(magnifier,Dock.Right);bar.Children.Add(magnifier);
+        var center=new Grid{Children={modes,field}};bar.Children.Add(center);
+        search.LostKeyboardFocus+=(_,_)=>{if(search.Text.Length==0&&!magnifier.IsMouseOver){field.Visibility=Visibility.Collapsed;modes.Visibility=Visibility.Visible;}};
+        search.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){search.Clear();field.Visibility=Visibility.Collapsed;modes.Visibility=Visibility.Visible;e.Handled=true;}};
         DockPanel.SetDock(bar,Dock.Top);area.Children.Add(bar);
         var checks=new Dictionary<string,Button>();
         var total=Ui.Text("",12,true);total.VerticalAlignment=VerticalAlignment.Center;
@@ -194,10 +205,10 @@ internal sealed partial class PackageEditorPage
         }
         void Refresh(bool reset)
         {
-            string group=category.SelectedItem?.ToString()??"全部动作";
+            string group=search.Text.Trim().Length>0?"全部":category;
             var names=keys.Where(k=>k.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&
                 (group switch{
-                    "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
+                    "全部" or "分类"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
                     "已设漫画"=>pack.Modes[k].Frames.Any(f=>pack.CatAt(f)?.Comic!=null),
                     _=>membership[k].Contains(group)
                 }));
@@ -229,7 +240,7 @@ internal sealed partial class PackageEditorPage
                 fold.Collapsed+=(_,e)=>{if(!searching&&e.OriginalSource==fold)motionSections[title]=false;};
                 sections.Add((fold,ids));tiles.Children.Add(fold);
             }
-            if(group=="全部动作")
+            if(group=="分类")
             {
                 var grouped=filtered.ToLookup(MainGroup);
                 foreach(var title in categories.OrderBy(t=>t=="待机"?0:1))AddSection(title,grouped[title].ToArray());
@@ -278,7 +289,7 @@ internal sealed partial class PackageEditorPage
             if(recentClips.Count>12)recentClips.RemoveAt(12);
             foreach(var (id,entry) in cards)Ui.SelectTile(entry.Button,key==id);
             play(key);
-            if(category.SelectedIndex==1)Refresh(false);
+            if(category=="最近预览")Refresh(false);
         }
         foreach(var key in keys)
         {
@@ -311,16 +322,27 @@ internal sealed partial class PackageEditorPage
                 card.Image.Source=null;
                 Mark(key,card.Mark);
             }
-            if(category.SelectedItem is "已设表情" or "已调形象" or "已设漫画")Refresh(false);
+            if(category is "已设表情" or "已调形象" or "已设漫画")Refresh(false);
             else scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         };
         area.Unloaded+=(_,_)=>cache.Clear();
         scroll.ScrollChanged+=(_,_)=>DrawVisible();
         scroll.Loaded+=(_,_)=>DrawVisible();
         scroll.IsVisibleChanged+=(_,_)=>{if(scroll.IsVisible)scroll.Dispatcher.InvokeAsync(DrawVisible);};
-        category.SelectionChanged+=(_,_)=>Refresh(true);
+        var filters=new List<(string Id,Button Button)>();
+        void Filter(string id){
+            category=id;
+            foreach(var pair in filters)pair.Button.Background=Ui.Brush(pair.Id==id?"AccentSoft":"Surface");
+            Refresh(true);
+            if(cards.TryGetValue(current,out var selected)&&filtered.Contains(current))
+                scroll.Dispatcher.InvokeAsync(()=>selected.Button.BringIntoView(),System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        foreach(var id in new[]{"全部","分类","最近预览","已设表情","已调形象","已设漫画"}){
+            var tab=Ui.Light(id,()=>Filter(id));tab.FontSize=12;tab.MinWidth=0;tab.Padding=new Thickness(7,4,7,4);
+            tab.Margin=new Thickness(1);filters.Add((id,tab));modes.Children.Add(tab);
+        }
         search.TextChanged+=(_,_)=>Refresh(true);
-        Refresh(true);
+        Filter(category);
         return new Border{Child=area,Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(18),
             Padding=new Thickness(9,1,9,6)};
     }

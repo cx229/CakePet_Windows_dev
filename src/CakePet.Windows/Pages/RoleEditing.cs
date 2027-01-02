@@ -82,7 +82,7 @@ internal sealed partial class PackageEditorPage
     private (string Id,string Data) shownPlan;
     internal void SyncPlan()
     {
-        if(role==null||busy||editorLayers.Children.Count>1||activeTab is not ("功能" or "设置"))return;
+        if(role==null||busy||editorLayers.Children.Count>1||activeTab is not ("玩法细节" or "设置"))return;
         var actual=role.Current().Settings;
         if(shownPlan==(actual.ProfileId,actual.ProfileData))return;
         section=0;RefreshUsage();tabs[activeTab].Open();
@@ -98,7 +98,7 @@ internal sealed partial class PackageEditorPage
             tools.Children.Add(more);
             lookSave=Ui.Button("保存",async ()=>await SaveRoleLook(),true);lookSave.MinWidth=110;
             tools.Children.Add(lookSave);publishPanel.Children.Add(tools);UpdateLookSave();
-        }else if(activeTab is "设置" or "功能"){
+        }else if(activeTab is "设置" or "玩法细节"){
             var pack=editor.Preview();
             if(pack.Profiles.Active(role.Current().Settings) is {} active){
                 var select=Ui.Button(active.Name+"  ▾",ChoosePlan,true);
@@ -106,7 +106,7 @@ internal sealed partial class PackageEditorPage
                 publishPanel.Children.Add(select);
                 var caption=Ui.Text("当前玩法方案",12,true);caption.TextAlignment=TextAlignment.Center;
                 caption.Margin=new Thickness(0,4,0,0);publishPanel.Children.Add(caption);
-            }else if(activeTab=="功能")publishPanel.Children.Add(Ui.Light("编辑素材包…",()=>OpenPackage("功能")));
+            }else if(activeTab=="玩法细节")publishPanel.Children.Add(Ui.Light("编辑素材包…",()=>OpenPackage("功能")));
         }
     }
     private void RestoreOriginalLook()
@@ -123,19 +123,28 @@ internal sealed partial class PackageEditorPage
         if(role==null)return;
         var plans=editor.Preview().Profiles;var state=role.Current().Settings;
         var current=plans.Active(state);if(current==null)return;
-        var dialog=EditorDialog("选择玩法方案",560,540);dialog.Compact=true;
+        var dialog=EditorDialog("选择玩法方案",660,515);dialog.Compact=true;
         var panel=new StackPanel{Margin=new Thickness(16,0,16,16)};
         var manage=false;
         void Pick(string id,bool reset=false){
             role.Update(plans.Switch(role.Current().Settings,id,reset));dialog.DialogResult=true;
         }
+        var hint=Ui.Text("切换会应用所选方案的行为和设置，仅影响当前角色。",13,true);
+        hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(4,0,4,10);panel.Children.Add(hint);
+        var cards=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
+        cards.SizeChanged+=(_,e)=>{int count=e.NewSize.Width<440?1:2;if(cards.Columns!=count)cards.Columns=count;};
+        panel.Children.Add(cards);
         foreach(var choice in plans.Choices){
             bool selected=choice.Id==current.Id;
             var row=Ui.Light("",()=>Pick(choice.Id));
-            row.HorizontalContentAlignment=HorizontalAlignment.Stretch;row.MinHeight=64;
-            row.Margin=new Thickness(0,3,0,3);row.Background=Ui.Brush(selected?"AccentSoft":"Surface");
-            row.Content=Ui.Pair(Ui.Caption(choice.Name,choice.Note),Ui.Text(selected?"✓ 当前":"选择",13,true));
-            panel.Children.Add(row);
+            row.HorizontalContentAlignment=HorizontalAlignment.Stretch;row.VerticalContentAlignment=VerticalAlignment.Top;
+            row.Margin=new Thickness(4);row.MinHeight=112;row.Padding=new Thickness(14);
+            row.Background=Ui.Brush(selected?"AccentSoft":"Surface");
+            var title=Ui.Text(choice.Name,16);title.FontWeight=FontWeights.SemiBold;title.TextWrapping=TextWrapping.Wrap;
+            var note=Ui.Text(choice.Note,13,true);note.TextWrapping=TextWrapping.Wrap;note.Margin=new Thickness(0,8,0,0);
+            var tag=Ui.Text(selected?"✓ 当前":choice.Id==plans.DefaultId?"推荐":"",12,true);
+            row.Content=new StackPanel{Children={Ui.Pair(title,tag),note}};
+            cards.Children.Add(row);
         }
         var actions=new WrapPanel{Margin=new Thickness(0,10,0,0)};
         actions.Children.Add(Ui.Light("恢复当前方案预设",()=>{
@@ -151,9 +160,15 @@ internal sealed partial class PackageEditorPage
     {
         if(role==null)return;
         var model=editor.Preview();var plan=model.Profiles;var state=role.Current().Settings;
+        var layout=new DockPanel{Margin=new Thickness(6)};
+        var navigation=new StackPanel{Margin=new Thickness(0,4,10,4)};
+        var rail=new ScrollViewer{Content=navigation,Width=218,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        DockPanel.SetDock(rail,Dock.Left);layout.Children.Add(rail);
         var content=new StackPanel{Margin=new Thickness(10),MaxWidth=820};
-        host.Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        content.Children.Add(Ui.Pair(Ui.Caption("角色功能","开关只对「"+role.Current().Name+"」生效。"),
+        var details=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        layout.Children.Add(details);host.Content=layout;
+        var selected="";
+        content.Children.Add(Ui.Pair(Ui.Caption("玩法细节","开关只对「"+role.Current().Name+"」生效。"),
             Ui.Light("编辑素材包功能…",()=>OpenPackage("功能"))));
         if(model.Authored is not {} program){
             content.Children.Add(Ui.Text("经典图片帧素材包可在素材包编辑器升级功能配置。",13,true));return;
@@ -161,7 +176,13 @@ internal sealed partial class PackageEditorPage
         var search=Input("");content.Children.Add(Ui.Search(search,"搜索名称、玩法模块或设置参数"));
         var rows=new StackPanel();content.Children.Add(rows);
         void Draw(){
-            rows.Children.Clear();
+            rows.Children.Clear();navigation.Children.Clear();
+            void Filter(string id,string name){
+                var btn=Ui.Nav(name,()=>{selected=id;Draw();details.ScrollToTop();});
+                btn.Background=Ui.Brush(selected==id?"AccentSoft":"Surface");btn.Margin=new Thickness(0,0,0,5);
+                navigation.Children.Add(btn);
+            }
+            Filter("","全部行为");
             var actual=role.Current().Settings;
             var disabled=plan.Disabled(actual);
             var pageByFunction=new Dictionary<string,string>();
@@ -171,6 +192,8 @@ internal sealed partial class PackageEditorPage
             foreach(var module in plan.Modules){
                 var members=module.Functions.Where(id=>program.Functions.TryGetValue(id,out var f)&&FunctionProgram.Text(FunctionProgram.Field(f,"visibility"))!="internal").ToArray();
                 if(members.Length==0)continue;
+                Filter("m:"+module.Id,module.Name);
+                if(selected!=""&&selected!="m:"+module.Id)continue;
                 var enabled=plan.ModuleOn(actual,module.Id);
                 var check=Ui.Switch(enabled);
                 check.Click+=(_,_)=>{role.Update(plan.SetModule(role.Current().Settings,module.Id,check.IsChecked==true));Draw();};
@@ -179,13 +202,17 @@ internal sealed partial class PackageEditorPage
                 if(list.Children.Count==0&&search.Text.Length>0)continue;
                 var group=new StackPanel();
                 group.Children.Add(Ui.Pair(Ui.Caption(module.Name,members.Length+" 项功能"),check));
-                group.Children.Add(new Expander{Header="查看功能",IsExpanded=search.Text.Length>0,Content=list});
+                group.Children.Add(list);
                 rows.Children.Add(Ui.Card(group));
             }
             var other=new StackPanel();
             var all=plan.Modules.SelectMany(m=>m.Functions).ToHashSet();
             foreach(var id in program.Functions.Keys.Where(k=>!all.Contains(k)))AddRow(other,id,"其他功能",true);
-            if(other.Children.Count>0)rows.Children.Add(Ui.Card(new Expander{Header="其他功能 · "+other.Children.Count,Content=other,IsExpanded=search.Text.Length>0||all.Count==0}));
+            if(other.Children.Count>0){
+                Filter("other","其他行为");
+                if(selected is "" or "other"){other.Children.Insert(0,Ui.Text("其他行为",15));rows.Children.Add(Ui.Card(other));}
+            }
+            if(rows.Children.Count==0)rows.Children.Add(Ui.Text("没有匹配的行为",13,true));
             void AddRow(StackPanel parent,string id,string group,bool moduleOn){
                 var node=program.Functions[id];
                 if(FunctionProgram.Scope(node)=="preview"||FunctionProgram.Text(FunctionProgram.Field(node,"visibility"))=="internal")return;
@@ -201,7 +228,8 @@ internal sealed partial class PackageEditorPage
                     go.ToolTip=plan.Parameters[setting].Name;tools.Children.Insert(0,go);
                 }
                 var note=!on?"素材包中已停用":!moduleOn?"当前模块已关闭":info;
-                parent.Children.Add(Ui.Pair(Ui.Caption(name,note),tools));
+                parent.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(0,7,0,7)});
+                parent.Children.Add(Ui.SettingsRow(name,note,tools,255,480));
             }
         }
         search.TextChanged+=(_,_)=>Draw();Draw();

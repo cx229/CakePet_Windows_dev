@@ -49,12 +49,20 @@ internal sealed partial class PackageEditorPage
     {
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
         if(role!=null){
-            var confirm=EditorDialog("是否保存当前角色形象？",460,230);
-            var panel=new StackPanel{Margin=new Thickness(16)};
-            panel.Children.Add(Ui.Text("仅保存到「"+role.Current().Name+"」。其他角色不受影响。",14));
-            var buttons=new WrapPanel{Margin=new Thickness(0,18,0,0),HorizontalAlignment=HorizontalAlignment.Right};
-            buttons.Children.Add(Ui.Light("继续编辑",()=>confirm.DialogResult=false));
-            buttons.Children.Add(Ui.Light("放弃修改",()=>confirm.DialogResult=true));
+            var confirm=EditorDialog("保存形象修改？",480,245);confirm.Compact=true;
+            var panel=new StackPanel{Margin=new Thickness(18,2,18,18)};
+            var portrait=new Image{Width=72,Height=72,Margin=new Thickness(0,0,14,0)};
+            try{
+                var model=editor.Preview();
+                var pose=model.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(model.CatAt).FirstOrDefault(p=>p?.HasBody==true);
+                if(pose!=null)portrait.Source=DrawCat(pose.Timed("静坐",0),model.Appearance,model,160);
+            }catch{portrait.Visibility=Visibility.Collapsed;}
+            var label=Ui.Caption(role.Current().Name,"仅保存当前角色的形象，其他角色保持不变。");
+            label.VerticalAlignment=VerticalAlignment.Center;
+            panel.Children.Add(Ui.Card(new DockPanel{Children={portrait,label}}));
+            var buttons=new WrapPanel{Margin=new Thickness(0,14,0,0),HorizontalAlignment=HorizontalAlignment.Right};
+            buttons.Children.Add(Ui.Light("取消",()=>confirm.DialogResult=false));
+            buttons.Children.Add(Ui.Light("不保存",()=>confirm.DialogResult=true));
             buttons.Children.Add(Ui.Button("保存",async ()=>{
                 if(confirm.Busy)return;
                 confirm.Busy=true;var ok=await SaveRoleLook();confirm.Busy=false;if(ok)confirm.DialogResult=true;

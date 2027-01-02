@@ -5,7 +5,7 @@ namespace CakePet.Core;
 // Only visual overrides are role-owned. Unedited keys continue to follow the shared package.
 public static class RoleLook
 {
-    private static readonly string[] Fields=["appearance","wardrobe","foodImages","modes","eyePresets"];
+    private static readonly string[] Fields=["appearance","wardrobe","foodImages","modes","eyePresets","facePresets","coatPresets"];
     private static JsonObject? Delta(JsonNode? basis,JsonNode? edited)
     {
         if(JsonNode.DeepEquals(basis,edited))return null;

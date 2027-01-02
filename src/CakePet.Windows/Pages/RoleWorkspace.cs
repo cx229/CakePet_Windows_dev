@@ -140,7 +140,7 @@ internal sealed partial class PackageEditorPage
             tabs.Add(label,(button,open));strip.Children.Add(button);
         }
         if(role!=null){
-            Tab("形象",AppearancePage);Tab("设置",ShowSettings);Tab("功能",RoleFunctions);Tab("高级",ShowSettings);
+            Tab("形象",AppearancePage);Tab("设置",ShowSettings);Tab("玩法细节",RoleFunctions);Tab("高级",ShowSettings);
         }else{
             Tab("基本信息",Info);Tab("形象",AppearancePage);Tab("功能",Functions);Tab("动画",Animations);
             Tab("图片",Images);Tab("碎碎念",Thinking);
@@ -152,7 +152,7 @@ internal sealed partial class PackageEditorPage
         statusStyle.Triggers.Add(empty);status.Style=statusStyle;
         status.Margin=new Thickness(0,3,0,0);DockPanel.SetDock(status,Dock.Bottom);
         layout.Children.Add(status);layout.Children.Add(host);
-        SelectTab(initial);
+        SelectTab(role!=null&&initial=="功能"?"玩法细节":initial);
     }
 
     internal void Rename(string name){title.Text=name;if(SettingsPage!=null)ShowSettings();}
@@ -214,7 +214,7 @@ internal sealed partial class PackageEditorPage
             }
             if(label is not ("设置" or "高级")&&role==null)await PrepareDraft();
             if(role==null&&label is "图片" or "功能" or "动画" or "碎碎念")EnsureFiles();
-            if(Staged)Ui.SetArea(label is "设置" or "高级"?Ui.Area.Settings:Ui.Area.Material);
+            if(Staged)Ui.SetArea(label is "设置" or "高级" or "玩法细节"?Ui.Area.Settings:Ui.Area.Material);
             if(activeTab=="形象"&&expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
             activeTab=label;
             foreach(var (key,tab) in tabs)

@@ -232,8 +232,13 @@ internal sealed partial class PackageEditorPage
         foreach(string side in new[]{"left","right"})
         {
             string title=side=="left"?"左眼":"右眼";
+            if(columns.Count==1){
+                var line=new Border{Background=Ui.Brush("Line"),Width=1,Margin=new Thickness(5,4,5,4)};
+                split.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+                Grid.SetColumn(line,1);split.Children.Add(line);
+            }
             var column=new StackPanel{Margin=new Thickness(2,3,2,0)};
-            Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
+            Grid.SetColumn(column,split.ColumnDefinitions.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
             column.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(8),
                 Padding=new Thickness(4,1,4,1),Child=Beside(Ui.Text(title,12),ResetEye("type",title+"表情",side))});
             var buttons=new Dictionary<string,Button>();

@@ -34,17 +34,25 @@ internal sealed partial class RoleSettingsPage:UserControl
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=240});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(6)});columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
         var divider=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Ui.Brush("Line")};Grid.SetColumn(divider,1);var pane=Ui.ContentPane(host);Grid.SetColumn(pane,2);columns.Children.Add(overview);columns.Children.Add(divider);columns.Children.Add(pane);
         bool limitsChanged=false;TextBlock? noThreshold=null;var sections=new List<FrameworkElement>();var buttons=new List<Button>();var summaries=new List<Action>();var thresholdGroups=new List<(string Key,FrameworkElement Group)>();
+        var grouped=new Dictionary<int,(int Parent,FrameworkElement Header)>();
+        var groupsByParent=new Dictionary<int,int[]>();
         void Select(int index)
         {
             if(index!=SelectedSection)TeachingBar.Navigate(this,advanced?"高级":"设置");
+            var requested=index;
+            if(grouped.TryGetValue(index,out var link))index=link.Parent;
             SelectedSection=index;host.Content=sections[index];
+            if(grouped.TryGetValue(requested,out var target))
+                target.Header.Dispatcher.InvokeAsync(()=>target.Header.BringIntoView(),System.Windows.Threading.DispatcherPriority.Loaded);
             for(int i=0;i<buttons.Count;i++)buttons[i].Background=Ui.Brush(i==index?"AccentSoft":"Surface");
             foreach(var refresh in summaries)refresh();
         }
         int mouseIndex=-1;
-        void OpenThreshold(int from)
+        void OpenThreshold(int from,bool whole=false)
         {
             var groups=from==mouseIndex&&from>=0?new[]{"鼠标交互"}:from switch{0=>new[]{"显示与交互"},1=>new[]{"移动"},2=>new[]{"觅食"},3=>new[]{"吸附边缘"},4=>new[]{"投食"},5=>new[]{"碎碎念"},6=>new[]{"屏幕适应"},7=>new[]{"随机模式"},_=>new[]{"显示与交互","屏幕适应"}};
+            if(whole&&groupsByParent.TryGetValue(from,out var members))
+                groups=members.Select(i=>i==mouseIndex?"鼠标交互":i switch{1=>"移动",2=>"觅食",3=>"吸附边缘",4=>"投食",5=>"碎碎念",6=>"屏幕适应",7=>"随机模式",_=>"显示与交互"}).Distinct().ToArray();
             bool any=false;foreach(var g in thresholdGroups){bool show=from<0||groups.Contains(g.Key);g.Group.Visibility=show?Visibility.Visible:Visibility.Collapsed;any|=show;}if(noThreshold!=null)noThreshold.Visibility=any?Visibility.Collapsed:Visibility.Visible;
             var dialog=new PackageEditorPage.InlineEditorDialog(dialogRoot(),"数值范围"){PreferredWidth=860,Content=sections[8]};
             limitsChanged=false;
@@ -59,7 +67,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-            menuActions.Add(("数值范围",()=>OpenThreshold(SelectedSection)));
+            menuActions.Add(("数值范围",()=>OpenThreshold(SelectedSection,true)));
             foreach(var (label,action) in new (string,Action?)[]{("导入角色设置",importRole),("导出角色设置",exportRole),("重命名角色",renameRole),("编辑所属素材包",editMaterial),("重置角色",resetRole),("删除角色",deleteRole)})if(action!=null)menuActions.Add((label,action));
         }
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
@@ -322,7 +330,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             }
             items=items.Where(it=>!hiddenSections.Contains(it.Index)).ToArray();
             if(items.Length==0)return;
-            Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
+            if(group.Length>0)Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
             foreach(var (index,title,note) in items)
             {
                 if(rows.Children.Count>0)rows.Children.Add(new Border{Height=1,Background=Ui.Brush("Line"),Margin=new Thickness(16,0,16,0)});
@@ -383,13 +391,44 @@ internal sealed partial class RoleSettingsPage:UserControl
                 }
             }
         }
-        NavGroup("常用",(0,"基本设置","大小、点击穿透、召唤数量"));
-        if(entries.Count>0)NavGroup("玩法",entries.ToArray());
-        NavGroup("互动",(mouseIndex,"鼠标交互",mouseNote),(5,"碎碎念","显示「"+petName+"」的碎碎念"));
-        NavGroup("移动",(1,"移动","走动、抛掷、攀爬与飞跃"),(3,"吸附边缘","贴边停靠和探头"));
-        NavGroup("食物",(4,"投食","自动刷新与食物外观"),(2,"觅食","主动寻找食物"));
-        NavGroup("桌面与显示",(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("更多",(7,"随机模式","定时改变角色的行为"));
+        // Keep the old section IDs, deep links and per-section tools. One scroll surface per topic.
+        void Topic(string title,string note,params int[] candidates)
+        {
+            var ids=new List<int>();
+            foreach(int id in candidates){
+                string key=NativeKey(id);
+                if(!foodSupported&&id is 2 or 4){hiddenSections.Add(id);continue;}
+                if(key!=""&&!profiles.Shows(s,key)){
+                    if(profiles.SectionEnabled(s,key))expandSections.Add((id,"",""));
+                    hiddenSections.Add(id);continue;
+                }
+                ids.Add(id);
+            }
+            if(ids.Count==0)return;
+            int parent=ids[0];
+            if(ids.Count>1){
+                var stack=new StackPanel{Margin=new Thickness(0,0,0,10)};
+                foreach(int id in ids){
+                    var source=(DockPanel)sections[id];
+                    var head=(FrameworkElement)source.Children[0];
+                    var scroller=(ScrollViewer)source.Children[1];
+                    var body=(StackPanel)scroller.Content;
+                    scroller.Content=null;source.Children.Remove(head);
+                    if(stack.Children.Count>0)stack.Children.Add(new Border{Height=1,Margin=new Thickness(16,8,16,18),Background=Ui.Brush("Line")});
+                    stack.Children.Add(head);stack.Children.Add(body);
+                    grouped[id]=(parent,head);
+                }
+                groupsByParent[parent]=ids.ToArray();
+                sections[parent]=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            }
+            NavGroup("",(parent,title,note));
+        }
+        Topic("基本设置","大小、显示、点击穿透与屏幕适应",0,displayIndex,6);
+        Topic("移动与交互","鼠标、移动、攀爬与吸附边缘",mouseIndex,1,3);
+        Topic("投食与觅食","食物外观、刷新与觅食方式",4,2);
+        Topic("碎碎念","气泡、内容与显示频率",5);
+        Topic("日常与互动",string.Join(" · ",entries.Take(3).Select(e=>e.Item2)),entries.Select(e=>e.Item1).ToArray());
+        Topic("随机模式","定时改变角色的行为",7);
         if(expandSections.Count>0){
             var extra=new StackPanel();
             foreach(var it in expandSections)extra.Children.Add(buttons[it.Index]);

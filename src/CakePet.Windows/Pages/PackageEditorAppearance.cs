@@ -395,10 +395,11 @@ internal sealed partial class PackageEditorPage
             {
                 eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),(source,part)=>{
                     if(source!=editor)PackageAssets.Credit(data,source.Document,part.Kind,part.Id);
-                    foreach(var field in AppearanceCatalog.EyeFields){
+                    var fields=PresetFields(part.Kind);
+                    foreach(var field in fields){
                         if(part.Data[field] is {} value)view[field]=value.DeepClone();else view.Remove(field);
                     }
-                    RefreshForm(AppearanceCatalog.EyeFields);BindProperties();
+                    RefreshForm(fields);BindProperties();
                 },pack,tabs.SelectedIndex==1,BindProperties,ResetField);
                 if(tabs.SelectedIndex!=1)return;
             }

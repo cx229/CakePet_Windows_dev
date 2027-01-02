@@ -220,7 +220,8 @@ internal sealed partial class Launcher
                     profile.IsEnabled=recommended.IsChecked!=true;
                     profile.SelectedItem=options.Find(recommended.IsChecked==true?defaults?["ProfileId"]?.ToString():null)??options.Find(options.DefaultId);
                 }
-                recommended.Click-=changeChoice;changeChoice=(_,_)=>UpdateChoice();recommended.Click+=changeChoice;UpdateChoice();
+                if(changeChoice!=null)recommended.Click-=changeChoice;
+                changeChoice=(_,_)=>UpdateChoice();recommended.Click+=changeChoice;UpdateChoice();
                 selection.Visibility=options.Choices.Count>0?Visibility.Visible:Visibility.Collapsed;
                 chosen=item;active=b!;Ui.SelectTile(active,true);
                 name.Suggest(item.Name);shortName.Suggest(item.ShortName);confirm.IsEnabled=true;

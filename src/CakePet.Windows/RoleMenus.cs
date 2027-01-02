@@ -32,7 +32,7 @@ internal static class RoleMenus
         }
         if(pack?.Profiles.Active(settings) is {} profile)
             items.Add(new("玩法方案 · "+profile.Name,Children:pack.Profiles.Choices.Select(c=>
-                new NativeMenu.Item(c.Name,()=>change(s=>pack.Profiles.Switch(s,c.Id)),true,c.Id==profile.Id)).ToArray()));
+                new NativeMenu.Item(c.Name,()=>change(s=>pack.Profiles.Switch(s,c.Id)),true,c.Id==profile.Id)).ToArray(),Icon:Symbol.Play));
         if(active)
         {
             items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat,Symbol.Pat));

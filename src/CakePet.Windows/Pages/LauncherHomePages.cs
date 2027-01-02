@@ -20,6 +20,7 @@ internal sealed partial class Launcher
         public TextBlock? Count,Warning;
         public Button? Summon,Recall;
         public Border? Activity;
+        public TextBlock? Plan;
         public Grid? RoleActions;
         public Guid PackId;
         public string Root="",Author="";
@@ -59,7 +60,7 @@ internal sealed partial class Launcher
         var manage=Ui.Button("素材管理  ›",OpenMaterialPage);
         create.MinWidth=132;manage.Background=Ui.Brush("Surface");
         create.Height=manage.Height=more.Height=40;
-        actions.Children.Add(create);actions.Children.Add(Ui.Light("导入角色",()=>Safe(()=>PickSource(false,import:true))));actions.Children.Add(manage);actions.Children.Add(more);
+        actions.Children.Add(create);actions.Children.Add(manage);actions.Children.Add(more);
         DockPanel.SetDock(actions,Dock.Right);bar.Children.Add(actions);
         var mark=CakeArt.Mark();mark.Margin=new Thickness(0,0,15,0);bar.Children.Add(mark);
         var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -127,12 +128,17 @@ internal sealed partial class Launcher
         var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,note}};
         var activity=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(8,3,8,3),
             HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,6,0,0),Child=Ui.Text("",11)};
-        labels.Children.Add(activity);
+        var plan=Ui.CompactText("",11,true);plan.VerticalAlignment=VerticalAlignment.Center;
+        plan.Margin=new Thickness(7,6,0,0);
+        DockPanel.SetDock(activity,Dock.Left);
+        labels.Children.Add(new DockPanel{Children={activity,plan}});
         var top=new DockPanel();
-        var grip=CakeArt.Grip();DockPanel.SetDock(grip,Dock.Right);top.Children.Add(grip);
+        var grip=CakeArt.Grip();
         var cardMenu=new ContextMenu();var share=Ui.Light("⋯",()=>{cardMenu.IsOpen=true;});
         share.ToolTip="导出角色与更多操作";share.MinWidth=30;share.Padding=new Thickness(5,1,5,1);
-        share.VerticalAlignment=VerticalAlignment.Top;DockPanel.SetDock(share,Dock.Right);top.Children.Add(share);
+        share.MinWidth=28;share.Width=30;share.Height=28;share.Padding=new Thickness(0);share.Margin=new Thickness(0,0,0,6);
+        var rail=new StackPanel{Margin=new Thickness(4,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={share,grip}};
+        DockPanel.SetDock(rail,Dock.Right);top.Children.Add(rail);
         top.Children.Add(imageBox);top.Children.Add(labels);
         var settings=StretchButton("设置",()=>{if(FindRole(id) is {} role)EditAt(role,0,"设置");});
         settings.Margin=new Thickness(6,0,0,0);settings.MinWidth=0;settings.Padding=new Thickness(6,4,6,4);
@@ -146,7 +152,7 @@ internal sealed partial class Launcher
         Grid.SetColumn(summon,1);Grid.SetColumn(settings,2);
         actions.Children.Add(recall);actions.Children.Add(summon);actions.Children.Add(settings);
         var panel=new StackPanel();panel.Children.Add(top);panel.Children.Add(actions);var card=Ui.Card(panel);card.Padding=new Thickness(12);card.Margin=new Thickness(0,0,10,10);
-        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity};
+        var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity,Plan=plan};
         SetRoleActions(view,false);
         card.Cursor=Cursors.Hand;
         var menu=cardMenu;menu.PlacementTarget=share;
@@ -302,7 +308,8 @@ internal sealed partial class Launcher
             view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
             var plan=view.Pack?.Profiles.Active(role.Settings);
             var by=view.Author.Length==0?"未知作者":"by "+view.Author;
-            view.Note.Text=plan==null?by:plan.Name+"  ·  "+by;view.Note.ToolTip=plan==null?by:plan.Note+"\n"+by;
+            view.Note.Text=by;view.Note.ToolTip=by;
+            view.Plan!.Text=plan?.Name??"";view.Plan.ToolTip=plan?.Note;
             var badge=view.Activity!;var label=(TextBlock)badge.Child;
             badge.Background=Ui.Brush(active?"AccentSoft":"Panel");label.Foreground=Ui.Brush(active?"Accent":"Muted");
             label.Text=active?"✦ 已召唤":"○ 未召唤";

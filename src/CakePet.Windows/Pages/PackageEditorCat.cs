@@ -15,6 +15,7 @@ internal sealed partial class PackageEditorPage
     {
         panel.Children.Clear();
         var root=facial?face:panel;
+        Presets(root,facial?"face":"coat",form,pack,borrow,rebuild);
         Panel? cells=null;
         void Group(string title){panel=FoldGroup(root,title);cells=null;}
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
@@ -149,11 +150,8 @@ internal sealed partial class PackageEditorPage
         Group("眼睛");
         var eyePanel=panel;
         panel.Children.Add(Beside(Ui.Text("基础眼型",12),reset("eyeStyle","基础眼型")));
-        panel.Children.Add(new WrapPanel{Children={
-            Ui.Light("眼型素材库…",()=>Safe(()=>PickPart("eyes",borrow))),
-            Ui.Light("保存眼型…",()=>Safe(()=>SaveEyePreset(form)))
-        }});
-        var eyes=new WrapPanel();panel.Children.Add(eyes);
+        var eyes=new WrapPanel();
+        Presets(panel,"eyes",form,pack,borrow,rebuild,eyes);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         var styles=new Dictionary<string,Button>();
         void SelectEyes()
@@ -161,7 +159,7 @@ internal sealed partial class PackageEditorPage
             var style=(form["eyeStyle"]??form["faceStyle"])?.ToString()??"";
             foreach(var (id,b) in styles)Ui.SelectTile(b,id==style);
         }
-        if(idle!=null)
+        if(idle!=null&&!customTabs.Contains("eyes"))
         foreach(var (style,title) in AppearanceCatalog.Eyes)
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
@@ -199,7 +197,7 @@ internal sealed partial class PackageEditorPage
         return eyePanel;
     }
 
-    private static Panel InspectorCells(Panel parent,int minimum=130)
+    private static Panel InspectorCells(Panel parent,int minimum=150)
     {
         var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=1};
         grid.SizeChanged+=(_,e)=>{
@@ -213,13 +211,13 @@ internal sealed partial class PackageEditorPage
     private readonly Dictionary<string,bool> foldState=new();
     private StackPanel FoldGroup(Panel parent,string title,FrameworkElement? extra=null)
     {
-        var body=new StackPanel{Margin=new Thickness(0,2,0,0)};
-        var group=new Expander{Header=Ui.Text(title,12,true),HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
+        var body=new StackPanel{Margin=new Thickness(4,6,4,4)};
+        var group=new Expander{Header=Ui.Text(title,14),HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
         group.Expanded+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=true;};
         group.Collapsed+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=false;};
         var grid=new Grid{Children={group}};
         if(extra!=null){extra.Margin=new Thickness(0,1,31,0);extra.VerticalAlignment=VerticalAlignment.Top;extra.HorizontalAlignment=HorizontalAlignment.Right;grid.Children.Add(extra);}
-        var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(4);card.Margin=new Thickness(0,0,0,4);parent.Children.Add(card);
+        var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(8,6,8,6);card.Margin=new Thickness(0,0,0,8);parent.Children.Add(card);
         return body;
     }
 }
