@@ -81,7 +81,7 @@ internal sealed partial class PackageEditorPage
         body.Children.Insert(1,notice);
         if(role!=null||saveCopy!=null)
         {
-            var hint=Ui.Text(role!=null?"若只想修改当前角色，请另存为新素材包，当前角色会自动关联新包。":
+            var hint=Ui.Text(role!=null||bindCopy?"若只想修改当前角色，请另存为新素材包，当前角色会自动关联新包。":
                 "另存为只会创建新素材包，已有角色仍使用原包。",12,true);
             hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,0,0,8);
             body.Children.Insert(3,hint);

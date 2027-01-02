@@ -42,7 +42,8 @@ internal sealed partial class PackageEditorPage
         foreach(var page in (schema["pages"] as JsonArray??new JsonArray()).OfType<JsonObject>()){
             var title=page["name"]?.ToString()??"设置页";Check(page,"keys",parameters,title);Check(page,"modules",modules,title);
         }
-        var model=editor.Preview();
+        var document=editor.Document.DeepClone().AsObject();document["behavior"]=schema.DeepClone();
+        var model=RolePackage.FromDraft(editor.Root,document.ToJsonString(),System.IO.File.Exists);
         foreach(var (key,param) in parameters){
             var name=param?["name"]?.ToString()??key;
             if(!shown.Contains(key))problems.Add(name+" · 未放入设置页");

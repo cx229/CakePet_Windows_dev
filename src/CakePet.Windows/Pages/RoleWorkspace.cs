@@ -174,6 +174,7 @@ internal sealed partial class PackageEditorPage
     {
         if(feedSettings!=null&&role!=null){feedSettings.Content=role.Settings(editor.Preview(),index,false);return;}
         if(activeTab!="高级")section=index;
+        if(activeTab=="设置")RefreshUsage();
         if(activeTab is "设置" or "高级")ShowSettings();
     }
 

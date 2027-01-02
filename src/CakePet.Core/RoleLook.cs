@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.IO.Compression;
 namespace CakePet.Core;
 
 // Only visual overrides are role-owned. Unedited keys continue to follow the shared package.
@@ -80,6 +79,19 @@ public static class RoleLook
             }
         }else if(n is JsonArray a)foreach(var item in a)foreach(var p in Resources(item))yield return p;
     }
+    private static bool SameFile(string a,string b)
+    {
+        using var left=File.OpenRead(a);using var right=File.OpenRead(b);
+        if(left.Length!=right.Length)return false;
+        int size=(int)Math.Min(32768,left.Length);
+        var l=new byte[size];var r=new byte[size];
+        while(left.Position<left.Length){
+            int n=(int)Math.Min(size,left.Length-left.Position);
+            left.ReadExactly(l,0,n);right.ReadExactly(r,0,n);
+            if(!l.AsSpan(0,n).SequenceEqual(r.AsSpan(0,n)))return false;
+        }
+        return true;
+    }
     public static bool SaveExtras(PackageEditor source,PackageEditor edited,string target)
     {
         if(source.Root==edited.Root)return false;
@@ -88,8 +100,7 @@ public static class RoleLook
             var original=source.ResourcePath(path);
             var file=edited.ResourcePath(path);
             if(!File.Exists(file))continue;
-            if(File.Exists(original)&&new FileInfo(original).Length==new FileInfo(file).Length&&
-                File.ReadAllBytes(original).AsSpan().SequenceEqual(File.ReadAllBytes(file)))continue;
+            if(File.Exists(original)&&SameFile(original,file))continue;
             var dest=Path.Combine(target,Path.GetRelativePath(edited.Root,file));
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);File.Copy(file,dest);copied=true;
         }

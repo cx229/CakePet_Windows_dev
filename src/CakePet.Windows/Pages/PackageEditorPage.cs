@@ -12,6 +12,7 @@ namespace CakePet.Windows;
 internal sealed partial class PackageEditorPage:UserControl
 {
     private PackageEditor editor;
+    private readonly bool bindCopy;
     private readonly Func<string,string,Task<string>>? saveCopy;
     private readonly Action saved,back;
     private readonly ContentControl host=new();
@@ -22,9 +23,9 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null,Func<string,string,Task<string>>? saveCopy=null,string? jump=null,string? operation=null)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null,Func<string,string,Task<string>>? saveCopy=null,string? jump=null,string? operation=null,bool bindCopy=false)
     {
-        this.packageUsage=packageUsage;this.saveCopy=saveCopy;
+        this.bindCopy=bindCopy;this.packageUsage=packageUsage;this.saveCopy=saveCopy;
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(20,12,20,6)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;

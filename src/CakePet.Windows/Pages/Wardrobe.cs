@@ -205,6 +205,7 @@ internal sealed partial class PackageEditorPage
             CopyExtras(data,editor,output);
             output.Document["appearance"]=data;
             output.Document["format"]="cakepet.look/1";
+            output.Document["authors"]=editor.Document["authors"]?.DeepClone()??new JsonArray();
             ArchiveIO.Write(Path.Combine(temp.FullName,"modes.jsonc"),output.Document.ToJsonString());
             ArchiveIO.Zip(path,zip=>ArchiveIO.Tree(zip,temp.FullName,""));
         }

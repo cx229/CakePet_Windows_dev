@@ -12,6 +12,8 @@ internal sealed partial class RoleSettingsPage:UserControl
     private Action? refreshLimits;
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
+    private readonly Dictionary<string,Action> parameterLinks=new();
+    internal void OpenParameter(string key){if(parameterLinks.TryGetValue(key,out var show))show();}
     internal int SelectedSection {get;private set;}
     public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<Grid>? dialogRoot=null)
     {
@@ -344,7 +346,9 @@ internal sealed partial class RoleSettingsPage:UserControl
             if(!profiles.ShowsPage(s,page,pack?.Authored))continue;
             var keys=page.Keys.Distinct().Where(k=>profiles.Parameters.ContainsKey(k)&&profiles.Shows(s,k)).ToArray();
             if(keys.Length==0)continue;
-            entries.Add((sections.Count,page.Name,page.Note));
+            var pageIndex=sections.Count;
+            entries.Add((pageIndex,page.Name,page.Note));
+            foreach(var key in keys)parameterLinks.TryAdd(key,()=>Select(pageIndex));
             var panel=Section(page.Name,page.Note,custom:true);
             LinkFunctions(panel,"关联功能",string.Join(" ",keys));
             foreach(var key in keys){

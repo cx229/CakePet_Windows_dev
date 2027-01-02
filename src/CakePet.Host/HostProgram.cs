@@ -176,7 +176,8 @@ internal sealed partial class ResidentHost:IDisposable
         try
         {
             var root=storage.Resolve(catalog.Packs.Single(p=>p.Id==entry.PackId));
-            return packages.TryGetValue(root,out var pair)?pair.Pack:RolePackage.Load(root);
+            var key=string.IsNullOrEmpty(entry.Look)?root:root+"|"+entry.Id;
+            return packages.TryGetValue(key,out var pair)?pair.Pack:RoleLook.Load(root,entry,storage.Extras(entry));
         }
         catch(Exception){return null;}
     }
@@ -217,7 +218,9 @@ internal sealed partial class ResidentHost:IDisposable
         items.Add(new("功能总开关",Children:gates,Icon:MenuIcon.Switch));items.Add(new("恢复全部点击",RestoreInput,catalog.FeatureLimits.ClickThrough,Icon:MenuIcon.Pointer));items.Add(new("清理桌面",Icon:MenuIcon.Clean,Children:new NativeMenu.Item[]{new("清除全部食物",()=>world.Clear(),world.Foods.Any()),new("清除全部定格",()=>{foreach(var p in pets)p.ClearFreezes();},pets.Any(p=>p.HasFreezes))}));items.Add(new(null));items.Add(new("退出 CakePet",RequestExit,Icon:MenuIcon.Exit));return items;
     }
     private void Recall(Guid? id){foreach(var pet in pets.Where(p=>id==null||p.RoleId==id).ToArray())pet.Close();ReleaseUnused();}
-    private void Summon(RoleEntry entry)
+    private CakePet.Core.Point[] CurrentAnchors(Guid roleId)=>pets.Where(p=>p.RoleId==roleId)
+        .OrderBy(p=>p.InstanceNumber).Select(p=>p.Engine.AnchorWorld).ToArray();
+    private void Summon(RoleEntry entry,CakePet.Core.Point[]? anchors=null)
     {
         var pair=GetRolePack(entry);var settings=entry.Settings.Normalize();
         var existing=pets.Where(p=>p.RoleId==entry.Id).ToList();var created=new List<PetWindow>();
@@ -232,7 +235,12 @@ internal sealed partial class ResidentHost:IDisposable
             created.Add(pet);
         }
         for(int i=0;i<existing.Count;i++)existing[i].ApplySettings(settings,i==0,catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None,catalog.FeatureLimits);
-        foreach(var pet in created){if(catalog.SummonPosition=="random")pet.Engine.RandomizeInitialPosition();pet.Show();}
+        foreach(var pet in created){
+            int i=pet.InstanceNumber-1;
+            if(anchors!=null&&i>=0&&i<anchors.Length)pet.Engine.OffsetInitialPosition(anchors[i]-pet.Engine.AnchorWorld);
+            else if(catalog.SummonPosition=="random")pet.Engine.RandomizeInitialPosition();
+            pet.Show();
+        }
     }
     private void OpenSettings(Guid? id=null,bool global=false)
     {
@@ -288,7 +296,7 @@ internal sealed partial class ResidentHost:IDisposable
             var next=catalog.Roles.FirstOrDefault(r=>r.Id==id);
             if(next==null){Recall(id);continue;}
             bool changed=reloadAssets||!old.TryGetValue(id,out var before)||before.PackId!=next.PackId||before.Look!=next.Look||before.LookAssets!=next.LookAssets||!oldPacks.TryGetValue(next.PackId,out var oldPack)||oldPack!=catalog.Packs.Single(p=>p.Id==next.PackId);
-            if(changed){Recall(id);Summon(next);}
+            if(changed){var positions=CurrentAnchors(id);Recall(id);Summon(next,positions);}
             else if(pets.Count(p=>p.RoleId==id)!=next.Settings.Count)Summon(next);
             else if(oldLimits!=catalog.FeatureLimits||oldPolicy!=catalog.ThinkingPolicy||!old.TryGetValue(id,out var prior)||!SameRole(prior,next))ApplyRunning(next);
             }catch(Exception e){ReportError("角色更新失败",e);}
@@ -335,8 +343,9 @@ internal sealed partial class ResidentHost:IDisposable
                 var index=catalog.Packs.IndexOf(pack);catalog.Packs[index]=pack with{Name=updated.Name};
                 try{storage.Save();}catch{catalog.Packs[index]=pack;throw;}
                 InvalidateCatalog();
+                var anchors=affected.ToDictionary(r=>r.Id,r=>CurrentAnchors(r.Id));
                 foreach(var role in affected)Recall(role.Id);
-                foreach(var role in affected)Summon(role);
+                foreach(var role in affected)Summon(role,anchors[role.Id]);
                 break;
             case "save-catalog":
                 SaveTyping();

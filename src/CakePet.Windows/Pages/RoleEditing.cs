@@ -52,7 +52,7 @@ internal sealed partial class PackageEditorPage
                 var result=await role.SaveAs(source,name);applied=true;return result;
             }
             var child=new PackageEditorPage(root,()=>{applied=true;saved();},()=>d.DialogResult=true,
-                otherPacks,initialTab:tab,packageUsage:role.Usage,saveCopy:Copy,jump:id,operation:operation);
+                otherPacks,initialTab:tab,packageUsage:role.Usage,saveCopy:Copy,jump:id,operation:operation,bindCopy:true);
             d.Content=child;d.CanClose=child.ConfirmDiscard;
             d.ShowDialog();
             Ui.SetArea(activeTab=="形象"?Ui.Area.Material:Ui.Area.Settings);
@@ -164,6 +164,10 @@ internal sealed partial class PackageEditorPage
             rows.Children.Clear();
             var actual=role.Current().Settings;
             var disabled=plan.Disabled(actual);
+            var pageByFunction=new Dictionary<string,string>();
+            foreach(var page in plan.Pages.Where(p=>plan.ShowsPage(actual,p,program)))
+                foreach(var key in page.Keys.Where(k=>plan.Parameters.ContainsKey(k)&&plan.Shows(actual,k)))
+                    foreach(var fid in plan.FunctionsFor(key))pageByFunction.TryAdd(fid,key);
             foreach(var module in plan.Modules){
                 var members=module.Functions.Where(program.Functions.ContainsKey).ToArray();
                 if(members.Length==0)continue;
@@ -192,6 +196,10 @@ internal sealed partial class PackageEditorPage
                 var toggle=Ui.Switch(on&&!disabled.Contains(id));toggle.IsEnabled=on&&moduleOn;
                 toggle.Click+=(_,_)=>{role.Update(plan.SetFunction(role.Current().Settings,id,toggle.IsChecked==true));Draw();};
                 var tools=new StackPanel{Orientation=Orientation.Horizontal,Children={toggle,Ui.Light("编辑定义 ›",()=>OpenPackage("功能",id))}};
+                if(pageByFunction.TryGetValue(id,out var setting)){
+                    var go=Ui.Light("调设置 ›",()=>{SelectTab("设置");SettingsPage?.OpenParameter(setting);});
+                    go.ToolTip=plan.Parameters[setting].Name;tools.Children.Insert(0,go);
+                }
                 var note=!on?"素材包中已停用":!moduleOn?"当前模块已关闭":info;
                 parent.Children.Add(Ui.Pair(Ui.Caption(name,note),tools));
             }

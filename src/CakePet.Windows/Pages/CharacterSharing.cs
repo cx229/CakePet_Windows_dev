@@ -37,6 +37,11 @@ internal sealed partial class Launcher
             QueueSave();throw;
         }
         if(packages.Remove(root+"|"+id,out var cache))cache.Images.Clear();
+        if(before.LookAssets is Guid old&&!catalog.Roles.Any(r=>r.LookAssets==old)){
+            var folder=storage.LookFolder(old);
+            try{if(Directory.Exists(folder))Directory.Delete(folder,true);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){System.Diagnostics.Trace.TraceWarning(e.Message);}
+        }
         if(dirty)saveTimer.Start();
     }
     private void ExportCharacter(Guid id)
