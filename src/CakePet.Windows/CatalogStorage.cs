@@ -97,7 +97,15 @@ internal sealed partial class CatalogStorage
     internal string LookFolder(Guid id)=>Path.Combine(root,"role-assets",id.ToString("N"));
     internal string? Extras(RoleEntry r)=>r.LookAssets is Guid id?LookFolder(id):null;
     public string Resolve(PackEntry p){if(!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException("Invalid package directory.");return Path.Combine(root,"packs",p.Directory);}
-    public PackEntry Import(string source)=>Import(source,false);
+    private PackEntry? ExistingPackage(string source,PackEntry[] entries)
+    {
+        var manifest=Path.Combine(source,"modes.jsonc");
+        if(!File.Exists(manifest))return null;
+        foreach(var entry in entries)
+            if(PackageAssets.Identical(source,Resolve(entry)))return entry;
+        return null;
+    }
+    public PackEntry Import(string source)=>ExistingPackage(source,Catalog.Packs.ToArray())??Import(source,false);
     private PackEntry Import(string source,bool stock)
     {
 #if !NATIVE_HOST
@@ -152,6 +160,11 @@ internal sealed partial class CatalogStorage
 #if !NATIVE_HOST
     internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null,string? defaultProfile=null)
     {
+        if(name==null&&preset==null&&roleId==null&&shortName==null&&defaultProfile==null){
+            var entries=Catalog.Packs.ToArray();
+            var existing=await Task.Run(()=>ExistingPackage(source,entries));
+            if(existing!=null&&Catalog.Packs.Contains(existing))return existing;
+        }
         var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin,shortName,defaultProfile));
         bool uncertain=false;
         try

@@ -169,7 +169,7 @@ internal sealed partial class PackageEditorPage
                 foreach(var key in page.Keys.Where(k=>plan.Parameters.ContainsKey(k)&&plan.Shows(actual,k)))
                     foreach(var fid in plan.FunctionsFor(key))pageByFunction.TryAdd(fid,key);
             foreach(var module in plan.Modules){
-                var members=module.Functions.Where(program.Functions.ContainsKey).ToArray();
+                var members=module.Functions.Where(id=>program.Functions.TryGetValue(id,out var f)&&FunctionProgram.Text(FunctionProgram.Field(f,"visibility"))!="internal").ToArray();
                 if(members.Length==0)continue;
                 var enabled=plan.ModuleOn(actual,module.Id);
                 var check=Ui.Switch(enabled);
@@ -188,7 +188,7 @@ internal sealed partial class PackageEditorPage
             if(other.Children.Count>0)rows.Children.Add(Ui.Card(new Expander{Header="其他功能 · "+other.Children.Count,Content=other,IsExpanded=search.Text.Length>0||all.Count==0}));
             void AddRow(StackPanel parent,string id,string group,bool moduleOn){
                 var node=program.Functions[id];
-                if(FunctionProgram.Scope(node)=="preview")return;
+                if(FunctionProgram.Scope(node)=="preview"||FunctionProgram.Text(FunctionProgram.Field(node,"visibility"))=="internal")return;
                 var name=FunctionProgram.Text(FunctionProgram.Field(node,"name"));if(name.Length==0)name=id;
                 var info=plan.Links(id);
                 if(!(group+name+info).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase))return;

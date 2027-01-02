@@ -285,7 +285,9 @@ internal sealed partial class Launcher
         ReconcileCards(roleCards,homeViews,catalog.Roles,r=>r.Id,MakeHomeCard,(view,role)=>{
             bool active=pets.Any(p=>p.RoleId==role.Id);EnsurePreview(view,FindPack(role.PackId),active,role);
             view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
-            view.Note.Text=view.Author.Length==0?"未知作者":"by "+view.Author;view.Note.ToolTip=view.Note.Text;
+            var plan=view.Pack?.Profiles.Active(role.Settings);
+            var by=view.Author.Length==0?"未知作者":"by "+view.Author;
+            view.Note.Text=plan==null?by:plan.Name+"  ·  "+by;view.Note.ToolTip=plan==null?by:plan.Note+"\n"+by;
             var badge=view.Activity!;var label=(TextBlock)badge.Child;
             badge.Background=Ui.Brush(active?"AccentSoft":"Panel");label.Foreground=Ui.Brush(active?"Accent":"Muted");
             label.Text=active?"✦ 已召唤":"○ 未召唤";

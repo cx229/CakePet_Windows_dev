@@ -101,7 +101,7 @@ internal sealed partial class PackageEditorPage
         return image;
     }
 
-    private bool IsBaiSu => editor.Document["appearance"]?["model"]?.ToString() is "baisu/1" or "baisu/2";
+    private bool IsBaiSu => PackageAssets.CatModel(editor.Document["appearance"] as JsonObject);
 
     private bool pickerFolded;
     private GridLength previewHeight=new(.94,GridUnitType.Star),pickerHeight=new(1,GridUnitType.Star);

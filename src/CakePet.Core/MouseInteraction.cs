@@ -40,6 +40,16 @@ public sealed partial class PetEngine
         else if(input!=MouseCue.None)pendingCue=input;
     }
 
+    public void ReactToMouse(MouseCue cue)
+    {
+        if(cue==MouseCue.None||!CanInteract||IsLuring||Foraging||Role.PresentationProtected||
+            Role.Package.CatAt(Role.Animation.Current)?.Asleep==true)return;
+        var signal=cue switch{
+            MouseCue.Left=>"mouse.leftDown",MouseCue.Right=>"mouse.rightDown",
+            MouseCue.WheelUp=>"mouse.wheelUp",MouseCue.WheelDown=>"mouse.wheelDown",_=>null};
+        if(signal!=null)Role.Dispatch(signal);
+    }
+
     private void StopFollowing()
     {
         pendingCue=MouseCue.None;
@@ -62,10 +72,7 @@ public sealed partial class PetEngine
         if(walking&&!wasWalking)Role.Dispatch("mouse.walkStarted");
         else if(MouseParked&&!wasParked)Role.Dispatch("mouse.arrived");
         if(!FollowingMouse)return;
-        var signal=input switch{
-            MouseCue.Left=>"mouse.leftDown",MouseCue.Right=>"mouse.rightDown",
-            MouseCue.WheelUp=>"mouse.wheelUp",MouseCue.WheelDown=>"mouse.wheelDown",_=>null};
-        if(signal!=null)Role.Dispatch(signal);
+        ReactToMouse(input);
     }
 
     private Point ParkingPoint(Point cursor,double gap)

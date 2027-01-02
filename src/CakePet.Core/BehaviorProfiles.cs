@@ -118,6 +118,10 @@ public sealed class BehaviorProfiles
     public bool Shows(RoleSettings s,string key)
     {
         if(Active(s) is {} c&&Strings(c.Data,"hide").Contains(key))return false;
+        return SectionEnabled(s,key);
+    }
+    public bool SectionEnabled(RoleSettings s,string key)
+    {
         var owners=Modules.Where(m=>m.Sections.Contains(key)).ToArray();
         return owners.Length==0||owners.Any(m=>ModuleOn(s,m.Id));
     }

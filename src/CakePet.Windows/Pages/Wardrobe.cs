@@ -166,7 +166,7 @@ internal sealed partial class PackageEditorPage
     private void StoreLook(AppearanceLibrary library,string name,JsonObject form)
     {
         string? old=library.Bundles[name]?.ToString();
-        if(form["attachments"] is JsonArray {Count:>0})
+        if(form["attachments"] is JsonArray {Count:>0}||PackageAssets.CustomFoods(form).Any())
         {
             string id=Guid.NewGuid().ToString("N");
             WriteBundle(Path.Combine(LibraryRoot,id+".zip"),form);
@@ -203,6 +203,7 @@ internal sealed partial class PackageEditorPage
             File.WriteAllText(Path.Combine(temp.FullName,"modes.jsonc"),"{}");
             var output=new PackageEditor(temp.FullName);
             CopyExtras(data,editor,output);
+            PackageAssets.CopyFoodChoices(data,editor,output);
             output.Document["appearance"]=data;
             output.Document["format"]="cakepet.look/1";
             output.Document["authors"]=editor.Document["authors"]?.DeepClone()??new JsonArray();

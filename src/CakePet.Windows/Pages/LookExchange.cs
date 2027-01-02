@@ -38,7 +38,7 @@ internal sealed partial class PackageEditorPage
             }
             var source=new PackageEditor(path);
             if(source.Document["appearance"] is not JsonObject data||
-                data["model"]?.ToString() is not ("baisu/1" or "baisu/2"))
+                !PackageAssets.CatModel(data))
                 throw new InvalidDataException("这个素材包没有兼容的骨骼形象。");
             var dialog=EditorDialog("选择要借用的部分",520,500);
             var fields=new StackPanel();fields.Children.Add(Ui.Caption("借用形象","只替换勾选的部分。可以继续调整，保存后生效。"));
@@ -58,12 +58,11 @@ internal sealed partial class PackageEditorPage
             if(indices.Any(i=>AppearanceLibrary.Parts[i].Keys.Split(' ').Contains("attachments"))&&borrowed["attachments"] is JsonArray){
                 EnsureFiles();CopyExtras(borrowed,source,editor);
             }
-            if(current["skeletonEnabled"] is {} enabled)borrowed["skeletonEnabled"]=enabled.DeepClone();
-            if(source.Document["authors"] is JsonArray names){
-                var credits=(borrowed["sourceAuthors"]??=new JsonArray()).AsArray();
-                foreach(var author in names.Concat(data["sourceAuthors"] as JsonArray??new JsonArray()))
-                    if(author!=null&&!credits.Any(a=>a?.ToString()==author.ToString()))credits.Add(author.DeepClone());
+            if(indices.Any(i=>AppearanceLibrary.Parts[i].Keys.Split(' ').Contains("foodChoices"))){
+                EnsureFiles();PackageAssets.CopyFoodChoices(borrowed,source,editor);
             }
+            if(current["skeletonEnabled"] is {} enabled)borrowed["skeletonEnabled"]=enabled.DeepClone();
+            PackageAssets.Credit(borrowed,source.Document,"look",string.Join(",",indices.Select(i=>AppearanceLibrary.Parts[i].Name)));
             editor.Document["appearance"]=borrowed;TrackAppearance(borrowed);RememberEdit();thumbnailCache.Clear();BaiSuAppearance();
         }finally{dir?.Delete(true);}
     }

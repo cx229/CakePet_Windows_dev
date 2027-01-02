@@ -11,6 +11,25 @@ internal static class SharingTests
         var sample=Directory.CreateTempSubdirectory("CakePet-sharing-");
         string Area(string path)=>Path.Combine(sample.FullName,path);
         try{
+            using(var mirror=new PackageDraft(pack.Root)){
+                Check(PackageAssets.Identical(pack.Root,mirror.Root),"same package not recognized");
+                File.WriteAllText(Path.Combine(mirror.Root,"extra.txt"),"local");
+                Check(!PackageAssets.Identical(pack.Root,mirror.Root),"local edit lost");
+                var other=new PackageEditor(mirror.Root);
+                File.WriteAllText(other.ResourcePath("berry.png"),"borrowed");
+                other.Document["foodImages"]=new JsonArray(new JsonObject{["id"]="custom-test",["res"]="berry.png",["name"]="莓"});
+                var chosen=new JsonObject{["foodChoice"]="custom-test",["foodChoices"]=new JsonArray("milk","custom-test")};
+                using var dst=new PackageDraft(pack.Root);
+                var target=new PackageEditor(dst.Root);
+                target.Document["foodImages"]=new JsonArray(new JsonObject{["id"]="custom-test",["res"]="existing.png"});
+                var next=chosen.DeepClone().AsObject();
+                PackageAssets.CopyFoodChoices(next,other,target);
+                var key=next["foodChoice"]!.ToString();
+                Check(key!="custom-test"&&next["foodChoices"]![1]!.ToString()==key&&next["foodChoices"]![0]!.ToString()=="milk","food identity collision");
+                PackageAssets.CopyFoodChoices(chosen,other,target);
+                Check(chosen["foodChoice"]!.ToString()==key&&target.Document["foodImages"]!.AsArray().Count==2,"duplicate food");
+                Check(File.ReadAllText(target.ResourcePath(target.Document["foodImages"]![1]!["res"]!.ToString()))=="borrowed","food file missing");
+            }
             var before=File.ReadAllText(source.ResourcePath("modes.jsonc"));
             var catalog=new RoleCatalog();var id=Guid.NewGuid();
             catalog.Packs.Add(new PackEntry(id,"Twin","pack"));
@@ -55,6 +74,13 @@ internal static class SharingTests
             }
             var plans=pack.Profiles;
             Check(plans.FunctionsFor("attention").Contains("watch_meal")&&plans.FunctionsFor("sleep").Contains("f001"),"reverse links");
+            var life=plans.Switch(new RoleSettings(),"life");
+            var noMeals=plans.SetModule(life,"meals",false).Effective(pack);
+            Check(!noMeals.Feed&&!noMeals.AutoFeed&&!noMeals.Forage,"hidden meals still running");
+            var watching=(life with{MouseEvents=true,Move=false}).Effective(pack);
+            Check(watching.MouseEvents&&!watching.MouseFollow&&watching.WatchCursor,"independent mouse controls");
+            Check(!plans.SetModule(watching,"mouse",false).Effective(pack).MouseEvents,"mouse bindings filtered");
+            Check(!plans.Switch(watching,"life",true).MouseEvents,"profile restores mouse settings");
             var muted=plans.SetModule(a.Settings,"watch",false);
             Check(plans.Disabled(muted).Contains("watch_meal")&&!plans.Disabled(b.Settings).Contains("watch_meal"),"module scope");
             Check(before==File.ReadAllText(source.ResourcePath("modes.jsonc")),"export mutated source");

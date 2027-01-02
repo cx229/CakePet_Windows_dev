@@ -280,34 +280,46 @@ internal sealed partial class RoleSettingsPage:UserControl
         int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         mouseIndex=sections.Count;
-        var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+petName+"」会跟随鼠标指针。";
+        const string mouseNote="视线、跟随和按键反应可分别设置";
         var mouse=Section("鼠标交互",mouseNote);
-        if(defaults||pack?.HasSkeletalAppearance==true)
-            Card(mouse,"视线跟随鼠标","眼睛看向指针，身体可以留在原地。",s.WatchCursor,(r,v)=>r with{WatchCursor=v},details:false);
-        bool canReact=pack==null||pack.Authored!=null;
-        Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
+        bool gaze=defaults||pack?.SupportsGaze==true;
+        if(gaze)Card(mouse,"视线跟随鼠标","眼睛看向指针，身体可以留在原地。",s.WatchCursor,(r,v)=>r with{WatchCursor=v},details:false);
+        var cues=pack?.Authored?.ActiveMouseEvents(s)??new HashSet<string>();
+        bool Has(string key)=>defaults||cues.Contains("mouse."+key);
+        bool canReact=defaults||cues.Overlaps(new[]{"mouse.leftDown","mouse.rightDown","mouse.wheelUp","mouse.wheelDown"});
+        bool FollowAllowed()=>MoveOn()&&Limits().MouseFollow;
+        Summary(()=>{
+            var v=current().Settings;var parts=new List<string>();
+            if(gaze&&v.WatchCursor)parts.Add("视线");
+            if(v.MouseFollow&&FollowAllowed())parts.Add("跟随");
+            if(canReact&&v.MouseEvents)parts.Add("按键");
+            return parts.Count==0?"已关闭":string.Join(" · ",parts);
+        });
         const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
         var follow=Card(mouse,"跟随鼠标",followNote,s.MouseFollow,(r,v)=>r with{MouseFollow=v});
         Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
-        Number(follow,"停靠距离","角色与指针的期望距离。前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
+        Number(follow,"停靠距离","前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
         Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
-        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,MoveOn(),
-            followNote,!MoveOn()?"请先开启移动。":null));
-        var captionMouse=Ui.Caption("鼠标事件","根据鼠标按键和滚轮操作做出反应。");
-        mouse.Children.Add(canReact&&pack!=null&&editFood!=null&&!defaults
-            ?Ui.Pair(captionMouse,Ui.Light("编辑功能 ›",()=>editFood("mouse",null))):captionMouse);
-        var reactions=Card(mouse,"","",details:false,plain:true);
-        Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
-        Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
-        Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
-        if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件。");
-        dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
+        dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,FollowAllowed(),followNote,
+            !Limits().MouseFollow?"全局鼠标跟随已关闭，原设置保留":!Limits().Move?"全局移动已关闭，原设置保留":!MoveOn()?"请先开启移动。":null));
+        if(pack?.Authored!=null&&editFood!=null&&!defaults)
+            mouse.Children.Add(Ui.Pair(Ui.Caption("鼠标事件"),Ui.Light("编辑功能 ›",()=>editFood("mouse",null))));
+        if(canReact){
+            var reactions=Card(mouse,"响应鼠标操作","在桌面点击或滚动时做出反应，角色可以留在原地。",s.MouseEvents,(r,v)=>r with{MouseEvents=v});
+            if(Has("leftDown"))Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
+            if(Has("rightDown"))Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
+            if(Has("wheelUp")||Has("wheelDown"))Flag(reactions,"鼠标滚轮","按滚动方向触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
+        }
         var hiddenSections=new HashSet<int>();
+        var expandSections=new List<(int Index,string Title,string Note)>();
         string NativeKey(int i)=>i==mouseIndex?"mouse":i switch{1=>"motion",2=>"forage",3=>"snap",4=>"feed",5=>"thinking",7=>"random",_=>""};
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
             if(!foodSupported)hiddenSections.Add(4);
-            foreach(var it in items)if(NativeKey(it.Index) is {Length:>0} key&&!profiles.Shows(s,key))hiddenSections.Add(it.Index);
+            foreach(var it in items)if(NativeKey(it.Index) is {Length:>0} key&&!profiles.Shows(s,key)){
+                if(profiles.SectionEnabled(s,key)&&!hiddenSections.Contains(it.Index))expandSections.Add(it);
+                hiddenSections.Add(it.Index);
+            }
             items=items.Where(it=>!hiddenSections.Contains(it.Index)).ToArray();
             if(items.Length==0)return;
             Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
@@ -357,7 +369,8 @@ internal sealed partial class RoleSettingsPage:UserControl
                 if(value is bool enabled)Card(panel,def.Name,def.Note,enabled,(r,v)=>Write(r,v),details:false);
                 else if(value is double n){
                     var card=Card(panel,"","",details:false,plain:true);
-                    Number(card,def.Name,def.Note,n,def.Min,def.Max,def.Max-def.Min<=1?.01:1,"",(r,v)=>Write(r,v));
+                    if(def.Min==0&&def.Max<=1)Number(card,def.Name,def.Note,n*100,0,def.Max*100,1,"%",(r,v)=>Write(r,v/100));
+                    else Number(card,def.Name,def.Note,n,def.Min,def.Max,def.Max-def.Min<=1?.01:1,"",(r,v)=>Write(r,v));
                 }
                 else if(def.Options.Length>0){
                     var optionBox=new ComboBox{ItemsSource=def.Options,SelectedItem=value,MinWidth=110};
@@ -370,13 +383,18 @@ internal sealed partial class RoleSettingsPage:UserControl
                 }
             }
         }
+        NavGroup("常用",(0,"基本设置","大小、点击穿透、召唤数量"));
         if(entries.Count>0)NavGroup("玩法",entries.ToArray());
-        NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
-        NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互",mouseNote));
-        NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
-        NavGroup("碎碎念",(5,"碎碎念","显示「"+petName+"」的碎碎念"));
-        NavGroup("吃吃吃",(4,"投食","随机刷新掉落「"+foodName+"」"),(2,"觅食","「"+petName+"」自己找吃的"));
-        NavGroup("变变变",(7,"随机模式","「"+petName+"」的行为会偷偷改变"));
+        NavGroup("互动",(mouseIndex,"鼠标交互",mouseNote),(5,"碎碎念","显示「"+petName+"」的碎碎念"));
+        NavGroup("移动",(1,"移动","走动、抛掷、攀爬与飞跃"),(3,"吸附边缘","贴边停靠和探头"));
+        NavGroup("食物",(4,"投食","自动刷新与食物外观"),(2,"觅食","主动寻找食物"));
+        NavGroup("桌面与显示",(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
+        NavGroup("更多",(7,"随机模式","定时改变角色的行为"));
+        if(expandSections.Count>0){
+            var extra=new StackPanel();
+            foreach(var it in expandSections)extra.Children.Add(buttons[it.Index]);
+            nav.Children.Add(new Expander{Header="查看方案收起的设置",Content=extra});
+        }
         if(!embedded&&!defaults&&instances!=null&&debugInstance!=null){var debug=buttons[9];debug.HorizontalContentAlignment=HorizontalAlignment.Center;var card=Ui.Card(debug);card.Padding=new Thickness(0,4,0,4);nav.Children.Add(card);}
         }
         // Refresh only these controls on a host snapshot; never rebuild the settings page.

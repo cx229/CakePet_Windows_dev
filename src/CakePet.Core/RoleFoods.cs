@@ -41,7 +41,9 @@ public sealed partial class RolePackage
     // Only the template food function shares its lifecycle across visual choices.
     public IEnumerable<FoodOption> FoodOptions(string id,string name)
     {
-        if(id=="f022"&&HasSkeletalAppearance&&SkeletonEnabled)
+        if(HasSkeletalAppearance&&SkeletonEnabled&&Authored?.Functions.TryGetValue(id,out var fn)==true&&
+           (FunctionProgram.Field(fn,"useFoodChoices").ValueKind==JsonValueKind.True||
+            FunctionProgram.Field(fn,"useFoodChoices").ValueKind==JsonValueKind.Undefined&&id=="f022"))
         {
             bool found=false;
             foreach(string art in SelectedFoods())

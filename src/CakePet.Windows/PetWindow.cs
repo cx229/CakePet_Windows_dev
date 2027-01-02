@@ -141,8 +141,7 @@ internal sealed class PetWindow
         engine.MouseDistance=settings.MouseDistance;
         engine.PreferMouse=settings.PreferMouse;
         WantsMouse=settings.MouseFollow;
-        WantsCues=WantsMouse&&role.Package.Authored is {} program&&
-            (((settings.MouseLeft||settings.MouseRight)&&program.HasMouseButtons)||(settings.MouseWheel&&program.HasMouseWheel));
+        WantsCues=settings.MouseEvents;
         if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
@@ -351,7 +350,7 @@ internal sealed class PetWindow
     }
     private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
     internal bool WantsMouse {get;private set;}
-    internal bool WantsGaze=>settings.WatchCursor&&role.Package.HasSkeletalAppearance;
+    internal bool WantsGaze=>settings.WatchCursor;
     private P? gazeCursor;
     private double eyeX,eyeY;
     private long lastCursorMotion,lastGazeSample;
@@ -396,12 +395,14 @@ internal sealed class PetWindow
     internal bool HandlesMouse(P p)=>DirectInput||(!clickThrough||DesktopPlatform.ControlDown)&&(pixelHit?HitAt(p):engine.Contains(p));
     internal void SampleMouse(P? point,MouseCue cue,bool control)
     {
+        if(!WantsCues)cue=MouseCue.None;
         if(cue switch {MouseCue.Left=>!settings.MouseLeft,MouseCue.Right=>!settings.MouseRight,
             MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
         // Let the player reach a resting pet. A pet crossing the cursor
         // on its way to the other side must not park on top of it.
         bool hold=control||DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
-        engine.SampleMouse(point,cue,hold);
+        if(WantsMouse)engine.SampleMouse(point,cue,hold);
+        else if(!hold&&point!=null)engine.ReactToMouse(cue);
     }
     internal void Step(long dt)
     {

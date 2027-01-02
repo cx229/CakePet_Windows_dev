@@ -15,7 +15,9 @@ internal sealed partial class CatalogStorage
             if(File.Exists(manifest)&&ArchiveIO.Read(manifest)["type"]?.GetValue<string>()=="cakepet-backup"){beforeRestore?.Invoke();return Restore(stage);}
             var candidates=Directory.EnumerateFiles(stage,"modes.jsonc",SearchOption.AllDirectories).ToArray();
             if(candidates.Length!=1)throw new InvalidDataException("ZIP 必须包含一个素材包或软件备份。");
-            return "已导入素材包："+Import(Path.GetDirectoryName(candidates[0])!).Name;
+            var count=Catalog.Packs.Count;
+            var installed=Import(Path.GetDirectoryName(candidates[0])!);
+            return (count==Catalog.Packs.Count?"本地已有相同素材包 · ":"已导入素材包 · ")+installed.Name;
         }finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
     public void ExportBackup(string path,string version)

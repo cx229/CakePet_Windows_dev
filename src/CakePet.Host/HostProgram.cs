@@ -45,7 +45,7 @@ internal sealed partial class ResidentHost:IDisposable
     private void SampleMouse(PetWindow[] live)
     {
         mouseInput.Enable(live.Any(p=>p.WantsCues));
-        if(!live.Any(p=>p.WantsMouse||p.WantsGaze))return;
+        if(!live.Any(p=>p.WantsMouse||p.WantsGaze||p.WantsCues))return;
         var cue=mouseInput.Take();
         var control=DesktopPlatform.ControlDown;
         if(control)cue=MouseCue.None;
@@ -56,7 +56,7 @@ internal sealed partial class ResidentHost:IDisposable
         foreach(var pet in live)
             {
                 if(pet.WantsGaze)pet.ObserveCursor(control?null:cursor);
-                if(pet.WantsMouse)pet.SampleMouse(cursor,cue,control);
+                if(pet.WantsMouse||pet.WantsCues)pet.SampleMouse(cursor,cue,control);
             }
     }
     private readonly RandomSchedule randomSchedule=new();

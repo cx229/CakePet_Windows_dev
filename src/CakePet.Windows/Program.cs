@@ -697,7 +697,7 @@ internal sealed partial class Launcher : IDisposable
     }
     private async Task ExecuteZipImportAsync(Task previous,string archive)
     {
-        try{await previous;await WaitForPendingSave();var pack=await storage.ImportPackZipAsync(archive);RefreshCards();if(!closingRequested)Notice.Toast("已导入素材包："+pack.Name);}
+        try{await previous;await WaitForPendingSave();var installed=catalog.Packs.Select(p=>p.Id).ToHashSet();var pack=await storage.ImportPackZipAsync(archive);RefreshCards();if(!closingRequested)Notice.Toast((installed.Contains(pack.Id)?"本地已有相同素材包 · ":"已导入素材包 · ")+pack.Name);}
         catch(Exception e){LogSyncError("import-zip",e);operationNotice="导入未完成："+e.Message;Refresh();}
         finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}
     }

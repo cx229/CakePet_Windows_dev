@@ -487,7 +487,8 @@
       "idleVariable": "mood",
       "settingLinks": [
         "snap"
-      ]
+      ],
+      "visibility": "internal"
     },
     "f_mouse_walk": {
       "name": "追赶鼠标",
@@ -510,7 +511,8 @@
           "interrupt": true
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "visibility": "internal"
     },
     "f_mouse_park": {
       "name": "鼠标旁停靠",
@@ -533,7 +535,8 @@
           "interrupt": true
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "visibility": "internal"
     },
     "f_mouse_leftDown": {
       "name": "鼠标左键按下",
@@ -1631,7 +1634,8 @@
           "operation": "set",
           "value": 0
         }
-      ]
+      ],
+      "visibility": "internal"
     },
     "f020": {
       "name": "吸引",
@@ -1962,7 +1966,8 @@
         }
       ],
       "foodLifecycle": true,
-      "probability": 1
+      "probability": 1,
+      "useFoodChoices": true
     },
     "f016": {
       "name": "飞跃",
@@ -2313,7 +2318,8 @@
             }
           }
         }
-      ]
+      ],
+      "visibility": "internal"
     },
     "f040": {
       "name": "菜单动作",
@@ -2456,7 +2462,8 @@
           "timer": "心情恢复",
           "seconds": 60
         }
-      ]
+      ],
+      "visibility": "internal"
     },
     "f_size_reset_four": {
       "name": "四击恢复大小",
@@ -2496,7 +2503,8 @@
       "conditions": {
         "event": "role.instanceCreated"
       },
-      "actions": []
+      "actions": [],
+      "visibility": "internal"
     },
     "f_role_encounter": {
       "pairGreeting": true,
@@ -5849,6 +5857,32 @@
           "watch_meal",
           "watch_throw"
         ]
+      },
+      "pat": {
+        "name": "摸摸头",
+        "functions": [
+          "f019",
+          "f_pat_window"
+        ]
+      },
+      "mouse": {
+        "name": "鼠标按键和滚轮",
+        "functions": [
+          "f_mouse_leftDown",
+          "f_mouse_rightDown",
+          "f_mouse_wheelUp",
+          "f_mouse_wheelDown"
+        ],
+        "platform": "windows"
+      },
+      "landing": {
+        "name": "翻滚与落地",
+        "functions": [
+          "f008",
+          "f_roll_wind",
+          "f_roll_speed",
+          "f009"
+        ]
       }
     },
     "parameters": {
@@ -5908,6 +5942,9 @@
         "note": "单击摸头，继续单击可以连摸",
         "keys": [
           "pats"
+        ],
+        "modules": [
+          "pat"
         ]
       },
       {
@@ -5924,35 +5961,56 @@
     "profiles": {
       "quiet": {
         "name": "极简陪伴",
-        "note": "留在原地陪你，可以摸头和拖动。",
-        "modules": [],
+        "note": "安静待在身边，偶尔打盹，可以拖动和摸头。",
+        "modules": [
+          "pat"
+        ],
         "settings": {
           "moveEnabled": false,
           "autoForage": false,
           "feedingEnabled": false,
-          "watchCursor": false
+          "watchCursor": false,
+          "mouseFollow": false,
+          "mouseEvents": false,
+          "autoFeed": false,
+          "feedGrowEnabled": false,
+          "thinkingEnabled": false,
+          "forageLeapProbability": 0.55
         },
         "values": {
           "activity": 0.06,
-          "sleep": 0,
-          "again": 0
+          "sleep": 0.24,
+          "again": 0.28
         },
         "hide": [
-          "sleep",
-          "again"
+          "again",
+          "motion",
+          "snap",
+          "mouse",
+          "thinking",
+          "random"
         ]
       },
       "classic": {
         "name": "经典桌宠",
-        "note": "自由走动、找食物，偶尔打个盹。",
+        "note": "自由走动、摸头和手动喂食，偶尔打个盹。",
         "modules": [
-          "meals"
+          "meals",
+          "pat",
+          "mouse",
+          "landing"
         ],
         "settings": {
           "moveEnabled": true,
           "autoForage": true,
           "feedingEnabled": true,
-          "watchCursor": true
+          "watchCursor": true,
+          "mouseFollow": false,
+          "mouseEvents": false,
+          "autoFeed": false,
+          "feedGrowEnabled": false,
+          "thinkingEnabled": true,
+          "forageLeapProbability": 0.55
         },
         "values": {
           "activity": 0.28,
@@ -5963,17 +6021,26 @@
       },
       "life": {
         "name": "自然生活",
-        "note": "活泼好动，偶尔休息，也会留意身边的小伙伴。",
+        "note": "自己活动和休息，自动刷新食物，也会留意附近的小伙伴。",
         "modules": [
           "meals",
           "greetings",
-          "watch"
+          "watch",
+          "pat",
+          "mouse",
+          "landing"
         ],
         "settings": {
           "moveEnabled": true,
           "autoForage": true,
           "feedingEnabled": true,
-          "watchCursor": true
+          "watchCursor": true,
+          "mouseFollow": false,
+          "mouseEvents": false,
+          "autoFeed": true,
+          "feedGrowEnabled": false,
+          "thinkingEnabled": true,
+          "forageLeapProbability": 0.55
         },
         "values": {
           "activity": 0.52,
@@ -5984,17 +6051,26 @@
       },
       "party": {
         "name": "热闹派对",
-        "note": "更爱活动，也更爱凑热闹。",
+        "note": "更常围观和活动，吃饱还会长大。适合同时召唤多个角色。",
         "modules": [
           "meals",
           "greetings",
-          "watch"
+          "watch",
+          "pat",
+          "mouse",
+          "landing"
         ],
         "settings": {
           "moveEnabled": true,
           "autoForage": true,
           "feedingEnabled": true,
-          "watchCursor": true
+          "watchCursor": true,
+          "mouseFollow": false,
+          "mouseEvents": false,
+          "autoFeed": true,
+          "feedGrowEnabled": true,
+          "thinkingEnabled": true,
+          "forageLeapProbability": 0.85
         },
         "values": {
           "activity": 0.82,
@@ -6005,5 +6081,6 @@
         "hide": []
       }
     }
-  }
+  },
+  "contentVersion": "1.1"
 }

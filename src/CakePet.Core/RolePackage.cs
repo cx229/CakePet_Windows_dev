@@ -46,6 +46,7 @@ public sealed partial class RolePackage
     // Legacy image packs may contain sample rig clips but no editable character.
     public bool HasSkeletalAppearance=>Appearance.ValueKind==JsonValueKind.Object&&Modes.Values.Any(IsSkeletal);
     public bool SkeletonEnabled=>Appearance.ValueKind!=JsonValueKind.Object||!Appearance.TryGetProperty("skeletonEnabled",out var enabled)||enabled.ValueKind!=JsonValueKind.False;
+    public bool SupportsGaze=>SkeletonEnabled&&catFrames.Values.Any(p=>p.HasBody);
     public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
     public JsonElement Appearance { get; }
     public string Root { get; }

@@ -10,6 +10,15 @@ public static class RoleSettingCapabilities
     private static AuthoredSetting Num(string key,string name,string group,string limit,double factor,Func<RoleSettings,double> read,Func<RoleSettings,double,RoleSettings> write)
         =>new(key,name,group,"number",s=>read(s)*factor,(s,v)=>write(s,(double)v/factor),limit,factor);
     public static IReadOnlyDictionary<string,AuthoredSetting> Entries {get;}=new AuthoredSetting[]{
+        Bool("mouseFollow","跟随鼠标","鼠标交互",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v}),
+        Bool("preferMouse","优先跟随鼠标","鼠标交互",s=>s.PreferMouse,(s,v)=>s with{PreferMouse=v}),
+        Bool("mouseEvents","响应鼠标操作","鼠标交互",s=>s.MouseEvents,(s,v)=>s with{MouseEvents=v}),
+        Bool("mouseLeft","左键反应","鼠标交互",s=>s.MouseLeft,(s,v)=>s with{MouseLeft=v}),
+        Bool("mouseRight","右键反应","鼠标交互",s=>s.MouseRight,(s,v)=>s with{MouseRight=v}),
+        Bool("mouseWheel","滚轮反应","鼠标交互",s=>s.MouseWheel,(s,v)=>s with{MouseWheel=v}),
+        Num("mouseSpeed","跟随速度","鼠标交互","MouseSpeed",1,s=>s.MouseSpeed,(s,v)=>s with{MouseSpeed=v}),
+        Num("mouseDistance","停靠距离","鼠标交互","MouseDistance",1,s=>s.MouseDistance,(s,v)=>s with{MouseDistance=v}),
+        Bool("autoFeed","自动刷新食物","投食",s=>s.AutoFeed,(s,v)=>s with{AutoFeed=v}),
         Bool("watchCursor","视线跟随鼠标","鼠标交互",s=>s.WatchCursor,(s,v)=>s with{WatchCursor=v}),
         Bool("moveEnabled","移动开关","移动",s=>s.Move,(s,v)=>s with{Move=v}),
         Bool("gravityEnabled","重力开关","移动",s=>s.GravityEnabled,(s,v)=>s with{GravityEnabled=v}),

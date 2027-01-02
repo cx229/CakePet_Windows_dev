@@ -11,6 +11,12 @@ public sealed class FunctionProgram
     public IReadOnlyDictionary<string,JsonElement> Compounds { get; }
     public IReadOnlyDictionary<string,JsonElement> Rules { get; }
     public IReadOnlySet<string> DisabledGroups { get; }
+    private readonly Dictionary<string,HashSet<string>> mouseBindings=new();
+    public HashSet<string> ActiveMouseEvents(RoleSettings settings)
+    {
+        var blocked=Profiles.Disabled(settings);
+        return mouseBindings.Where(pair=>!blocked.Contains(pair.Key)).SelectMany(pair=>pair.Value).ToHashSet();
+    }
     public bool HasMouseButtons {get;}
     public bool HasMouseWheel {get;}
     public BehaviorProfiles Profiles {get;}
@@ -44,12 +50,15 @@ public sealed class FunctionProgram
         // Do not register background mouse input for packs with no bound actions.
         var visited=new HashSet<string>(StringComparer.Ordinal);
         bool buttons=false,wheel=false;
+        HashSet<string> current=new();
         void Inspect(JsonElement node,int depth)
         {
             if(depth>48)return;
             if(node.ValueKind==JsonValueKind.Array){foreach(var item in node.EnumerateArray())Inspect(item,depth+1);return;}
             if(node.ValueKind!=JsonValueKind.Object)return;
-            switch(Text(Field(node,"event")))
+            var evt=Text(Field(node,"event"));
+            if(evt.StartsWith("mouse."))current.Add(evt);
+            switch(evt)
             {
                 case "mouse.leftDown":case "mouse.rightDown":buttons=true;break;
                 case "mouse.wheelUp":case "mouse.wheelDown":wheel=true;break;
@@ -58,8 +67,11 @@ public sealed class FunctionProgram
             if(Compounds.TryGetValue(id,out var compound)&&visited.Add(id))Inspect(compound,depth+1);
             foreach(var child in node.EnumerateObject())Inspect(child.Value,depth+1);
         }
-        foreach(var f in Functions.Values)
-            if(Scope(f)=="role"&&Enabled(f)&&Items(Field(f,"actions")).Any())Inspect(Field(f,"conditions"),0);
+        foreach(var (id,f) in Functions)
+            if(Scope(f)=="role"&&Enabled(f)&&Items(Field(f,"actions")).Any()){
+                current=new();visited.Clear();Inspect(Field(f,"conditions"),0);
+                if(current.Count>0)mouseBindings[id]=current;
+            }
         HasMouseButtons=buttons;
         HasMouseWheel=wheel;
     }

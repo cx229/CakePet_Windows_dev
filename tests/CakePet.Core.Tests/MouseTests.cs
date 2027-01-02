@@ -67,6 +67,10 @@ internal static class MouseTests
         settings=settings with{MouseFollow=true,MouseSpeed=2.25,MouseDistance=1};
         Check(!settings.Effective(pack,new(){Move=false}).MouseFollow,"global movement");
         Check(SettingLimits.ApplyGroup(new(),settings,"鼠标交互").MouseSpeed==2.25,"habits");
+        using(var seated=Create()){
+            seated.ReactToMouse(MouseCue.Left);
+            Check(!seated.FollowingMouse&&seated.Role.Animation.Mode.Id=="轻轻低头","mouse cue without following");
+        }
         using var a=Create();
         var pointer=new Point(990,300);
         void RunFor(PetEngine pet,int count,Point p)

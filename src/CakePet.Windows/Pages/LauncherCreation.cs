@@ -157,7 +157,9 @@ internal sealed partial class Launcher
                     Guid id;
                     if(chosen.PackId is Guid existing)id=existing;
                     else if(chosen.Preset==null){
-                        var imported=await RegisterAsync(chosen.Root,chosen.Name);
+                        var installed=catalog.Packs.Select(x=>x.Id).ToHashSet();
+                        var imported=await RegisterAsync(chosen.Root,null);
+                        if(installed.Contains(imported.Id))Notice.Toast("已复用本地素材包 · "+imported.Name);
                         id=imported.Id;chosen=chosen with{PackId=id};
                     }
                     else

@@ -100,7 +100,7 @@ internal sealed partial class PackageEditorPage
         var pack=editor.Preview();
         var caption=Ui.Text("角色食物",12);
         caption.FontWeight=FontWeights.SemiBold;caption.VerticalAlignment=VerticalAlignment.Center;
-        caption.ToolTip="可多选。共用此素材包的角色共享食物列表，投食权重和启用状态可分别设置。";
+        caption.ToolTip=role!=null?"可多选。保存形象后仅当前角色使用。":"可多选。为素材包设置默认食物。";
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
         var mode=pack.Candidates("feed/food").Prepend("食物").FirstOrDefault(id=>
             pack.Modes.TryGetValue(id,out var m)&&m.Frames.Count>0&&pack.CatAt(m.Frames[0])?.Has("food")==true);

@@ -15,7 +15,7 @@ public sealed class AppearanceLibrary
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail tipStyle whiteTip stars wrapTail jadeTail glowTail cloudTail seafoamTail lilacTail brassRing"),
         ("装扮","wolfLock bow bell trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
         ("肉垫","pads padColor"),
-        ("食物","foodChoice foodArt"),
+        ("食物","foodChoice foodChoices foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
     public static string Name(JsonObject form)=>form["skinName"]?.ToString()??form["still"]?.ToString()??"白酥";
     public static JsonObject Builtin(string name)

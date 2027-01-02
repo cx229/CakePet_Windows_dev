@@ -16,7 +16,7 @@ internal sealed partial class PackageEditorPage
             var dialog=EditorDialog("素材包信息",570,600);dialog.Compact=true;
             var box=new StackPanel();
             var fields=new Dictionary<string,TextBox>();
-            foreach(var (key,label) in new[]{("name","素材包名称"),("shortName","默认角色简称"),("authors","作者"),("note","备注"),("usage","使用说明")})
+            foreach(var (key,label) in new[]{("name","素材包名称"),("contentVersion","内容版本"),("shortName","默认角色简称"),("authors","作者"),("note","备注"),("usage","使用说明")})
             {
                 var value=key=="authors"&&editor.Document[key] is System.Text.Json.Nodes.JsonArray authors
                     ?string.Join("\n",authors.Select(x=>x?.ToString())):editor.Document[key]?.ToString()??"";

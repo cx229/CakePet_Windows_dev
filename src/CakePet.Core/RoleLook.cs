@@ -79,7 +79,7 @@ public static class RoleLook
             }
         }else if(n is JsonArray a)foreach(var item in a)foreach(var p in Resources(item))yield return p;
     }
-    private static bool SameFile(string a,string b)
+    internal static bool SameFile(string a,string b)
     {
         using var left=File.OpenRead(a);using var right=File.OpenRead(b);
         if(left.Length!=right.Length)return false;
@@ -118,16 +118,30 @@ public static class RoleLook
         }
     }
     private static readonly string[] LocalOnly=["MonitorId","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom","Count","ClickThrough","FullScreen","ScreenConnect","HorizontalWrap"];
+    private static readonly string[] Desktop=["WatchCursor","MouseFollow","MouseSpeed","MouseDistance","PreferMouse","MouseEvents","MouseLeft","MouseRight","MouseWheel"];
     public static JsonObject Portable(RoleSettings settings)
     {
         var fields=JsonSerializer.SerializeToNode(settings,CoreJson.Default.RoleSettings)!.AsObject();
         foreach(var key in LocalOnly)fields.Remove(key);
+        var windows=new JsonObject();
+        foreach(var key in Desktop)if(fields.Remove(key,out var value))windows[key]=value;
+        fields["windows"]=windows;
+        JsonObject? saved=null;
+        try{if(!string.IsNullOrWhiteSpace(settings.ProfileData))saved=JsonNode.Parse(settings.ProfileData) as JsonObject;}
+        catch(JsonException){}
+        fields.Remove("ProfileData");
+        if(saved!=null){
+            foreach(var k in saved.Select(k=>k.Key).Where(k=>k!=settings.ProfileId).ToArray())saved.Remove(k);
+            fields["ProfileData"]=saved.ToJsonString();
+        }
         return fields;
     }
     public static RoleSettings Recommend(RoleSettings current,JsonObject fields)
     {
         var input=fields.DeepClone().AsObject();
         foreach(var key in input.Select(x=>x.Key).Where(k=>LocalOnly.Contains(k,StringComparer.OrdinalIgnoreCase)).ToArray())input.Remove(key);
+        if(input.Remove("windows",out var platform)&&platform is JsonObject windows)
+            foreach(var k in Desktop)if(windows[k]!=null)input[k]=windows[k]!.DeepClone();
         return ArchiveIO.Overlay(current,input);
     }
     public static void Export(string root,RoleEntry role,string? assets,string output,string name,string author,string note,bool customized,bool settings)
@@ -138,6 +152,8 @@ public static class RoleLook
         var doc=e.Document;
         if(!e.IsAuthored)e.UpgradeLegacy();
         if(!e.IsAuthored)throw new InvalidDataException("请先在素材包编辑器升级功能格式。");
+        doc["sourcePackageId"]=doc["id"]?.DeepClone();
+        doc["contentVersion"]??="1.0";
         doc["id"]=Guid.NewGuid().ToString("N");doc["name"]=name.Trim();
         doc["shortName"]=role.ShortName;doc["note"]=note.Trim();
         if(doc["appearance"]?["sourceAuthors"] is JsonArray credits){

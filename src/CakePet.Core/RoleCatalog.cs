@@ -16,6 +16,7 @@ public sealed record RoleSettings
     public double Opacity {get;init;}=1;
     public bool Move {get;init;}=true;
     public bool MouseFollow {get;init;}
+    public bool MouseEvents {get;init;}
     public double MouseSpeed {get;init;}=3;
     public double MouseDistance {get;init;}=.85;
     public bool PreferMouse {get;init;}=true;
@@ -111,10 +112,14 @@ public sealed record RoleSettings
         var g=limits??new GlobalFeatureLimits();var s=Normalize();
         bool move=g.Move&&s.Move;
         bool climb=move&&g.Climb&&s.Climb;
-        bool feed=g.Feed&&s.Feed;
-        return s with{Move=move,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
+        bool feed=g.Feed&&s.Feed&&pack.Profiles.SectionEnabled(s,"feed");
+        var inputs=pack.Authored?.ActiveMouseEvents(s)??new HashSet<string>();
+        bool left=s.MouseLeft&&inputs.Contains("mouse.leftDown"),right=s.MouseRight&&inputs.Contains("mouse.rightDown");
+        bool wheel=s.MouseWheel&&(inputs.Contains("mouse.wheelUp")||inputs.Contains("mouse.wheelDown"));
+        return s with{Move=move,MouseLeft=left,MouseRight=right,MouseWheel=wheel,
+            MouseEvents=s.MouseEvents&&(left||right||wheel),WatchCursor=s.WatchCursor&&pack.SupportsGaze,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
-            Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage,
+            Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage&&pack.Profiles.SectionEnabled(s,"forage"),
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
     }
 }
