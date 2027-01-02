@@ -59,8 +59,8 @@ internal sealed partial class CatSurface
         }
     }
 
-    // Sample the outline on the shared head rim: the short tuft is in
-    // front of the tall one. Their inner strokes are open, not outlined fins.
+    // The short lock overlaps the tall one. Keep both on the same
+    // closed rim as the ears so the fill meets the ink at every scale.
     private void TuftContour(List<PointF> rim)
     {
         var origin=V(rim[10]);
@@ -69,23 +69,26 @@ internal sealed partial class CatSurface
         var small=H(-96,-22);
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.16f;
         var large=H(-50+bend,-69);
-        top.To(rim[132],H(-114,-29),small,6);
+        top.To(Mix(rim[130],rim[132],.8f),H(-116,-36),small,6);
         top.To(H(-81,-10),H(-61,-3),H(-41,2),4);
         top.To(H(-56,-16),H(-64+bend,-48),large,7);
         top.To(H(-34+bend,-13),H(29,-2),H(70,4),13);
-        top.To(H(93,-19),rim[28],rim[30],10);
+        top.To(H(86,-19),rim[28],rim[30],10);
         for(int i=1;i<top.Points.Count;i++)rim[(130+i)%140]=top.Points[i];
         rim[140]=rim[0];
     }
 
     private void HoneyTuft(List<PointF> rim)
     {
-        var origin=V(rim[7]);
+        // Continue the two lines inside the forehead. Stop short of the
+        // template's ear creases, which move independently of the skull.
+        var origin=V(rim[0]);
         PointF H(float x,float y)=>P(origin+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
         using var ink=Stroke(look.Line,7.5f);
-        g.DrawBezier(ink,rim[136],H(-45,69),H(-33,86),H(-11,92));
-        g.DrawBezier(ink,rim[0],H(16,73),H(22,74),H(28,75));
-        g.DrawBezier(ink,rim[20],H(135,86),H(152,90),H(167,107));
+        g.DrawBezier(ink,rim[136],H(-54,-2),H(-42,15),H(-20,21));
+        g.DrawBezier(ink,rim[0],H(6,1),H(12,3),H(19,4));
+        g.DrawBezier(ink,H(-39,12),H(-45,14),H(-49,18),H(-53,23));
+        g.DrawBezier(ink,rim[20],H(119,9),H(127,13),H(133,18));
     }
 
     private void HoneyLeaf(PointF basePoint)

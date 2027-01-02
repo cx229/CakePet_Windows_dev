@@ -863,26 +863,44 @@ internal sealed partial class CatSurface
             else if(look.CheekFur=="ranger")ShapedCheeks(c.Points,[0,3,26,13,0,7,22,11,1,8,3,0]);
             else if(look.CheekFur=="mint")ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
         }
-        if(look.Forehead=="tuft"&&pose.Fur<=.25f)TuftContour(c.Points);
+        bool tuft=look.Forehead=="tuft";
+        if(tuft)TuftContour(c.Points);
         if(Grip>0)FitGripFace(c.Points);
         Coat(c.Points,5);
         if((look.DarkEars||look.LightEars)&&!look.JadeEars)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
         using var thin=Stroke(Black,8);
+        using var hairInk=tuft?Stroke(look.Line,look.Stroke*.76f):null;
+        void Crown(int end)
+        {
+            if(tuft)Trace(c.Points,hairInk!,0,20);
+            Trace(c.Points,line,tuft?20:0,end);
+        }
+        void LeftEar()
+        {
+            Trace(c.Points,line,120,tuft?136:140);
+            if(tuft)Trace(c.Points,hairInk!,136,140);
+        }
         if(pose.Fur>.25f)
         {
             if(pose.Mode=="生气")
             {
-                Tufts(c.Points,0,20,pose.Fur*.65f);
+                if(tuft)Trace(c.Points,hairInk!,0,20);
+                else Tufts(c.Points,0,20,pose.Fur*.65f);
                 Trace(c.Points,line,20,40);
                 Tufts(c.Points,40,65,pose.Fur);
                 Tufts(c.Points,94,120,pose.Fur);
-                Trace(c.Points,line,120,140);
+                LeftEar();
             }
             else
             {
-                Bristle(c.Points,0,65,pose.Fur);
-                Bristle(c.Points,94,140,pose.Fur);
+                Bristle(c.Points,tuft?20:0,65,pose.Fur);
+                Bristle(c.Points,94,tuft?136:140,pose.Fur);
+                if(tuft)
+                {
+                    Trace(c.Points,hairInk!,136,140);
+                    Trace(c.Points,hairInk!,0,20);
+                }
             }
         }
         else if(Grip>0)GripInk(c.Points,fine);
@@ -890,19 +908,19 @@ internal sealed partial class CatSurface
         {
         if(pose.Peek>.99f)
         {
-            Trace(c.Points,line,0,58);Dot(c.Points[59],4);
+            Crown(58);Dot(c.Points[59],4);
             Trace(c.Points,line,60,91);
             Trace(c.Points,fine,96,113);Dot(c.Points[115],4);
         }
         else if(prone>.99f)
         {
-            Trace(c.Points,line,0,99);
+            Crown(99);
             if(!pose.IsProneNap&&pose.RestAmount>.9f)Trace(c.Points,fine,99,111);
             Trace(c.Points,fine,111,117);
         }
         else if(fit<=0)
         {
-            Trace(c.Points,line,0,39);
+            Crown(39);
             Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
             Trace(c.Points,line,59,61);
             Trace(c.Points,fine,61,72);
@@ -917,16 +935,17 @@ internal sealed partial class CatSurface
         }
         else
         {
-            Trace(c.Points,line,0,39);
+            Crown(39);
             // Shift the open stroke towards the chest as the head turns.
             float profile=fit*turn;
             using var jawInk=Stroke(Detail,7.3f+2.9f*profile);
-            Trace(c.Points,line,39,60);
+            Trace(c.Points,look.CheekFur=="single"?jawInk:line,39,60);
             float end=72+13*profile,start=87+fit*2+7*profile;
             PointF OnJaw(float t)=>Mix(c.Points[(int)t],c.Points[(int)t+1],t-(int)t);
             Trace(c.Points,jawInk,60,(int)end);
             g.DrawLine(jawInk,c.Points[(int)end],OnJaw(end));
-            if(raised+down+pose.Dizzy>.01f)
+            if(look.CheekFur=="single")Trace(c.Points,jawInk,(int)end,(int)MathF.Ceiling(start));
+            else if(raised+down+pose.Dizzy>.01f)
             {
                 using var bridge=Stroke(Fade(Detail,raised+down+pose.Dizzy),9);
                 Trace(c.Points,bridge,72,87);
@@ -936,7 +955,7 @@ internal sealed partial class CatSurface
             Trace(c.Points,jawInk,first,117);
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
-        Trace(c.Points,line,120,140);
+        LeftEar();
         if((look.InnerEar is "plain" or "trailblazer")&&(pose.Fur<.9f||pose.Mode=="生气"))
         {
             if(look.SoftEars)
@@ -957,7 +976,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
-        if(look.Forehead=="tuft"&&pose.Fur<=.25f)HoneyTuft(c.Points);
+        if(tuft)HoneyTuft(c.Points);
         if(look.HoneyLeaf)HoneyLeaf(edgeR);
         if(look.HoneyScarf&&pose.RestAmount<.62f)HoneyScarf(c.Points);
         if(look.TrailScarf&&pose.RestAmount<.62f)TrailScarf(c.Points);
