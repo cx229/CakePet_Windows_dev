@@ -83,6 +83,21 @@ internal sealed class PetWindow
     private Edge inputHitEdge;
     private Func<Frame,FrameGeometry>? frameGeometry;
     private Frame? rendered;
+    private string? snapPreview,restPreview;
+    private bool previewResolved;
+    private string? DropMode(bool snap){
+        if(!previewResolved){
+            previewResolved=true;
+            var pack=role.Package;
+            restPreview=pack.Candidates("standby/pool").FirstOrDefault();
+            snapPreview=pack.Candidates("snap/pool").FirstOrDefault()??
+                pack.Authored?.PresentationModes("role","physics.snapEntered",k=>k switch{
+                    "self.snapped" or "self.interactionReady" or "self.snapIdle"=>true,
+                    "self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing"=>false,
+                    _=>null}).FirstOrDefault(pack.IsPlayable);
+        }
+        return snap?snapPreview:restPreview;
+    }
     private long lastPoseTime;
     private string lastPoseMode="";
     private readonly CatTransition catTrack=new();
@@ -122,12 +137,35 @@ internal sealed class PetWindow
     internal ThinkingLocation ThoughtLocation=>settings.ThoughtLocation;
     private byte[]? displayedPixels;
     internal (byte[]? Pixels,int Size) MenuPortrait=>(displayedPixels,(int)renderedSize);
-    internal (Bounds Body,Bounds Screen,double Scale) ThoughtAnchor()
+    private long lastOutline=-1000;
+    private Bounds outline;
+    private Edge outlineEdge;
+    private int outlineSize;
+    internal (Bounds Body,Bounds Screen,double Scale,Edge Edge) ThoughtAnchor()
     {
-        var center=engine.Center;
-        double half=engine.DisplaySize*.5;
-        return (new Bounds(center.X-half,center.Y-half,center.X+half,center.Y+half),
-            DesktopPlatform.At(center).Full,layer.Dpi);
+        int size=(int)renderedSize;var now=clock.ElapsedMilliseconds;
+        var edge=engine.RenderEdge;
+        if(displayedPixels==null||size<=0||displayedPixels.Length<size*size*4){
+            var c=engine.Center;var r=engine.DisplaySize*.45;
+            return(new Bounds(c.X-r,c.Y-r,c.X+r,c.Y+r),DesktopPlatform.At(c).Full,layer.Dpi,edge);
+        }
+        // At most 64x64 alpha samples every 100ms, only while there is a bubble.
+        bool fresh=outlineEdge!=edge||outlineSize!=size;
+        if(fresh||now-lastOutline>=100){
+            int step=Math.Max(1,(size+63)/64),left=size,top=size,right=0,bottom=0;
+            for(int y=0;y<size;y+=step)for(int x=0;x<size;x+=step){
+                if(displayedPixels[4*(y*size+x)+3]<40)continue;
+                left=Math.Min(left,x);top=Math.Min(top,y);right=Math.Max(right,x+step);bottom=Math.Max(bottom,y+step);
+            }
+            if(right==0){left=top=0;right=bottom=size;}
+            double Smooth(double old,double value)=>fresh||Math.Abs(value-old)>size*.12?value:
+                Math.Abs(value-old)<=step?old:old+(value-old)*.48;
+            outline=new Bounds(Smooth(outline.Left,left),Smooth(outline.Top,top),
+                Smooth(outline.Right,Math.Min(right,size)),Smooth(outline.Bottom,Math.Min(bottom,size)));
+            outlineSize=size;outlineEdge=edge;lastOutline=now;
+        }
+        return(new Bounds(paintedOrigin.X+outline.Left,paintedOrigin.Y+outline.Top,
+            paintedOrigin.X+outline.Right,paintedOrigin.Y+outline.Bottom),DesktopPlatform.At(engine.Center).Full,layer.Dpi,edge);
     }
     internal ThinkingStyle ThoughtStyle=>settings.ThoughtStyle;
     internal string? VisibleThought=>thinkingEnabled?role.Thoughts.VisibleText:null;
@@ -291,7 +329,7 @@ internal sealed class PetWindow
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
         monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
-        engine.DragPointerTo(p,velocity.X);foodWorld.PreviewDrop(engine);Render();
+        engine.DragPointerTo(p,velocity.X);engine.UpdatePlacement(p,velocity.Length,0);foodWorld.PreviewDrop(engine);Render();
     }
     private void OnUp()
     {
@@ -323,7 +361,12 @@ internal sealed class PetWindow
     {
         foodWorld.PreviewDrop(null);
         dragging=false;if(clock.ElapsedMilliseconds-lastMouse>120)velocity=default;
-        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);if(cancelled||!foodWorld.TryDropPet(engine))engine.EndDrag(velocity,DesktopPlatform.Cursor());
+        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);
+        if(cancelled){engine.CancelPlacement();engine.EndDrag(default);}
+        else if(!foodWorld.TryDropPet(engine)){
+            engine.UpdatePlacement(previousMouse,velocity.Length,0);
+            engine.EndDrag(velocity,previousMouse);
+        }
         followIntent.Released(clock.ElapsedMilliseconds,true);
         Render();
     }
@@ -438,7 +481,9 @@ internal sealed class PetWindow
     }
     internal void Step(long dt)
     {
-        if(closed)return;CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
+        if(closed)return;
+        if(dragging)engine.UpdatePlacement(previousMouse,clock.ElapsedMilliseconds-lastMouse>120?0:velocity.Length,dt);
+        CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }
@@ -446,7 +491,15 @@ internal sealed class PetWindow
     {
         if(closed)return;
         engine.RefreshGeometry();
-        var snapshot=engine.RenderGeometry;var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
+        var snapshot=engine.RenderGeometry;
+        string? previewMode=null;long previewTime=0;
+        if(dragging&&foodWorld.HighlightedFood==null&&engine.Placement is {} place&&DropMode(place.Snap) is string clip){
+            previewMode=clip;previewTime=place.Age;
+            var frames=role.Package.Modes[clip].Frames;
+            var frameIndex=(int)Math.Min(previewTime/150,frames.Count-1);
+            snapshot=engine.PreviewGeometry(place,frames[frameIndex]);
+        }
+        var size=snapshot.Size;var frame=snapshot.Frame;var facing=snapshot.Facing;var edge=snapshot.Edge;bool canvasHit=!pixelHit||DesktopPlatform.ControlDown;
         long now=clock.ElapsedMilliseconds;
         // Keep position, hit testing and the simulation at host cadence. Only
         // coalesce in-between poses, never a new key or a direction change.
@@ -465,14 +518,14 @@ internal sealed class PetWindow
             renderedEdge==edge&&now-lastPoseTime<spacing&&
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
             (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
-        var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
+        var sample=previewMode!=null?role.Package.CatAt(frame)?.Timed(previewMode,previewTime):reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
         if(!reuse){
             lastPoseTime=now;lastPoseMode=mode;
             if(sample!=null)sample=LookAt(sample,now,edge,facing);
         }
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
-        if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
+        if(previewMode!=null||sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
         else if(rendered?.AnchorY!=frame.AnchorY||rendered?.AnchorX!=frame.AnchorX)
         {
             anchorShift=snapshot.AnchorOffset-paintedAnchor;

@@ -9,6 +9,25 @@ internal static class EdgeTests
 
     public static void Run(RolePackage pack)
     {
+        var walls=new Bounds(0,0,1200,800);
+        Check(ThoughtPlacement.Beside(new(0,40,80,120),walls,50,240,3,Edge.Left)==new Point(83,0),"left wall column");
+        Check(ThoughtPlacement.Beside(new(1120,600,1200,680),walls,50,240,3,Edge.Right)==new Point(1067,520),"right wall column");
+        using(var pet=new PetEngine(new RoleRuntime(pack,new Random(83)),walls,120,new Point(200,200))){
+            pet.SetDesktopSpace(new DesktopSpace([walls]),false);pet.SetClimbing(true);pet.Role.Initialize();
+            var point=new Point(400,790);
+            pet.BeginPointerDrag(point,point);pet.UpdatePlacement(point,0,220);
+            Check(pet.Placement?.Snap==true&&pet.Body.State==PhysicalState.Dragging,"preview keeps capture");
+            var lifted=new Point(400,756);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,20,32);
+            Check(pet.Placement?.Snap==false,"pull back to place");
+            pet.DragPointerTo(point,0);pet.UpdatePlacement(point,20,250);
+            Check(pet.Placement?.Snap==true,"rearm snap");
+            pet.EndDrag(default,point);Check(pet.Body.SnappedEdge==Edge.Bottom,"confirmed snap");
+            pet.BeginPointerDrag(point,pet.AnchorWorld);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,0,500);
+            pet.EndDrag(default,lifted);
+            Check(!pet.Role.Snapped&&pet.PlacementRest>0&&pet.Body.State!=PhysicalState.Throwing,"lift from pinned to rest");
+            pet.BeginPointerDrag(point,pet.AnchorWorld);pet.DragPointerTo(new Point(600,400),0);pet.EndDrag(default);
+            Check(pet.Body.State==PhysicalState.Free,"soft release");
+        }
         var screen=new Bounds(-1920,-120,0,960);
         var body=new Bounds(-140,812,-40,912);
         Check(ThoughtPlacement.Follow(body,screen,260,40,8)==new Point(-260,920),"exact fit in taskbar");

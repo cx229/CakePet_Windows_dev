@@ -15,7 +15,7 @@ public sealed partial class PetEngine
     private Point? plannedCursor;
     private double plannedGap,plannedSize;
     public bool PreferMouse {get;set;}=true;
-    internal bool SuppressAutoForage=>pointer.HasValue&&(pointerHeld||PreferMouse)&&
+    internal bool SuppressAutoForage=>PlacementRest>0||pointer.HasValue&&(pointerHeld||PreferMouse)&&
         !Role.Snapped&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
         (FollowingMouse||CanInteract&&Body.MaxSpeed>0&&(Space==null||Space.Contains(pointer.Value)));
     internal Func<bool>? HeldTarget;

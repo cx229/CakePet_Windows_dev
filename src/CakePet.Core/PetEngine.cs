@@ -264,7 +264,7 @@ public sealed partial class PetEngine : IDisposable
                 if(!LeapEnabled||!ClimbEnabled||!CanInteract||Role.Snapped||Role.StaticStandby||Space==null||!Equals(Fact(facts,"inActivityRange"),true)||Space.Nearest(target,wrap:HorizontalWrap) is not BoundaryContact contact)return false;
                 StopTargetMovement();StopForage();EndLure(false);return TryDirectedLeap(contact,null);
             }
-            if(!CanInteract||Role.StaticStandby||Role.Snapped||!Body.MotionEnabled||Body.MaxSpeed<=0)return false;
+            if(PlacementRest>0||!CanInteract||Role.StaticStandby||Role.Snapped||!Body.MotionEnabled||Body.MaxSpeed<=0)return false;
             var distance=TryNumber(resolve(Field(action,"distance")),out var d)?d:type=="movement.retreat"?2:.5;
             var speed=TryNumber(resolve(Field(action,"speed")),out var sp)?sp:1;
             if(distance<0||speed<=0)return false;
@@ -309,11 +309,12 @@ public sealed partial class PetEngine : IDisposable
         if(!enabled)TryAttachCurrent();
         RefreshGeometry();
     }
-    public void BeginDrag(){suspendedReaction=false;StopFollowing();dragPointer=null;elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
+    public void BeginDrag(){ResetPlacement();suspendedReaction=false;StopFollowing();dragPointer=null;elapsedSinceInteraction=0;StopTargetMovement();surfaceSegment=null;forageTarget=null;Body.Grab();Role.SetEnvironment(false,PhysicalState.Dragging);RefreshGeometry();}
     public void DragTo(Point p,double velocityX){Body.DragTo(ClampDragOrigin(p));Role.UpdateDragCondition(velocityX,DisplaySize);RefreshGeometry();}
     public void BeginPointerDrag(Point pointer,Point initialAnchor)
     {
-        BeginDrag();dragPointer=pointer;grabOffset=initialAnchor-pointer;
+        var oldSide=Body.SnappedEdge;
+        BeginDrag();blockedEdge=oldSide;dragPointer=pointer;grabOffset=initialAnchor-pointer;
         if(Space!=null)PlaceAnchor(initialAnchor);
     }
     public void DragPointerTo(Point pointer,double velocityX)
@@ -323,7 +324,7 @@ public sealed partial class PetEngine : IDisposable
     }
     internal void ReleaseForMeal()
     {
-        var anchor=AnchorWorld;dragPointer=null;
+        var anchor=AnchorWorld;dragPointer=null;ResetPlacement();
         Body.Reset(Body.Position);Role.SetEnvironment(false,PhysicalState.Free);
         PlaceAnchor(anchor);RefreshGeometry();
         Role.Dispatch("input.dragEnd",new Dictionary<string,object?>{
@@ -332,7 +333,8 @@ public sealed partial class PetEngine : IDisposable
     public void EndDrag(Point velocity,Point? pointer=null)
     {
         if(Body.State!=PhysicalState.Dragging)return;
-        if(Space!=null)
+        if(Space!=null&&dragPointer!=null)ReleasePointer(velocity);
+        else if(Space!=null)
         {
             var snap=Body.SnapEnabled&&(!Body.MotionEnabled||velocity.Length<=Body.SnapSpeed)?Space.Nearest(pointer??AnchorWorld,Body.SnapEdges,wrap:HorizontalWrap):null;
             if(snap is BoundaryContact contact&&contact.Distance<=Body.SnapDistance){var edge=Space.Edges[contact.Segment];var world=edge.Closest(AnchorWorld);AttachSpace(new BoundaryContact(contact.Segment,world,0),true);Role.SetEnvironment(true,PhysicalState.Free);}
@@ -344,6 +346,7 @@ public sealed partial class PetEngine : IDisposable
     }
     public void ReturnHome()
     {
+        ResetPlacement();
         SampleMouse(null);
         StopTargetMovement();surfaceSegment=null;forageTarget=null;
         Body.Reset(Body.Position);
@@ -476,7 +479,7 @@ public sealed partial class PetEngine : IDisposable
         var route=PerimeterRoute.Calculate(Bounds,Body.Position,Body.ClimbEdge,target-new Point(DisplaySize/2,DisplaySize/2));
         Facing=route.Direction;
     }
-    private bool CanStartLeap()=>!FollowingMouse&&LeapEnabled&&ClimbEnabled&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
+    private bool CanStartLeap()=>PlacementRest==0&&!FollowingMouse&&LeapEnabled&&ClimbEnabled&&!Role.StaticStandby&&Body.SnappedEdge==Edge.None&&
         Body.State is PhysicalState.Free or PhysicalState.Climbing&&Role.StateFunction==null&&!Foraging&&movementTarget==null;
     public bool TryStartLeap(Edge? requested=null)
     {
@@ -524,7 +527,7 @@ public sealed partial class PetEngine : IDisposable
     }
     private void ApplyFrameMotion(Frame frame)
     {
-        if(suspendedReaction||FollowingMouse||Role.PresentationProtected&&(forageEatHolding||AirborneFree))return;
+        if(PlacementRest>0||suspendedReaction||FollowingMouse||Role.PresentationProtected&&(forageEatHolding||AirborneFree))return;
         if(Role.UsesFallback||movementTarget!=null||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
         var scale=DisplaySize/Role.Package.AnchorRes;
@@ -631,6 +634,7 @@ public sealed partial class PetEngine : IDisposable
     public void Step(long milliseconds)
     {
         if(milliseconds<0)throw new ArgumentOutOfRangeException(nameof(milliseconds));
+        PlacementRest=Math.Max(0,PlacementRest-milliseconds);
         elapsedSinceAppeared+=milliseconds;elapsedSinceInteraction+=milliseconds;
         RefreshGeometry();var holdForageReaction=forageEatHolding&&Role.PresentationProtected;
         if(forageEatHolding&&!holdForageReaction)forageEatHolding=false;

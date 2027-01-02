@@ -3,6 +3,15 @@ namespace CakePet.Core;
 // Use the painted message bounds, independent of the pet's allowed movement area.
 public static class ThoughtPlacement
 {
+    public static Point Beside(Bounds body,Bounds screen,double width,double height,double gap,Edge edge)
+    {
+        if(edge is not (Edge.Left or Edge.Right))return Follow(body,screen,width,height,gap);
+        double right=body.Right+gap,left=body.Left-gap-width;
+        double x=edge==Edge.Left?right:left;
+        if(x<screen.Left||x+width>screen.Right)x=edge==Edge.Left?left:right;
+        return new(Math.Clamp(x,screen.Left,Math.Max(screen.Left,screen.Right-width)),
+            Math.Clamp((body.Top+body.Bottom-height)/2,screen.Top,Math.Max(screen.Top,screen.Bottom-height)));
+    }
     public static Point Follow(Bounds body,Bounds screen,double width,double height,double gap)
     {
         var left=(body.Left+body.Right-width)/2;

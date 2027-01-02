@@ -21,6 +21,7 @@ internal sealed class ThinkingPresenter:IDisposable
     private int oldWidth,oldHeight;
     private double paintedHeight,paintedWidth,oldDpi;
     private Bounds oldArea;
+    private Edge oldEdge;
     internal bool Empty=>items.Count==0;
     private bool visible,disposed;
     public void Clear()
@@ -55,14 +56,17 @@ internal sealed class ThinkingPresenter:IDisposable
         if(items.Count==0){if(visible)Clear();return;}
         bool animated=items.Values.Any(i=>i.Removed.HasValue||i.Message.Style.FlashIn&&now-i.Born<180);
         var anchor=owner?.ThoughtAnchor();
+        var edge=anchor?.Edge??Edge.None;
+        bool uprightColumns=edge is Edge.Left or Edge.Right;
+        changed|=oldEdge!=edge;oldEdge=edge;
         var area=anchor?.Screen??DesktopPlatform.Primary.Work;
         var offset=items.Values.Max(i=>i.Message.Style.Offset);
         (double X,double Y) Position()
         {
             var b=anchor!.Value.Body;
-            double gap=Math.Max(0,8+offset)*oldDpi;
+            double gap=Math.Max(0,3+offset)*oldDpi;
             double width=Math.Min(oldWidth,paintedWidth);
-            var spot=ThoughtPlacement.Follow(b,area,width,paintedHeight,gap);
+            var spot=ThoughtPlacement.Beside(b,area,width,paintedHeight,gap,edge);
             return (Math.Round(spot.X-(oldWidth-width)/2),Math.Round(spot.Y));
         }
         if(!changed&&!animated&&now-lastLayout<500&&oldArea.Equals(area)&&layer!=null&&oldDpi==(anchor?.Scale??layer.Dpi))
@@ -91,6 +95,10 @@ internal sealed class ThinkingPresenter:IDisposable
         {
             w=(int)Math.Max(1,Math.Min(area.Right-area.Left-12,380*dpi));
             h=(int)Math.Max(1,Math.Min(area.Bottom-area.Top,Math.Max(52,items.Values.Max(i=>i.Message.Style.Size)*4+14)*dpi));
+            if(uprightColumns){
+                w=Math.Max(1,(int)Math.Min(area.Right-area.Left,h));
+                h=Math.Max(1,(int)Math.Min(area.Bottom-area.Top,380*dpi));
+            }
         }
         else if(!onBar)
         {
@@ -133,9 +141,12 @@ internal sealed class ThinkingPresenter:IDisposable
         try
         {
             Gdi.Check(GdipCreateFont(family,(float)(Math.Max(1,style.Size)*dpi),0,2,out font));
-            Gdi.Check(GdipCreateStringFormat(onBar?0x1000:0,0,out format));
+            Gdi.Check(GdipCreateStringFormat(oldEdge is Edge.Left or Edge.Right?3:onBar?0x1000:0,0,out format));
             Gdi.Check(GdipSetStringFormatAlign(format,1));Gdi.Check(GdipSetStringFormatLineAlign(format,1));Gdi.Check(GdipSetStringFormatTrimming(format,3));
             float pad=(float)(9*dpi),vertical=(float)(3*dpi);
+            // GDI+ DirectionVertical + DirectionRightToLeft retains CJK glyph orientation
+            // and rotates Latin runs together. The short axis receives less padding.
+            if(oldEdge is Edge.Left or Edge.Right)(pad,vertical)=(vertical,pad);
             float offset=(float)Math.Clamp(style.Offset*dpi,0,Math.Max(0,(onBar?w-80*dpi:h-24*dpi)));
             float available=Math.Max(1,w-2*pad-(onBar?offset:0));
             var box=new RectF{Width=available,Height=Math.Max(1,h-vertical*2)};
