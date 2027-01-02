@@ -14,6 +14,8 @@ public static class CatProfiles
 
     // Preset keys are stable asset IDs, independent of the localized name.
     public static string Display(string id)=>Profiles[id]?["displayName"]?.ToString()??id;
+    public static string Authors(string id)=>Profiles[id]?["authors"] is JsonArray authors
+        ? string.Join("、", authors.Select(author=>author?.ToString())) : "";
     public static string Short(string id)=>Profiles[id]?["shortName"]?.ToString()??id;
     public static string Prop(string id)=>Profiles[id=="milk"?"元咪":id]?["propName"]?.ToString()??"默认";
 

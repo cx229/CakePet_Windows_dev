@@ -132,7 +132,13 @@ try
  {
   var draft=new System.Text.Json.Nodes.JsonObject();
   CatProfiles.Apply(draft,preset);
-  var author=preset is "白酥" or "黑酥" or "芝麻酥" or "雪花酥" ? "兰源" : "初心丶CX";
+  var author=preset switch
+  {
+   "白酥" or "黑酥" or "芝麻酥" or "雪花酥"=>"兰源",
+   "璃花猫"=>"NaHCO₃",
+   _=>"初心丶CX"
+  };
+  Assert(CatProfiles.Authors(preset)==author,preset+" creator card");
   Assert(draft["authors"]![0]!.ToString()==author,preset+" author");
   Assert(draft["note"]!.ToString().EndsWith("角色体型源自“芝麻球促销（_半江离）”。"),preset+" credit");
   Assert(draft["usage"]!.ToString().Contains("专属动作：暂无。"),preset+" usage");
