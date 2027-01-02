@@ -17,6 +17,7 @@ internal sealed partial class RoleSettingsPage:UserControl
     {
         this.current=current;this.change=change;
         var entry=current();var s=entry.Settings.Normalize();
+        var profiles=pack?.Profiles??BehaviorProfiles.Empty;
         bool Supports(string path)=>pack?.Supports(path)??true;
         var petName=defaults?"角色":!string.IsNullOrWhiteSpace(entry.ShortName)?entry.ShortName:string.IsNullOrWhiteSpace(pack?.ShortName)?entry.Name:pack.ShortName;
         var foodName=string.IsNullOrWhiteSpace(pack?.FoodName)?"食物":pack.FoodName;
@@ -279,6 +280,8 @@ internal sealed partial class RoleSettingsPage:UserControl
         mouseIndex=sections.Count;
         var mouseNote=defaults?"角色会跟随鼠标指针。":"「"+petName+"」会跟随鼠标指针。";
         var mouse=Section("鼠标交互",mouseNote);
+        if(defaults||pack?.HasSkeletalAppearance==true)
+            Card(mouse,"视线跟随鼠标","眼睛看向指针，身体可以留在原地。",s.WatchCursor,(r,v)=>r with{WatchCursor=v},details:false);
         bool canReact=pack==null||pack.Authored!=null;
         Summary(()=>!MoveOn()?"移动已关闭":current().Settings.MouseFollow?"已开启":"已关闭");
         const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
@@ -297,8 +300,13 @@ internal sealed partial class RoleSettingsPage:UserControl
         Flag(reactions,"鼠标滚轮","向上和向下滚动分别触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
         if(!canReact)reactions.SetWarning("升级素材包的功能格式后即可配置鼠标事件。");
         dependencies.Add(()=>reactions.SetAvailable(canReact&&MoveOn()&&current().Settings.MouseFollow));
+        var hiddenSections=new HashSet<int>();
+        string NativeKey(int i)=>i==mouseIndex?"mouse":i switch{1=>"motion",2=>"forage",3=>"snap",4=>"feed",5=>"thinking",7=>"random",_=>""};
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
+            foreach(var it in items)if(NativeKey(it.Index) is {Length:>0} key&&!profiles.Shows(s,key))hiddenSections.Add(it.Index);
+            items=items.Where(it=>!hiddenSections.Contains(it.Index)).ToArray();
+            if(items.Length==0)return;
             Group(nav,group);var rows=new StackPanel();var card=Ui.Card(rows);card.Padding=new Thickness(0,8,0,8);card.Margin=new Thickness(0,0,0,8);
             foreach(var (index,title,note) in items)
             {
@@ -329,6 +337,49 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
+        if(!defaults&&profiles.Active(s) is {} activeProfile){
+            var choices=new ComboBox{ItemsSource=profiles.Choices,SelectedItem=activeProfile,MinHeight=32,MinWidth=116};
+            var note=Ui.Text(activeProfile.Note,12,true);note.TextWrapping=TextWrapping.Wrap;note.Margin=new Thickness(0,6,0,0);
+            void Switch(BehaviorProfiles.Choice target,bool reset){
+                Set(old=>profiles.Switch(old,target.Id,reset));
+                Dispatcher.BeginInvoke(new Action(()=>reopen?.Invoke(0)));
+            }
+            choices.SelectionChanged+=(_,_)=>{
+                if(choices.SelectedItem is BehaviorProfiles.Choice target&&target.Id!=activeProfile.Id)Switch(target,false);
+            };
+            var reset=Ui.Light("恢复方案预设",()=>{
+                if(Notice.Show("恢复当前方案的玩法参数？其他方案和角色形象不变。","恢复方案预设",MessageBoxButton.YesNo)==MessageBoxResult.Yes)Switch(activeProfile,true);
+            });
+            reset.Margin=new Thickness(0,6,0,0);
+            nav.Children.Add(Ui.Card(new StackPanel{Children={Ui.Pair(Ui.Text("玩法方案",14),choices),note,reset}}));
+        }
+        var parameterValues=profiles.Values(s);
+        var entries=new List<(int,string,string)>();
+        foreach(var page in profiles.Pages){
+            var keys=page.Keys.Distinct().Where(k=>profiles.Parameters.ContainsKey(k)&&profiles.Shows(s,k)).ToArray();
+            if(keys.Length==0)continue;
+            entries.Add((sections.Count,page.Name,page.Note));
+            var panel=Section(page.Name,page.Note);
+            foreach(var key in keys){
+                var def=profiles.Parameters[key];var value=parameterValues[key];
+                RoleSettings Write(RoleSettings old,object v)=>profiles.Write(old,key,v);
+                if(value is bool enabled)Card(panel,def.Name,def.Note,enabled,(r,v)=>Write(r,v),details:false);
+                else if(value is double n){
+                    var card=Card(panel,"","",details:false,plain:true);
+                    Number(card,def.Name,def.Note,n,def.Min,def.Max,def.Max-def.Min<=1?.01:1,"",(r,v)=>Write(r,v));
+                }
+                else if(def.Options.Length>0){
+                    var drop=new ComboBox{ItemsSource=def.Options,SelectedItem=value,MinWidth=110};
+                    drop.SelectionChanged+=(_,_)=>{if(drop.SelectedItem is string t)Set(r=>Write(r,t));};
+                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),drop)));
+                }else{
+                    var text=new TextBox{Text=value.ToString(),MinWidth=140,MaxWidth=250};
+                    text.LostKeyboardFocus+=(_,_)=>Set(r=>Write(r,text.Text));
+                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),text)));
+                }
+            }
+        }
+        if(entries.Count>0)NavGroup("玩法",entries.ToArray());
         NavGroup("显示",(0,"基本设置","大小、点击穿透、召唤数量"),(displayIndex,"显示-交互","命中模式、透明度、活动范围"),(6,"显示-适应","显示器、多屏幕策略"));
         NavGroup("动动动",(1,"移动","「"+petName+"」的运动行为轨迹学"),(mouseIndex,"鼠标交互",mouseNote));
         NavGroup("贴边边",(3,"吸附边缘","贴边停靠时「"+petName+"」自动吸附到边缘"));
@@ -351,6 +402,6 @@ internal sealed partial class RoleSettingsPage:UserControl
             feedMaster.SetMasterState(raw.Feed&&foodSupported,g.Feed&&foodSupported,"桌面上刷新食物，可以拖动喂给「"+petName+"」",!g.Feed?"全局投食已关闭，原设置保留":!foodSupported?"素材包缺少食物动画":null);
         }
         refreshLimits=RefreshRestrictions;RefreshRestrictions();
-        Select(advanced?9:initialSection==8?0:Math.Clamp(initialSection,0,sections.Count-1));
+        Select(advanced?9:initialSection==8||hiddenSections.Contains(initialSection)?0:Math.Clamp(initialSection,0,sections.Count-1));
     }
 }

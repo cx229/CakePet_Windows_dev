@@ -129,11 +129,18 @@ internal sealed partial class Launcher
         var name=new SuggestedField(creatingPack?"素材包名称":"角色名称",220);
         var shortName=new SuggestedField(creatingPack?"默认角色简称":"角色简称",135);
         footer.Children.Add(name);footer.Children.Add(shortName);
+        var profile=new ComboBox{Width=162,MinHeight=32};
+        var note=Ui.Text("",12,true);note.TextWrapping=TextWrapping.Wrap;
+        var selection=Ui.Pair(new StackPanel{Children={Ui.Text(creatingPack?"默认玩法方案":"玩法方案",14),note}},profile);
+        selection.Margin=new Thickness(4,10,4,0);selection.Visibility=Visibility.Collapsed;
+        profile.SelectionChanged+=(_,_)=>note.Text=(profile.SelectedItem as BehaviorProfiles.Choice)?.Note??"";
         Source? chosen=null;PackEntry? result=null;RoleEntry? role=null;
+        var summon=new CheckBox{Content="添加后召唤",IsChecked=true,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,8,0)};
+        if(!creatingPack)footer.Children.Add(summon);
         var cancel=Ui.Light("取消",()=>dialog.DialogResult=false);
         var confirm=Ui.Button(creatingPack?"创建素材包":"创建角色",Confirm,true);confirm.IsEnabled=false;
         foreach(var b in new[]{cancel,confirm}){b.MinWidth=80;b.MinHeight=34;b.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(b);}
-        DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);
+        DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);DockPanel.SetDock(selection,Dock.Bottom);body.Children.Add(selection);
         body.Children.Add(new ScrollViewer{Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         dialog.Content=body;
         var imports=new List<DirectoryInfo>();
@@ -143,11 +150,15 @@ internal sealed partial class Launcher
             try
             {
                 dialog.Busy=true;
-                if(creatingPack)result=await RegisterAsync(chosen.Root,name.Value,chosen.Preset,shortName:shortName.Value);
+                if(creatingPack)result=await RegisterAsync(chosen.Root,name.Value,chosen.Preset,shortName:shortName.Value,defaultProfile:(profile.SelectedItem as BehaviorProfiles.Choice)?.Id);
                 else
                 {
                     Guid id;
                     if(chosen.PackId is Guid existing)id=existing;
+                    else if(chosen.Preset==null){
+                        var imported=await RegisterAsync(chosen.Root,chosen.Name);
+                        id=imported.Id;chosen=chosen with{PackId=id};
+                    }
                     else
                     {
                         var preset=chosen.Preset!;
@@ -159,7 +170,11 @@ internal sealed partial class Launcher
                         id=shared.Id;
                     }
                     if(GetPack(id).Pack.PlayableModes.Count==0)throw new InvalidDataException("素材包没有可用动画。");
-                    role=catalog.AddRole(id,name.Value,shortName.Override);QueueSave();
+                    role=catalog.AddRole(id,name.Value,shortName.Override);
+                    var options=GetPack(id).Pack.Profiles;
+                    var selectedProfile=(profile.SelectedItem as BehaviorProfiles.Choice)?.Id??options.DefaultId;
+                    role=role with{Settings=options.Switch(role.Settings,selectedProfile)};
+                    catalog.Update(role);QueueSave();
                 }
                 dialog.Busy=false;dialog.DialogResult=true;
             }
@@ -181,18 +196,20 @@ internal sealed partial class Launcher
             content.Children.Add(caption);content.Children.Add(detail);b.Content=content;b.ToolTip=text;
             cards.Children.Add(b);return b;
         }
-        void Add(Source item,string note,ImageSource? art,bool select)
+        void Add(Source item,string tileNote,ImageSource? art,bool select,BehaviorProfiles options)
         {
             Button? b=null;
             void Select()
             {
                 if(active!=null)Ui.SelectTile(active,false);
+                profile.ItemsSource=options.Choices;profile.SelectedItem=options.Find(options.DefaultId);
+                selection.Visibility=options.Choices.Count>0?Visibility.Visible:Visibility.Collapsed;
                 chosen=item;active=b!;Ui.SelectTile(active,true);
                 name.Suggest(item.Name);shortName.Suggest(item.ShortName);confirm.IsEnabled=true;
                 if(active.IsLoaded)active.BringIntoView();
                 else active.Loaded+=(_,_)=>{if(active==b)b!.BringIntoView();};
             }
-            b=Tile(item.Name,note,art,Select);
+            b=Tile(item.Name,tileNote,art,Select);
             if(item.PackId is Guid id)Draggable(b,id.ToString("N"));
             else if(item.Preset!=null)Draggable(b,item.Preset);
             if(select)Select();
@@ -203,7 +220,7 @@ internal sealed partial class Launcher
             {
                 var (model,cache)=GetPack(pack.Id);
                 Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),pack.Builtin!=null?"共享 · 预装":model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
-                    TemplateArt.Preview(model,cache),select);
+                    TemplateArt.Preview(model,cache),select,model.Profiles);
             }
             catch(Exception e){var tile=Tile(pack.Name,"无法读取",null,()=>{});tile.IsEnabled=false;tile.ToolTip=e.Message;}
         }
@@ -211,7 +228,7 @@ internal sealed partial class Launcher
         {
             var model=RolePackage.Load(root,WpfImageCache.IsReadable);
             var cache=new WpfImageCache(model);
-            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true);}
+            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true,model.Profiles);}
             finally{cache.Clear();}
         }
         async void ImportZip()
@@ -235,6 +252,8 @@ internal sealed partial class Launcher
         }
         try
         {
+            if(!creatingPack)
+                Tile("从文件添加","选择角色 ZIP",null,ImportZip,true);
             if(creatingPack)
             {
                 var import=Tile("导入","ZIP 或目录",null,()=>{},true);
@@ -257,7 +276,7 @@ internal sealed partial class Launcher
                     Existing(pack,selected==id||selected==null&&chosen==null);
                 else if(rig!=null&&CatTemplates.Names.Contains(key))
                     Add(new(rig.Root,CatProfiles.Display(key),CatProfiles.Short(key),key),
-                        creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null);
+                        creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null,rig.Profiles);
             }
             if(dialog.ShowDialog()!=true)return null;
         }
@@ -265,7 +284,10 @@ internal sealed partial class Launcher
         {
             foreach(var dir in imports)try{dir.Delete(true);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
-        if(role!=null)EditAt(role,0,HomeTab(GetPack(role.PackId).Pack));
+        if(role!=null){
+            if(summon.IsChecked==true){RefreshCards();_=RunCommandAsync(new("summon",role.Id),RefreshCards);}
+            else EditAt(role,0,HomeTab(GetPack(role.PackId).Pack));
+        }
         return result;
     }
 }

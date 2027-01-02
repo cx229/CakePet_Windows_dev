@@ -30,9 +30,13 @@ internal static class RoleMenus
             children.AddRange(targets.Select(p=>new NativeMenu.Item("实例 "+p.InstanceNumber,()=>action(p),allowed(p))));
             return new(label,Enabled:enabled.Length>0,Children:children,Icon:icon);
         }
+        if(pack?.Profiles.Active(settings) is {} profile)
+            items.Add(new("玩法方案 · "+profile.Name,Children:pack.Profiles.Choices.Select(c=>
+                new NativeMenu.Item(c.Name,()=>change(s=>pack.Profiles.Switch(s,c.Id)),true,c.Id==profile.Id)).ToArray()));
         if(active)
         {
             items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat,Symbol.Pat));
+            if(pack?.Profiles.Shows(settings,"feed")!=false){
             var foodChoices=pack?.Authored?.Foods().Where(f=>f.Modes.Any(pack.IsPlayable))
                 .SelectMany(f=>pack.FoodOptions(f.Id,f.Name)).Where(f=>settings.DisabledFoods?.Contains(f.Id)!=true).ToArray();
             if(foodChoices is {Length:>1})
@@ -43,6 +47,7 @@ internal static class RoleMenus
             }
             else if(foodChoices is {Length:1})items.Add(TargetAction("立即投食",p=>p.FeedNow(foodChoices[0].Id),p=>p.CanFeed,Symbol.Fish));
             else items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed&&foodChoices==null,Symbol.Fish));
+            }
             var animations=pack?.Candidates("menu/pool").Select(mode=>TargetAction(mode,p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation)).ToArray()??Array.Empty<NativeMenu.Item>();
             if(animations.Length>0)items.Add(new("播放动作",Enabled:animations.Any(a=>a.Enabled),Children:animations,Icon:Symbol.Play));
             items.Add(TargetAction("定格当前画面",p=>p.Freeze(),icon:Symbol.Camera));
@@ -55,6 +60,7 @@ internal static class RoleMenus
         var quick=new List<NativeMenu.Item>();
         foreach(var feature in Switches)
         {
+            if(feature.Name=="投食"&&pack?.Profiles.Shows(settings,"feed")==false)continue;
             bool supported=feature.Supported(pack);
             bool on=feature.Get(settings);
             bool allowed=feature.Allowed(limits);
@@ -62,7 +68,7 @@ internal static class RoleMenus
             string label=feature.Name+(!allowed||!parentAllowed?"（全局限制）":"");
             quick.Add(new(label,()=>change(s=>feature.Set(s,!on)),supported&&allowed&&parentAllowed,on));
         }
-        quick.Add(new("自动觅食",()=>change(s=>s with{Forage=!s.Forage}),limits.Move,settings.Forage));
+        if(pack?.Profiles.Shows(settings,"forage")!=false)quick.Add(new("自动觅食",()=>change(s=>s with{Forage=!s.Forage}),limits.Move,settings.Forage));
         quick.Add(new(thinkingAllowed?"碎碎念":"碎碎念（全局限制）",()=>change(s=>s with{Thinking=!s.Thinking}),thinkingAllowed,settings.Thinking));
         items.Add(new("快捷开关",Children:quick,Icon:Symbol.Switch));
         if(active)

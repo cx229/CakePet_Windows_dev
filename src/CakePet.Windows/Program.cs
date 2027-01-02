@@ -795,7 +795,7 @@ internal sealed partial class Launcher : IDisposable
             role:workspace,initialTab:tab,initialSection:section);
         navigationHost!.Content=page;
     });
-    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null)
+    private Task<PackEntry> RegisterAsync(string source,string? name,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null,string? defaultProfile=null)
     {
         if(shuttingDown||closingRequested)throw new InvalidOperationException("窗口正在关闭。");
         var previous=commandTail;queuedCommands++;commandBusy=true;commandRevision++;saveTimer.Stop();
@@ -804,7 +804,7 @@ internal sealed partial class Launcher : IDisposable
             try
             {
                 await previous;await WaitForPendingSave();await SaveStrictAsync();
-                var result=await storage.ImportAsync(source,name,preset,roleId,builtin,shortName);
+                var result=await storage.ImportAsync(source,name,preset,roleId,builtin,shortName,defaultProfile);
                 RefreshCards();return result;
             }
             finally{commandBusy=--queuedCommands>0;if(!commandBusy&&dirty&&!shuttingDown)saveTimer.Start();}

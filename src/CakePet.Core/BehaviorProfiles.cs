@@ -53,7 +53,7 @@ public sealed class BehaviorProfiles
         Pages=Items(Field(schema,"pages")).Where(OnWindows)
             .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"))).ToArray();
         Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&OnWindows(p.Value))
-            .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value)).ToArray();
+            .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value.Clone())).ToArray();
         DefaultId=Find(Text(Field(schema,"default")))?.Id??Choices.FirstOrDefault()?.Id??"";
         foreach(var choice in Choices)
             foreach(var p in Fields(Field(choice.Data,"settings")))

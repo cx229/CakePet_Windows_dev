@@ -33,7 +33,9 @@ internal sealed partial class CatalogStorage
         {
             var source=File.Exists(Path.Combine(rig,"modes.jsonc"))?rig:bundled;
             if(!File.Exists(Path.Combine(source,"modes.jsonc")))return;
-            var p=Import(source,source==rig);Catalog.AddRole(p.Id,p.Name,"");Save();
+            var p=Import(source,source==rig);var role=Catalog.AddRole(p.Id,p.Name,"");
+            var profiles=RolePackage.Load(Resolve(p)).Profiles;
+            Catalog.Update(role with{Settings=profiles.Switch(role.Settings,profiles.DefaultId)});Save();
         }
         else if(Catalog.Packs.Count>0&&!Catalog.Packs.Any(p=>p.Builtin=="白酥"))
         {
@@ -146,9 +148,9 @@ internal sealed partial class CatalogStorage
         }
     }
 #if !NATIVE_HOST
-    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null)
+    internal async Task<PackEntry> ImportAsync(string source,string? name=null,string? preset=null,Guid? roleId=null,bool builtin=false,string? shortName=null,string? defaultProfile=null)
     {
-        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin,shortName));
+        var entry=await Task.Run(()=>PrepareImport(source,name,preset,builtin,shortName,defaultProfile));
         bool uncertain=false;
         try
         {
@@ -209,7 +211,7 @@ internal sealed partial class CatalogStorage
         }
         finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
-    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin,string? shortName)
+    private PackEntry PrepareImport(string source,string? name,string? preset,bool builtin,string? shortName,string? defaultProfile)
     {
         var pack=RolePackage.Load(source,GdiImageCache.IsReadable);
         var id=Guid.NewGuid();var entry=new PackEntry(id,name??pack.Name,id.ToString("N")){Builtin=builtin?preset:null};var dest=Resolve(entry);
@@ -225,6 +227,12 @@ internal sealed partial class CatalogStorage
                     var editor=new PackageEditor(dest);
                     editor.Document["name"]=name;
                     editor.Save(GdiImageCache.IsReadable);
+                }
+            }
+            if(defaultProfile!=null&&pack.Profiles.Find(defaultProfile)!=null){
+                var draft=new PackageEditor(dest);
+                if(draft.Document["behavior"] is System.Text.Json.Nodes.JsonObject schema){
+                    schema["default"]=defaultProfile;draft.Save(GdiImageCache.IsReadable);
                 }
             }
             if(shortName!=null)
