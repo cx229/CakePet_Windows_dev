@@ -303,6 +303,8 @@
     "pattern": "plain",
     "eyeStyle": "",
     "eyeFill": "doubleRing",
+    "eyeWidth": 0.95,
+    "eyeSpacing": 1.14,
     "outerEyeCorner": true,
     "cheekFur": "single",
     "earShape": "softPoint",

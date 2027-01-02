@@ -59,36 +59,31 @@ internal sealed partial class CatSurface
         }
     }
 
-    // The short lock overlaps the tall one. Keep both on the same
-    // closed rim as the ears so the fill meets the ink at every scale.
-    private void TuftContour(List<PointF> rim)
+    // Paint the traced locks over the crown without moving either ear contour.
+    private void HoneyTuft(List<PointF> rim)
     {
         var origin=V(rim[10]);
         PointF H(float x,float y)=>P(origin+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        var top=new Contour(rim[130]);
-        var small=H(-96,-22);
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.16f;
+        var small=H(-96,-22);
+        var fork=H(-41,2);
         var large=H(-50+bend,-69);
-        top.To(Mix(rim[130],rim[132],.8f),H(-116,-36),small,6);
-        top.To(H(-81,-10),H(-61,-3),H(-41,2),4);
-        top.To(H(-56,-16),H(-64+bend,-48),large,7);
-        top.To(H(-34+bend,-13),H(29,-2),H(70,4),13);
-        top.To(H(86,-19),rim[28],rim[30],10);
-        for(int i=1;i<top.Points.Count;i++)rim[(130+i)%140]=top.Points[i];
-        rim[140]=rim[0];
-    }
-
-    private void HoneyTuft(List<PointF> rim)
-    {
-        // Continue the two lines inside the forehead. Stop short of the
-        // template's ear creases, which move independently of the skull.
-        var origin=V(rim[0]);
-        PointF H(float x,float y)=>P(origin+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        using var ink=Stroke(look.Line,7.5f);
-        g.DrawBezier(ink,rim[136],H(-54,-2),H(-42,15),H(-20,21));
-        g.DrawBezier(ink,rim[0],H(6,1),H(12,3),H(19,4));
-        g.DrawBezier(ink,H(-39,12),H(-45,14),H(-49,18),H(-53,23));
-        g.DrawBezier(ink,rim[20],H(119,9),H(127,13),H(133,18));
+        using var hair=new GraphicsPath();
+        hair.AddBezier(small,H(-81,-10),H(-61,-3),fork);
+        hair.AddBezier(fork,H(-56,-16),H(-64+bend,-48),large);
+        hair.AddBezier(large,H(-34+bend,-13),H(29,-2),H(70,4));
+        using var fill=(GraphicsPath)hair.Clone();
+        fill.AddLine(H(70,4),H(43,27));
+        fill.AddLine(H(43,27),H(-61,23));
+        fill.AddBezier(H(-61,23),H(-83,17),H(-95,0),small);
+        fill.CloseFigure();
+        g.FillPath(fur,fill);
+        using var ink=Stroke(look.Line,look.Stroke*.76f);
+        g.DrawPath(ink,hair);
+        g.DrawBezier(ink,small,H(-95,0),H(-83,17),H(-61,23));
+        g.DrawBezier(ink,fork,H(-35,3),H(-29,5),H(-22,6));
+        g.DrawBezier(ink,H(-80,14),H(-86,16),H(-90,20),H(-94,25));
+        g.DrawBezier(ink,H(70,4),H(78,11),H(86,15),H(92,20));
     }
 
     private void HoneyLeaf(PointF basePoint)

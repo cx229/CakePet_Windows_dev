@@ -16,7 +16,7 @@ public sealed class AppearanceLibrary
         ("装扮","wolfLock bow bell honeyLeaf honeyScarf trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
         ("肉垫","pads padColor padStyle"),
         ("食物","foodChoice foodChoices foodArt"),
-        ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
+        ("身体比例","bodyWidth headWidth headSize eyeSize eyeWidth eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
     public static string Name(JsonObject form)=>form["skinName"]?.ToString()??form["still"]?.ToString()??"白酥";
     public static JsonObject Builtin(string name)
     {
@@ -76,7 +76,7 @@ public sealed class AppearanceLibrary
         var value=Snapshot(form);
         foreach(string key in new[]{"preset","skinName","foodChoice","foodChoices"})value.Remove(key);
         foreach(string key in new[]{"bow","earTag","visor","shades","scarf","fireflyClip","goldRibbon"})value[key]??=false;
-        foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeSpacing","pawSize","tailLength"})
+        foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeWidth","eyeSpacing","pawSize","tailLength"})
             value[key]??=1;
         if(value["attachments"] is JsonArray {Count:0})value.Remove("attachments");
         foreach(string key in value.Select(x=>x.Key).Where(x=>x.EndsWith("Color")||x=="irisTop").ToArray())

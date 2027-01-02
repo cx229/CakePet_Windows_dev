@@ -112,7 +112,11 @@ try
  Assert(borrowedPads["padStyle"]==null&&!borrowedPads["pads"]!.GetValue<bool>(),"restore default paw pads");
  Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
  Assert(honey["eyeStyle"]!.ToString()==""&&honey["eyeFill"]!.ToString()=="doubleRing","honey uses the base round eye");
- foreach(var key in new[]{"faceStyle","eyeSize","eyeSpacing","earSize","innerEar","tailWidths","tailLength","brushTail"})
+ Assert(honey["eyeWidth"]!.GetValue<double>()==.95&&honey["eyeSpacing"]!.GetValue<double>()==1.14,"honey paired eye proportions");
+ var switchedHoney=AppearanceLibrary.Builtin("蜂蜜猫");
+ CatTemplates.Apply(switchedHoney,"白酥");
+ Assert(switchedHoney["eyeWidth"]==null&&switchedHoney["eyeSpacing"]==null,"clear inherited eye proportions");
+ foreach(var key in new[]{"faceStyle","eyeSize","earSize","innerEar","tailWidths","tailLength","brushTail"})
   Assert(honey[key]==null,"honey keeps template geometry "+key);
  Assert(honey["whiteEarTips"]!.GetValue<bool>()&&honey["honeyLeaf"]!.GetValue<bool>()&&honey["honeyScarf"]!.GetValue<bool>(),"honey eye and outfit");
  Assert(honey["earShape"]!.ToString()=="softPoint"&&honey["cheekFur"]!.ToString()=="single"&&
