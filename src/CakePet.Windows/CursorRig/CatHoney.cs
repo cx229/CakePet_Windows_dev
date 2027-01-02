@@ -42,7 +42,7 @@ internal sealed partial class CatSurface
             bool left=side<0;
             int AtSide(int i)=>80-side*(80-i);
             var basePoint=rim[AtSide(51)];
-            var tip=left?Move(basePoint,-24.5f,-1):Move(basePoint,20.5f,-15);
+            var tip=left?Move(basePoint,-15.5f,-1):Move(basePoint,11.5f,-15);
             if(LowEarRoots)
             {
                 // Keep the ear tip on the shared rig. Turn the outer edge back
