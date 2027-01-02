@@ -64,6 +64,7 @@ internal sealed partial class PackageEditorPage
         string[] transitions=["auto","cut","smooth"];
         var shared=new StackPanel();
         var split=new Grid();
+        var swaps=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Visibility=Visibility.Collapsed};
         var columns=new Dictionary<string,(Dictionary<string,Button> Tiles,StackPanel Advanced)>();
         var sharedRows=new Dictionary<string,Grid>();
         var rows=new List<(string Side,string Key,Slider Slider,TextBlock Text,StackPanel Row)>();
@@ -264,8 +265,9 @@ internal sealed partial class PackageEditorPage
                 }
             }
         });
-        var swaps=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Children={
-            Small("左 → 右",()=>Transfer("left")),Small("交换双眼",()=>Transfer(null)),Small("右 → 左",()=>Transfer("right"))}};
+        swaps.Children.Add(Small("左 → 右",()=>Transfer("left")));
+        swaps.Children.Add(Small("交换双眼",()=>Transfer(null)));
+        swaps.Children.Add(Small("右 → 左",()=>Transfer("right")));
         list.Children.Insert(list.Children.IndexOf(split),swaps);
         void LayoutEyes()
         {

@@ -74,7 +74,7 @@ internal sealed class PetWindow
             if(!pressed||dragging||!engine.CanInteract)break;
         }
     }
-    private P pressedAt,previousMouse;
+    private P pressedAt,previousMouse,clickLocation;
     private P pressedBody,velocity;
     private bool pressed,dragging,closed;
     private bool? lastInputPass;
@@ -267,7 +267,9 @@ internal sealed class PetWindow
                 inputHitCached=true;inputHitPointer=pointer;inputHitOrigin=snapshot.Origin;inputHitFrame=snapshot.Frame;inputHitSize=snapshot.Size;inputHitFacing=snapshot.Facing;inputHitEdge=snapshot.Edge;
                 inputHitResult=HitAt(pointer);
             }
-            pass=!inputHitResult;
+            // A nod may briefly uncover the original hit pixel between presses.
+            bool sameHit=clickCount>0&&(pointer-clickLocation).Length<=6*layer.Dpi;
+            pass=!inputHitResult&&!sameHit;
         }
         var handle=layer.Handle;if(handle==0)return;
         if(lastInputPass==pass&&lastInputHandle==handle)return;
@@ -356,7 +358,7 @@ internal sealed class PetWindow
                 if(!role.Functions.NeedsClickCount&&role.Package.Version==RolePackage.ContractVersion)
                     role.CompleteClicks(1);
                 else{
-                    clickCount++;lastClick=now;
+                    clickCount++;lastClick=now;clickLocation=pressedAt;
                     feedbackUntil=now+210;
                 }
             }

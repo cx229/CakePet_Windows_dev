@@ -39,6 +39,11 @@ internal static class IdleTests
         turns.Turn(key,1,0,out _);var pivot=turns.Turn(key,-1,135,out var facing);
         Check(pivot.Side<.01f&&turns.Turning&&key.Side>.9f,"turn through front without mutating asset");
         turns.Turn(key,-1,270,out facing);Check(facing==-1&&!turns.Turning,"turn settles");
+        var change=new CatTransition();var seated=pack.CatAt(pack.Modes["静坐"].Frames[0])!;
+        var before=change.Sample(seated,"静坐",300,0,0)!;
+        var start=change.Sample(key,"走路",120,0,80)!;
+        var middle=change.Sample(key,"走路",120,90,170)!;
+        Check(Math.Abs(start.Side-before.Side)<.001&&middle.Side>start.Side&&middle.Side<key.Side,"sit to walk retains the departing pose and interpolates");
         var walk=new AnimationCursor(pack,"走路",new Random(1));var ms=walk.FrameDuration;double travelled=0;
         walk.MotionAdvanced+=(frame,part)=>travelled+=frame.Dx*part;
         walk.Advance(ms/2);
