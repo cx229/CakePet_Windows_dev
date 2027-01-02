@@ -16,15 +16,16 @@ public static class AppearanceCatalog
     {
         var yue=CatProfiles.Display("月咪");
         var teng=CatProfiles.Display("腾咪");
+        var dice=CatProfiles.Display("蜂蜜猫");
         return new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","游戏糕手"),("头部","shades","圆墨镜","墨镜猫咪"),
-            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),("耳部","whiteEarTips","白尖菱纹","蜂蜜猫"),
+            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),("耳部","whiteEarTips","白尖菱纹",dice),
             ("身体","jadeScales","龙鳞",yue),
             ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
-            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫、蜂蜜猫"),
+            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖",$"不死喵、冰糕、魈、流浪者、童话猫、{dice}"),
             ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
             ("耳部","wolfLock","蓝色耳饰","游戏糕手（银狼）"),
-            ("耳部","honeyLeaf","青叶耳饰","蜂蜜猫"),("颈部","honeyScarf","金扣领巾","蜂蜜猫"),
+            ("耳部","honeyLeaf","青叶耳饰",dice),("颈部","honeyScarf","金扣领巾",dice),
             ("颈部","trailScarf","开拓者围巾","星、穹"),
             ("颈部","jadeBeads","降魔珠链","魈"),("颈部","windCharm","青绿金扣","流浪者"),
             ("颈部","knotCharm","白珠金羽","童话猫"),

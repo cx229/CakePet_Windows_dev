@@ -110,9 +110,10 @@ try
  Assert(borrowedPads["padStyle"]!.ToString()=="four"&&borrowedPads["honeyScarf"]?.ToString()!="true","borrow pads only");
  CatTemplates.Apply(borrowedPads,"白酥");
  Assert(borrowedPads["padStyle"]==null&&!borrowedPads["pads"]!.GetValue<bool>(),"restore default paw pads");
- Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatProfiles.Prop("蜂蜜猫")=="芽芽甜筒"&&
+ Assert(CatProfiles.Display("蜂蜜猫")=="骰子猫"&&CatProfiles.Short("蜂蜜猫")=="喵"&&
+        CatProfiles.Prop("蜂蜜猫")=="菠萝鸡甜筒"&&
         CatTemplates.IsFoodArt("蜂蜜猫")&&honey["foodArt"]!.ToString()=="蜂蜜猫"&&
-        CatTemplates.Food(AppearanceLayers.Freeze(honey))=="蜂蜜猫","honey cat and sprout cone");
+        CatTemplates.Food(AppearanceLayers.Freeze(honey))=="蜂蜜猫","dice cat and pineapple chicken cone");
  var oldHoney=honey.DeepClone().AsObject();
  oldHoney["foodArt"]="白酥";
  Assert(CatTemplates.Food(AppearanceLayers.Freeze(oldHoney))=="蜂蜜猫","upgrade honey placeholder");
