@@ -18,7 +18,8 @@ internal sealed partial class CatSurface
         {
             int sign=eye==8?-1:1;
             PointF L(float x,float y)=>At(eye,sign*x,y);
-            if(look.Blush)g.FillEllipse(blush,Box(L(35,42),37,35));
+            if(look.Blush&&look.SlashBlush)BlushLines((x,y)=>At(eye,sign*54+x,59+y));
+            else if(look.Blush)g.FillEllipse(blush,Box(L(35,42),37,35));
             if(look.Mole&&eye==9)g.FillEllipse(spot,Box(L(60,21),5.4f,5.4f));
         }
         g.Restore(state);
@@ -44,7 +45,7 @@ internal sealed partial class CatSurface
         var a=Cord(left,3);
         var b=Cord(right,3);
         var knot=Cord(pivot,5);
-        using var cord=Stroke(Fade(Color.FromArgb(220,48,35),exposed),11);
+        using var cord=Stroke(Fade(look.LiBell?LiCord:Color.FromArgb(220,48,35),exposed),11);
         g.DrawBezier(cord,a,Mix(a,knot,.45f),Cord(Mix(left,pivot,.74f),6),knot);
         g.DrawBezier(cord,knot,Cord(Mix(right,pivot,.74f),6),Mix(b,knot,.45f),b);
 
@@ -59,6 +60,7 @@ internal sealed partial class CatSurface
 
     private void Bell(PointF center,Vector2 axis,float exposed)
     {
+        if(look.LiBell){LiBell(center,axis,exposed);return;}
         using var gold=new SolidBrush(Fade(Color.FromArgb(255,193,48),exposed));
         using var yellow=new SolidBrush(Fade(Color.FromArgb(255,234,49),exposed));
         using var slot=Stroke(gold.Color,4);

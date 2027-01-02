@@ -26,6 +26,14 @@ try
         CatProfiles.Prop("焦糖糕")=="夜鱼"&&CatTemplates.IsFoodArt("焦糖糕"),"caramel and night fish");
  Assert(CatProfiles.Display("冰糕")=="冰糕"&&CatProfiles.Short("冰糕")=="糕"&&
         CatProfiles.Prop("冰糕")=="相机"&&CatTemplates.IsFoodArt("冰糕"),"March camera");
+ var li=AppearanceLibrary.Builtin("璃花猫");
+ Assert(CatProfiles.Short("璃花猫")=="璃"&&CatProfiles.Prop("璃花猫")=="琼实鸟串"&&
+        CatTemplates.Food(AppearanceLayers.Freeze(li))=="璃花猫"&&CatTemplates.IsFoodArt("璃花猫"),"Li skewer");
+ var bareLi=AppearanceLibrary.Borrow(li,AppearanceLibrary.Builtin("白酥"),[7]);
+ Assert(!bareLi["liCrown"]!.GetValue<bool>()&&!bareLi["liBell"]!.GetValue<bool>()&&
+        bareLi["blushStyle"]!.ToString()=="slash"&&bareLi["eyeStyle"]!.ToString()=="goldFlower","Li without accessories");
+ CatTemplates.Apply(li,"元咪");
+ Assert(li["liCrown"]==null&&li["liBell"]==null&&li["blushStyle"]==null,"reset Li details");
  var march=AppearanceLibrary.Builtin("冰糕");
  var bareMarch=AppearanceLibrary.Borrow(march,AppearanceLibrary.Builtin("白酥"),[7]);
  Assert(!bareMarch["iceFlower"]!.GetValue<bool>()&&bareMarch["whiteTip"]!.GetValue<bool>()&&
@@ -182,7 +190,7 @@ try
   var yuanEdited=CatTemplates.Upgrade(System.Text.Json.JsonSerializer.SerializeToElement(catForm));
   Assert(yuanEdited.GetProperty("markColor").GetString()=="FFBBBB"&&
          yuanEdited.GetProperty("furColor").GetString()=="FFF8EF","preserve edited 元咪 colours");
-  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"})
+  foreach(string meal in new[]{"白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕","璃花猫"})
   {
    catForm["foodChoice"]=meal;
    foreach(string profile in CatTemplates.Names)

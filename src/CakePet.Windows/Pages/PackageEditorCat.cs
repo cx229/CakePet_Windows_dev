@@ -100,7 +100,7 @@ internal sealed partial class PackageEditorPage
                 "innerEar"=>new Int32Rect(68,62,61,76),
                 "forehead" or "jadeCurl"=>new Int32Rect(83,73,96,72),
                 "chinStyle" or "whiskers"=>new Int32Rect(57,139,149,61),
-                "noseLines" or "mole" or "blush" or "cheekGems"=>new Int32Rect(73,120,117,65),
+                "noseLines" or "mole" or "blush" or "blushStyle" or "cheekGems"=>new Int32Rect(73,120,117,65),
                 "chestStyle" or "pawStyle" or "pads"=>new Int32Rect(63,158,128,80),
                 _ when tail&&walk!=null=>new Int32Rect(0,98,119,118),
                 _=>new Int32Rect(46,65,170,170)
@@ -193,6 +193,10 @@ internal sealed partial class PackageEditorPage
             Flag("noseLines","鼻梁短纹",faceId=="caramel");
             Flag("jadeCurl","额前翘毛",faceId=="xiao");
             Flag("blush","腮红",faceId=="yuan");
+            if(Read("blush",faceId=="yuan"?"true":"false")=="true"){
+                Options("blushStyle","腮红样式",["round","slash"],["圆形","斜线"],"round");
+                if(pattern=="plain")Paint("markColor","腮红色");
+            }
             Flag("mole","眼下痣",faceId=="yuan");
             Group("耳朵");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));

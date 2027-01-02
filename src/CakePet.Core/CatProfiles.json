@@ -206,5 +206,13 @@
     "displayName": "穹",
     "shortName": "穹",
     "propName": "小鱼干"
+  },
+  "璃花猫": {
+    "authors": ["初心丶CX"],
+    "note": "璃花猫的原型是璃。\n角色体型源自“芝麻球促销（_半江离）”。",
+    "usage": "默认道具：琼实鸟串。\n专属装饰：琉璃花冠、朱红金铃。\n专属动作：暂无。",
+    "displayName": "璃花猫",
+    "shortName": "璃",
+    "propName": "琼实鸟串"
   }
 }

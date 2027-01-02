@@ -37,6 +37,7 @@ internal sealed partial class CatSurface
         else if(look.DragonHorns)DragonHorns();
         if(look.SilkHat)SilkHat();
         else if(look.RangerHat)RangerHat();
+        else if(look.LiCrown)LiCrown();
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
         if(look.IceFlower)IceFlower();
@@ -49,9 +50,16 @@ internal sealed partial class CatSurface
         {
             using var blush=new SolidBrush(look.Mark);
             using var mole=new SolidBrush(look.Pupil);
-            if(look.Blush)for(int j=-1;j<=1;j+=2)g.FillEllipse(blush,Box(Q(113*j,50),43,21));
+            if(look.Blush)for(int j=-1;j<=1;j+=2)
+            {
+                if(look.SlashBlush)BlushLines((x,y)=>Q(j*113+x,50+y));
+                else g.FillEllipse(blush,Box(Q(113*j,50),43,21));
+            }
             if(look.Mole)g.FillEllipse(mole,Box(Offset(center,144+sign*12,39),6,6));
-            using var cord=Stroke(Color.FromArgb(220,48,35),10);
+        }
+        if(look.Bell||look.LiBell)
+        {
+            using var cord=Stroke(look.LiBell?LiCord:Color.FromArgb(220,48,35),10);
             g.DrawBezier(cord,Q(-77,120),Q(-45,129),Q(35,133),Q(67,121));
             Bell(Q(-12,141),Vector2.UnitY,1);
         }
@@ -314,6 +322,7 @@ internal sealed partial class CatSurface
         {
             case "still": Original("Still."+look.Still,false);break;
             case "food":
+                if(look.Food=="璃花猫"){Skewer(head,-35,1.55f,4);break;}
                 if(look.Food=="谐乐小喵"){BerryCake(head,-8,1.48f);break;}
                 if(look.Food=="薄荷猫"){Potion(Offset(head,-47,-212),-12,2,1);break;}
                 if(look.Food=="萤绒绒"){OakRoll(head,-12,1.45f);break;}
@@ -377,6 +386,7 @@ internal sealed partial class CatSurface
                 ShakeHead(head,t);
                 break;
             case "feed":
+                if(look.Food=="璃花猫"){FeedSkewer(head,t,0);break;}
                 if(look.Food=="谐乐小喵"){FeedCake(head,t,true);break;}
                 if(look.Food=="薄荷猫"){DrinkPotion(head,t);break;}
                 if(look.Food=="萤绒绒"){FeedCake(head,t,false);break;}

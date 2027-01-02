@@ -55,6 +55,7 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice)||choice.StartsWith("custom-",StringComparison.Ordinal))return choice;
         string art=Field("foodArt");
+        if(art=="璃花猫"||art==""&&Field("preset")=="璃花猫")return "璃花猫";
         if(art=="冰糕"||art==""&&(Field("preset")=="冰糕"||Field("faceStyle")=="march"))return "冰糕";
         if(art=="焦糖糕"||art==""&&(Field("preset")=="焦糖糕"||Field("faceStyle")=="caramel"))return "焦糖糕";
         // Ranger originally shipped with a white fish placeholder.
@@ -82,13 +83,13 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(string field in new[]{"faceContour","cheekFur","whiskers","chinStyle","chinColor","earShape",
-            "wolfLock","jadeCurl","blush","mole","innerEar","forehead","cheekGems","noseLines","innerEarColor","innerEarAccentColor",
+            "wolfLock","jadeCurl","blush","blushStyle","mole","innerEar","forehead","cheekGems","noseLines","innerEarColor","innerEarAccentColor",
             "chestStyle","chestColor","pawStyle","pawColor","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
+            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","liCrown","liBell","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

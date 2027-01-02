@@ -15,6 +15,9 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool WolfEars {get;init;}
     public bool RoundFace {get;init;}
     public bool JadeCurl {get;init;}
+    public bool LiCrown {get;init;}
+    public bool LiBell {get;init;}
+    public bool SlashBlush {get;init;}
     public bool Blush {get;init;}
     public bool Mole {get;init;}
     public string CheekFur {get;init;}
@@ -148,7 +151,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),legacyBlack?gold:Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             effect=="gradient",Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕","魈"=>"魈","流浪者"=>"流浪者","童话猫"=>"童话猫","星"=>"星","穹"=>"穹","克猫猫"=>"克猫猫",_=>"白酥"},Paint("mouthColor"),
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕","魈"=>"魈","流浪者"=>"流浪者","童话猫"=>"童话猫","星"=>"星","穹"=>"穹","璃花猫"=>"璃花猫","克猫猫"=>"克猫猫",_=>"白酥"},Paint("mouthColor"),
             food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue" or "teng",Flag("bow"),
             Trait("detailStyle")=="gray",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
@@ -163,6 +166,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             TipStyle=Trait("tipStyle"),MouthStyle=Trait("mouthStyle"),OutingMouth=Trait("outingMouth"),
             WolfLock=Optional("wolfLock",face=="wolf"),WolfEars=Trait("earShape")=="wolf",
             RoundFace=Trait("faceContour")=="round",CheekFur=Trait("cheekFur"),Whiskers=Trait("whiskers"),
+            LiCrown=Flag("liCrown"),LiBell=Flag("liBell"),SlashBlush=Text("blushStyle","")=="slash",
             JadeCurl=Optional("jadeCurl",face=="xiao"),Blush=Optional("blush",face=="yuan"),Mole=Optional("mole",face=="yuan"),
             ChinStyle=chin,ChinColor=Text("chinColor","")!=""?Paint("chinColor"):chin switch{
                 "oval"=>Color.FromArgb(242,234,249),"point" or "wide"=>Paint("markColor"),

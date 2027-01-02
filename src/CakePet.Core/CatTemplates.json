@@ -294,5 +294,16 @@
     "mouthColor": "F3999F",
     "foodArt": "白酥",
     "trailScarf": true
+  },
+  "璃花猫": {
+    "furColor": "FFFCF5", "outlineColor": "141013", "pattern": "plain",
+    "cheekFur": "robin", "blush": true, "blushStyle": "slash", "markColor": "E9B9AC",
+    "innerEar": "plain", "innerEarColor": "F5C9A1", "innerEarAccentColor": "59463E",
+    "eyeStyle": "goldFlower", "irisColor": "AD6A35", "irisTop": "955731",
+    "eyeLineColor": "644B3C", "pupilColor": "F3C646", "highlightColor": "FFD968",
+    "gradientEyes": true, "pads": true, "padColor": "FFB8BC",
+    "wrapPaw": false, "wrapTail": false, "wrapColor": "FFFFFF",
+    "liCrown": true, "liBell": true, "mouthColor": "EF9D80",
+    "still": "璃花猫", "foodArt": "璃花猫"
   }
 }

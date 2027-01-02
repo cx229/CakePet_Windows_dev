@@ -205,7 +205,7 @@ internal sealed partial class CatSurface
             if(pose.MealArt is {} art)look=look with { Food=art };
             // The tug prop for these presets is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
-            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "璃花猫"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "璃花猫")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
                 look=look with { Food="白酥" };
             CatPose? First(string id)=>pack!=null&&pack.Modes.TryGetValue(id,out var mode)&&mode.Frames.Count>0
                 ?pack.CatAt(mode.Frames[0]):null;
@@ -251,7 +251,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.TrailScarf||look.TravelerPendant||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.TrailScarf||look.TravelerPendant||look.LiBell||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -272,6 +272,8 @@ internal sealed partial class CatSurface
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
             }
             cat.Layers(form,pack,1);
+            if(look.Food=="璃花猫"&&pose.SwallowStep is >=1 and <=4&&!pose.Has("feed")&&!pose.Has("joy"))
+                cat.FeedSkewer(cat.At(10),1,pose.SwallowStep);
             if(pose.HasBody&&pose.Has("outing"))cat.OutingSign();
             if(scene!=null)
             {
@@ -946,10 +948,11 @@ internal sealed partial class CatSurface
         if(look.RubyDrop)RubyDrop();
         if(look.SilkHat)SilkHat();
         else if(look.RangerHat)RangerHat();
+        else if(look.LiCrown)LiCrown();
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
         if(look.IceFlower)IceFlower();
-        if(look.JadeCurl&&!look.SilkHat&&!look.RangerHat)JadeCurl();
+        if(look.JadeCurl&&!look.LiCrown&&!look.SilkHat&&!look.RangerHat)JadeCurl();
         if(look.Whiskers=="caramel")CaramelWhiskers(c.Points);
         if(pose.RestAmount<.62f&&look.TravelerPendant)TravelerCharm(c.Points);
         else if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
@@ -964,7 +967,7 @@ internal sealed partial class CatSurface
             g.Restore(state);
         }
         if(look.Blush||look.Mole)YuanFace(c.Points);
-        if(pose.RestAmount<.62f&&look.Bell)
+        if(pose.RestAmount<.62f&&(look.Bell||look.LiBell))
         {
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);
         }
@@ -1116,6 +1119,7 @@ internal sealed partial class CatSurface
             if(look.EyeStyle is "stelle" or "caelus")TrailEye(j,open,style,iris,pupilInk);
             else if(look.EyeStyle=="ring")RingEye(open);
             else if(look.EyeStyle is "amber" or "indigo" or "storybook")TravelerEye(j,open,style,iris,pupilInk);
+            else if(look.EyeStyle=="goldFlower")GoldFlowerEye(j,open,style);
             else if(look.EyeStyle=="marchStar")MarchEye(j,open,style);
             else if(look.EyeStyle=="crimson")CrimsonEye(j,open,style);
             else if(look.EyeStyle=="ranger")RangerEye(j,open,style);

@@ -29,14 +29,14 @@ internal sealed partial class PackageEditorPage
         // Only mutually exclusive variants replace each other. Tail rings and earrings are separate layers.
         static string Variant(string key)=>key switch
         {
-            "rangerHat" or "silkHat"=>"hat",
+            "liCrown" or "rangerHat" or "silkHat"=>"hat",
             "trailScarf" or "scarf"=>"scarf",
             "visor" or "shades" or "starPatch"=>"glasses",
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key
         };
         // Keep existing layered outfits intact. These pendants share the chin anchor.
-        static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm" or "windCharm";
+        static bool Pendant(string key)=>key is "liBell" or "jadeBeads" or "knotCharm" or "windCharm";
         var search=new TextBox();
         pinned.Children.Add(Ui.Pair(Ui.Search(search,"搜索装扮或来源"),Ui.Light("借用…",()=>Safe(()=>PickPart("wear",(source,part)=>{
             if((form["attachments"] as JsonArray)?.Count>=24){Notice.Toast("最多同时佩戴 24 件装扮");return;}
@@ -156,7 +156,7 @@ internal sealed partial class PackageEditorPage
                         Update();
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
-                    card.IsEnabled=item.Key!="bell"||Worn("bell")||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
+                    card.IsEnabled=item.Key is not ("bell" or "liBell")||Worn(item.Key)||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
                     bool remove=Worn(item.Key);
                     void TryOn(JsonObject look){
                         if(!remove)foreach(var x in siblings)look[x.Key]=false;
