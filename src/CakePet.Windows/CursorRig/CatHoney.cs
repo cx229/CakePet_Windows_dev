@@ -82,8 +82,27 @@ internal sealed partial class CatSurface
         g.DrawPath(ink,hair);
         g.DrawBezier(ink,small,H(-95,0),H(-83,17),H(-61,23));
         g.DrawBezier(ink,fork,H(-35,3),H(-29,5),H(-22,6));
-        g.DrawBezier(ink,H(-80,14),H(-86,16),H(-90,20),H(-94,25));
-        g.DrawBezier(ink,H(70,4),H(78,11),H(86,15),H(92,20));
+        // The crown continues into both ears. Leave a gap to the ear fold.
+        g.DrawBezier(ink,H(-80,14),H(-90,18),H(-97,25),H(-103,32));
+        g.DrawBezier(ink,H(70,4),H(81,9),H(91,15),H(100,25));
+    }
+
+    private void TempleLines(List<PointF> rim,Pen ink)
+    {
+        // Follow the jaw at the base and the ear higher up. The right
+        // stroke is shorter to clear the diamond next to the leaf.
+        PointF T(int joint,float inward,float up)
+        {
+            float x=joint==6?inward:-inward;
+            var root=V(rim[joint==6?120:40]);
+            var local=new Vector2(x,-up);
+            return P(root+Vector2.Lerp(Vector2.TransformNormal(local,bones[5]),
+                Vector2.TransformNormal(local,bones[joint]),.45f));
+        }
+        g.DrawBezier(ink,T(6,7,4),T(6,9,16),T(6,14,29),T(6,22,37));
+        g.DrawBezier(ink,T(7,4,1),T(7,7,7),T(7,9,15),T(7,13,21));
+        var dash=rim[119];
+        g.DrawLine(ink,dash,P(V(dash)+Vector2.TransformNormal(new Vector2(-15,3),bones[5])));
     }
 
     private void HoneyLeaf(PointF basePoint)

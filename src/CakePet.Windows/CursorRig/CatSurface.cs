@@ -940,11 +940,22 @@ internal sealed partial class CatSurface
             g.DrawLine(jawInk,OnJaw(start),c.Points[first]);
             Trace(c.Points,jawInk,first,117);
         }
-        Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
+        bool temples=look.SoftEars&&look.Forehead=="tuft"&&look.InnerEar=="plain";
+        if(temples)
+        {
+            Trace(c.Points,fine,117,118);
+            TempleLines(c.Points,fine);
+        }
+        else { Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f); }
         Trace(c.Points,line,120,140);
         if((look.InnerEar is "plain" or "trailblazer")&&(pose.Fur<.9f||pose.Mode=="生气"))
         {
-            if(look.SoftEars)
+            if(temples)
+            {
+                g.DrawBezier(fine,E(6,-12,-37,1),E(6,0,-27,1),E(6,9,-13,1),E(6,12,3,1));
+                g.DrawBezier(fine,E(7,12,-37,1),E(7,0,-27,1),E(7,-9,-13,1),E(7,-12,3,1));
+            }
+            else if(look.SoftEars)
             {
                 g.DrawBezier(fine,E(6,-3,-38,1),E(6,10,-29,1),E(6,20,-12,1),E(6,23,2,1));
                 g.DrawBezier(fine,E(7,3,-38,1),E(7,-10,-29,1),E(7,-20,-12,1),E(7,-23,2,1));
@@ -955,7 +966,7 @@ internal sealed partial class CatSurface
                 g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
             }
         }
-        if(raised>.25f||side>.3f)
+        if(!temples&&(raised>.25f||side>.3f))
         {
             int j=raised>side?39:118;
             var a=c.Points[j];
