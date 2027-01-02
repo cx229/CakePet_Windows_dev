@@ -372,8 +372,10 @@ internal sealed partial class PackageEditorPage
                 note.Visibility=note.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
                 foreach(var tile in tiles)Ui.SelectTile(tile.Value,!empty&&(!bulk||types.Length==1)&&types.Contains(tile.Key));
                 player.HighlightEye(-1);
-                var style=player.LookAt(n).TryGetProperty("eyeStyle",out var st)?st.ToString():
-                    player.LookAt(n).TryGetProperty("faceStyle",out st)?st.ToString():"";
+                var currentLook=player.LookAt(n);
+                var style=currentLook.TryGetProperty("eyeStyle",out var st)?st.ToString():
+                    currentLook.TryGetProperty("faceStyle",out st)?st.ToString():"";
+                bool doubleRing=style==""&&currentLook.TryGetProperty("eyeFill",out var fill)&&fill.ToString()=="doubleRing";
                 foreach(var (key,(s,initial,text,label)) in sliders)
                 {
                     bool Supports(string type)
@@ -384,7 +386,7 @@ internal sealed partial class PackageEditorPage
                         "curve"=>type is "closed" or "smile" or "sad" or "wink" or "auto",
                         "pupil"=>natural&&style is not ("wolf" or "ring"),
                         "x" or "y"=>natural&&style!="ring",
-                        "shine"=>natural&&style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song" or "ranger" or "crimson" or "marchStar" or "goldFlower" or "amber" or "stelle" or "caelus",
+                        "shine"=>natural&&(doubleRing||style is "nuomi" or "snow" or "wolf" or "coffee" or "firefly" or "yue" or "bicolor" or "song" or "ranger" or "crimson" or "marchStar" or "goldFlower" or "amber" or "stelle" or "caelus"),
                         "tears"=>type=="tears",_=>true};
                     return visible;
                     }

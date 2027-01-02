@@ -251,9 +251,34 @@ internal sealed partial class CatSurface
         g.SetClip(skin,CombineMode.Intersect);
         using var pad=new SolidBrush(Fade(look.Pad,opacity));
         PointF Center(float x,float y)=>PawPoint(joint,x*face,y);
-        g.FillEllipse(pad,Box(Center(0,12),17*radius*face,12*radius));
-        for(int i=-1;i<=1;i++)
-            g.FillEllipse(pad,Box(Center(21*i,-15+7*i*i),6.5f*radius*face,8*radius));
+        if(look.FourToes)
+        {
+            // Keep the toes and lobed pad together as the paw turns edge-on.
+            using var print=new GraphicsPath();
+            print.AddBezier(-10,10,-6,-4,6,-4,10,10);
+            print.AddBezier(10,10,15,19,8,22,0,18);
+            print.AddBezier(0,18,-8,22,-15,19,-10,10);
+            print.CloseFigure();
+            print.AddEllipse(-20,-10,8,12);
+            print.AddEllipse(-10,-19,8,15);
+            print.AddEllipse(2,-19,8,15);
+            print.AddEllipse(12,-10,8,12);
+            float angle=joint is 13 or 19 ? -.38f : .38f;
+            float c=MathF.Cos(angle),s=MathF.Sin(angle);
+            float ratio=radius/paw;
+            var origin=Center(0,0);
+            var x=Center(c*ratio,s*ratio);
+            var y=Center(-s*ratio,c*ratio);
+            using var transform=new Matrix(x.X-origin.X,x.Y-origin.Y,y.X-origin.X,y.Y-origin.Y,origin.X,origin.Y);
+            print.Transform(transform);
+            g.FillPath(pad,print);
+        }
+        else
+        {
+            g.FillEllipse(pad,Box(Center(0,12),17*radius*face,12*radius));
+            for(int i=-1;i<=1;i++)
+                g.FillEllipse(pad,Box(Center(21*i,-15+7*i*i),6.5f*radius*face,8*radius));
+        }
         g.Restore(state);
     }
 

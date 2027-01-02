@@ -56,6 +56,7 @@ public static class CatTemplates
         if(IsFoodArt(choice)||choice.StartsWith("custom-",StringComparison.Ordinal))return choice;
         string art=Field("foodArt");
         if(art=="璃花猫"||art==""&&Field("preset")=="璃花猫")return "璃花猫";
+        if(art=="蜂蜜猫"||art is ("" or "白酥")&&Field("preset")=="蜂蜜猫")return "蜂蜜猫";
         if(art=="冰糕"||art==""&&(Field("preset")=="冰糕"||Field("faceStyle")=="march"))return "冰糕";
         if(art=="焦糖糕"||art==""&&(Field("preset")=="焦糖糕"||Field("faceStyle")=="caramel"))return "焦糖糕";
         // Ranger originally shipped with a white fish placeholder.
@@ -80,16 +81,20 @@ public static class CatTemplates
     {
         var palette=Palettes[name]?.AsObject()??throw new InvalidDataException("找不到形象模板");
         form["model"]="baisu/2";
+        // Clear only inherited defaults when switching to a different coat.
+        if(form["preset"]?.ToString() is string previous && Palettes[previous] is JsonObject old)
+            foreach(string key in new[]{"eyeSize","eyeWidth","eyeSpacing"})
+                if(old[key]!=null && JsonNode.DeepEquals(old[key],form[key]))form.Remove(key);
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(string field in new[]{"faceContour","cheekFur","whiskers","chinStyle","chinColor","earShape",
             "wolfLock","jadeCurl","blush","blushStyle","mole","innerEar","forehead","cheekGems","noseLines","innerEarColor","innerEarAccentColor",
-            "chestStyle","chestColor","pawStyle","pawColor","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
+            "chestStyle","chestColor","pawStyle","pawColor","padStyle","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
-        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
-            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
+        foreach(string field in new[]{"eyeStyle","outerEyeCorner","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
+            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","whiteEarTips","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","liCrown","liBell","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
+            "honeyLeaf","honeyScarf","trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","liCrown","liBell","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);
         form.Remove("bow");
         form.Remove("earTag");
         form.Remove("visor");

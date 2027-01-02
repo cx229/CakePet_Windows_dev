@@ -12,6 +12,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     bool Coffee,bool Shades,bool Scarf)
 {
     public bool WolfLock {get;init;}
+    public bool SoftEars {get;init;}
+    public bool OuterEyeCorner {get;init;}
     public bool WolfEars {get;init;}
     public bool RoundFace {get;init;}
     public bool JadeCurl {get;init;}
@@ -46,6 +48,10 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool LilacTail {get;init;}
     public bool Mint {get;init;}
     public bool Trailblazer {get;init;}
+    public bool DoubleRing {get;init;}
+    public bool WhiteEarTips {get;init;}
+    public bool HoneyScarf {get;init;}
+    public bool HoneyLeaf {get;init;}
     public bool TrailScarf {get;init;}
     public bool Xiao {get;init;}
     public bool Wanderer {get;init;}
@@ -81,7 +87,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public Color ChestColor {get;init;}
     public string PawStyle {get;init;}
     public Color PawColor {get;init;}
-    public bool TintedPaws=>PawStyle=="tint";
+    public bool FourToes {get;init;}
+    public bool TintedPaws=>PawStyle is "tint" or "softTint";
     public bool Socks=>PawStyle is "sock" or "striped";
     public string TipStyle {get;init;}
     public string MouthStyle {get;init;}
@@ -151,7 +158,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         return new(Paint("furColor"),Paint("outlineColor"),legacyBlack?gold:Paint("irisColor"),Paint("pupilColor"),
             Paint("markColor"),Text("pattern","plain"),11*width,Paint("irisTop"),Paint("padColor"),
             effect=="gradient",Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
-            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕","魈"=>"魈","流浪者"=>"流浪者","童话猫"=>"童话猫","星"=>"星","穹"=>"穹","璃花猫"=>"璃花猫","克猫猫"=>"克猫猫",_=>"白酥"},Paint("mouthColor"),
+            Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕","魈"=>"魈","流浪者"=>"流浪者","童话猫"=>"童话猫","星"=>"星","穹"=>"穹","璃花猫"=>"璃花猫","蜂蜜猫"=>"蜂蜜猫","克猫猫"=>"克猫猫",_=>"白酥"},Paint("mouthColor"),
             food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue" or "teng",Flag("bow"),
             Trait("detailStyle")=="gray",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
@@ -161,10 +168,12 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             CheekGems=Optional("cheekGems",face=="robin"),NoseLines=Optional("noseLines",face=="caramel"),
             ChestPatch=Trait("chestStyle")=="oval",
             ChestColor=Text("chestColor","")!=""?Paint("chestColor"):face=="mint"?Color.FromArgb(250,251,243):Color.White,
+            FourToes=Text("padStyle","three")=="four",
             PawStyle=paws,PawColor=Text("pawColor","")!=""?Paint("pawColor"):paws switch{
-                "tint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
+                "tint" or "softTint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
             TipStyle=Trait("tipStyle"),MouthStyle=Trait("mouthStyle"),OutingMouth=Trait("outingMouth"),
             WolfLock=Optional("wolfLock",face=="wolf"),WolfEars=Trait("earShape")=="wolf",
+            SoftEars=Trait("earShape")=="softPoint",OuterEyeCorner=Flag("outerEyeCorner"),
             RoundFace=Trait("faceContour")=="round",CheekFur=Trait("cheekFur"),Whiskers=Trait("whiskers"),
             LiCrown=Flag("liCrown"),LiBell=Flag("liBell"),SlashBlush=Text("blushStyle","")=="slash",
             JadeCurl=Optional("jadeCurl",face=="xiao"),Blush=Optional("blush",face=="yuan"),Mole=Optional("mole",face=="yuan"),
@@ -172,6 +181,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
                 "oval"=>Color.FromArgb(242,234,249),"point" or "wide"=>Paint("markColor"),
                 "arc" when face=="mint"=>Color.FromArgb(250,251,243),_=>Color.White},
             Trailblazer=Text("faceStyle","")=="trailblazer",TrailScarf=Flag("trailScarf"),
+            DoubleRing=eye==""&&effect=="doubleRing",WhiteEarTips=Flag("whiteEarTips"),
+            HoneyScarf=Flag("honeyScarf"),HoneyLeaf=Flag("honeyLeaf"),
             Xiao=Text("faceStyle","")=="xiao",Wanderer=Text("faceStyle","")=="wanderer",Klein=Text("faceStyle","")=="klein",
             JadeBeads=Flag("jadeBeads"),JadeStreak=Flag("jadeStreak"),KnotCharm=Flag("knotCharm"),WindCharm=Flag("windCharm"),
             IndigoTail=Flag("indigoTail"),SilkHat=Flag("silkHat"),
@@ -211,6 +222,7 @@ internal sealed partial class CatSurface
     private void PaintFaceDetails(GraphicsPath skin)
     {
         PaintChin(skin);
+        if(look.WhiteEarTips)WhiteEarMarkings(skin);
         switch(look.InnerEar)
         {
             case "plain" when look.CustomEar:
@@ -249,6 +261,15 @@ internal sealed partial class CatSurface
             muzzle.CloseFigure();
             muzzle.Transform(skull);
             g.FillPath(fill,muzzle);
+        }
+        else if(look.ChinStyle=="bib")
+        {
+            using var patch=new GraphicsPath();
+            patch.AddBezier(M(-76,133),M(-62,2),M(62,2),M(76,133));
+            patch.AddLine(M(76,133),M(76,230));
+            patch.AddLine(M(76,230),M(-76,230));
+            patch.CloseFigure();
+            g.FillPath(fill,patch);
         }
         else if(look.ChinStyle=="arc")
         {

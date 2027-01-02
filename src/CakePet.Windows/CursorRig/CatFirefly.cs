@@ -136,8 +136,24 @@ internal sealed partial class CatSurface
     {
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        using var mint=new SolidBrush(Fade(look.PawColor,opacity));
-        g.FillEllipse(mint,Box(center,49*paw,48*paw));
+        if(look.PawStyle=="softTint")
+        {
+            // Feather just the last few units of the paint, inside the moving paw.
+            using var patch=new GraphicsPath();
+            patch.AddEllipse(Box(center,55*paw,54*paw));
+            var color=Fade(look.PawColor,opacity);
+            using var wash=new PathGradientBrush(patch)
+            {
+                CenterColor=color,SurroundColors=[Color.FromArgb(0,color)],
+                FocusScales=new PointF(.76f,.76f)
+            };
+            g.FillPath(wash,patch);
+        }
+        else
+        {
+            using var mint=new SolidBrush(Fade(look.PawColor,opacity));
+            g.FillEllipse(mint,Box(center,49*paw,48*paw));
+        }
         g.Restore(saved);
     }
 

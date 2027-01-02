@@ -67,7 +67,7 @@ internal sealed partial class Launcher
         Credit("Shimeji（Kilkakon）","感谢为部分桌宠交互和物理逻辑提供参考。","Sky",
             Link("查看 Shimeji","https://github.com/Kilkakon/Shimeji"));
         body.Children.Add(credits);
-        var note=Ui.Text("白酥为基础模板，其他内置形象的角色灵感来自《崩坏：星穹铁道》。相关角色与素材权利归各自权利人所有。",12,true);
+        var note=Ui.Text("白酥为基础模板，部分内置形象的角色灵感来自《崩坏：星穹铁道》。相关角色与素材权利归各自权利人所有。",12,true);
         note.Margin=new Thickness(6,8,6,0);body.Children.Add(note);
         Title("版本与反馈");
         string sha=typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(x=>x.Key=="CakePetCommit")?.Value??"";

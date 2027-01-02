@@ -9,14 +9,14 @@ public sealed class AppearanceLibrary
         ("毛色与描边","furColor outlineColor"),
         ("身体花纹","pattern markColor stripeStyle stripeTipColor jadeScales chestStyle chestColor pawStyle pawColor detailStyle"),
         ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor eyeLineColor eyeAccentColor"),
-        ("眼型","eyeStyle"),
+        ("眼型","eyeStyle outerEyeCorner"),
         ("脸型与嘴巴","faceStyle faceContour cheekFur whiskers chinStyle chinColor jadeCurl blush blushStyle mole cheekGems forehead noseLines mouthStyle outingMouth mouthColor"),
-        ("耳朵","earSize earShape innerEar innerEarColor innerEarAccentColor jadeEars lightEars darkEars"),
+        ("耳朵","earSize earShape innerEar innerEarColor innerEarAccentColor jadeEars lightEars darkEars whiteEarTips"),
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail tipStyle whiteTip stars jadeTail glowTail cloudTail seafoamTail lilacTail"),
-        ("装扮","wolfLock bow bell trailScarf jadeBeads knotCharm windCharm silkHat liCrown liBell iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
-        ("肉垫","pads padColor"),
+        ("装扮","wolfLock bow bell honeyLeaf honeyScarf trailScarf jadeBeads knotCharm windCharm silkHat liCrown liBell iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
+        ("肉垫","pads padColor padStyle"),
         ("食物","foodChoice foodChoices foodArt"),
-        ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
+        ("身体比例","bodyWidth headWidth headSize eyeSize eyeWidth eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
     public static string Name(JsonObject form)=>form["skinName"]?.ToString()??form["still"]?.ToString()??"白酥";
     public static JsonObject Builtin(string name)
     {
@@ -32,10 +32,10 @@ public sealed class AppearanceLibrary
         copy["lightEars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["glowTail"]??=copy["faceStyle"]?.ToString()=="firefly";
         // Keep omitted switches explicit when borrowing from other palettes.
-        foreach(string key in new[]{"brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
-            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
+        foreach(string key in new[]{"outerEyeCorner","brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
+            "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","whiteEarTips","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","liCrown","liBell","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})copy[key]??=false;
+            "honeyLeaf","honeyScarf","trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","liCrown","liBell","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})copy[key]??=false;
         copy["stars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["bell"]??=copy["faceStyle"]?.ToString()=="yuan";
         return copy;
@@ -76,7 +76,7 @@ public sealed class AppearanceLibrary
         var value=Snapshot(form);
         foreach(string key in new[]{"preset","skinName","foodChoice","foodChoices"})value.Remove(key);
         foreach(string key in new[]{"bow","earTag","visor","shades","scarf","fireflyClip","goldRibbon"})value[key]??=false;
-        foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeSpacing","pawSize","tailLength"})
+        foreach(string key in new[]{"bodyWidth","headWidth","lineWidth","headSize","earSize","eyeSize","eyeWidth","eyeSpacing","pawSize","tailLength"})
             value[key]??=1;
         if(value["attachments"] is JsonArray {Count:0})value.Remove("attachments");
         foreach(string key in value.Select(x=>x.Key).Where(x=>x.EndsWith("Color")||x=="irisTop").ToArray())

@@ -154,11 +154,111 @@ internal sealed partial class CatSurface
         g.DrawLine(edge,231,-6,238,9);
     }
 
+    // The local +Y tip is the bite anchor. Both the icon and the moving
+    // prop use these paths and colours, independent of the receiving coat.
+    private void SproutCone()
+    {
+        using var edge=Stroke(Color.FromArgb(105,77,43),6);
+        using var frame=Stroke(Color.FromArgb(157,114,49),5);
+        using var green=new SolidBrush(Color.FromArgb(76,149,124));
+        using var dark=new SolidBrush(Color.FromArgb(51,91,77));
+        using var leafInk=Stroke(Color.FromArgb(53,99,78),5);
+        using var stem=Stroke(Color.FromArgb(136,141,69),9);
+        using var sprout=new GraphicsPath();
+        sprout.AddBezier(-12,-149,-24,-202,-75,-183,-120,-186);
+        sprout.AddBezier(-120,-186,-111,-203,-94,-214,-75,-213);
+        sprout.AddBezier(-75,-213,-93,-218,-100,-226,-95,-231);
+        sprout.AddBezier(-95,-231,-46,-238,-13,-204,-12,-149);
+        g.FillPath(green,sprout);g.DrawPath(leafInk,sprout);
+        g.DrawBezier(stem,-9,-153,-17,-189,-39,-203,-66,-207);
+        using var vanilla=new SolidBrush(Color.FromArgb(255,239,176));
+        using var scoop=new GraphicsPath();
+        scoop.AddBezier(-83,-16,-129,-52,-107,-145,-26,-162);
+        scoop.AddBezier(-26,-162,46,-177,113,-129,108,-74);
+        scoop.AddBezier(108,-74,107,-28,73,-3,50,8);
+        scoop.AddLine(50,8,-83,-16);
+        g.FillPath(vanilla,scoop);
+        var skin=g.Save();
+        g.SetClip(scoop,CombineMode.Intersect);
+        g.FillEllipse(Brushes.White,-65,-112,158,139);
+        g.Restore(skin);
+        g.DrawPath(edge,scoop);
+        g.FillPolygon(dark,new PointF[]{new(-91,-114),new(-90,-144),new(-62,-138)});
+        g.FillPolygon(dark,new PointF[]{new(94,-120),new(121,-95),new(105,-59)});
+        using var wing=new GraphicsPath();
+        wing.AddBezier(-91,-111,-113,-94,-118,-71,-105,-40);
+        wing.AddLine(-105,-40,-126,-58);
+        wing.AddBezier(-126,-58,-120,-22,-88,-9,-52,-17);
+        wing.AddBezier(-52,-17,-82,-41,-48,-82,-91,-111);
+        g.FillPath(green,wing);g.DrawPath(leafInk,wing);
+        g.FillPolygon(dark,new PointF[]{new(-99,-61),new(-64,-46),new(-76,-15)});
+        using var violet=new SolidBrush(Color.FromArgb(147,84,158));
+        using var pupil=new SolidBrush(Color.FromArgb(66,40,74));
+        g.DrawBezier(frame,1,-139,9,-145,23,-145,32,-138);
+        g.FillEllipse(vanilla,-62,-155,64,54);
+        g.FillEllipse(vanilla,32,-155,49,51);
+        foreach(int x in new[]{-28,55})
+        {
+            g.FillEllipse(pupil,x-14,-147,28,34);
+            g.FillEllipse(violet,x-11,-132,22,16);
+            g.FillEllipse(Brushes.White,x+1,-144,10,12);
+        }
+        g.DrawEllipse(frame,-62,-155,64,54);
+        g.DrawEllipse(frame,32,-155,49,51);
+        using var biscuit=new SolidBrush(Color.FromArgb(245,202,123));
+        using var toast=new SolidBrush(Color.FromArgb(220,162,86));
+        g.FillEllipse(biscuit,10,-120,14,10);g.DrawEllipse(frame,10,-120,14,10);
+        using var cone=new GraphicsPath();
+        cone.AddLine(-82,-16,0,242);
+        cone.AddLine(0,242,80,-15);
+        cone.AddBezier(80,-15,72,-26,55,-30,39,-30);
+        cone.AddBezier(39,-30,36,-47,2,-48,-19,-42);
+        cone.AddBezier(-19,-42,-32,-39,-37,-32,-39,-28);
+        cone.AddBezier(-39,-28,-59,-34,-76,-26,-82,-16);
+        g.FillPath(biscuit,cone);
+        var wafer=g.Save();
+        g.SetClip(cone,CombineMode.Intersect);
+        g.FillPolygon(toast,new PointF[]{new(39,-30),new(89,-27),new(0,242),new(23,101)});
+        using var grid=Stroke(Color.FromArgb(160,190,131,60),3.5f);
+        for(int y=-120;y<294;y+=33)
+        {
+            g.DrawLine(grid,-85,y,85,y+129);
+            g.DrawLine(grid,-85,y+129,85,y);
+        }
+        g.DrawBezier(frame,39,-30,35,65,26,153,0,242);
+        g.Restore(wafer);
+        g.DrawPath(edge,cone);
+    }
+
+    private void FeedSproutCone(PointF mouth,float phase)
+    {
+        // Travel outside the cheek first, then pivot the cone under the eye.
+        // Anchor the tip explicitly so the longer ledge approach ends on the same lip.
+        float t=Math.Clamp(phase,0,1),remaining=1-t;
+        float turn=1-remaining*remaining;
+        float angle=146+49*turn;
+        float rad=angle*MathF.PI/180;
+        float size=.68f-.40f*turn;
+        float bite=Math.Clamp((t-.54f)/.46f,0,1);
+        bite*=bite*(3-2*bite);
+        float room=984-mouth.X-(398+72*turn)*size;
+        float x=Math.Min(170,room)*(1-bite)-9*bite;
+        float y=(-316-168*pose.Peek)*MathF.Pow(remaining,4)+6*turn;
+        DrawSolidFood(Offset(mouth,x-242*size*MathF.Cos(rad),y-242*size*MathF.Sin(rad)),angle,size);
+    }
+
     private void DrawSolidFood(PointF point,float degrees,float scale)
     {
         var state=g.Save();
         g.TranslateTransform(point.X,point.Y);g.RotateTransform(degrees);g.ScaleTransform(scale,scale);
         if(foodPicture!=null&&DrawPicture(foodPicture)){g.Restore(state);return;}
+        if(look.Food=="蜂蜜猫")
+        {
+            g.RotateTransform(-90);
+            SproutCone();
+            g.Restore(state);
+            return;
+        }
         if(look.Food=="焦糖糕")
         {
             NightFish(degrees);
@@ -323,6 +423,7 @@ internal sealed partial class CatSurface
             case "still": Original("Still."+look.Still,false);break;
             case "food":
                 if(look.Food=="璃花猫"){Skewer(head,-35,1.55f,4);break;}
+                if(look.Food=="蜂蜜猫"){DrawSolidFood(head,146,1.2f);break;}
                 if(look.Food=="谐乐小喵"){BerryCake(head,-8,1.48f);break;}
                 if(look.Food=="薄荷猫"){Potion(Offset(head,-47,-212),-12,2,1);break;}
                 if(look.Food=="萤绒绒"){OakRoll(head,-12,1.45f);break;}
@@ -402,7 +503,8 @@ internal sealed partial class CatSurface
                 const float angleIn=126;
                 float rad=angleIn*MathF.PI/180;
                 float reach=240*scale-8;
-                DrawSolidFood(Offset(head,startX*(1-t)-reach*MathF.Cos(rad)*t,
+                if(look.Food=="蜂蜜猫")FeedSproutCone(head,t);
+                else DrawSolidFood(Offset(head,startX*(1-t)-reach*MathF.Cos(rad)*t,
                     (-320-193*pose.Peek)*(1-t)-reach*MathF.Sin(rad)*t),angleIn,scale);
                 if(pose.Mouth>=.2f&&bite>0)
                 {
