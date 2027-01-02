@@ -85,7 +85,7 @@ public static class CatTemplates
             "wolfLock","jadeCurl","blush","mole","innerEar","forehead","cheekGems","noseLines","innerEarColor","innerEarAccentColor",
             "chestStyle","chestColor","pawStyle","pawColor","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
-        foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
+        foreach(string field in new[]{"eyeStyle","outerEyeCorner","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","whiteEarTips","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
             "honeyLeaf","honeyScarf","trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})form.Remove(field);

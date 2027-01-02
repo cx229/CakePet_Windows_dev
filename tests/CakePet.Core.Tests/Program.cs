@@ -106,10 +106,17 @@ try
  var honey=AppearanceLibrary.Builtin("蜂蜜猫");
  Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
  Assert(honey["eyeStyle"]!.ToString()==""&&honey["eyeFill"]!.ToString()=="doubleRing","honey uses the base round eye");
- foreach(var key in new[]{"faceStyle","eyeSize","eyeSpacing","earSize","earShape","innerEar","cheekFur","tailWidths","tailLength","brushTail"})
+ foreach(var key in new[]{"faceStyle","eyeSize","eyeSpacing","earSize","innerEar","tailWidths","tailLength","brushTail"})
   Assert(honey[key]==null,"honey keeps template geometry "+key);
  Assert(honey["whiteEarTips"]!.GetValue<bool>()&&honey["honeyLeaf"]!.GetValue<bool>()&&honey["honeyScarf"]!.GetValue<bool>(),"honey eye and outfit");
+ Assert(honey["earShape"]!.ToString()=="softPoint"&&honey["cheekFur"]!.ToString()=="single"&&
+        honey["pawStyle"]!.ToString()=="softTint"&&honey["outerEyeCorner"]!.GetValue<bool>(),"honey details");
+ var borrowedCorners=AppearanceLibrary.Borrow(AppearanceLibrary.Builtin("白酥"),honey,[3]);
+ Assert(borrowedCorners["outerEyeCorner"]!.GetValue<bool>()&&borrowedCorners["earShape"]==null&&
+        borrowedCorners["cheekFur"]==null&&borrowedCorners["eyeFill"]==null,"borrow eye detail alone");
+ Assert(AppearanceCatalog.EyePreset(honey)["outerEyeCorner"]!.GetValue<bool>(),"export corner with eyes");
  CatTemplates.Apply(honey,"白酥");
+ Assert(honey["outerEyeCorner"]==null&&honey["earShape"]==null&&honey["cheekFur"]==null&&honey["pawStyle"]==null,"reset skin details");
  Assert(honey["honeyLeaf"]==null&&honey["honeyScarf"]==null&&honey["forehead"]==null&&honey["whiteEarTips"]==null&&honey["eyeFill"]==null,"reset honey accessories");
  var caelus=AppearanceLibrary.Builtin("穹");
  Assert(stelle["eyeStyle"]!.ToString()=="stelle"&&caelus["eyeStyle"]!.ToString()=="caelus","trailblazer eyes");

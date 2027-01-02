@@ -9,7 +9,7 @@ public sealed class AppearanceLibrary
         ("毛色与描边","furColor outlineColor"),
         ("身体花纹","pattern markColor stripeStyle stripeTipColor jadeScales chestStyle chestColor pawStyle pawColor detailStyle"),
         ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor eyeLineColor eyeAccentColor"),
-        ("眼型","eyeStyle"),
+        ("眼型","eyeStyle outerEyeCorner"),
         ("脸型与嘴巴","faceStyle faceContour cheekFur whiskers chinStyle chinColor jadeCurl blush mole cheekGems forehead noseLines mouthStyle outingMouth mouthColor"),
         ("耳朵","earSize earShape innerEar innerEarColor innerEarAccentColor jadeEars lightEars darkEars whiteEarTips"),
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail tipStyle whiteTip stars jadeTail glowTail cloudTail seafoamTail lilacTail"),
@@ -32,7 +32,7 @@ public sealed class AppearanceLibrary
         copy["lightEars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["glowTail"]??=copy["faceStyle"]?.ToString()=="firefly";
         // Keep omitted switches explicit when borrowing from other palettes.
-        foreach(string key in new[]{"brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
+        foreach(string key in new[]{"outerEyeCorner","brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","whiteEarTips","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
             "honeyLeaf","honeyScarf","trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})copy[key]??=false;

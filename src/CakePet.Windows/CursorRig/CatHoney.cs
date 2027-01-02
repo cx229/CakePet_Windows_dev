@@ -22,7 +22,7 @@ internal sealed partial class CatSurface
             tip.AddLine(E(50,-105),E(-55,-105));
             tip.CloseFigure();
             g.FillPath(light,tip);
-            if(j==7)g.FillPolygon(detail,new[]{E(18,8),E(25,-3),E(31,10),E(24,19)});
+            if(j==7)g.FillPolygon(detail,new[]{E(14,7),E(22,-7),E(31,10),E(21,22)});
         }
         g.Restore(state);
     }
@@ -35,10 +35,13 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        locks.AddBezier(H(20,1),H(-17,-3),H(-52,-15),H(-63+bend,-65));
-        locks.AddBezier(H(-63+bend,-65),H(-72,-40),H(-66,-6),H(-40,4));
-        locks.AddBezier(H(-40,4),H(-66,0),H(-89,-7),H(-100+bend*.5f,-18));
-        locks.AddBezier(H(-100+bend*.5f,-18),H(-98,1),H(-85,14),H(-69,20));
+        // A rounded turn at each tip avoids a needle-like join at desktop scale.
+        locks.AddBezier(H(23,2),H(-12,1),H(-52,-16),H(-66+bend,-50));
+        locks.AddBezier(H(-66+bend,-50),H(-68+bend,-55),H(-73+bend,-55),H(-74+bend,-48));
+        locks.AddBezier(H(-74+bend,-48),H(-78,-26),H(-64,-4),H(-38,8));
+        locks.AddBezier(H(-38,8),H(-59,8),H(-83,-1),H(-97+bend*.5f,-11));
+        locks.AddBezier(H(-97+bend*.5f,-11),H(-102,-15),H(-106,-12),H(-104,-6));
+        locks.AddBezier(H(-104,-6),H(-99,10),H(-83,21),H(-63,25));
         g.FillPath(fur,locks);
         g.DrawPath(ink,locks);
     }
@@ -46,18 +49,27 @@ internal sealed partial class CatSurface
     private void HoneyLeaf(PointF basePoint)
     {
         var root=V(basePoint);
-        PointF E(float x,float y)=>P(root+Vector2.TransformNormal(new Vector2(x,y),bones[7]));
-        using var ink=Stroke(look.Line,6);
+        // The stem stays pinned to the ear. Limit the secondary motion to four degrees.
+        float stride=Math.Clamp((pose.Joint(12).X+pose.Joint(13).X-63)/43,-1,1);
+        float swing=Math.Clamp(.18f*pose.CollarSwing+3.2f*pose.Side*stride-2.8f*pose.HeadPitch,-4,4);
+        var leafBasis=Matrix3x2.CreateRotation(swing*MathF.PI/180)*bones[7];
+        PointF E(float x,float y)=>P(root+Vector2.TransformNormal(new Vector2(x,y),leafBasis));
+        using var ink=Stroke(look.Line,6.5f);
         using var jade=new SolidBrush(Color.FromArgb(49,165,144));
         using var blue=new SolidBrush(Color.FromArgb(156,204,219));
         using var leaf=new GraphicsPath();
-        leaf.AddBezier(E(9,-10),E(34,-14),E(50,19),E(79,19));
-        leaf.AddBezier(E(79,19),E(59,39),E(20,18),E(9,-10));
-        g.DrawLine(ink,E(-3,2),E(10,-10));
+        leaf.AddBezier(E(8,-9),E(34,-19),E(46,20),E(73,12));
+        leaf.AddBezier(E(73,12),E(60,40),E(17,27),E(8,-9));
+        g.DrawLine(ink,E(-3,2),E(10,-7));
         g.FillPath(jade,leaf);
         var state=g.Save();
         g.SetClip(leaf,CombineMode.Intersect);
-        g.FillPolygon(blue,new[]{E(31,22),E(39,7),E(85,14),E(78,39)});
+        using var sheen=new GraphicsPath();
+        sheen.AddBezier(E(28,35),E(29,11),E(44,4),E(66,4));
+        sheen.AddLine(E(66,4),E(86,22));
+        sheen.AddLine(E(86,22),E(46,43));
+        sheen.CloseFigure();
+        g.FillPath(blue,sheen);
         g.Restore(state);
         g.DrawPath(ink,leaf);
     }
@@ -76,7 +88,7 @@ internal sealed partial class CatSurface
         float side=pose.Has("outing")?0:Math.Clamp(pose.Side,0,1);
         // Trace the finished jaw. Both edges meet at the ends, behind the cheeks.
         int mid=80+(int)MathF.Round(9*side);
-        int span=12-(int)MathF.Round(3*side+2*pose.Hang);
+        int span=14-(int)MathF.Round(4*side+3*pose.Hang);
         var axis=Unit(V(rim[mid-3])-V(rim[mid+3]));
         var down=new Vector2(-axis.Y,axis.X);
         PointF Band(int i,float width)=>P(V(rim[mid+i])+down*width);
@@ -85,15 +97,15 @@ internal sealed partial class CatSurface
         {
             float u=i/(float)span;
             band[span+i]=Band(i,-3);
-            band[3*span+1-i]=Band(i,17*(1-u*u)-1);
+            band[3*span+1-i]=Band(i,21*(1-u*u)-1);
         }
         g.FillPolygon(cloth,band);g.DrawPolygon(ink,band);
 
         // Keep the loose ends hanging down as the chest turns.
-        var anchor=V(Band(0,13));
-        float scale=Math.Min(.60f-.16f*side-.09f*pose.Hang,Math.Clamp((976-anchor.Y)/86,0,1));
+        var anchor=V(Band(0,16));
+        float scale=Math.Min(.69f-.19f*side-.11f*pose.Hang,Math.Clamp((976-anchor.Y)/86,0,1));
         float sway=.75f*Math.Clamp(pose.CollarSwing,-19,19)-20*side;
-        PointF D(float x,float y)=>P(anchor+new Vector2(x+sway*y*y/6400,y)*scale);
+        PointF D(float x,float y)=>P(anchor+new Vector2(x*1.03f+sway*y*y/6400,y)*scale);
         if(scale>.12f)
         {
             using var ends=new GraphicsPath();
@@ -106,7 +118,7 @@ internal sealed partial class CatSurface
             ends.CloseFigure();
             g.FillPath(cloth,ends);g.DrawPath(ink,ends);
         }
-        PointF Q(float x,float y)=>P(anchor+(axis*x+down*y)*(1-.18f*side));
+        PointF Q(float x,float y)=>P(anchor+(axis*x+down*y)*(1.18f-.21f*side));
         using var clasp=new GraphicsPath();
         clasp.AddBezier(Q(-11,-5),Q(-10,-9),Q(6,-11),Q(11,-8));
         clasp.AddBezier(Q(11,-8),Q(10,16),Q(-11,15),Q(-11,-5));

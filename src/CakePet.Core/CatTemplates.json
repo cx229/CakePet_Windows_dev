@@ -303,6 +303,9 @@
     "pattern": "plain",
     "eyeStyle": "",
     "eyeFill": "doubleRing",
+    "outerEyeCorner": true,
+    "cheekFur": "single",
+    "earShape": "softPoint",
     "eyeLineColor": "30290C",
     "irisColor": "DC76D6",
     "eyeRimColor": "9CCCDB",
@@ -323,7 +326,7 @@
     "forehead": "tuft",
     "chinStyle": "bib",
     "whiteEarTips": true,
-    "pawStyle": "tint",
+    "pawStyle": "softTint",
     "chestStyle": "oval",
     "tipStyle": "short",
     "mouthStyle": "hidden"

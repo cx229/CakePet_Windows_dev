@@ -12,6 +12,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     bool Coffee,bool Shades,bool Scarf)
 {
     public bool WolfLock {get;init;}
+    public bool SoftEars {get;init;}
+    public bool OuterEyeCorner {get;init;}
     public bool WolfEars {get;init;}
     public bool RoundFace {get;init;}
     public bool JadeCurl {get;init;}
@@ -82,7 +84,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public Color ChestColor {get;init;}
     public string PawStyle {get;init;}
     public Color PawColor {get;init;}
-    public bool TintedPaws=>PawStyle=="tint";
+    public bool TintedPaws=>PawStyle is "tint" or "softTint";
     public bool Socks=>PawStyle is "sock" or "striped";
     public string TipStyle {get;init;}
     public string MouthStyle {get;init;}
@@ -163,9 +165,10 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             ChestPatch=Trait("chestStyle")=="oval",
             ChestColor=Text("chestColor","")!=""?Paint("chestColor"):face=="mint"?Color.FromArgb(250,251,243):Color.White,
             PawStyle=paws,PawColor=Text("pawColor","")!=""?Paint("pawColor"):paws switch{
-                "tint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
+                "tint" or "softTint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
             TipStyle=Trait("tipStyle"),MouthStyle=Trait("mouthStyle"),OutingMouth=Trait("outingMouth"),
             WolfLock=Optional("wolfLock",face=="wolf"),WolfEars=Trait("earShape")=="wolf",
+            SoftEars=Trait("earShape")=="softPoint",OuterEyeCorner=Flag("outerEyeCorner"),
             RoundFace=Trait("faceContour")=="round",CheekFur=Trait("cheekFur"),Whiskers=Trait("whiskers"),
             JadeCurl=Optional("jadeCurl",face=="xiao"),Blush=Optional("blush",face=="yuan"),Mole=Optional("mole",face=="yuan"),
             ChinStyle=chin,ChinColor=Text("chinColor","")!=""?Paint("chinColor"):chin switch{

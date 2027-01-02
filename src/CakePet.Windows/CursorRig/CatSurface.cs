@@ -746,13 +746,19 @@ internal sealed partial class CatSurface
         var chinL=H(-152,114-12*side+9*down);
         var c=new Contour(l);
         c.To(H(-10,-132+10*pose.HeadPitch),H(10,-131+10*pose.HeadPitch),r);
-        // Both ear profiles keep the same 20 samples and ear roots. The rest
+        // All ear profiles keep the same 20 samples and ear roots. The rest
         // of the head, expressions and attachment anchors keep their indices.
         if(look.WolfEars)
         {
             var peak=E(7,25,-107,1);
             c.To(E(7,-48,-58,1),E(7,0,-99,1),peak,10);
             c.To(E(7,38,-96,1),E(7,58,-15,1),edgeR,10);
+        }
+        else if(look.SoftEars)
+        {
+            var peak=E(7,15,-68,1);
+            c.To(E(7,-58,-39,1),E(7,-5,-68,1),peak,10);
+            c.To(E(7,33,-68,1),E(7,43,-12,1),edgeR,10);
         }
         else c.To(E(7,-28,-81,1),E(7,11,-102,1),edgeR);
         c.To(H(213,3),H(229+9*yaw,80),chinR);
@@ -764,6 +770,12 @@ internal sealed partial class CatSurface
             var peak=E(6,-25,-107,1);
             c.To(E(6,-58,-15,1),E(6,-38,-96,1),peak,10);
             c.To(E(6,0,-99,1),E(6,48,-58,1),l,10);
+        }
+        else if(look.SoftEars)
+        {
+            var peak=E(6,-15,-68,1);
+            c.To(E(6,-43,-12,1),E(6,-33,-68,1),peak,10);
+            c.To(E(6,5,-68,1),E(6,58,-39,1),l,10);
         }
         else c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
 
@@ -843,7 +855,8 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
+            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,3,7,13,10,7,4,2,1,0]);
+            else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
             else if(look.CheekFur=="robin")ShapedCheeks(c.Points,[0,4,18,8,0,3,22,13,5,1,0,0]);
@@ -925,8 +938,16 @@ internal sealed partial class CatSurface
         Trace(c.Points,line,120,140);
         if((look.InnerEar is "plain" or "trailblazer")&&(pose.Fur<.9f||pose.Mode=="生气"))
         {
-            g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
-            g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
+            if(look.SoftEars)
+            {
+                g.DrawBezier(fine,E(6,-3,-38,1),E(6,10,-29,1),E(6,20,-12,1),E(6,23,2,1));
+                g.DrawBezier(fine,E(7,3,-38,1),E(7,-10,-29,1),E(7,-20,-12,1),E(7,-23,2,1));
+            }
+            else
+            {
+                g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
+                g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
+            }
         }
         if(raised>.25f||side>.3f)
         {
@@ -1141,6 +1162,19 @@ internal sealed partial class CatSurface
                 }
                 else
                 {
+                    if(look.OuterEyeCorner&&!tired)
+                    {
+                        // Extend only the outer ink, behind the unmodified iris and eyelid.
+                        float sign=j==8?-1:1;
+                        float spread=Math.Clamp((open-.16f)/.7f,0,1);
+                        PointF C(float x,float y)=>new(sign*(x+9*spread),y*open);
+                        using var corner=new GraphicsPath();
+                        corner.AddBezier(C(14,-62),C(29,-56),C(57,-40),C(57,-21));
+                        corner.AddBezier(C(57,-21),C(57,-10),C(49,8),C(41,24));
+                        corner.CloseFigure();
+                        using var ink=new SolidBrush(look.EyeLine);
+                        g.FillPath(ink,corner);
+                    }
                     ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
                     ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
                 }
@@ -1160,7 +1194,7 @@ internal sealed partial class CatSurface
                 }
                 using var eyeBorder=Stroke(look.EyeLine,line.Width);
                 g.DrawPath(eyeBorder,ring);
-                float pupil=(danEyes?41:SplitIris?39:look.Gradient?41:34)+pose.Hang*5+pose.Gaze*4;
+                float pupil=(danEyes?41:SplitIris?39:look.Gradient?41:look.DoubleRing?37:34)+pose.Hang*5+pose.Gaze*4;
                 float x=17*pose.Gaze+(j==8?12:-12)*pose.Hang;
                 float y=-12*pose.Gaze-8*pose.Hang;
                 g.SetClip(ring,CombineMode.Intersect);
@@ -1175,13 +1209,14 @@ internal sealed partial class CatSurface
                 }
                 else
                 {
-                    float top=y-(42+pose.Hang*10+pose.Gaze*10)*(settings?.Pupil??1);
-                    float height=(85+pose.Hang*20+pose.Gaze*20)*open*(settings?.Pupil??1);
+                    float ry=(look.DoubleRing?46:42)+pose.Hang*10+pose.Gaze*10;
+                    float top=y-ry*(settings?.Pupil??1);
+                    float height=(2*ry+1)*open*(settings?.Pupil??1);
                     // The extra colour follows the standard pupil and shares its clip and gaze.
                     if(look.DoubleRing)
                     {
                         using var inner=new SolidBrush(look.EyeRim);
-                        g.FillEllipse(inner,x-pupil-5,(top-5)*open,pupil*2+10,height+10*open);
+                        g.FillEllipse(inner,x-pupil-4,(top-4)*open,pupil*2+8,height+8*open);
                     }
                     g.FillEllipse(pupilInk,x-pupil,top*open,pupil*2,height);
                     if(look.DoubleRing)
