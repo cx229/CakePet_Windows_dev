@@ -2,10 +2,40 @@ name: Windows build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      full_package:
+        description: '明确要求生成 Windows 完整版（含 .NET 桌面运行时和旧版素材）'
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: read
 jobs:
   build:
+    name: Compile only
+    if: github.event_name != 'workflow_dispatch' || inputs.full_package != true
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Copy original tray icon asset
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src/CakePet.Windows/Assets | Out-Null
+          Copy-Item -LiteralPath "assets/default/安静/sit_clam-1.png" -Destination src/CakePet.Windows/Assets/tray.png
+          if ((git hash-object "assets/default/安静/sit_clam-1.png") -ne (git hash-object src/CakePet.Windows/Assets/tray.png)) { throw 'Tray asset copy mismatch' }
+          & .github/scripts/New-AppIcon.ps1 -Source src/CakePet.Windows/Assets/tray.png -Destination src/CakePet.Windows/Assets/CakePet.ico
+      - name: Compile host and settings without publishing
+        shell: pwsh
+        run: |
+          dotnet build src/CakePet.Host -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src/CakePet.Windows -c Release
+  full:
+    name: Windows x64 Full (explicit request only)
+    if: github.event_name == 'workflow_dispatch' && inputs.full_package == true
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +50,7 @@ jobs:
           $version = "v1.$stamp"
           "version=$version" >> $env:GITHUB_OUTPUT
           $channel = if ($env:GITHUB_REF_NAME -like 'dev/*') { 'dev' } elseif ($env:GITHUB_REF_NAME -eq 'main') { 'main' } else { 'gt' }
-          "artifact=CakePet_winx64-$version-$channel" >> $env:GITHUB_OUTPUT
+          "artifact=CakePet_winx64-$version-$channel-Full" >> $env:GITHUB_OUTPUT
           "CAKEPET_BUILD_VERSION=$version" >> $env:GITHUB_ENV
       - name: Copy original tray icon asset
         shell: pwsh
