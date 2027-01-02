@@ -268,7 +268,8 @@ public sealed class RoleRuntime
     {
         if(!CanTrigger(path))return false;
         if(Functions==null)return Select(path,meal:MealFor(data?.GetValueOrDefault("food")));
-        if(path.EndsWith("/pat_head"))Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)(Package.Authored?.PatClicks??2)}});
+        if(path.EndsWith("/pat_head")&&Package.Authored is {} bindings)
+            Dispatch(bindings.PatEvent,bindings.PatEvent=="input.tap"?null:new Dictionary<string,object?>{{"count",(double)bindings.PatClicks}});
         else if(path.EndsWith("/eat"))Dispatch("food.consumed",data);
         else if(path.EndsWith("/lure_fail"))Dispatch("food.lureLost",data);
         else return false;

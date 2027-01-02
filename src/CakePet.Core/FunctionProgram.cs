@@ -14,9 +14,14 @@ public sealed class FunctionProgram
     public bool HasMouseButtons {get;}
     public bool HasMouseWheel {get;}
     public BehaviorProfiles Profiles {get;}
+    public string PatEvent {get;}
+    public int PatClicks {get;}
     public FunctionProgram(JsonElement root)
     {
         Profiles=new(root);
+        var gestures=Field(root,"gestures");
+        PatEvent=Text(Field(gestures,"windowsPatEvent"))=="input.tap"?"input.tap":"input.clicks";
+        PatClicks=Field(gestures,"windowsPatClicks") is {ValueKind:JsonValueKind.Number} count&&count.TryGetInt32(out int n)?Math.Clamp(n,1,10):2;
         // Keep the authored JSON intact. All runtime consumers (including
         // mouse subscriptions, previews and food) see only local bindings.
         var functions=Map(Field(root,"functions"));

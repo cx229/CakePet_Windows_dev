@@ -280,7 +280,7 @@ public sealed partial class RolePackage
         if(path=="feed/food")return Authored.Foods().SelectMany(f=>f.Modes).Where(IsPlayable).Distinct().ToArray();
         string? scope=path switch{"feed/food"=>"food","menu/preview" or "menu/summoned" or "standby/static_pool" or "standby/pool"=>"preview","menu/pool" or "pat_head/pat_head" or "snap/pat_head/pat_head"=>"role",_=>null};
         if(scope==null)return Array.Empty<string>();
-        var evt=path switch{"feed/food"=>"object.created","menu/pool"=>"menu.actionSelected","pat_head/pat_head" or "snap/pat_head/pat_head"=>"input.clicks",_=>null};
+        var evt=path switch{"feed/food"=>"object.created","menu/pool"=>"menu.actionSelected","pat_head/pat_head" or "snap/pat_head/pat_head"=>Authored.PatEvent,_=>null};
         var style=path switch{"menu/summoned"=>"summoned","menu/preview"=>"preview","standby/static_pool"=>"static_pool",_=>"standby"};
         object? Read(string key)=>key switch{
             "self.previewStyle" or "self.previewSource"=>style,"self.previewPatEnabled"=>true,"event.count"=>(double)Authored.PatClicks,
