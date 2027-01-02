@@ -25,36 +25,7 @@ internal sealed partial class PackageEditorPage
     private static JsonArray Items(JsonObject obj,string field)=>(obj[field]??=new JsonArray()).AsArray();
     private void CatExtras(StackPanel panel,StackPanel pinned,Grid right,JsonObject form,Action record,CatPlayer player,Action<bool> editing)
     {
-        var yue=CatProfiles.Display("月咪");
-        var teng=CatProfiles.Display("腾咪");
-        var outfits=new (string Group,string Key,string Name,string Origin)[]{
-            ("头部","visor","反光护目镜","游戏糕手"),("头部","shades","圆墨镜","墨镜猫咪"),
-            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),
-            ("身体","jadeScales","龙鳞",yue),
-            ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
-            ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫"),
-            ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
-            ("耳部","wolfLock","蓝色耳饰","游戏糕手（银狼）"),
-            ("颈部","trailScarf","开拓者围巾","星、穹"),
-            ("颈部","jadeBeads","降魔珠链","魈"),("颈部","windCharm","青绿金扣","流浪者"),
-            ("颈部","knotCharm","白珠金羽","童话猫"),
-            ("头部","silkHat","黑色礼帽","克猫猫"),("尾巴","jadeStreak","青玉尾纹","魈"),
-            ("尾巴","indigoTail","靛紫渐变","流浪者"),
-            ("耳部","iceFlower","冰花耳饰","冰糕"),
-            ("头部","nightFlower","夜花","焦糖糕"),("耳部","moonHook","弯月耳坠","焦糖糕"),
-            ("颈部","petalCollar","红花翻领","焦糖糕"),
-            ("头部","rangerHat","白色牛仔帽",CatProfiles.Display("不死途")),("颈部","crescentCollar","红月领饰",CatProfiles.Display("不死途")),
-            ("头部","songHalo","金色天环","谐乐小喵"),("背部","featherWings","白羽双翼","谐乐小喵"),
-            ("颈部","starCape","星羽披肩","谐乐小喵"),("头部","starPatch","星纹眼罩","薄荷猫"),
-            ("头部","dragonHorns","小龙角",yue),("头部","crownHorns","金色龙角",teng),
-            ("耳部","earTag","红色耳饰","雪花酥"),("耳部","fireflyClip","青紫耳结","萤绒绒"),
-            ("耳部","cloudEarring","青蓝耳饰",teng),("耳部","rubyDrop","红宝石耳坠","薄荷猫"),
-            ("颈部","bell","铃铛项圈","元咪"),("颈部","bow","银灰蝴蝶结","糯米团"),("颈部","scarf","黑色三角围巾","墨镜猫咪"),
-            ("颈部","goldRibbon","金黄领结","萤绒绒"),("颈部","tasselCollar","金扣流苏项圈",teng),
-            ("颈部","starCollar","蓝星领饰","薄荷猫"),("尾巴","brassRing","黄铜尾环","薄荷猫"),
-            ("前爪","goldGuard","金色护手",teng),
-            ("前爪","wrapPaw","前爪绷带","芝麻酥"),("尾巴","wrapTail","尾巴绷带","芝麻酥"),("尾巴","stars","尾巴星座","糯米团")};
-
+        var outfits=AppearanceCatalog.Outfits;
         // Only mutually exclusive variants replace each other. Tail rings and earrings are separate layers.
         static string Variant(string key)=>key switch
         {
@@ -69,7 +40,25 @@ internal sealed partial class PackageEditorPage
         // Keep existing layered outfits intact. These pendants share the chin anchor.
         static bool Pendant(string key)=>key is "jadeBeads" or "knotCharm" or "windCharm";
         var search=new TextBox();
-        pinned.Children.Add(Ui.Search(search,"搜索装扮或来源"));
+        pinned.Children.Add(Ui.Pair(Ui.Search(search,"搜索装扮或来源"),Ui.Light("借用…",()=>Safe(()=>PickPart("wear",(source,part)=>{
+            if((form["attachments"] as JsonArray)?.Count>=24){Notice.Toast("最多同时佩戴 24 件装扮");return;}
+            EnsureFiles();
+            var item=part.Data.DeepClone().AsObject();
+            item.Remove("hidden");
+            var temp=new JsonObject{["attachments"]=new JsonArray(item)};
+            CopyExtras(temp,source,editor);
+            var items=Items(editor.Document,"wardrobe");
+            var match=items.OfType<JsonObject>().FirstOrDefault(v=>{
+                var clone=v.DeepClone().AsObject();clone.Remove("uid");
+                var other=item.DeepClone().AsObject();other.Remove("uid");return JsonNode.DeepEquals(clone,other);
+            });
+            if(match==null){
+                item["uid"]=Guid.NewGuid().ToString("N");
+                match=item.DeepClone().AsObject();items.Add(match);
+            }
+            PackageAssets.Credit(form,source.Document,part.Kind,part.Id);
+            search.Clear();Switch(match,true);
+        })))));
         JsonArray? LibraryItems()=>editor.Document["wardrobe"] as JsonArray;
         JsonObject Current()=>player.ScopedForm(form,LibraryItems(),player.Index);
         void Update(){record();player.RefreshForm();Redraw();}

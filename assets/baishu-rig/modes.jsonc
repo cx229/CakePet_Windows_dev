@@ -512,7 +512,10 @@
         }
       ],
       "platform": "windows",
-      "visibility": "internal"
+      "visibility": "internal",
+      "requires": [
+        "pointer.position"
+      ]
     },
     "f_mouse_park": {
       "name": "鼠标旁停靠",
@@ -536,7 +539,10 @@
         }
       ],
       "platform": "windows",
-      "visibility": "internal"
+      "visibility": "internal",
+      "requires": [
+        "pointer.position"
+      ]
     },
     "f_mouse_leftDown": {
       "name": "鼠标左键按下",
@@ -554,7 +560,10 @@
           ]
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "requires": [
+        "pointer.buttons"
+      ]
     },
     "f_mouse_rightDown": {
       "name": "鼠标右键按下",
@@ -572,7 +581,10 @@
           ]
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "requires": [
+        "pointer.buttons"
+      ]
     },
     "f_mouse_wheelUp": {
       "name": "滚轮向上",
@@ -590,7 +602,10 @@
           ]
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "requires": [
+        "pointer.wheel"
+      ]
     },
     "f_mouse_wheelDown": {
       "name": "滚轮向下",
@@ -608,7 +623,10 @@
           ]
         }
       ],
-      "platform": "windows"
+      "platform": "windows",
+      "requires": [
+        "pointer.wheel"
+      ]
     },
     "f010": {
       "name": "探头中",
@@ -2758,6 +2776,9 @@
           ],
           "interrupt": true
         }
+      ],
+      "requires": [
+        "role.observed"
       ]
     },
     "watch_throw": {
@@ -2810,6 +2831,9 @@
           ],
           "interrupt": true
         }
+      ],
+      "requires": [
+        "role.observed"
       ]
     },
     "watch_meal": {
@@ -2862,6 +2886,9 @@
           ],
           "interrupt": true
         }
+      ],
+      "requires": [
+        "role.observed"
       ]
     }
   },

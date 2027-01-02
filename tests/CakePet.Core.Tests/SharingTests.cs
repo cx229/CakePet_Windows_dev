@@ -11,6 +11,21 @@ internal static class SharingTests
         var sample=Directory.CreateTempSubdirectory("CakePet-sharing-");
         string Area(string path)=>Path.Combine(sample.FullName,path);
         try{
+            Check(pack.Capabilities.Supports("mount.脖子")&&pack.Capabilities.Supports("eyes.gaze")&&
+                pack.Capabilities.Summary.Contains("仅 Android")&&pack.Capabilities.Issues.Count==0,"platform and mount catalog");
+            var look=AppearanceLibrary.Builtin("白酥");
+            look["eyeStyle"]="ring";look["pupilColor"]="ABABAB";
+            var preset=AppearanceCatalog.EyePreset(look);
+            Check(preset["eyeStyle"]?.ToString()=="ring"&&preset["pupilColor"]?.ToString()=="ABABAB"&&preset["furColor"]==null,"isolated eye preset");
+            var resources=new JsonObject{["appearance"]=look,["wardrobe"]=new JsonArray(
+                new JsonObject{["uid"]="ok",["mount"]="脖子",["res"]="a.png"},
+                new JsonObject{["uid"]="hidden",["mount"]="脖子",["shared"]=false,["res"]="b.png"},
+                new JsonObject{["uid"]="bad",["mount"]="鸟喙",["res"]="c.png"})};
+            Check(AppearanceCatalog.List(resources,"wear").Single().Id=="ok","public compatible items only");
+            var unsupported=source.Document.DeepClone().AsObject();
+            unsupported["functions"]!["f019"]!["requires"]=new JsonArray("missing.feature");
+            var fallback=RolePackage.FromDraft(pack.Root,unsupported.ToJsonString(),File.Exists);
+            Check(!fallback.Authored!.Functions.ContainsKey("f019")&&fallback.Capabilities.Issues.Count==1,"unavailable capability reported");
             using(var mirror=new PackageDraft(pack.Root)){
                 Check(PackageAssets.Identical(pack.Root,mirror.Root),"same package not recognized");
                 File.WriteAllText(Path.Combine(mirror.Root,"extra.txt"),"local");

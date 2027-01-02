@@ -33,14 +33,15 @@ public sealed class BehaviorProfiles
     static string Label(JsonElement node,string fallback)=>Text(Field(node,"name")) is {Length:>0} name?name:fallback;
     static string[] Strings(JsonElement node,string key)=>Items(Field(node,key)).Select(Text).Where(x=>x.Length>0).ToArray();
     static double Numeric(JsonElement node,string key,double fallback)=>TryNumber(Literal(Field(node,key)),out var v)?v:fallback;
-    public BehaviorProfiles(JsonElement root)
+    public BehaviorProfiles(JsonElement root,PackageCapabilities? capabilities=null)
     {
+        bool Available(JsonElement node)=>capabilities?.Available(node)??OnWindows(node);
         var schema=Field(root,"behavior");
         foreach(var p in Fields(Field(schema,"modules")))
         {
             var ids=Strings(p.Value,"functions");
             managed.UnionWith(ids);
-            if(OnWindows(p.Value)){
+            if(Available(p.Value)){
                 modules[p.Name]=ids;
                 moduleList.Add(new(p.Name,Label(p.Value,p.Name),ids,Strings(p.Value,"sections")));
             }
@@ -48,7 +49,7 @@ public sealed class BehaviorProfiles
         var pars=new Dictionary<string,Parameter>();
         foreach(var p in Fields(Field(schema,"parameters")))
         {
-            var n=p.Value;if(!OnWindows(n))continue;
+            var n=p.Value;if(!Available(n))continue;
             string type=Text(Field(n,"type"));
             double min=Numeric(n,"min",0),max=Numeric(n,"max",100);
             if(min>max)continue;
@@ -61,16 +62,16 @@ public sealed class BehaviorProfiles
             if(value!=null)pars[p.Name]=new(p.Name,Label(n,p.Name),Text(Field(n,"note")),type,value,min,max,options);
         }
         Parameters=pars;
-        Pages=Items(Field(schema,"pages")).Where(OnWindows)
+        Pages=Items(Field(schema,"pages")).Where(Available)
             .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"),Strings(n,"modules"))).ToArray();
-        Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&OnWindows(p.Value))
+        Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&Available(p.Value))
             .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value.Clone())).ToArray();
         void Link(string key,string id){
             if(!refs.TryGetValue(key,out var list))refs[key]=list=new();
             if(!list.Contains(id))list.Add(id);
         }
         foreach(var f in Fields(Field(root,"functions"))){
-            if(!OnWindows(f.Value))continue;
+            if(!Available(f.Value))continue;
             foreach(var key in Strings(f.Value,"settingLinks"))Link(key,f.Name);
             var visited=new HashSet<string>();
             void Visit(JsonElement node){

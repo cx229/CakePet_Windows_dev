@@ -66,6 +66,14 @@ internal sealed partial class Launcher
         }
         var personal=Option("当前角色形象",GetRolePreview(entry),0);Option("素材包原始形象",GetPack(entry.PackId),1);
         body.Children.Add(options);
+        var compatibility=Ui.Text("",12,true);compatibility.TextWrapping=TextWrapping.Wrap;
+        void ShowCapabilities(){
+            var model=personal.IsChecked==true?GetRolePreview(entry).Pack:GetPack(entry.PackId).Pack;
+            compatibility.Text=model.Capabilities.Summary;
+            compatibility.ToolTip=string.Join("\n",model.Capabilities.Issues);
+        }
+        personal.Checked+=(_,_)=>ShowCapabilities();personal.Unchecked+=(_,_)=>ShowCapabilities();
+        ShowCapabilities();body.Children.Add(compatibility);
         var settings=new CheckBox{Content="附带当前玩法方案和角色设置",IsChecked=true,Margin=new Thickness(4,6,4,4)};
         body.Children.Add(settings);body.Children.Add(Ui.Text("接收者可以选择是否使用。显示器、活动边界和召唤数量不会导出。",12,true));
         TextBox Field(string label,string text){

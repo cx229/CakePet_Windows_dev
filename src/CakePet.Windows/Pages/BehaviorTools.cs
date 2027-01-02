@@ -44,6 +44,7 @@ internal sealed partial class PackageEditorPage
         }
         var document=editor.Document.DeepClone().AsObject();document["behavior"]=schema.DeepClone();
         var model=RolePackage.FromDraft(editor.Root,document.ToJsonString(),System.IO.File.Exists);
+        problems.AddRange(model.Capabilities.Issues);
         foreach(var (key,param) in parameters){
             var name=param?["name"]?.ToString()??key;
             if(!shown.Contains(key))problems.Add(name+" · 未放入设置页");
@@ -57,6 +58,7 @@ internal sealed partial class PackageEditorPage
         var body=new StackPanel();
         body.Children.Add(Ui.Caption(problems.Count==0?"未发现缺失关联":"有 "+problems.Count+" 项需要检查",
             profiles.Count+" 个方案 · "+modules.Count+" 个模块 · "+parameters.Count+" 个参数"));
+        if(model.Capabilities.Summary.Length>0)body.Children.Add(Ui.Text(model.Capabilities.Summary,13,true));
         foreach(var issue in problems.Distinct())body.Children.Add(Ui.Text(issue,13,true));
         DialogBody(dialog,body,()=>dialog.DialogResult=true);dialog.ShowDialog();
     }

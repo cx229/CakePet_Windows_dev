@@ -22,16 +22,17 @@ public sealed class FunctionProgram
     public BehaviorProfiles Profiles {get;}
     public string PatEvent {get;}
     public int PatClicks {get;}
-    public FunctionProgram(JsonElement root)
+    public FunctionProgram(JsonElement root,PackageCapabilities? capabilities=null)
     {
-        Profiles=new(root);
+        capabilities??=new PackageCapabilities(root,false,false);
+        Profiles=new(root,capabilities);
         var gestures=Field(root,"gestures");
         PatEvent=Text(Field(gestures,"windowsPatEvent"))=="input.tap"?"input.tap":"input.clicks";
         PatClicks=Field(gestures,"windowsPatClicks") is {ValueKind:JsonValueKind.Number} count&&count.TryGetInt32(out int n)?Math.Clamp(n,1,10):2;
         // Keep the authored JSON intact. All runtime consumers (including
         // mouse subscriptions, previews and food) see only local bindings.
         var functions=Map(Field(root,"functions"));
-        var excluded=functions.Where(p=>!OnWindows(p.Value)).Select(p=>p.Key).ToHashSet(StringComparer.Ordinal);
+        var excluded=functions.Where(p=>!capabilities.Available(p.Value)).Select(p=>p.Key).ToHashSet(StringComparer.Ordinal);
         foreach(string id in excluded)functions.Remove(id);
         Functions=functions;
         Variables=Map(Field(root,"variables"));

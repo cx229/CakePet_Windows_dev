@@ -22,6 +22,7 @@ public sealed partial class RolePackage
 {
     public const string ContractVersion = "1.30";
     public BehaviorProfiles Profiles=>Authored?.Profiles??BehaviorProfiles.Empty;
+    public PackageCapabilities Capabilities {get;}
     public FunctionProgram? Authored {get;}
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
@@ -222,7 +223,8 @@ public sealed partial class RolePackage
             }
             foreach(var child in node.EnumerateObject()) if(child.Name!="thinking"&&child.Name!="modes")Walk(child.Value,path.Length==0?child.Name:path+"/"+child.Name);
         }
-        if(FunctionProgram.IsAuthored(doc))Authored=new FunctionProgram(doc);else Walk(Prop(doc,"functions"),"");
+        Capabilities=new PackageCapabilities(doc,SkeletonEnabled&&modes.Values.Any(IsSkeletal),SupportsGaze);
+        if(FunctionProgram.IsAuthored(doc))Authored=new FunctionProgram(doc,Capabilities);else Walk(Prop(doc,"functions"),"");
         var t = Prop(doc,"thinkings");
         if(t.ValueKind==JsonValueKind.Object) foreach(var entry in t.EnumerateObject())
         {

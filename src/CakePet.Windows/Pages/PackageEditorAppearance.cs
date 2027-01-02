@@ -393,7 +393,13 @@ internal sealed partial class PackageEditorPage
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties,ResetField);
+                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),(source,part)=>{
+                    if(source!=editor)PackageAssets.Credit(data,source.Document,part.Kind,part.Id);
+                    foreach(var field in AppearanceCatalog.EyeFields){
+                        if(part.Data[field] is {} value)view[field]=value.DeepClone();else view.Remove(field);
+                    }
+                    RefreshForm(AppearanceCatalog.EyeFields);BindProperties();
+                },pack,tabs.SelectedIndex==1,BindProperties,ResetField);
                 if(tabs.SelectedIndex!=1)return;
             }
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));

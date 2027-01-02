@@ -45,7 +45,7 @@ public static class CatTemplates
         Palettes[preset!=null&&Palettes.ContainsKey(preset)?preset:"白酥"]![field]?.ToString()??
         (field=="stripeTipColor"?"F2EAF9":"FFFFFF");
 
-    public static bool IsFoodArt(string? art)=>art is "白酥" or "芝麻酥" or "milk" or "糯米团" or "雪花酥" or "狼咪" or "咖啡喵" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕" or "冰糕";
+    public static bool IsFoodArt(string? art)=>!string.IsNullOrEmpty(art)&&AppearanceCatalog.Foods.Contains(art);
 
     // Presets supply a default. An explicit selection survives a coat change.
     public static string Food(JsonElement form)

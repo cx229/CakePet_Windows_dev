@@ -205,12 +205,14 @@ internal sealed partial class Launcher
             cards.Children.Add(b);return b;
         }
         RoutedEventHandler? changeChoice=null;
-        void Add(Source item,string tileNote,ImageSource? art,bool select,BehaviorProfiles options,JsonObject? defaults=null)
+        void Add(Source item,string tileNote,ImageSource? art,bool select,BehaviorProfiles options,JsonObject? defaults=null,PackageCapabilities? capabilities=null)
         {
             Button? b=null;
             void Select()
             {
                 if(active!=null)Ui.SelectTile(active,false);
+                hint.Text=capabilities is {Summary.Length:>0} ? capabilities.Summary : "长按拖动可调整顺序";
+                hint.ToolTip=capabilities?.Issues.Count>0?string.Join("\n",capabilities.Issues):null;
                 profile.ItemsSource=options.Choices;profile.SelectedItem=options.Find(options.DefaultId);
                 recommended.Visibility=!creatingPack&&defaults!=null?Visibility.Visible:Visibility.Collapsed;
                 recommended.IsChecked=!creatingPack&&defaults!=null;
@@ -236,7 +238,7 @@ internal sealed partial class Launcher
             {
                 var (model,cache)=GetPack(pack.Id);
                 Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),pack.Builtin!=null?"共享 · 预装":model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
-                    TemplateArt.Preview(model,cache),select,model.Profiles,model.RecommendedSettings);
+                    TemplateArt.Preview(model,cache),select,model.Profiles,model.RecommendedSettings,model.Capabilities);
             }
             catch(Exception e){var tile=Tile(pack.Name,"无法读取",null,()=>{});tile.IsEnabled=false;tile.ToolTip=e.Message;}
         }
@@ -244,7 +246,7 @@ internal sealed partial class Launcher
         {
             var model=RolePackage.Load(root,WpfImageCache.IsReadable);
             var cache=new WpfImageCache(model);
-            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true,model.Profiles,model.RecommendedSettings);}
+            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true,model.Profiles,model.RecommendedSettings,model.Capabilities);}
             finally{cache.Clear();}
         }
         async void ImportZip()
@@ -301,7 +303,7 @@ internal sealed partial class Launcher
                     Existing(pack,selected==id||selected==null&&chosen==null);
                 else if(rig!=null&&CatTemplates.Names.Contains(key))
                     Add(new(rig.Root,CatProfiles.Display(key),CatProfiles.Short(key),key),
-                        creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null,rig.Profiles);
+                        creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null,rig.Profiles,null,rig.Capabilities);
             }
             if(import)dialog.Loaded+=(_,_)=>ImportZip();
             if(dialog.ShowDialog()!=true)return null;

@@ -152,6 +152,17 @@ internal sealed partial class PackageEditorPage
             var item=new MenuItem{Header=title};
             item.Click+=(_,_)=>Safe(()=>Import(local));add.ContextMenu.Items.Add(item);
         }
+        var borrow=new MenuItem{Header="从其他素材包借用…"};
+        borrow.Click+=(_,_)=>Safe(()=>PickPart("food",(source,part)=>{
+            EnsureFiles();
+            var entry=new JsonObject{["foodChoice"]=part.Id};
+            PackageAssets.CopyFoodChoices(entry,source,editor);
+            PackageAssets.Credit(data,source.Document,part.Kind,part.Id);
+            value=entry["foodChoice"]!.ToString();
+            if(!selected.Contains(value))selected.Add(value);
+            SaveList();body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
+        }));
+        add.ContextMenu.Items.Add(borrow);
         var restore=new MenuItem{Header="恢复角色食物"};
         restore.Click+=(_,_)=>RestoreFood();
         add.ContextMenu.Items.Add(restore);

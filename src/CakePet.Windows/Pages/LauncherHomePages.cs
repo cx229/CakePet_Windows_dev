@@ -150,6 +150,21 @@ internal sealed partial class Launcher
         SetRoleActions(view,false);
         card.Cursor=Cursors.Hand;
         var menu=cardMenu;menu.PlacementTarget=share;
+        var plans=new MenuItem{Header="切换玩法"};menu.Items.Add(plans);
+        menu.Opened+=(_,_)=>{
+            plans.Items.Clear();
+            if(FindRole(id) is not {} current||view.Pack?.Profiles is not {} profiles){plans.Visibility=Visibility.Collapsed;return;}
+            plans.Visibility=profiles.Choices.Count>0?Visibility.Visible:Visibility.Collapsed;
+            foreach(var choice in profiles.Choices){
+                var option=new MenuItem{Header=choice.Name,ToolTip=choice.Note,IsChecked=profiles.Active(current.Settings)?.Id==choice.Id};
+                option.Click+=(_,_)=>{
+                    if(FindRole(id) is not {} activeRole)return;
+                    catalog.Update(activeRole with{Settings=profiles.Switch(activeRole.Settings,choice.Id)});
+                    QueueSave();RefreshCards();
+                };
+                plans.Items.Add(option);
+            }
+        };
         AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色…",()=>Safe(()=>ExportCharacter(id)));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
         card.ContextMenu=menu;AttachCardDrag(card,id,false);
         return view;

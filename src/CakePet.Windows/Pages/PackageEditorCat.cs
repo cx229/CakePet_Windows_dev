@@ -9,9 +9,9 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
+    private static readonly string[] FoodArtIds=AppearanceCatalog.Foods;
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
+    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,Action<PackageEditor,AppearanceCatalog.Part> borrow,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
@@ -149,6 +149,10 @@ internal sealed partial class PackageEditorPage
         Group("眼睛");
         var eyePanel=panel;
         panel.Children.Add(Beside(Ui.Text("基础眼型",12),reset("eyeStyle","基础眼型")));
+        panel.Children.Add(new WrapPanel{Children={
+            Ui.Light("眼型素材库…",()=>Safe(()=>PickPart("eyes",borrow))),
+            Ui.Light("保存眼型…",()=>Safe(()=>SaveEyePreset(form)))
+        }});
         var eyes=new WrapPanel();panel.Children.Add(eyes);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         var styles=new Dictionary<string,Button>();
@@ -158,7 +162,7 @@ internal sealed partial class PackageEditorPage
             foreach(var (id,b) in styles)Ui.SelectTile(b,id==style);
         }
         if(idle!=null)
-        foreach(var (style,title) in new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫斜眼"),("storybook","童话圆眼"),("ring","圆环眼"),("stelle","星·翘睫眼"),("caelus","穹·斜圆眼")})
+        foreach(var (style,title) in AppearanceCatalog.Eyes)
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;trial.Remove("attachments");
