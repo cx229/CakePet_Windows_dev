@@ -59,7 +59,8 @@ internal sealed partial class CatSurface
             sole.AddBezier(Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(5,-35));
             sole.AddBezier(Finger(5,-35),Finger(25,-33),Finger(41,-15),Finger(43,10));
             sole.AddBezier(Finger(43,10),Finger(29,34),Finger(-25,37),Finger(-49,14));
-            if(look.GoldGuard)GoldGuard(sole,Finger,1,-7);else Wrap(sole,Finger,1);
+            if(look.GoldGuard)GoldGuard(sole,Finger,1,-7);
+            if(look.WrapPaw)Wrap(sole,Finger,1);
         }
         using var edge=Stroke(Fade(look.Line,t),8);
         g.DrawBezier(edge,Finger(-49,14),Finger(-48,-8),Finger(-29,-34),Finger(-5,-35));
@@ -376,7 +377,7 @@ internal sealed partial class CatSurface
             if(look.TintedPaws)MintTip(hand,Q(0,14),amount);
             if(look.Socks)WolfSock(hand,Q,amount);
             if(look.GoldGuard&&j==13)GoldGuard(hand,Q,amount,-18);
-            else if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(x,y-8),amount);
+            if(look.WrapPaw&&j==13)Wrap(hand,(x,y)=>Q(x,y-8),amount);
             using var ink=Stroke(Fade(look.Line,amount),look.Stroke);
             g.DrawPath(ink,hand);
         }
@@ -426,7 +427,7 @@ internal sealed partial class CatSurface
             using var sleeve=(GraphicsPath)left.Clone();
             sleeve.AddLine(join,M(0,-132));
             if(look.GoldGuard)GoldGuard(sleeve,L,opacity,-78);
-            else Wrap(sleeve,(x,y)=>L(x,y-62),opacity,15);
+            if(look.WrapPaw)Wrap(sleeve,(x,y)=>L(x,y-62),opacity,15);
         }
         g.DrawPath(crease,left);
         g.DrawPath(crease,right);
@@ -540,7 +541,7 @@ internal sealed partial class CatSurface
             if(wrapped&&paired<.5f)
             {
                 if(look.GoldGuard)GoldGuard(hand,(x,y)=>Q(-x,y),w*(1-paired),-6);
-                else Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
+                if(look.WrapPaw)Wrap(hand,(x,y)=>Q(-x,y),w*(1-paired));
             }
             using var pen=Stroke(Fade(Detail,(wrapped?w:ink)*(1-paired)),8);
             g.DrawPath(pen,hand);
@@ -570,7 +571,7 @@ internal sealed partial class CatSurface
             g.FillPath(fur,hand);
             if(look.TintedPaws)MintTip(hand,Cuff(0,-12),w);
             if(look.GoldGuard)GoldGuard(hand,(x,y)=>Cuff(x,-y),w,-17);
-            else if(look.WrapPaw)Wrap(hand,(x,y)=>Cuff(x,y+10),w);
+            if(look.WrapPaw)Wrap(hand,(x,y)=>Cuff(x,y+10),w);
         }
         else
         {
@@ -590,7 +591,7 @@ internal sealed partial class CatSurface
             if(look.TintedPaws)MintTip(sleeve,end,w);
             if(look.Socks)WolfSock(sleeve,Q,w);
             if(look.GoldGuard)GoldGuard(sleeve,Q,w,12-26*t);
-            else if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
+            if(look.WrapPaw)Wrap(sleeve,(x,y)=>Q(x-6+36*t,y+27-36*t),w);
             using var innerInk=Stroke(Fade(look.Line,w*t),8);
             g.DrawPath(innerInk,inside);
             using var outerInk=Stroke(Fade(look.Line,w*(1-t)),10);

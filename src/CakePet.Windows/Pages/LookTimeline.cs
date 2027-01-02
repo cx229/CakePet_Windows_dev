@@ -97,6 +97,10 @@ internal sealed partial class PackageEditorPage
         Button Add(string name,Action run,bool multi=false)
         {
             var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(1,2,1,2);b.Margin=new Thickness(1);b.MinHeight=26;b.FontSize=12;
+            if(!multi){
+                b.FontSize=11;b.FontWeight=FontWeights.Normal;b.Padding=new Thickness(4,2,4,2);
+                b.ContentTemplate=(DataTemplate)Application.Current.FindResource("ScopeLabel");
+            }
             b.HorizontalAlignment=HorizontalAlignment.Stretch;
             (multi?selection.Children:choices.Children).Add(b);return b;
         }

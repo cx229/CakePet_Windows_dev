@@ -26,17 +26,7 @@ internal sealed partial class PackageEditorPage
     private void CatExtras(StackPanel panel,StackPanel pinned,Grid right,JsonObject form,Action record,CatPlayer player,Action<bool> editing)
     {
         var outfits=AppearanceCatalog.Outfits;
-        // Only mutually exclusive variants replace each other. Tail rings and earrings are separate layers.
-        static string Variant(string key)=>key switch
-        {
-            "liCrown" or "rangerHat" or "silkHat"=>"hat",
-            "trailScarf" or "scarf"=>"scarf",
-            "visor" or "shades" or "starPatch"=>"glasses",
-            "dragonHorns" or "crownHorns"=>"horns",
-            _=>key
-        };
-        // Keep existing layered outfits intact. These pendants share the chin anchor.
-        static bool Pendant(string key)=>key is "liBell" or "jadeBeads" or "knotCharm" or "windCharm";
+        bool showWorn=false;
         var search=new TextBox();
         pinned.Children.Add(Ui.Pair(Ui.Search(search,"搜索装扮或来源"),Ui.Light("借用…",()=>Safe(()=>PickPart("wear",(source,part)=>{
             if((form["attachments"] as JsonArray)?.Count>=24){Notice.Toast("最多同时佩戴 24 件装扮");return;}
@@ -141,30 +131,30 @@ internal sealed partial class PackageEditorPage
                 foreach(var item in builtins)
                 {
                     var trial=current.DeepClone().AsObject();trial.Remove("attachments");
-                    var siblings=outfits.Where(x=>Variant(x.Key)==Variant(item.Key)||
-                        item.Group=="颈部"&&x.Group=="颈部"&&(Pendant(item.Key)||Pendant(x.Key))).ToArray();
-                    foreach(var x in siblings)trial[x.Key]=x.Key==item.Key;
+                    // Isolate the thumbnail only. Hover and apply keep every other layer.
+                    foreach(var other in outfits)
+                        if(other.Group==item.Group)trial[other.Key]=other.Key==item.Key;
                     var card=Tile(trial,item.Name,Worn(item.Key),()=>{
                         if(player.FrameEditing)player.SetPaused(true);
                         bool enable=!Worn(item.Key);
-                        foreach(var owner in player.Targets())
-                        {
-                            var patch=player.Patch(owner);
-                            if(enable)foreach(var x in siblings)patch[x.Key]=false;
-                            patch[item.Key]=enable;
-                        }
+                        foreach(var owner in player.Targets())player.Patch(owner)[item.Key]=enable;
                         Update();
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
-                    card.IsEnabled=item.Key is not ("bell" or "liBell")||Worn(item.Key)||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
                     bool remove=Worn(item.Key);
-                    void TryOn(JsonObject look){
-                        if(!remove)foreach(var x in siblings)look[x.Key]=false;
-                        look[item.Key]=!remove;
-                    }
+                    void TryOn(JsonObject look)=>look[item.Key]=!remove;
                     player.Preview(card,(remove?"摘下 · ":"")+item.Name,TryOn);
                     if(remove)Quick(card,item.Name,TryOn);
-                    cards.Children.Add(card);
+                    ChoiceMark(card,true);
+                    if(!remove||item.Key is not ("wrapPaw" or "wrapTail")){cards.Children.Add(card);continue;}
+                    if(!uint.TryParse(current["wrapColor"]?.ToString()?.TrimStart('#'),System.Globalization.NumberStyles.HexNumber,null,out var color))color=0xffffff;
+                    var paint=ColorChip("绷带颜色",(color&0xffffff).ToString("X6"),()=>{
+                        if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),color|0xff000000u,out var chosen))return;
+                        foreach(var owner in player.Targets())player.Patch(owner)["wrapColor"]=(chosen&0xffffff).ToString("X6");
+                        Update();
+                    });
+                    var pair=new WrapPanel{Children={card,WithRestore(paint,LookReset(player,"绷带颜色",Update,"wrapColor"))}};
+                    cards.Children.Add(PaletteFrame(pair));
                 }
                 foreach(var item in custom)
                 {
@@ -229,20 +219,14 @@ internal sealed partial class PackageEditorPage
                     }
                     cards.Children.Add(tile);
                 }
-                if(group=="前爪"&&Worn("wrapPaw")||group=="尾巴"&&Worn("wrapTail"))
-                {
-                    if(!uint.TryParse(current["wrapColor"]?.ToString()?.TrimStart('#'),System.Globalization.NumberStyles.HexNumber,null,out var color))color=0xffffff;
-                    var paint=ColorChip("绷带颜色",(color&0xffffff).ToString("X6"),()=>{
-                        if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),color|0xff000000u,out var chosen))return;
-                        foreach(var owner in player.Targets())player.Patch(owner)["wrapColor"]=(chosen&0xffffff).ToString("X6");
-                        Update();
-                    });
-                    cards.Children.Add(WithRestore(paint,LookReset(player,"绷带颜色",Update,"wrapColor")));
-                }
+
             }
             if(query==""&&wearing.Children.Count>0){
-                panel.Children.Insert(0,new Expander{Header=$"已佩戴 · {wearing.Children.Count}",IsExpanded=true,
-                    HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=wearing,Margin=new Thickness(0,5,0,8)});
+                var wornList=new Expander{Header=$"已佩戴 · {wearing.Children.Count}",IsExpanded=showWorn,
+                    HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=wearing,Margin=new Thickness(0,5,0,8)};
+                wornList.Expanded+=(_,_)=>showWorn=true;
+                wornList.Collapsed+=(_,_)=>showWorn=false;
+                panel.Children.Insert(0,wornList);
             }
             if(panel.Children.Count==0)panel.Children.Add(Ui.Caption("没有匹配的装扮"));
         }

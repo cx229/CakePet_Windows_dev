@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CakePet.Core;
+using CakePet.Windows.CursorRig;
 
 namespace CakePet.Windows;
 
@@ -31,13 +32,23 @@ internal sealed partial class PackageEditorPage
             Child=new Grid{Children={image,error}},Margin=new Thickness(0,4,0,5)};
         body.Children.Add(stage);body.Children.Add(choices);
         var buttons=new Dictionary<string,Button>();
-        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(40)};
+        bool enlarged=size>200;
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(enlarged?20:40)};
+        int side=size*2;
+        var pixels=new byte[side*side*4];
+        var surface=new WriteableBitmap(side,side,96,96,PixelFormats.Pbgra32,null);
+        bool busy=false;
+        int generation=0;
         AnimationCursor? cursor=null;
         var track=new CatTransition();
         long last=0;
         string mode=foodMode,current="";
-        void Render(bool restart)
+        async void Render(bool restart)
         {
+            if(restart)generation++;
+            if(busy)return;
+            int request=generation;
+            busy=true;
             try
             {
                 long now=Environment.TickCount64;
@@ -54,12 +65,24 @@ internal sealed partial class PackageEditorPage
                 if(sample==null)throw new InvalidOperationException();
                 if(sample.Has("food"))sample=sample.WithMeal(current);
                 var look=sample.FrameLook.ValueKind==JsonValueKind.Object?sample.FrameLook:pack.Appearance;
-                image.Source=DrawCat(sample,look,pack,size*2);
+                void Draw()=>CatSurface.Draw(sample,look,side,1,pack:pack,useTrack:false,destination:pixels);
+                if(enlarged&&!HasNestedClip(look))await Task.Run(Draw);
+                else Draw();
+                if(request!=generation||!body.IsVisible)return;
+                surface.WritePixels(new Int32Rect(0,0,side,side),pixels,side*4,0);
+                if(image.Source!=surface)image.Source=surface;
                 error.Text="";
                 if(cursor.Mode.Frames.Count==1&&mode==foodMode)timer.Stop();
                 else if(body.IsVisible)timer.Start();
             }
-            catch(Exception ex){timer.Stop();image.Source=null;error.Text="当前道具无法预览";System.Diagnostics.Trace.TraceError(ex.ToString());}
+            catch(Exception ex){
+                if(request==generation){timer.Stop();image.Source=null;error.Text="当前道具无法预览";}
+                System.Diagnostics.Trace.TraceError(ex.ToString());
+            }
+            finally{
+                busy=false;
+                if(request!=generation&&body.IsVisible&&body.IsLoaded)Render(true);
+            }
         }
         void Select(string id)
         {
@@ -75,8 +98,9 @@ internal sealed partial class PackageEditorPage
         }
         refresh=()=>Render(true);
         timer.Tick+=(_,_)=>Render(false);
-        body.IsVisibleChanged+=(_,_)=>{if(body.IsVisible)Select(mode);else timer.Stop();};
-        body.Unloaded+=(_,_)=>timer.Stop();
+        void Stop(){generation++;timer.Stop();}
+        body.IsVisibleChanged+=(_,_)=>{if(body.IsVisible)Select(mode);else Stop();};
+        body.Unloaded+=(_,_)=>Stop();
         return body;
     }
 
@@ -176,12 +200,15 @@ internal sealed partial class PackageEditorPage
             record();body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
         }));
         tools.Children.Add(add);if(role!=null)tools.Children.Add(Ui.Light("投食设置 ›",OpenFeedSettings));
-        body.Children.Add(PropStage(pack,mode,()=>value,110,out var redraw));
+        var small=PropStage(pack,mode,()=>value,110,out var redraw);
+        body.Children.Add(small);
         var count=Ui.Text("",12,true);count.ToolTip=caption.ToolTip;
         body.Children.Add(Ui.Pair(count,Ui.Light("放大预览",()=>{
             var d=EditorDialog("互动预览 · "+pack.FoodLabel(value),460,460);d.Compact=true;
             var content=PropStage(pack,mode,()=>value,300,out _);content.Margin=new Thickness(14);
-            d.Content=content;d.ShowDialog();
+            d.Content=content;
+            small.Visibility=Visibility.Hidden;
+            try{d.ShowDialog();}finally{small.Visibility=Visibility.Visible;}
         })));
         var grid=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};body.Children.Add(grid);
         var tiles=new Dictionary<string,Button>();

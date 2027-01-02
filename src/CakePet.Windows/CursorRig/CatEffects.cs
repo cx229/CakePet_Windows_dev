@@ -34,10 +34,10 @@ internal sealed partial class CatSurface
         if(look.WolfLock||look.Whiskers=="wolf"||look.Visor)WolfAccessories();
         if(look.Whiskers=="coffee"||look.Shades)CoffeeAccessories();
         if(look.CrownHorns)CrownHorns();
-        else if(look.DragonHorns)DragonHorns();
+        if(look.DragonHorns)DragonHorns();
         if(look.SilkHat)SilkHat();
-        else if(look.RangerHat)RangerHat();
-        else if(look.LiCrown)LiCrown();
+        if(look.RangerHat)RangerHat();
+        if(look.LiCrown)LiCrown();
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
         if(look.IceFlower)IceFlower();

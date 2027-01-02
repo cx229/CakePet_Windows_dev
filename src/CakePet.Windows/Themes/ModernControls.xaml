@@ -181,6 +181,11 @@
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
+    <DataTemplate x:Key="ScopeLabel">
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+            <TextBlock Text="{Binding}" FontSize="11" TextWrapping="NoWrap"/>
+        </Viewbox>
+    </DataTemplate>
     <Style x:Key="ScopeHint" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Template">
             <Setter.Value>

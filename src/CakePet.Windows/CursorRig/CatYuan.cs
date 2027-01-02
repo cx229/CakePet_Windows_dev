@@ -60,7 +60,8 @@ internal sealed partial class CatSurface
 
     private void Bell(PointF center,Vector2 axis,float exposed)
     {
-        if(look.LiBell){LiBell(center,axis,exposed);return;}
+        if(look.LiBell)LiBell(center,axis,exposed);
+        if(!look.Bell)return;
         using var gold=new SolidBrush(Fade(Color.FromArgb(255,193,48),exposed));
         using var yellow=new SolidBrush(Fade(Color.FromArgb(255,234,49),exposed));
         using var slot=Stroke(gold.Color,4);

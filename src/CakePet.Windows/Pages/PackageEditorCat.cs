@@ -26,6 +26,10 @@ internal sealed partial class PackageEditorPage
         System.Windows.Automation.AutomationProperties.SetName(chip,label);
         return chip;
     }
+    private static Border PaletteFrame(UIElement content)=>new(){
+        Child=content,BorderBrush=Ui.Brush("Line"),BorderThickness=new Thickness(1),
+        CornerRadius=new CornerRadius(8),Padding=new Thickness(2),Margin=new Thickness(0,2,0,2)
+    };
     private static Grid WithRestore(Button tile,Button undo)
     {
         undo.HorizontalAlignment=HorizontalAlignment.Right;undo.VerticalAlignment=VerticalAlignment.Top;
@@ -45,7 +49,20 @@ internal sealed partial class PackageEditorPage
         var walk=pack.Modes.Values.Where(m=>m.Id=="走路").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         WrapPanel? colors=null,choices=null,flags=null;
         string section="";
-        void Group(string title){section=title;panel=FoldGroup(root,title);colors=choices=flags=null;}
+        StackPanel sectionBody=panel;
+        void Group(string title){
+            section=title;sectionBody=panel=FoldGroup(root,title);colors=choices=flags=null;
+        }
+        // Keep the selector, its expanded samples and their swatches together.
+        // Only paint groups have a border. Unrelated flags stay outside it.
+        void PaintGroup(bool framed=true){
+            panel=sectionBody;
+            if(framed){
+                panel=new StackPanel();
+                sectionBody.Children.Add(PaletteFrame(panel));
+            }
+            colors=choices=flags=null;
+        }
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
         string faceId=Read("faceStyle");
         string Feature(string key)=>Read(key,CatTemplates.FeatureDefault(key,faceId));
@@ -157,7 +174,7 @@ internal sealed partial class PackageEditorPage
             var value=form[key]?.ToString()?.TrimStart('#')??"";
             if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
                 value=fallback??Fallback(key);
-            if(colors==null){colors=new WrapPanel{Margin=new Thickness(0,4,0,3)};panel.Children.Add(colors);}
+            if(colors==null){colors=new WrapPanel{Margin=new Thickness(0,1,0,0)};panel.Children.Add(colors);}
             var buttonOwner=panel;
             var button=ColorChip(label,value,()=>{
                 var suggestions=form.Where(x=>x.Key.EndsWith("Color")||x.Key=="irisTop")
@@ -170,35 +187,42 @@ internal sealed partial class PackageEditorPage
         if(!facial)
         {
             Group("毛色与花纹");
+            PaintGroup();
             Paint("furColor","毛色");Paint("outlineColor","描边");
             Options("pattern","花纹",["plain","tabby","spots","mask"],["纯色","条纹","斑点","面罩"],"plain");
             string pattern=Read("pattern","plain");
             string kind=Read("stripeStyle",faceId=="wolf"?"fine":"wide");
             if(pattern=="tabby")Options("stripeStyle","条纹类型",["wide","fine"],["宽条纹","细条纹"],kind);
             if(pattern!="plain")Paint("markColor",pattern switch{"tabby"=>"条纹色","mask"=>"面罩色","spots"=>"斑点色",_=>"花纹色"});
-            Flag("jadeScales","龙鳞",false);
             Options("detailStyle","细节线条",["auto","gray"],["自动","浅灰"],Feature("detailStyle"));
             if(pattern=="tabby"&&kind=="fine"||Read("indigoTail")=="true")Paint("stripeTipColor","尾尖色");
+            PaintGroup(false);
+            Flag("jadeScales","龙鳞",false);
             Group("脸型与细节");
             Options("faceContour","脸型",["normal","round"],["标准","圆脸"],Feature("faceContour"));
             Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint"],
                 ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫"],Feature("cheekFur"));
             Options("whiskers","胡须",["none","wolf","coffee","caramel","xiao","wanderer"],["无","外弯","上挑","短须","双线","三线"],Feature("whiskers"));
+            Options("forehead","额纹",["none","gem","zigzag","brows"],["无","菱形印记","折线","双眉斑"],Feature("forehead"));
+            if(Feature("chinStyle")!="none")PaintGroup();
             Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave"],
                 ["无","椭圆","圆弧","宽弧","尖角","波浪"],Feature("chinStyle"));
             if(Feature("chinStyle")!="none")Paint("chinColor","下巴颜色");
-            Options("forehead","额纹",["none","gem","zigzag","brows"],["无","菱形印记","折线","双眉斑"],Feature("forehead"));
+            PaintGroup(false);
             panel.Children.Add(Ui.Text("面部点缀",12,true));
             Flag("cheekGems","颊侧宝石",faceId=="robin");
             Flag("noseLines","鼻梁短纹",faceId=="caramel");
             Flag("jadeCurl","额前翘毛",faceId=="xiao");
+            Flag("mole","眼下痣",faceId=="yuan");
+            bool blush=Read("blush",faceId=="yuan"?"true":"false")=="true";
+            if(blush&&pattern=="plain")PaintGroup();
             Flag("blush","腮红",faceId=="yuan");
-            if(Read("blush",faceId=="yuan"?"true":"false")=="true"){
+            if(blush){
                 Options("blushStyle","腮红样式",["round","slash"],["圆形","斜线"],"round");
                 if(pattern=="plain")Paint("markColor","腮红色");
             }
-            Flag("mole","眼下痣",faceId=="yuan");
             Group("耳朵");
+            PaintGroup(partTabs.GetValueOrDefault("耳朵")=="innerEar");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
             Options("innerEar","内耳样式",
                 ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer"],
@@ -218,16 +242,21 @@ internal sealed partial class PackageEditorPage
             Flag("stars","尾巴星座",faceId=="nuomi");
             if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short"],["浅色斜纹","花纹色斜纹","花纹色短尾尖"],Feature("tipStyle"));
             Group("胸前与四肢");
+            bool chestTint=Feature("chestStyle")=="oval";
+            if(chestTint)PaintGroup();
             Options("chestStyle","胸前花纹",["none","oval"],["无","椭圆"],Feature("chestStyle"));
-            if(Feature("chestStyle")=="oval")Paint("chestColor","胸前颜色");
+            if(chestTint)Paint("chestColor","胸前颜色");
+            if(chestTint||PawStyle()!="none")PaintGroup(PawStyle()!="none");
             Options("pawStyle","爪部花纹",["none","tint","sock","striped"],["无","爪尖","短袜","条纹短袜"],PawStyle());
             if(PawStyle()!="none")Paint("pawColor","爪部颜色");
+            PaintGroup(Read("pads")=="true");
             Flag("pads","露出肉垫",false);
             if(Read("pads")=="true")Paint("padColor","肉垫颜色");
             return panel;
         }
         Group("眼睛");
         var eyePanel=panel;
+        PaintGroup();
         panel.Children.Add(Beside(Ui.Text("基础眼型",12),reset("eyeStyle","基础眼型")));
         var eyes=new WrapPanel();
         Presets(player,panel,"eyes",form,pack,borrow,rebuild,eyes);
@@ -271,6 +300,7 @@ internal sealed partial class PackageEditorPage
         Paint("eyeLineColor","眼线颜色");
         if(eye is not ("" or "yuan" or "ring" or "indigo" or "storybook"))Paint("highlightColor","高光颜色");
         Group("嘴巴");
+        PaintGroup();
         Options("mouthStyle","日常嘴型",["auto","hidden","smile"],["随动作","隐藏","微笑"],Feature("mouthStyle"));
         Options("outingMouth","外出嘴型",["auto","smile","angle","triangle"],["随动作","微笑","折线","三角"],Feature("outingMouth"));
         Paint("mouthColor","嘴内颜色");

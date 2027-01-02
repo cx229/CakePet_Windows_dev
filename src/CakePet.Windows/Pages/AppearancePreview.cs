@@ -50,6 +50,11 @@ internal sealed partial class PackageEditorPage
         }
         tile.Tag=(Action<bool>)Paint;Paint(tile.BorderBrush==Ui.Brush("Accent"));
     }
+    // Animated attachments can call into mutable rig caches owned by the editor.
+    private static bool HasNestedClip(JsonElement form)=>CatTemplates.HasAttachments(form)&&
+        form.GetProperty("attachments").EnumerateArray().Any(item=>
+            item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("clip",out _));
+
     private sealed partial class CatPlayer
     {
         private CatPose? displayedPose;
@@ -61,6 +66,7 @@ internal sealed partial class PackageEditorPage
         private void HideLarge()
         {
             dwell.Stop();hovered=null;paintLarge=null;largeNeedsClock=false;
+            if(fixedPreview)timer.Stop();
             if(large!=null){large.IsOpen=false;large.PlacementTarget=null;large=null;}
         }
         public void Preview(Button button,string name,Action<JsonObject> candidate,Func<CatPose,CatPose>? modify=null)
@@ -96,8 +102,9 @@ internal sealed partial class PackageEditorPage
                 large=popup;
                 var owner=Window.GetWindow(button);
                 void Close(object? s,EventArgs e)=>Leave();
-                popup.Opened+=(_,_)=>{if(owner!=null)owner.Deactivated+=Close;};
-                popup.Closed+=(_,_)=>{if(owner!=null)owner.Deactivated-=Close;};
+                if(owner!=null)owner.Deactivated+=Close;
+                void Detach(){if(owner!=null)owner.Deactivated-=Close;}
+                popup.Closed+=(_,_)=>Detach();
                 var pixels=new byte[side*side*4];
                 Int32Rect? view=null;
                 string clip="";
@@ -121,17 +128,18 @@ internal sealed partial class PackageEditorPage
                                 if(trials.Count>=64)trials.Clear();
                                 trials[look]=trial=AppearanceLayers.Freeze(data);
                             }
-                            var pose=modify?.Invoke(displayedPose)??displayedPose;
+                            var source=fixedPreview&&largeNeedsClock?displayedPose.Timed(Id,hoverElapsed):displayedPose;
+                            var pose=modify?.Invoke(source)??source;
                             var pack=Pack;var mode=Id;int facing=Mirror?-1:1;
                             largeNeedsClock=CatTemplates.NeedsClock(trial,mode);
+                            if(fixedPreview&&largeNeedsClock&&!Paused&&!timer.IsEnabled){
+                                hoverElapsed=0;last=Environment.TickCount64;timer.Start();
+                            }
                             Int32Rect Draw(){
                                 CatSurface.Draw(pose,trial,side,facing,false,pack,useTrack:false,destination:pixels);
                                 return InkBounds(pixels,side);
                             }
-                            // Nested motion clips can use the editor's mutable rig caches.
-                            bool nested=CatTemplates.HasAttachments(trial)&&trial.GetProperty("attachments").EnumerateArray()
-                                .Any(item=>item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("clip",out _));
-                            var rect=nested?Draw():await Task.Run(Draw);
+                            var rect=HasNestedClip(trial)?Draw():await Task.Run(Draw);
                             if(large!=popup)return;
                             if(mode!=Id||pack!=Pack||facing!=(Mirror?-1:1)||pending&&Paused)continue;
                             if(!Paused&&clip==mode&&view is {} old){
@@ -152,10 +160,12 @@ internal sealed partial class PackageEditorPage
                     }catch(Exception error){
                         System.Diagnostics.Trace.TraceError(error.ToString());
                         if(large==popup)HideLarge();
-                    }finally{busy=false;}
+                    }finally{
+                        busy=false;
+                        if(large!=popup)Detach();
+                    }
                 }
                 paintLarge=Paint;Paint();
-
             }
         }
     }

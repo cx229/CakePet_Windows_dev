@@ -56,9 +56,10 @@ internal sealed partial class CatSurface
         if(look.WolfLock)BlueEarLock();
         if(look.EarTag)EarTag(Near(44,8),bones[7]);
         if(look.CrownHorns)CrownHorns();
-        else if(look.DragonHorns)DragonHorns();
+        if(look.DragonHorns)DragonHorns();
         if(look.SilkHat)SilkHat();
-        else if(look.RangerHat)RangerHat();
+        if(look.RangerHat)RangerHat();
+        if(look.LiCrown)LiCrown();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
     }

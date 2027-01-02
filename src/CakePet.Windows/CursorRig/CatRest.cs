@@ -81,7 +81,7 @@ internal sealed partial class CatSurface
         if(joint==13)
         {
             if(look.GoldGuard)GoldGuard(path,Q,opacity,-Math.Min(54,extent*.43f));
-            else if(look.WrapPaw)Wrap(path,(x,y)=>Q(x,y-Math.Min(51,extent*.45f)),opacity,16);
+            if(look.WrapPaw)Wrap(path,(x,y)=>Q(x,y-Math.Min(51,extent*.45f)),opacity,16);
         }
         g.DrawPath(pen,path);
     }

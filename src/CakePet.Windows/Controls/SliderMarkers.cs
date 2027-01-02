@@ -78,22 +78,47 @@ internal static partial class Ui
             normal=Math.Clamp(i==1?x:normal,low,high);
             display?.Invoke(low,high,true);Place();
         }
-        void Edit(int i,FrameworkElement button){
-            var box=NumericBox(Read(i),84);
+        // Edit in the existing row. A popup which captures the mouse during the
+        // second press can interpret the matching release as an outside click.
+        void Edit(int i,FrameworkElement mark){
+            if(!mark.IsVisible)return;
+            var box=NumericBox(Read(i),82);
+            box.Margin=new Thickness(6,0,4,0);
+            System.Windows.Automation.AutomationProperties.SetName(box,names[i]);
             var label=Text(names[i],12);label.VerticalAlignment=VerticalAlignment.Center;
-            var popup=new Popup{PlacementTarget=button,Placement=PlacementMode.Bottom,AllowsTransparency=true,StaysOpen=false,
-                Child=new Border{Padding=new Thickness(8),CornerRadius=new CornerRadius(7),Background=Brush("Surface"),
-                    BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),
-                    Child=new StackPanel{Orientation=Orientation.Horizontal,Children={label,box}}}};
-            bool cancel=false;
-            popup.Opened+=(_,_)=>{box.Focus();box.SelectAll();};
-            popup.Closed+=(_,_)=>{
-                if(!cancel&&double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v)){
+            var confirm=Light("✓",()=>{});
+            confirm.Focusable=false;confirm.MinWidth=24;confirm.Padding=new Thickness(4,1,4,1);
+            confirm.ToolTip="确定（Enter） · 取消（Esc）";
+            var edit=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,
+                VerticalAlignment=VerticalAlignment.Center,Children={label,box,confirm}};
+            Grid.SetColumnSpan(edit,3);Grid.SetRowSpan(edit,2);
+            var underneath=group.Children.Cast<UIElement>().ToArray();
+            foreach(var child in underneath)child.Visibility=Visibility.Hidden;
+            group.Children.Add(edit);
+            bool closed=false;
+            void Finish(bool apply,bool focus){
+                if(closed)return;
+                double v=0;
+                if(apply&&(!double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out v)||!double.IsFinite(v))){
+                    if(focus){box.BorderBrush=Brush("Berry");box.SelectAll();box.Focus();return;}
+                    apply=false;
+                }
+                closed=true;
+                group.Children.Remove(edit);
+                foreach(var child in underneath)child.Visibility=Visibility.Visible;
+                if(apply){
+                    v=Math.Clamp(v,range.Floor,range.Ceiling);
                     Change(i,range.Floor+Math.Round((v-range.Floor)/step)*step);Save();
                 }
+                if(focus)mark.Focus();
+            }
+            confirm.Click+=(_,_)=>Finish(true,true);
+            box.PreviewKeyDown+=(_,e)=>{
+                if(e.Key is Key.Enter or Key.Escape){e.Handled=true;Finish(e.Key==Key.Enter,true);}
             };
-            box.KeyDown+=(_,e)=>{if(e.Key is Key.Enter or Key.Escape){cancel=e.Key==Key.Escape;e.Handled=true;popup.IsOpen=false;}};
-            popup.IsOpen=true;
+            box.LostKeyboardFocus+=(_,_)=>Finish(true,false);
+            edit.Unloaded+=(_,_)=>Finish(false,false);
+            box.Loaded+=(_,_)=>{if(!closed){box.Focus();box.SelectAll();}};
         }
         void Add(int i){
             var mark=new Border{Background=Brushes.Transparent,Width=18,Height=18,Focusable=true,Cursor=Cursors.SizeWE,
@@ -109,7 +134,7 @@ internal static partial class Ui
                 mark.MouseLeave+=(_,_)=>((System.Windows.Shapes.Path)mark.Child).Fill=Brush("Muted");
             }
             ToolTipService.SetInitialShowDelay(mark,180);
-            double start=0,origin=0;
+            double start=0,origin=0;bool doubleClick=false,dragging=false;
             void End(bool cancel){
                 tip.IsOpen=false;
                 ToolTipService.SetIsEnabled(mark,true);mark.ReleaseMouseCapture();
@@ -117,13 +142,15 @@ internal static partial class Ui
             }
             mark.MouseLeftButtonDown+=(_,e)=>{
                 e.Handled=true;mark.Focus();
-                if(e.ClickCount==2){Edit(i,mark);return;}
+                doubleClick=e.ClickCount==2;dragging=false;
                 if(!mark.CaptureMouse())return;
                 start=e.GetPosition(lane).X;origin=Read(i);ToolTipService.SetIsEnabled(mark,false);
             };
             mark.MouseMove+=(_,e)=>{
-                if(!mark.IsMouseCaptured)return;
+                if(!mark.IsMouseCaptured||doubleClick)return;
                 double x=e.GetPosition(lane).X,dx=x-start;
+                if(!dragging&&Math.Abs(dx)<SystemParameters.MinimumHorizontalDragDistance)return;
+                dragging=true;
                 bool slow=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
                 double delta=i==1?dx*(saved.Hi-saved.Lo)/Travel():
                     dx*Math.Max(step/4,(saved.Hi-saved.Lo)/Travel());
@@ -131,11 +158,15 @@ internal static partial class Ui
                 Change(i,origin+Math.Round(delta/(slow?5:1)/step)*step);
                 bubble.Text=names[i]+"  "+Format(Read(i));tip.HorizontalOffset=x+8;tip.VerticalOffset=-52;tip.IsOpen=true;
             };
-            mark.MouseLeftButtonUp+=(_,e)=>{if(mark.IsMouseCaptured){e.Handled=true;End(false);}};
+            mark.MouseLeftButtonUp+=(_,e)=>{
+                if(!mark.IsMouseCaptured)return;
+                e.Handled=true;End(false);
+                if(doubleClick)Edit(i,mark);
+            };
             mark.LostMouseCapture+=(_,_)=>{if(!ToolTipService.GetIsEnabled(mark)){tip.IsOpen=false;Restore();ToolTipService.SetIsEnabled(mark,true);}};
             mark.KeyDown+=(_,e)=>{
                 if(mark.IsMouseCaptured){if(e.Key==Key.Escape)End(true);return;}
-                if(e.Key==Key.Enter)Edit(i,mark);
+                if(e.Key==Key.Enter){if(!e.IsRepeat)Edit(i,mark);}
                 else if(e.Key is Key.Left or Key.Right){Change(i,Read(i)+(e.Key==Key.Left?-step:step));Save();}
                 else return;
                 e.Handled=true;

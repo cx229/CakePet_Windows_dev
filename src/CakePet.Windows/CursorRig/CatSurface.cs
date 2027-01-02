@@ -947,28 +947,29 @@ internal sealed partial class CatSurface
         if(look.Whiskers=="coffee"||look.Shades)CoffeeAccessories();
         if(look.EarTag)EarTag(edgeR,bones[7]);
         if(look.CrownHorns)CrownHorns();
-        else if(look.DragonHorns)DragonHorns();
+        if(look.DragonHorns)DragonHorns();
         if(look.CloudEarring)CloudEarring();
         if(look.FireflyClip)FireflyClip();
         if(look.RubyDrop)RubyDrop();
         if(look.SilkHat)SilkHat();
-        else if(look.RangerHat)RangerHat();
-        else if(look.LiCrown)LiCrown();
+        if(look.RangerHat)RangerHat();
+        if(look.LiCrown)LiCrown();
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
         if(look.IceFlower)IceFlower();
         if(look.JadeCurl&&!look.LiCrown&&!look.SilkHat&&!look.RangerHat)JadeCurl();
         if(look.Whiskers=="caramel")CaramelWhiskers(c.Points);
         if(pose.RestAmount<.62f&&look.TravelerPendant)TravelerCharm(c.Points);
-        else if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
-        else if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
-        else if(pose.RestAmount<.62f&&look.StarCape)StarCape(c.Points);
-        else if(pose.RestAmount<.62f&&look.StarCollar)StarCollar(c.Points);
-        else if(pose.RestAmount<.62f&&look.TasselCollar)TasselCollar(c.Points);
-        else if(pose.RestAmount<.62f&&(look.Bow||look.GoldRibbon))
+        if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
+        if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
+        if(pose.RestAmount<.62f&&look.StarCape)StarCape(c.Points);
+        if(pose.RestAmount<.62f&&look.StarCollar)StarCollar(c.Points);
+        if(pose.RestAmount<.62f&&look.TasselCollar)TasselCollar(c.Points);
+        if(pose.RestAmount<.62f&&(look.Bow||look.GoldRibbon))
         {
             var state=ProtectPaws();
-            if(look.GoldRibbon)GoldRibbon(c.Points);else Bow(c.Points);
+            if(look.GoldRibbon)GoldRibbon(c.Points);
+            if(look.Bow)Bow(c.Points);
             g.Restore(state);
         }
         if(look.Blush||look.Mole)YuanFace(c.Points);

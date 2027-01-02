@@ -179,7 +179,7 @@ internal sealed partial class CatSurface
             var bar=new[]{Q(-32,54),Q(32,54),Q(32,66),Q(-32,66)};
             g.FillPolygon(gold,bar);g.DrawPolygon(outline,bar);
         }
-        else if(look.KnotCharm)
+        if(look.KnotCharm)
         {
             using var cord=Stroke(Fade(Color.FromArgb(166,42,61),show),8);
             for(int s=-1;s<=1;s+=2)
@@ -192,7 +192,7 @@ internal sealed partial class CatSurface
             var bead=Box(Q(0,23),20,20*drop);
             g.FillEllipse(pearl,bead);g.DrawEllipse(outline,bead);
         }
-        else
+        if(look.JadeBeads)
         {
             for(int s=-1;s<=1;s+=2)
             {

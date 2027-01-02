@@ -31,7 +31,7 @@ internal sealed partial class PackageEditorPage
         private readonly Func<JsonObject> form;
         private readonly Dictionary<string,int[]> lengths;
         public readonly StackPanel Filmstrip=new(){Visibility=Visibility.Collapsed};
-        private long last,elapsed;
+        private long last,elapsed,hoverElapsed;
         private double speed=1,remainder;
         private bool updating,loop=true;
         private CatTransition track=new();
@@ -133,6 +133,12 @@ internal sealed partial class PackageEditorPage
             timer.Tick+=(_,_)=>{
                 long now=Environment.TickCount64;
                 double delta=(now-last)*speed+remainder;last=now;remainder=delta-(long)delta;
+                if(fixedPreview){
+                    if(!largeNeedsClock||Paused||displayedPose==null){timer.Stop();return;}
+                    hoverElapsed+=(long)delta;
+                    paintLarge?.Invoke();
+                    return;
+                }
                 elapsed+=(long)delta;
                 int old=Index;
                 if(!Time.Advance((long)delta,loop)){SetPaused(true);return;}

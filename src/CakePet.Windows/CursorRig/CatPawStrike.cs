@@ -20,7 +20,7 @@ internal sealed partial class CatSurface
         if(look.Socks)WolfSock(mask,Cuff,1);
         if(joint!=13)return;
         if(look.GoldGuard)GoldGuard(mask,Cuff,1,-10);
-        else if(look.WrapPaw)Wrap(mask,(x,y)=>Cuff(x,y-6),1);
+        if(look.WrapPaw)Wrap(mask,(x,y)=>Cuff(x,y-6),1);
     }
 
     private void StrikeCuff(Contour contour,int joint)

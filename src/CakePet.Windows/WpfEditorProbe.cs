@@ -91,6 +91,22 @@ internal sealed partial class PackageEditorPage
             throw new InvalidOperationException("Default must stay below the track at its endpoint");
         ((MenuItem)minMark.ContextMenu!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         if(low!=.5||high!=3||normal!=1.4)throw new InvalidOperationException("Factory span not restored");
+        void EnterValue(string field,string input,System.Windows.Input.Key key){
+            Nudge(field,System.Windows.Input.Key.Enter);window.UpdateLayout();
+            var box=Nodes(row).OfType<TextBox>().Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)==field);
+            if(!box.IsVisible)throw new InvalidOperationException("Inline marker editor closed prematurely");
+            box.Text=input;
+            box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(box)!,0,key){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+            window.UpdateLayout();
+            if(!slider.IsVisible)throw new InvalidOperationException("Marker editor did not return to slider");
+        }
+        EnterValue("下界","0.01",System.Windows.Input.Key.Enter);
+        EnterValue("上界","30",System.Windows.Input.Key.Enter);
+        EnterValue("默认值","30",System.Windows.Input.Key.Enter);
+        EnterValue("默认值","0.01",System.Windows.Input.Key.Escape);
+        if(low!=.01||normal!=30||high!=30||actual!=.81||lane.ActualHeight!=height)
+            throw new InvalidOperationException("Inline commit or cancellation changed the wrong value");
         window.Content=null;
     }
     internal static void ValidateRolePanels(string root)
@@ -114,6 +130,16 @@ internal sealed partial class PackageEditorPage
             if(page.SettingsPage==null)throw new InvalidOperationException("Missing role settings");
             foreach(var section in new[]{1,3,4,6,0}){page.RefreshSettings(section);window.UpdateLayout();}
             var preview=page.editor.Preview();
+            var layers=CakePet.Core.AppearanceLibrary.Builtin("白酥");
+            foreach(string key in new[]{"liCrown","silkHat","rangerHat","dragonHorns","crownHorns","earTag","moonHook",
+                "jadeBeads","windCharm","knotCharm","bell","liBell","bow","goldRibbon","wrapPaw","goldGuard"})layers[key]=true;
+            var pose=preview.CatAt(preview.Modes["静坐"].Frames[0])!;
+            var trial=CakePet.Core.AppearanceLayers.Freeze(layers);
+            byte[] reusable=new byte[160*160*4];
+            Array.Fill(reusable,(byte)255);
+            var rendered=CursorRig.CatSurface.Draw(pose,trial,160,1,pack:preview,useTrack:false,destination:reusable);
+            if(!ReferenceEquals(reusable,rendered)||!rendered.SequenceEqual(CursorRig.CatSurface.Draw(pose,trial,160,1,pack:preview,useTrack:false)))
+                throw new InvalidOperationException("Stale pixels when reusing the preview surface");
             var allowed=preview.Candidates("menu/pool").Distinct().ToArray();
             if(allowed.Length>10){
                 var folders=RoleMenus.ActionMenu(preview,[],name=>new NativeMenu.Item(name));
