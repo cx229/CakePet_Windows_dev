@@ -41,7 +41,6 @@ internal sealed partial class CatSurface
         {
             bool left=side<0;
             int AtSide(int i)=>80-side*(80-i);
-            var temple=rim[AtSide(46)];
             var basePoint=rim[AtSide(51)];
             var tip=left?Move(basePoint,-24.5f,-1):Move(basePoint,20.5f,-15);
             if(LowEarRoots)
@@ -51,15 +50,19 @@ internal sealed partial class CatSurface
                 var peak=rim[AtSide(30)];
                 var root=Mix(Move(rim[AtSide(40)],-9*side,44),At(5,162*side,-51),.55f);
                 var ear=new Contour(peak);
-                ear.To(Move(peak,31*side,0),Move(root,46*side,-47),root,10);
-                temple=Mix(root,tip,.58f);
-                temple=Move(temple,-14*side,0);
-                ear.To(Move(root,2*side,16),Move(temple,-5*side,-13),temple,6);
-                for(int k=1;k<=16;k++)rim[AtSide(30+k)]=ear.Points[k];
+                ear.To(Move(peak,23*side,0),Move(root,38*side,-36),root,10);
+                ear.To(Move(root,2*side,31),Move(tip,-23*side,-29),tip,11);
+                for(int k=1;k<=21;k++)rim[AtSide(30+k)]=ear.Points[k];
             }
-            var cheek=new Contour(temple);
-            cheek.To(left?Move(temple,-8,23):Move(temple,6,18),
-                left?Move(tip,10,-21):Move(tip,-13,-13),tip,5);
+            else
+            {
+                var temple=rim[AtSide(46)];
+                var upper=new Contour(temple);
+                upper.To(left?Move(temple,-8,23):Move(temple,6,18),
+                    left?Move(tip,10,-21):Move(tip,-13,-13),tip,5);
+                for(int k=1;k<=5;k++)rim[AtSide(46+k)]=upper.Points[k];
+            }
+            var cheek=new Contour(tip);
             // Split the long lower arc at its midpoint so the collar still
             // samples the same part of the chin in the shared 140-point rim.
             var a=left?Move(tip,36,98):Move(tip,-26,113);
@@ -71,7 +74,7 @@ internal sealed partial class CatSurface
             var v=Mix(ab,last,.5f);
             cheek.To(first,u,Mix(u,v,.5f),9);
             cheek.To(v,last,chin,20);
-            for(int i=1;i<34;i++)rim[AtSide(46+i)]=cheek.Points[i];
+            for(int i=1;i<29;i++)rim[AtSide(51+i)]=cheek.Points[i];
         }
     }
 
@@ -125,7 +128,7 @@ internal sealed partial class CatSurface
     {
         PointF D(float x,float y)=>P(V(anchor)+Vector2.TransformNormal(new Vector2(x,y),bones[7]));
         using var ink=new SolidBrush(look.Line);
-        g.FillPolygon(ink,new[]{D(-24,-18),D(-11,-34),D(-8,-14),D(-20,-4)});
+        g.FillPolygon(ink,new[]{D(-25,-26),D(-12,-42),D(-9,-22),D(-21,-12)});
     }
 
     private void HoneyLeaf(PointF basePoint)
