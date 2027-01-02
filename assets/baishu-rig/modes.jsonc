@@ -22,6 +22,9 @@
     },
     "mood": {
       "idleRhythm": {
+        "baseMode": "静坐",
+        "proneMode": "趴着",
+        "edgeMode": "探头",
         "steadyMs": [
           14000,
           26000
@@ -5789,6 +5792,7 @@
         "functions": [
           "f020",
           "f021",
+          "f022",
           "f023",
           "f018",
           "f_food_unreachable",

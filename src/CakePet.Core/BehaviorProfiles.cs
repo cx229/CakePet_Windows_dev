@@ -87,6 +87,9 @@ public sealed class BehaviorProfiles
     {
         if(Find(id) is not {} next)return s;
         var store=Read(s.ProfileData);
+        // Retain the pre-switch value when another profile does not prescribe this option.
+        var baseline=Bucket(store,"");
+        foreach(var key in nativeKeys)baseline["config."+key]??=Node(RoleSettingCapabilities.Read(s,key));
         if(Find(s.ProfileId) is {} previous){
             var old=Bucket(store,previous.Id);
             foreach(var key in nativeKeys)old["config."+key]=Node(RoleSettingCapabilities.Read(s,key));
@@ -94,7 +97,7 @@ public sealed class BehaviorProfiles
         if(reset)store.Remove(id);
         var bucket=Bucket(store,id);
         foreach(var key in nativeKeys){
-            var value=Scalar(bucket["config."+key])??Literal(Field(Field(next.Data,"settings"),key));
+            var value=Scalar(bucket["config."+key])??Literal(Field(Field(next.Data,"settings"),key))??Scalar(baseline["config."+key]);
             if(value!=null&&RoleSettingCapabilities.TryApply(s,key,"set",value,out var updated))s=updated;
         }
         return s with{ProfileId=id,ProfileData=store.ToJsonString()};

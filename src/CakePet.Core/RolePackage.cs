@@ -25,6 +25,12 @@ public sealed partial class RolePackage
     public FunctionProgram? Authored {get;}
     public bool HasAuthoredFoodEffects=>Authored?.Foods().Count>0&&Authored.Foods().All(f=>Authored.HasFoodConsumption(f.Id)&&!Authored.Functions[f.Id].GetRawText().Contains("event.foodOwner.config.feedGrow",StringComparison.Ordinal));
     public IReadOnlyList<string> PlayableModes=>Modes.Keys.Where(IsPlayable).ToArray();
+    public bool HasFood(RoleSettings settings)
+    {
+        if(Authored==null)return Supports("feed/food");
+        var disabled=Profiles.Disabled(settings);
+        return Authored.Foods().Any(f=>!disabled.Contains(f.Id)&&f.Modes.Any(IsPlayable));
+    }
     public bool IsPlayable(string id)=>playable.GetValueOrDefault(id);
     private readonly HashSet<string> timedModes=new(StringComparer.Ordinal);
     public bool FixedPreview(string id)

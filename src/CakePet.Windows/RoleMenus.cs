@@ -4,14 +4,14 @@ namespace CakePet.Windows;
 
 internal static class RoleMenus
 {
-    internal sealed record Feature(string Name,Func<RoleSettings,bool> Get,Func<RoleSettings,bool,RoleSettings> Set,Func<RolePackage?,bool> Supported,Func<GlobalFeatureLimits,bool> Allowed,Func<GlobalFeatureLimits,bool,GlobalFeatureLimits> SetLimit);
+    internal sealed record Feature(string Name,Func<RoleSettings,bool> Get,Func<RoleSettings,bool,RoleSettings> Set,Func<RolePackage?,bool> Supported,Func<GlobalFeatureLimits,bool> Allowed,Func<GlobalFeatureLimits,bool,GlobalFeatureLimits> SetLimit,string? Section=null);
     internal static readonly Feature[] Switches={
         new("点击穿透",s=>s.ClickThrough,(s,v)=>s with{ClickThrough=v},_=>true,g=>g.ClickThrough,(g,v)=>g with{ClickThrough=v}),
-        new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},_=>true,g=>g.Feed,(g,v)=>g with{Feed=v}),
-        new("移动",s=>s.Move,(s,v)=>s with{Move=v},_=>true,g=>g.Move,(g,v)=>g with{Move=v}),
-        new("鼠标跟随",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v},_=>true,g=>g.MouseFollow,(g,v)=>g with{MouseFollow=v}),
-        new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v}),
-        new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v})
+        new("投食",s=>s.Feed,(s,v)=>s with{Feed=v},_=>true,g=>g.Feed,(g,v)=>g with{Feed=v},"feed"),
+        new("移动",s=>s.Move,(s,v)=>s with{Move=v},_=>true,g=>g.Move,(g,v)=>g with{Move=v},"motion"),
+        new("鼠标跟随",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v},_=>true,g=>g.MouseFollow,(g,v)=>g with{MouseFollow=v},"mouse"),
+        new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v},"motion"),
+        new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v},"motion")
     };
     internal static IReadOnlyList<NativeMenu.Item> Build(RoleSettings settings,GlobalFeatureLimits limits,RolePackage? pack,IReadOnlyList<PetWindow> live,PetWindow? instance,
         Action? summon,Action recall,Action openSettings,Action<Func<RoleSettings,RoleSettings>> change,Action clearFood,bool hasFood,bool thinkingAllowed=true)
@@ -36,8 +36,9 @@ internal static class RoleMenus
         if(active)
         {
             items.Add(TargetAction("摸摸头",p=>p.Pat(),p=>p.CanPat,Symbol.Pat));
-            if(pack?.Profiles.Shows(settings,"feed")!=false){
-            var foodChoices=pack?.Authored?.Foods().Where(f=>f.Modes.Any(pack.IsPlayable))
+            if(pack?.Profiles.Shows(settings,"feed")!=false&&pack?.HasFood(settings)!=false){
+            var disabled=pack?.Profiles.Disabled(settings);
+            var foodChoices=pack?.Authored?.Foods().Where(f=>disabled?.Contains(f.Id)!=true&&f.Modes.Any(pack.IsPlayable))
                 .SelectMany(f=>pack.FoodOptions(f.Id,f.Name)).Where(f=>settings.DisabledFoods?.Contains(f.Id)!=true).ToArray();
             if(foodChoices is {Length:>1})
             {
@@ -60,7 +61,7 @@ internal static class RoleMenus
         var quick=new List<NativeMenu.Item>();
         foreach(var feature in Switches)
         {
-            if(feature.Name=="投食"&&pack?.Profiles.Shows(settings,"feed")==false)continue;
+            if(feature.Section is {} key&&(pack?.Profiles.Shows(settings,key)==false||key=="feed"&&pack?.HasFood(settings)==false))continue;
             bool supported=feature.Supported(pack);
             bool on=feature.Get(settings);
             bool allowed=feature.Allowed(limits);

@@ -1,0 +1,49 @@
+using CakePet.Core;
+using System.Text.Json;
+
+internal static class ProfileTests
+{
+    public static void Run(RolePackage pack)
+    {
+        static void Check(bool ok,string reason){if(!ok)throw new Exception(reason);}
+        const string custom="""
+        {"version":"1.30","functions":{"win":{"platform":"windows"},"phone":{"platform":"android"},"free":{}},
+         "behavior":{"default":"custom","profiles":{"custom":{"modules":["two"]},"other":{"modules":[],"settings":{"moveEnabled":false}}},
+         "modules":{"one":{"functions":["win"]},"two":{"functions":["win"]}},
+         "parameters":{"rate":{"type":"number","min":1,"max":4},"color":{"type":"string","options":["red","blue"]},"on":{"type":"boolean"}},
+         "pages":[{"name":"Custom","keys":["on","rate","color"]},{"platform":"android","name":"Phone","keys":["rate"]}]}}
+        """;
+        FunctionProgram program;
+        using(var doc=JsonDocument.Parse(custom))program=new FunctionProgram(doc.RootElement);
+        var schema=program.Profiles;
+        Check(!program.Functions.ContainsKey("phone")&&program.Functions.ContainsKey("win")&&schema.Pages.Single().Name=="Custom","platform filters");
+        var original=schema.Switch(new RoleSettings{Move=true},"custom");
+        var next=schema.Write(schema.Write(schema.Write(original,"rate",6d),"color","blue"),"on",true);
+        var second=schema.Switch(next,"other");
+        Check(!second.Move&&schema.Disabled(second).SetEquals(new[]{"win"})&&!schema.Disabled(next).Any(),"module union and unmanaged functions");
+        var back=schema.Switch(second,"custom");
+        var values=schema.Values(back);
+        Check(back.Move&&(double)values["rate"]==4&&(string)values["color"]=="blue"&&values["on"] is true,"custom settings round trip");
+        Check(schema.Values(schema.Switch(back,"custom",true))["on"] is false,"reset current profile");
+        var profiles=pack.Profiles;
+        var quiet=profiles.Switch(new RoleSettings(),"quiet");
+        var lively=profiles.Write(profiles.Switch(quiet,"life"),"attention",1d);
+        Check(pack.HasFood(lively)&&!pack.HasFood(quiet),"food definitions follow module selection");
+        var world=new FoodWorld(new Random(7));
+        PetEngine Create(double x,RoleSettings settings){
+            var role=new RoleRuntime(pack,new Random(3));role.Configure(settings);
+            var pet=new PetEngine(role,new Bounds(0,0,3000,500),100,new Point(x,300));
+            world.Add(pet);role.Initialize();return pet;
+        }
+        using var source=Create(100,lively);
+        using var near=Create(300,lively);
+        using var far=Create(2000,lively);
+        using var passive=Create(200,quiet);
+        using var busy=Create(400,lively);
+        busy.Role.PlayExternal(new[]{"高兴"});
+        source.BeginDrag();
+        Check(near.Role.FunctionPath=="watch_lift","nearby idle observer");
+        Check(far.Role.FunctionPath!="watch_lift"&&passive.Role.FunctionPath!="watch_lift"&&busy.Role.FunctionPath=="external","respect range, profile and active animation");
+        Console.WriteLine("Profile and local observation tests passed.");
+    }
+}

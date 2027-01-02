@@ -208,7 +208,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         Group(climbing,"吸附边缘");var snap=Card(climbing,"吸附边缘","拖到屏幕边缘松手时吸附，拖出时解除。",s.Snap,(r,v)=>r with{Snap=v});
         Directions(snap,"四边吸附","",s.SnapEdges,(r,v)=>r with{SnapEdges=v});Number(snap,"吸附距离","拖拽松手时，数值越大，越容易被吸附在边缘",s.SnapDistance,0,500,5,"px",(r,v)=>r with{SnapDistance=v},"SnapDistance",1);Number(snap,"吸附速度","允许吸附的松手速度上限。",s.SnapSpeed,0,5000,25,"px/s",(r,v)=>r with{SnapSpeed=v},"SnapSpeed",1);
         LinkFunctions(climbing,"吸附与探头","f010 f001 f019 f_pat_simple f020 f021 f023");
-        var feeding=Section("投食","给「"+petName+"」喂点吃的");bool foodSupported=true;Func<bool> foodOn=FoodOn;Summary(()=>!Limits().Feed?"全局关闭":!foodSupported?"强制关闭":FoodOn()?"已开启":"已关闭");Group(feeding,"投食");
+        var feeding=Section("投食","给「"+petName+"」喂点吃的");bool foodSupported=defaults||pack?.HasFood(s)!=false;Func<bool> foodOn=FoodOn;Summary(()=>!Limits().Feed?"全局关闭":!foodSupported?"强制关闭":FoodOn()?"已开启":"已关闭");Group(feeding,"投食");
         var feedMaster=Card(feeding,"投食","随机刷新掉落「"+foodName+"」，可拖动给「"+petName+"」",s.Feed,(r,v)=>r with{Feed=v});
         var food=feedMaster;
         Number(food,"大小","「"+foodName+"」的大小",s.FoodScale,.1,5,.05,"倍",(r,v)=>r with{FoodScale=v},"FoodScale",1);Number(food,"透明度","「"+foodName+"」的可见程度",s.FoodOpacity*100,5,100,1,"%",(r,v)=>r with{FoodOpacity=v/100},"FoodOpacity",100);
@@ -304,6 +304,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         string NativeKey(int i)=>i==mouseIndex?"mouse":i switch{1=>"motion",2=>"forage",3=>"snap",4=>"feed",5=>"thinking",7=>"random",_=>""};
         void NavGroup(string group,params (int Index,string Title,string Note)[] items)
         {
+            if(!foodSupported)hiddenSections.Add(4);
             foreach(var it in items)if(NativeKey(it.Index) is {Length:>0} key&&!profiles.Shows(s,key))hiddenSections.Add(it.Index);
             items=items.Where(it=>!hiddenSections.Contains(it.Index)).ToArray();
             if(items.Length==0)return;
@@ -369,9 +370,9 @@ internal sealed partial class RoleSettingsPage:UserControl
                     Number(card,def.Name,def.Note,n,def.Min,def.Max,def.Max-def.Min<=1?.01:1,"",(r,v)=>Write(r,v));
                 }
                 else if(def.Options.Length>0){
-                    var drop=new ComboBox{ItemsSource=def.Options,SelectedItem=value,MinWidth=110};
-                    drop.SelectionChanged+=(_,_)=>{if(drop.SelectedItem is string t)Set(r=>Write(r,t));};
-                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),drop)));
+                    var optionBox=new ComboBox{ItemsSource=def.Options,SelectedItem=value,MinWidth=110};
+                    optionBox.SelectionChanged+=(_,_)=>{if(optionBox.SelectedItem is string t)Set(r=>Write(r,t));};
+                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),optionBox)));
                 }else{
                     var text=new TextBox{Text=value.ToString(),MinWidth=140,MaxWidth=250};
                     text.LostKeyboardFocus+=(_,_)=>Set(r=>Write(r,text.Text));

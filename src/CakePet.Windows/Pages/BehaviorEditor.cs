@@ -48,7 +48,7 @@ internal sealed partial class PackageEditorPage
                 }
                 apply.Add(()=>{item[key]=StringNodes(selected.Distinct());return true;});
             }
-            var isDefault=new CheckBox{Content="创建角色时默认选用",IsChecked=id==draft["default"]?.ToString()||profiles.Count==0};
+            var isDefault=new CheckBox{Content="创建角色时默认选用",IsChecked=id!=null&&id==draft["default"]?.ToString()||profiles.Count==0};
             if(table==modules)Choose("functions","包含的功能",editor.FunctionPaths(),key=>Name(editor.Functions,key));
             if(table==null)Choose("keys","显示的参数",parameters.Select(p=>p.Key),key=>Name(parameters,key));
             if(table==parameters){

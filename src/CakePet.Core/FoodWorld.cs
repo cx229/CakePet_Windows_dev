@@ -310,7 +310,7 @@ public sealed class FoodWorld
         if(program!=null)
         {
             double Weight(string id)=>Math.Clamp(weights?.GetValueOrDefault(id,1)??1,0,100);
-            var choices=program.Foods().Where(f=>f.Modes.Any(pack.IsPlayable))
+            var choices=program.Foods().Where(f=>owner.Role.Functions?.Allows(f.Id)!=false&&f.Modes.Any(pack.IsPlayable))
                 .SelectMany(f=>pack.FoodOptions(f.Id,f.Name).Select(option=>(Definition:f.Id,f.Modes,option.Id,option.Name,option.Art)))
                 .Where(f=>disabledFoods?.Contains(f.Id)!=true&&
                     (requestedFood==null?Weight(f.Id)>0:f.Id==requestedFood||f.Definition==requestedFood)).ToArray();
@@ -332,7 +332,7 @@ public sealed class FoodWorld
         var cursor=new AnimationCursor(owner.Role.Package,selected,new Random(random.Next()));
         var food=new FoodInstance(owner,cursor,p,extent,lifetimeMs,art){StartMode=cursor.Mode.Id,Opacity=opacity,Name=foodName,DefinitionId=definition};
         foods.Add(food);
-        if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self"=>FoodFacts(owner,food),"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,"@query.role"=>Query(owner,"role"),"@query.food"=>Query(owner,"food"),_=>null},LiveObject=raw=>Live(owner,raw)};food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
+        if(program!=null&&definition!=null){food.Functions=new FunctionRuntime(program,new Random(random.Next()),"food",definition){ReadSystem=key=>key switch{"self"=>FoodFacts(owner,food),"self.foodName"=>food.Name,"self.held"=>food.Held,"self.size"=>food.Size,"self.opacity"=>food.Opacity,"@query.role"=>Query(owner,"role"),"@query.food"=>Query(owner,"food"),_=>null},LiveObject=raw=>Live(owner,raw)};food.Functions.Configure(owner.Role.AppliedSettings);food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,null);food.Functions.Dispatch("object.created");}
         Spawned?.Invoke(food);return food;
     }
     private bool ApplyFoodAction(FoodInstance food,JsonElement action,PetEngine? eater)
@@ -417,6 +417,7 @@ public sealed class FoodWorld
             else
             {
                 food.Functions.ExecuteAction=(_,action,_)=>ApplyFoodAction(food,action,pet);
+                food.Functions.Configure(food.Owner.Role.AppliedSettings);
                 food.Functions.Dispatch("food.eaten",data);
             }
         }

@@ -16,7 +16,9 @@ internal sealed class IdleRhythm
     public void Reset(){phase=Phase.Entry;quiet=0;pool=[];lastAccent=null;}
     public bool Same(string[] modes,bool wall)=>pool.SequenceEqual(modes)&&climbing==wall;
     public void Advance(long ms)=>quiet=Math.Min(86400000L,quiet+ms);
-    public static bool Eligible(string[] modes)=>modes.Contains("探头")||modes.Contains("静坐")&&modes.Contains("趴着");
+    private static string Mode(JsonElement plan,string name,string fallback)=>Text(Field(plan,name)) is {Length:>0} id?id:fallback;
+    public static bool Eligible(string[] modes,JsonElement plan)=>modes.Contains(Mode(plan,"edgeMode","探头"))||
+        modes.Contains(Mode(plan,"baseMode","静坐"))&&modes.Contains(Mode(plan,"proneMode","趴着"));
 
     public (string Mode,int HoldMs) Choose(string[] modes,JsonElement definition,double mood,bool wall,
         Func<string,bool> playable,Random random,Func<string,object?> parameter)
@@ -25,7 +27,9 @@ internal sealed class IdleRhythm
         pool=modes;climbing=wall;
         var plan=Field(definition,"idleRhythm");
         double Chance(string binding,double fallback)=>parameter(Text(Field(plan,binding))) is double p?Math.Clamp(p,0,1):fallback;
-        bool edge=modes.Contains("探头");
+        string steady=Mode(plan,"baseMode","静坐"),lying=Mode(plan,"proneMode","趴着"),peek=Mode(plan,"edgeMode","探头");
+        bool edge=modes.Contains(peek);
+        bool Accent(string id)=>id!=steady&&id!=lying&&id!=peek;
         string[] Valid(string key)=>Items(Field(plan,key)).Select(Text).Where(playable).ToArray();
         string Pick(string[] options)=>options[random.Next(options.Length)];
         int Number(JsonElement item,int fallback)=>item.ValueKind==JsonValueKind.Number&&item.TryGetInt32(out int n)?Math.Clamp(n,1000,3600000):fallback;
@@ -49,7 +53,7 @@ internal sealed class IdleRhythm
             {
                 phase=Phase.Rest;
                 var rest=Valid("restModes");
-                return rest.Length>0?(Pick(rest),0):("趴着",Duration());
+                return rest.Length>0?(Pick(rest),0):(lying,Duration());
             }
             var chance=Field(plan,"accentChance");
             double p=chance.ValueKind==JsonValueKind.Number?Math.Clamp(chance.GetDouble(),0,1):.35;
@@ -57,14 +61,14 @@ internal sealed class IdleRhythm
             if(random.NextDouble()<(edge?.18:Math.Abs(mood)>=3?Math.Min(1,p+.20):p))
             {
                 var low=Items(Field(plan,"lowMoodOnly")).Select(Text).ToArray();
-                var choices=modes.Where(m=>m is not ("静坐" or "趴着" or "探头")&&(mood<=-3||!low.Contains(m))).ToArray();
+                var choices=modes.Where(m=>Accent(m)&&(mood<=-3||!low.Contains(m))).ToArray();
                 if(!edge&&!wall)
                 foreach(var band in Items(Field(definition,"idlePools")))
                 {
                     var lo=Field(band,"from");var hi=Field(band,"to");
                     if(lo.ValueKind!=JsonValueKind.Number||hi.ValueKind!=JsonValueKind.Number||
                        mood<lo.GetDouble()||mood>hi.GetDouble())continue;
-                    var themed=Items(Field(band,"modes")).Select(Text).Where(m=>m is not ("静坐" or "趴着" or "探头")&&playable(m)).ToArray();
+                    var themed=Items(Field(band,"modes")).Select(Text).Where(m=>Accent(m)&&playable(m)).ToArray();
                     if(themed.Length>0&&random.NextDouble()<.8)choices=themed;
                     break;
                 }
@@ -80,6 +84,6 @@ internal sealed class IdleRhythm
         lastAccent=phase==Phase.Hold?null:lastAccent;
         bool prone=!edge&&!wall&&phase!=Phase.Entry&&random.NextDouble()<(mood<=-3?.65:.32);
         phase=Phase.Hold;
-        return (edge?"探头":prone?"趴着":"静坐",Duration());
+        return (edge?peek:prone?lying:steady,Duration());
     }
 }

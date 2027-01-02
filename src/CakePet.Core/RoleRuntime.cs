@@ -51,8 +51,10 @@ public sealed class RoleRuntime
         "self.foodLureActive"=>SystemValue?.Invoke(key)??(StateFunction is "feed/lure" or "snap/feed/lure"),"self.forageTravelActive"=>SystemValue?.Invoke(key)??(StateFunction==PetEngine.ForagePath),
         "self.config.moveEnabled"=>!StaticStandby,"self.relativeVx"=>relativeVx,
         "self.timeMinute"=>DateTime.Now.Hour*60d+DateTime.Now.Minute,"self.weekday"=>(double)(((int)DateTime.Now.DayOfWeek+6)%7+1),"self.date"=>DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),"self.animation"=>Animation?.Mode.Id,_=>SystemValue?.Invoke(key)};
+    internal RoleSettings AppliedSettings {get;private set;}=new();
     public void Configure(RoleSettings settings)
     {
+        AppliedSettings=settings;
         if(Functions==null)return;
         if(Functions.Configure(settings)){
             pendingAnimations.Clear();rhythm.Reset();ambient=false;authoredThinking=null;
@@ -102,9 +104,10 @@ public sealed class RoleRuntime
                     Package.Authored!.Functions.TryGetValue(id,out var binding)&&Field(binding,"keepCurrentReaction").ValueKind==JsonValueKind.True)
                     return true;
                 var idleKey=Text(Field(Package.Authored!.Functions.GetValueOrDefault(id),"idleVariable"));
-                if(idleKey.Length==0&&Package.Version!="1.30"&&id=="f001")idleKey="mood";
-                if(idleKey.Length>0&&!explicitEvent&&IdleRhythm.Eligible(candidates)&&
+                if(idleKey.Length==0&&Package.Version!=RolePackage.ContractVersion&&id=="f001")idleKey="mood";
+                if(idleKey.Length>0&&!explicitEvent&&
                     Package.Authored!.Variables.TryGetValue(idleKey,out var config)&&Field(config,"idleRhythm").ValueKind==JsonValueKind.Object&&
+                    IdleRhythm.Eligible(candidates,Field(config,"idleRhythm"))&&
                     animationDispatch!=Functions.DispatchSerial)
                 {
                     bool wall=Physics==PhysicalState.Climbing;
