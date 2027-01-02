@@ -42,7 +42,7 @@ internal sealed partial class CatSurface
             bool left=side<0;
             int AtSide(int i)=>80-side*(80-i);
             var basePoint=rim[AtSide(51)];
-            var tip=left?Move(basePoint,-15.5f,-1):Move(basePoint,11.5f,-15);
+            var tip=left?Move(basePoint,-.5f,-1):Move(basePoint,-3.5f,-15);
             if(LowEarRoots)
             {
                 // Keep the ear tip on the shared rig. Turn the outer edge back
@@ -50,8 +50,8 @@ internal sealed partial class CatSurface
                 var peak=rim[AtSide(30)];
                 var root=Mix(Move(rim[AtSide(40)],-9*side,44),At(5,162*side,-51),.55f);
                 var ear=new Contour(peak);
-                ear.To(Move(peak,23*side,0),Move(root,38*side,-36),root,10);
-                ear.To(Move(root,2*side,31),Move(tip,-23*side,-29),tip,11);
+                ear.To(Move(peak,17*side,0),Move(root,35*side,-36),root,10);
+                ear.To(Move(root,2*side,31),Move(tip,-26*side,-23),tip,11);
                 for(int k=1;k<=21;k++)rim[AtSide(30+k)]=ear.Points[k];
             }
             else
