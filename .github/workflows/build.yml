@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Windows x64 Lite
-    if: github.event_name == 'push' || inputs.mode != 'preview'
+    if: github.ref_name != 'experiment/honey-cat' && (github.event_name == 'push' || inputs.mode != 'preview')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
 
   preview:
     name: Skeletal preview only
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'
+    if: github.ref_name == 'experiment/honey-cat' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'preview')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
