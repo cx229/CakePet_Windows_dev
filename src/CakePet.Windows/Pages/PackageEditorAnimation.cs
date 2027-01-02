@@ -57,7 +57,7 @@ internal sealed partial class PackageEditorPage
         private CatTransition track=new();
         private CatPose? shown;
         private AnimationCursor? cursor;private RolePackage? pack;private WpfImageCache? cache;private Frame? displayed;
-        private long dx,dy,last;private int refX,refY;private bool reference,completedCycle,started;private string? highlighted;
+        private double dx,dy;private long last;private int refX,refY;private bool reference,completedCycle,started;private string? highlighted;
         public AnimationPreviewPanel(PackageEditorPage owner,string id,Func<JsonObject> read,Action<string> open)
         {
             this.owner=owner;this.id=id;this.read=read;this.open=open;
@@ -81,9 +81,10 @@ internal sealed partial class PackageEditorPage
                 var isStride = read()["motion"]!=null;
                 track=new();shown=null;
                 timer.Interval=TimeSpan.FromMilliseconds(isStride||read()["type"]?.ToString()=="skeletal" ? 16 : 50);
-                cursor=new AnimationCursor(pack,id,new Random());dx=isStride?0:cursor.Current.Dx;dy=isStride?0:cursor.Current.Dy;reference=false;displayed=null;completedCycle=false;
+                cursor=new AnimationCursor(pack,id,new Random());dx=cursor.Current.InstantMove?cursor.Current.Dx:0;dy=cursor.Current.InstantMove?cursor.Current.Dy:0;reference=false;displayed=null;completedCycle=false;
                 var oldMode=cursor.Mode.Id;
-                cursor.FrameEntered+=f=>{if(!isStride){dx+=f.Dx;dy+=f.Dy;}if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
+                cursor.MotionAdvanced+=(f,t)=>{dx+=f.Dx*t;dy+=f.Dy*t;};
+                cursor.FrameEntered+=f=>{if(f.InstantMove){dx+=f.Dx;dy+=f.Dy;}if(oldMode==cursor.Mode.Id&&cursor.FrameIndex==0)completedCycle=true;else if(oldMode!=cursor.Mode.Id)completedCycle=false;oldMode=cursor.Mode.Id;};
                 Render();Resume();
             }
             catch(Exception){cursor=null;image.Source=null;state.Text="无法播放";info.Text="当前动画没有可播放的图片";primary.Value=secondary.Value=0;}
@@ -128,7 +129,7 @@ internal sealed partial class PackageEditorPage
             Canvas.SetLeft(image,left+px);Canvas.SetTop(image,top+py);
             Canvas.SetLeft(pictureGuide,left+px);Canvas.SetTop(pictureGuide,top+py);
             var x=left+refX*scale;var y=top+refY*scale;h.X1=x-8;h.X2=x+8;h.Y1=h.Y2=y;v.X1=v.X2=x;v.Y1=y-8;v.Y2=y+8;
-            coordinates.Text="锚点：("+geometry.AnchorX+", "+geometry.AnchorY+")　位移：("+dx+", "+dy+")";
+            coordinates.Text="锚点：("+geometry.AnchorX+", "+geometry.AnchorY+")　位移：("+dx.ToString("0.##")+", "+dy.ToString("0.##")+")";
             var current=cursor.Mode.Id;if(highlighted!=current){foreach(var pair in chainButtons)pair.Value.Background=Ui.Brush(pair.Key==current?"AccentSoft":"Surface");highlighted=current;}
             var loop=cursor.Mode.Loop switch{LoopKind.Infinite=>"无限循环",LoopKind.Timed=>"定时循环",_=>"播放一次"};
             if(cursor.Mode.Duration is Interval range&&cursor.Mode.Loop==LoopKind.Timed)loop+="（"+range.Min+"–"+range.Max+"ms）";
@@ -447,16 +448,21 @@ internal sealed partial class PackageEditorPage
         }
         var (lo,hi)=FrameDelay(first);var time=Section("播放时间","每帧播放的时间，单位毫秒；最短到最长为随机范围。");PairInputs(time,"min","最短时间",lo.ToString(),"","max","最长时间",hi.ToString(),"");
         var move=Section("帧位移","逻辑单位：水平正数向右，垂直正数向下。");PairInputs(move,"dx","水平 X",first["dx"]?.ToString()??"","0","dy","垂直 Y",first["dy"]?.ToString()??"","0");
+        var motionStyle=MovementPicker(first);motionStyle.SelectionChanged+=(_,_)=>touched.Add("movement");
+        FieldRow(move,"位移方式",motionStyle);
         var anchor=Section("锚点位置","原图像素：水平距变换后图片左侧，垂直距底部。");PairInputs(anchor,"anchorX","水平 X（原图像素）",first["anchorX"]?.ToString()??"","自动居中","anchorY","垂直 Y（原图像素）",first["anchorY"]?.ToString()??"","图片底边");
         var image=Section("图片处理","");var transform=LabeledChoice(new[]{"none","flipX","flipY","rotate90","rotate180","rotate270"},AnimationTransformLabel,first["transform"]?.ToString()??"none");transform.SelectionChanged+=(_,_)=>touched.Add("transform");FieldRow(image,"图片变换",transform);
         if(batch)panel.Children.Add(Ui.Text("仅修改本次编辑过的属性，其他属性保留。",12,true));
         DialogBody(dialog,panel,()=>{
             var numbers=new Dictionary<string,int?>();foreach(var key in new[]{"dx","dy","anchorX","anchorY"}){if(batch&&!touched.Contains(key))continue;var raw=inputs[key].Text.Trim();if(raw.Length==0)numbers[key]=null;else if(int.TryParse(raw,out var n))numbers[key]=n;else{Notice.Show("位移与锚点必须为整数。");return;}}
             var delays=new List<(JsonObject Frame,int Lo,int Hi)>();foreach(var frame in targets){var old=FrameDelay(frame);int a=old.Min,b=old.Max;if(!batch||touched.Contains("min")){if(!int.TryParse(inputs["min"].Text,out a)||a<=0){Notice.Show("播放时间必须为正整数。");return;}}if(!batch||touched.Contains("max")){if(!int.TryParse(inputs["max"].Text,out b)||b<a){Notice.Show("最长时间不能小于最短时间。");return;}}if(b<a){Notice.Show("最长时间不能小于最短时间。");return;}delays.Add((frame,a,b));}
-            foreach(var entry in delays){var f=entry.Frame;if(!batch||touched.Contains("min")||touched.Contains("max"))f["delay"]=entry.Lo==entry.Hi?JsonValue.Create(entry.Lo):new JsonArray(JsonValue.Create(entry.Lo),JsonValue.Create(entry.Hi));foreach(var pair in numbers){if(pair.Value is int n)f[pair.Key]=n;else f.Remove(pair.Key);}if(!batch||touched.Contains("transform"))f["transform"]=ChoiceValue(transform);}
+            foreach(var entry in delays){var f=entry.Frame;if(!batch||touched.Contains("min")||touched.Contains("max"))f["delay"]=entry.Lo==entry.Hi?JsonValue.Create(entry.Lo):new JsonArray(JsonValue.Create(entry.Lo),JsonValue.Create(entry.Hi));foreach(var pair in numbers){if(pair.Value is int n)f[pair.Key]=n;else f.Remove(pair.Key);}if(!batch||touched.Contains("transform"))f["transform"]=ChoiceValue(transform);if(touched.Contains("movement"))WriteMovement(f,ChoiceValue(motionStyle));}
             dialog.DialogResult=true;
         });return dialog.ShowDialog()==true;
     }
+    private static string MovementLabel(string id)=>id switch{"instant"=>"瞬时位移","smooth"=>"平滑移动",_=>"跟随动作"};
+    private static ComboBox MovementPicker(JsonObject frame)=>LabeledChoice(new[]{"","smooth","instant"},MovementLabel,frame["movement"]?.ToString()??"");
+    private static void WriteMovement(JsonObject frame,string value){if(value=="")frame.Remove("movement");else frame["movement"]=value;}
     // Decode GIF frame rectangles onto the logical screen; honor transparency,
     // disposal-to-background and restore-previous before extracting each PNG.
     private List<JsonObject>? ReadGifFrames(string id)

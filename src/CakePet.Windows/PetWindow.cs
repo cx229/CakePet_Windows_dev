@@ -386,7 +386,15 @@ internal sealed class PetWindow
     internal void ReturnHome(){if(!closed){engine.ReturnHome();Render();}}
     internal void Pat(){if(!closed){engine.PatHead();Render();}}
     internal void FeedNow(string? foodId=null){if(CanFeed&&SpawnFood(foodId)!=null)foodWorld.ResetSpawnTimer(engine);}
-    internal void PlayMenuAnimation(string mode){if(!closed&&engine.MenuAction(mode))Render();}
+    private readonly List<(string Mode,long When)> recentAnimations=new();
+    internal IEnumerable<(string Mode,long When)> RecentAnimations=>recentAnimations;
+    internal void PlayMenuAnimation(string mode){
+        if(closed||!engine.MenuAction(mode))return;
+        recentAnimations.RemoveAll(a=>a.Mode==mode);
+        recentAnimations.Insert(0,(mode,Environment.TickCount64));
+        if(recentAnimations.Count>5)recentAnimations.RemoveAt(5);
+        Render();
+    }
     internal void Freeze()
     {
         if(closed)return;

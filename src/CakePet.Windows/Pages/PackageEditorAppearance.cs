@@ -62,6 +62,9 @@ internal sealed partial class PackageEditorPage
         body.Children.Add(Ui.Pair(Ui.Caption("动作"),choices,190));
         body.Children.Add(Ui.Pair(Ui.Caption("每帧横向位移"),dx,110));
         body.Children.Add(Ui.Pair(Ui.Caption("每帧纵向位移"),dy,110));
+        var motionStyle=LabeledChoice(new[]{"smooth","instant"},MovementLabel,draft["movement"]?.ToString()??"smooth");
+        motionStyle.SelectionChanged+=(_,_)=>{WriteMovement(draft,ChoiceValue(motionStyle));preview.Reload();};
+        FieldRow(body,"位移方式",motionStyle);
         body.Children.Add(note);
         DialogBody(window,body,()=>{
             if(!int.TryParse(dx.Text,out int x)||!int.TryParse(dy.Text,out int y))

@@ -13,6 +13,16 @@ internal static class SharingTests
         try{
             Check(pack.Capabilities.Supports("mount.脖子")&&pack.Capabilities.Supports("eyes.gaze")&&
                 pack.Capabilities.Summary.Contains("仅 Android")&&pack.Capabilities.Issues.Count==0,"platform and mount catalog");
+            var trial=source.Document.DeepClone().AsObject();trial["contentVersion"]="1.3";
+            foreach(var key in new[]{"f_size_reset_four","f_food_create_three"}){
+                var fn=trial["functions"]![key]!.AsObject();fn["platform"]="android";
+                fn["actions"]![0]!.AsObject().Remove("platform");
+            }
+            trial["functions"]!["f_size_reset_four"]!["name"]="custom";
+            Check(PresetUpgrade.RepairWindowsClicks(trial,source.Document)&&
+                trial["functions"]!["f_size_reset_four"]!["platform"]!=null&&
+                trial["functions"]!["f_food_create_three"]!["platform"]==null&&
+                !PresetUpgrade.RepairWindowsClicks(trial,source.Document),"repair only unchanged Android-only click definitions once");
             var look=AppearanceLibrary.Builtin("白酥");
             look["eyeStyle"]="ring";look["pupilColor"]="ABABAB";
             var preset=AppearanceCatalog.EyePreset(look);

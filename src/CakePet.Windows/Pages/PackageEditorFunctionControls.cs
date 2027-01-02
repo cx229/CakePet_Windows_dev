@@ -770,8 +770,14 @@ internal sealed partial class PackageEditorPage
                 void BindSetting()
                 {
                     options.Children.Clear();var selected=entries[Math.Max(0,setting.SelectedIndex)];options.Children.Add(Ui.Text(RoleSettingCapabilities.Help(selected.Key,true),12,true));
-                    var op=LabeledChoice(selected.Type=="boolean"?new[]{"set","toggle","reset"}:new[]{"set","add","subtract","multiply","divide","reset"},OperationLabel,node["operation"]?.ToString()??"set");
+                    var op=LabeledChoice(selected.Type=="string"?new[]{"set","reset"}:selected.Type=="boolean"?new[]{"set","toggle","reset"}:new[]{"set","add","subtract","multiply","divide","reset"},OperationLabel,node["operation"]?.ToString()??"set");
                     if(op.SelectedIndex<0)op.SelectedIndex=0;FieldRow(options,"操作",op);
+                    if(selected.Key=="forageStrategy"){
+                        var choice=LabeledChoice(RoleSettingsPage.FlightPolicies,RoleSettingsPage.FlightPolicyName,node["value"]?.ToString()??"smart");
+                        FieldRow(options,"飞跃策略",choice);
+                        collect=()=>{node["setting"]=selected.Key;node["operation"]=ChoiceValue(op);if(ChoiceValue(op)=="reset")node.Remove("value");else node["value"]=ChoiceValue(choice);return node;};
+                        return;
+                    }
                     var value=TypedValue(options,"表达式",selected.Type,node["value"]??(selected.Type=="boolean"?JsonValue.Create(true):JsonValue.Create(1)));
                     collect=()=>{node["setting"]=selected.Key;node["operation"]=op.SelectedValue as string??"set";if(ChoiceValue(op) is "toggle" or "reset")node.Remove("value");else node["value"]=value();return node;};
                 }

@@ -70,6 +70,17 @@ internal sealed partial class PackageEditorPage
             window.Content=Notice.Attach(new Grid{Children={page}});window.UpdateLayout();
             if(page.SettingsPage==null)throw new InvalidOperationException("Missing role settings");
             foreach(var section in new[]{1,3,4,6,0}){page.RefreshSettings(section);window.UpdateLayout();}
+            var preview=page.editor.Preview();
+            var allowed=preview.Candidates("menu/pool").Distinct().ToArray();
+            if(allowed.Length>10){
+                var folders=RoleMenus.ActionMenu(preview,[],name=>new NativeMenu.Item(name));
+                static IEnumerable<string> Leaves(IEnumerable<NativeMenu.Item> rows)=>
+                    rows.SelectMany(it=>it.Children==null?new[]{it.Label??""}:Leaves(it.Children));
+                if(folders.Any(it=>it.Children==null)||!Leaves(folders).Order().SequenceEqual(allowed.Order()))
+                    throw new InvalidOperationException("Incomplete action folders");
+                var recent=RoleMenus.ActionMenu(preview,[allowed[1],allowed[1],"missing",allowed[0]],name=>new NativeMenu.Item(name));
+                if(recent[0].Children?.Count!=2)throw new InvalidOperationException("Recent playback");
+            }
             page.SettingsPage.OpenMouse();window.UpdateLayout();
             foreach(var label in new[]{"玩法细节","形象","设置"}){
                 page.SelectTab(label);window.UpdateLayout();

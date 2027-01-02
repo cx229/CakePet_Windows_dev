@@ -5,6 +5,26 @@ namespace CakePet.Core;
 // Only touch known experimental templates. A custom sequence or replacement PNG is user data.
 public static class PresetUpgrade
 {
+    // Compare against the exact faulty definitions shipped in the Windows trial.
+    // The catalog calls this only for shared built-ins. Never overwrite authored edits.
+    public static bool RepairWindowsClicks(JsonObject local,JsonObject stock)
+    {
+        if(local["id"]?.ToString()!="baisu-rig"||local["version"]?.ToString()!=RolePackage.ContractVersion||
+           local["contentVersion"]?.ToString() is not ("1.2" or "1.3")||
+           local["functions"] is not JsonObject functions||stock["functions"] is not JsonObject presets)return false;
+        bool changed=false;
+        foreach(string key in new[]{"f_size_reset_four","f_food_create_three"}){
+            if(functions[key] is not JsonObject current||current["platform"]?.ToString()!="android"||
+               presets[key] is not JsonObject replacement||replacement["platform"]!=null)continue;
+            var prior=replacement.DeepClone().AsObject();prior["platform"]="android";
+            if(prior["actions"]?[0] is not JsonObject cue||cue["type"]?.ToString()!="vibration.play")continue;
+            cue.Remove("platform");
+            if(!JsonNode.DeepEquals(current,prior))continue;
+            functions[key]=replacement.DeepClone();changed=true;
+        }
+        return changed;
+    }
+
     // Only migrate the empty event stubs shipped in the first mouse trial.
     // The marker also preserves an action deliberately cleared after this upgrade.
     public static void UpgradeMouseTrial(string root,string bundled)

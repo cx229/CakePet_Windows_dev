@@ -21,12 +21,17 @@ internal sealed partial class CatalogStorage
         baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);
         if(remote)return;
         var rig=Path.GetFullPath(Path.Combine(bundled,"..","baishu-rig"));
+        var bundledManifest=new Lazy<System.Text.Json.Nodes.JsonObject>(()=>ArchiveIO.Read(Path.Combine(rig,"modes.jsonc")));
         if(!remote&&File.Exists(Path.Combine(rig,"modes.jsonc")))
             foreach(var entry in Catalog.Packs)
                 try{
                     var path=Resolve(entry);
-                    if(ArchiveIO.Read(Path.Combine(path,"modes.jsonc"))["version"]?.ToString()!=RolePackage.ContractVersion)
-                        PresetUpgrade.Run(path,rig);
+                    var manifest=Path.Combine(path,"modes.jsonc");
+                    var local=ArchiveIO.Read(manifest);
+                    if(local["version"]?.ToString()!=RolePackage.ContractVersion)PresetUpgrade.Run(path,rig);
+                    else if(entry.Builtin!=null&&local["contentVersion"]?.ToString() is ("1.2" or "1.3")&&
+                            PresetUpgrade.RepairWindowsClicks(local,bundledManifest.Value))
+                        ArchiveIO.Write(manifest,local.ToJsonString(ArchiveIO.Options));
                 }
                 catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)

@@ -13,6 +13,27 @@ internal static class RoleMenus
         new("自动攀爬",s=>s.Climb,(s,v)=>s with{Climb=v},p=>p!=null,g=>g.Climb,(g,v)=>g with{Climb=v},"motion"),
         new("飞跃",s=>s.Leap,(s,v)=>s with{Leap=v},_=>true,g=>g.Leap,(g,v)=>g with{Leap=v},"motion")
     };
+    // Preserve the authored action pool, including its order within each submenu.
+    internal static NativeMenu.Item[] ActionMenu(RolePackage pack,IEnumerable<string> recent,Func<string,NativeMenu.Item> make)
+    {
+        var pool=pack.Candidates("menu/pool").Distinct(StringComparer.Ordinal).ToArray();
+        if(pool.Length<=10)return pool.Select(make).ToArray();
+        var available=pool.ToHashSet(StringComparer.Ordinal);
+        var menu=new List<NativeMenu.Item>();
+        NativeMenu.Item Folder(string title,NativeMenu.Item[] children)=>
+            new(title,Enabled:children.Any(i=>i.Enabled),Children:children,Icon:Symbol.Play);
+        var history=recent.Where(available.Contains).Distinct().Take(5).Select(make).ToArray();
+        if(history.Length>0){menu.Add(Folder("最近播放",history));menu.Add(new(null,Enabled:false));}
+        var groups=pool.GroupBy(id=>pack.ModeTags(id).LastOrDefault()??"其他动作")
+            .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
+        foreach(var label in pack.ModeGroupOrder.Concat(groups.Keys).Distinct()){
+            if(!groups.TryGetValue(label,out var ids))continue;
+            var entries=ids.Length<=14?ids.Select(make).ToArray():ids.Chunk(12)
+                .Select(part=>Folder(part.Length==1?part[0]:part[0]+" … "+part[^1],part.Select(make).ToArray())).ToArray();
+            menu.Add(Folder(label,entries));
+        }
+        return menu.ToArray();
+    }
     internal static IReadOnlyList<NativeMenu.Item> Build(RoleSettings settings,GlobalFeatureLimits limits,RolePackage? pack,IReadOnlyList<PetWindow> live,PetWindow? instance,
         Action? summon,Action recall,Action openSettings,Action<Func<RoleSettings,RoleSettings>> change,Action clearFood,bool hasFood,bool thinkingAllowed=true)
     {
@@ -49,7 +70,9 @@ internal static class RoleMenus
             else if(foodChoices is {Length:1})items.Add(TargetAction("立即投食",p=>p.FeedNow(foodChoices[0].Id),p=>p.CanFeed,Symbol.Fish));
             else items.Add(TargetAction("立即投食",p=>p.FeedNow(),p=>p.CanFeed&&foodChoices==null,Symbol.Fish));
             }
-            var animations=pack?.Candidates("menu/pool").Select(mode=>TargetAction(mode,p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation)).ToArray()??Array.Empty<NativeMenu.Item>();
+            var animations=pack==null?Array.Empty<NativeMenu.Item>():ActionMenu(pack,
+                targets.SelectMany(p=>p.RecentAnimations).OrderByDescending(a=>a.When).Select(a=>a.Mode),
+                mode=>TargetAction(mode,p=>p.PlayMenuAnimation(mode),p=>p.CanMenuAnimation));
             if(animations.Length>0)items.Add(new("播放动作",Enabled:animations.Any(a=>a.Enabled),Children:animations,Icon:Symbol.Play));
             items.Add(TargetAction("定格当前画面",p=>p.Freeze(),icon:Symbol.Camera));
             items.Add(new(null));

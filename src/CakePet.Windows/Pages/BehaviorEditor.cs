@@ -130,7 +130,10 @@ internal sealed partial class PackageEditorPage
                 }
                 var config=(item["settings"]??=new JsonObject()).AsObject();
                 var native=new StackPanel();
-                fields.Children.Add(new Expander{Header="原有设置的开关预设",Content=native});
+                fields.Children.Add(new Expander{Header="基础设置预设",Content=native});
+                var flightPolicy=LabeledChoice(new[]{""}.Concat(RoleSettingsPage.FlightPolicies).ToArray(),RoleSettingsPage.FlightPolicyName,config["forageStrategy"]?.ToString()??"");
+                FieldRow(native,"飞跃觅食策略",flightPolicy);
+                apply.Add(()=>{var key=ChoiceValue(flightPolicy);if(key=="")config.Remove("forageStrategy");else config["forageStrategy"]=key;return true;});
                 foreach(var entry in RoleSettingCapabilities.Entries.Values.Where(x=>x.Type=="boolean")){
                     var value=config[entry.Key]?.ToString().ToLowerInvariant()??"";
                     var pick=LabeledChoice(new[]{"","true","false"},k=>k=="true"?"开":k=="false"?"关":"沿用",value);

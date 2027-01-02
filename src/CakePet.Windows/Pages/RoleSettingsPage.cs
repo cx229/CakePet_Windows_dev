@@ -5,6 +5,9 @@ using CakePet.Core;
 namespace CakePet.Windows;
 internal sealed partial class RoleSettingsPage:UserControl
 {
+    internal static readonly string[] FlightPolicies=["smart","free","avoid","far"];
+    internal static string FlightPolicyName(string key)=>key switch{
+        "smart"=>"智能飞跃","free"=>"自由飞跃","avoid"=>"避免扎堆","far"=>"远距离优先",_=>"沿用"};
     private sealed record Option(string Id,string Label);
     private readonly Func<RoleEntry> current;
     private readonly Action<Func<RoleEntry,RoleEntry>> change;
@@ -209,9 +212,35 @@ internal sealed partial class RoleSettingsPage:UserControl
         foragePath.SelectionChanged+=(_,_)=>Set(r=>r with{ForagePath=foragePath.SelectedIndex==1?"track":"edge"});
         var forageLeap=Card(forage,"飞跃觅食","攀岩开启时，允许飞跃接近不同边缘的食物",s.ForageLeap,(r,v)=>r with{ForageLeap=v},dependency:()=>current().Settings.ForagePath!="track");
         forageLeap.KeepDisabledRows=true;forage.Children.Remove(forageLeap);forageMaster.AddChild(forageLeap);
-        Number(forageLeap,"觅食飞跃概率","寻找食物时尝试飞跃的概率。",s.ForageLeapProbability,0,1,.01,"",(r,v)=>r with{ForageLeapProbability=v},"ForageLeapProbability",1);
+        var policyBox=new ComboBox{ItemsSource=FlightPolicies.Select(FlightPolicyName).ToArray(),
+            SelectedIndex=Array.IndexOf(FlightPolicies,s.ForageStrategy),MinWidth=128};
+        var policyHint=Ui.Text("",12,true);
+        forageLeap.Add(Ui.Pair(Ui.Caption("飞跃策略"),policyBox));forageLeap.Add(policyHint);
+        Number(forageLeap,"觅食飞跃概率","满足起飞条件后尝试飞跃的概率。没有起飞也会继续沿边追逐。",s.ForageLeapProbability*100,0,100,1,"%",(r,v)=>r with{ForageLeapProbability=v/100},"ForageLeapProbability",100);
+        var tuning=new SettingCard("起飞条件","只影响飞跃觅食，不限制一起追逐的角色数量。",initiallyExpanded:false,androidLayout:true);
+        forageLeap.AddChild(tuning);
+        Number(tuning,"最短飞跃距离","与预计落点的直线距离。",s.ForageMinDistance,0,8,.25,"身长",(r,v)=>r with{ForageMinDistance=v},"ForageMinDistance");
+        Number(tuning,"飞跃觅食间隔","从上次飞扑起算，期间仍能走过去。",s.ForageLeapInterval,0,60,1,"秒",(r,v)=>r with{ForageLeapInterval=v},"ForageLeapInterval");
+        Number(tuning,"落点避让范围","预计落点相距多近时算作同一处。",s.ForageLandingRange,.25,4,.25,"身长",(r,v)=>r with{ForageLandingRange=v},"ForageLandingRange");
+        var capacity=new SettingCard("","",collapsible:false,androidLayout:true,headerless:true);
+        Number(capacity,"同一落点飞跃上限","包括当前角色。",s.ForageLandingLimit,1,10,1,"只",(r,v)=>r with{ForageLandingLimit=(int)Math.Round(v)},"ForageLandingLimit");
+        tuning.AddChild(capacity,false);
+        void DescribeFlight(){
+            var key=FlightPolicies[Math.Max(0,policyBox.SelectedIndex)];
+            tuning.Visibility=key=="free"?Visibility.Collapsed:Visibility.Visible;
+            capacity.Visibility=key=="avoid"?Visibility.Collapsed:Visibility.Visible;
+            policyHint.Text=key switch{
+                "free"=>"只按概率起飞，允许多只一起飞扑。",
+                "avoid"=>"已有伙伴飞向同一处就沿边走。飞跃概率设为 100% 也会避让。",
+                "far"=>"沿边路程至少有三个身长才考虑飞跃，也会避开拥挤落点。",
+                _=>"有人正在飞向同一处时，起飞机会降至原来的 35%。达到上限就沿边走。"};
+        }
+        DescribeFlight();policyBox.SelectionChanged+=(_,_)=>{
+            if(policyBox.SelectedIndex<0)return;
+            DescribeFlight();Set(r=>r with{ForageStrategy=FlightPolicies[policyBox.SelectedIndex]});
+        };
         Number(forageMaster,"觅食速度加成","「"+petName+"」将飞速奔向「"+foodName+"」",s.ForageMultiplier,.1,5,.05,"倍",(r,v)=>r with{ForageMultiplier=v},"ForageMultiplier",1);
-        dependencies.Add(()=>{forageMaster.SetMasterState(current().Settings.Forage,Limits().Move,"「"+petName+"」会自己找吃的",!MoveOn()?"移动总开关已关闭，此功能暂不生效":null);forageLeap.SetMasterState(current().Settings.ForageLeap,Limits().Climb,"攀岩开启时，允许飞跃接近不同边缘的食物",!ClimbOn()?"需开启移动与攀岩走壁":null);});
+        dependencies.Add(()=>{forageMaster.SetMasterState(current().Settings.Forage,Limits().Move,"「"+petName+"」会自己找吃的",!MoveOn()?"移动总开关已关闭，此功能暂不生效":null);forageLeap.SetMasterState(current().Settings.ForageLeap,Limits().Climb&&Limits().Leap,"攀岩开启时，允许飞跃接近不同边缘的食物",!ClimbOn()?"需开启移动与攀岩走壁":!Limits().Leap?"全局飞跃已关闭":null);});
         Number(leap,"飞跃概率","概率越高，次次起飞",s.LeapProbability*100,0,100,1,"%",(r,v)=>r with{LeapProbability=v/100},"LeapProbability",100);Number(leap,"飞跃速度","飞向目标边缘的速度。",s.LeapSpeed,100,5000,25,"px/s",(r,v)=>r with{LeapSpeed=v},"LeapSpeed",1);
         LinkFunctions(forage,"觅食移动与飞跃","motion.forage food.forageStarted");LinkFunctions(forage,"食物够不着","food.unreachable");LinkFunctions(forage,"吸引与落空","food.lure food.lureStarted food.lureLost");LinkFunctions(forage,"进食与后续动作","food.consumed");
         var climbing=Section("吸附边缘","贴在边缘休息一会儿");Summary(()=>current().Settings.Snap?"已开启":"已关闭");
