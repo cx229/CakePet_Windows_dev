@@ -35,18 +35,18 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        // A broad sweep on top, with the short lock starting at the ear ridge.
-        // Follow a little of the ear motion without pulling the tuft off the skull.
-        PointF S(float x,float y)=>Mix(H(-105+x,-39+y),
-            P(V(rim[134])+Vector2.TransformNormal(new Vector2(x,y),bones[5])),.45f);
-        locks.AddBezier(H(27,1),H(-31,1),H(-58,-33),H(-70+bend,-68));
+        // Share the ear ridge with the short lock. The long one stops on
+        // that edge, so the little fork stays open at desktop scale.
+        var shortTip=rim[134];
+        var fork=Mix(shortTip,H(-23,-9),.55f);
+        locks.AddBezier(rim[19],H(-34,-1),H(-60,-30),H(-70+bend,-68));
         locks.AddBezier(H(-70+bend,-68),H(-72+bend,-74),H(-75+bend,-74),H(-76+bend,-68));
-        locks.AddBezier(H(-76+bend,-68),H(-83,-43),H(-72,-9),H(-48,3));
-        locks.AddBezier(H(-48,3),H(-69,-1),S(21,23),S(5,2));
-        locks.AddBezier(S(5,2),S(1,-3),S(-2,-2),S(0,5));
-        locks.AddBezier(S(0,5),S(9,29),H(-76,11),H(-58,16));
+        locks.AddBezier(H(-76+bend,-68),H(-79,-50),H(-76,-34),fork);
+        locks.AddLine(fork,shortTip);
+        locks.AddBezier(shortTip,H(-98,-18),H(-79,1),H(-59,6));
         g.FillPath(fur,locks);
         g.DrawPath(ink,locks);
+        g.DrawBezier(ink,fork,H(-51,-21),H(-44,-20),H(-36,-20));
     }
 
     private void HoneyLeaf(PointF basePoint)
