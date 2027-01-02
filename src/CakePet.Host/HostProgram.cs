@@ -41,9 +41,15 @@ internal sealed partial class ResidentHost:IDisposable
     }
     private readonly TypingThinking typing=new();
     private readonly TypingInput typingInput;
+    private readonly TypingPause typingPause=new();
+    private bool quietRequested;
     private readonly MouseInput mouseInput=new();
     private void SampleMouse(PetWindow[] live)
     {
+        var requested=live.Any(p=>p.WantsQuiet);
+        if(requested!=quietRequested){quietRequested=requested;SetTyping();}
+        var age=typingPause.Age(clock.ElapsedMilliseconds);
+        foreach(var pet in live)pet.UpdateTyping(age);
         mouseInput.Enable(live.Any(p=>p.WantsCues));
         if(!live.Any(p=>p.WantsMouse||p.WantsGaze||p.WantsCues))return;
         var cue=mouseInput.Take();
@@ -82,7 +88,7 @@ internal sealed partial class ResidentHost:IDisposable
     public ResidentHost(string root,HostLoop loop,string? dataRoot=null,bool probe=false)
     {
         this.loop=loop;this.probe=probe;homePalette=probe?0:HomePalette.Choose();defaultRoot=root;storage=new(root,dataRoot:dataRoot);
-        typingInput=new TypingInput(()=>{if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){typing.Press(clock.ElapsedMilliseconds,Today(),catalog.Typing);typingDirty=true;}});
+        typingInput=new TypingInput(()=>{if(quietRequested)typingPause.Press(clock.ElapsedMilliseconds);if(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None){typing.Press(clock.ElapsedMilliseconds,Today(),catalog.Typing);typingDirty=true;}});
         thoughts.Add(typing,location:()=>catalog.Typing.Location);thoughts.Policy=catalog.ThinkingPolicy;
         world.Spawned+=OnFoodSpawned;world.Removed+=OnFoodRemoved;
         tray=new NativeTray(Path.Combine(AppContext.BaseDirectory,"assets","CakePet.ico"),()=>OpenSettings(),a=>loop.Post(()=>Safe(a)),BuildTrayMenu,probe?new Guid("36fbddc0-3cd6-4e04-9349-c90700fb2140"):null,probe?"CakePet framework probe":"CakePet");
@@ -92,7 +98,7 @@ internal sealed partial class ResidentHost:IDisposable
     private static void ReportError(string stage,Exception error)=>IpcLog.Write("host",null,stage,0,error);
     public void Start(){loop.IntervalMs=catalog.RefreshIntervalMs;ReloadTyping();if(catalog.AutoSummon&&catalog.Roles.FirstOrDefault() is RoleEntry r)Safe(()=>Summon(r));lastTick=clock.ElapsedMilliseconds;PublishSnapshot();}
     private void ReloadTyping(){typing.Restore(catalog.TypingDay,catalog.TypingToday,Today());typingDirty=false;SetTyping();}
-    private void SetTyping(){try{typingInput.SetEnabled(catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None);}catch(Exception e){ReportError("无法启用打字统计",e);}}
+    private void SetTyping(){try{typingInput.SetEnabled(quietRequested||catalog.Typing.Enabled&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None);}catch(Exception e){ReportError("无法启用打字统计",e);}}
     private void SaveTyping(){if(!typingDirty)return;catalog.TypingDay=typing.Day;catalog.TypingToday=typing.Today;storage.Save();InvalidateCatalog();typingDirty=false;lastTypingSave=clock.ElapsedMilliseconds;}
     private void Tick()
     {

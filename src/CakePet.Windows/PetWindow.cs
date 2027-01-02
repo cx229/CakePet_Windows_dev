@@ -139,7 +139,9 @@ internal sealed class PetWindow
         var b=engine.Body;b.Gravity=settings.Gravity;b.GravityEnabled=settings.GravityEnabled;b.GravityEdges=settings.GravityEdges;b.MaxSpeed=settings.MaxSpeed;b.Bounce=settings.Bounce;b.BounceEnabled=settings.BounceEnabled;b.BounceEdges=settings.BounceEdges;b.ThrowCoefficient=settings.ThrowCoefficient;b.SnapDistance=settings.SnapDistance;b.SnapSpeed=settings.SnapSpeed;b.SnapEdges=settings.SnapEdges;
         engine.MouseSpeed=settings.MouseSpeed;
         engine.MouseDistance=settings.MouseDistance;
-        engine.PreferMouse=settings.PreferMouse;
+        engine.PreferMouse=settings.FollowMode=="focus"||settings.FollowMode=="natural"&&settings.PreferMouse;
+        if(old.MouseFollow!=settings.MouseFollow||old.FollowMode!=settings.FollowMode)followIntent.Reset();
+        if(!settings.QuietTyping)typingQuiet=false;
         WantsMouse=settings.MouseFollow;
         WantsCues=settings.MouseEvents;
         if(!WantsMouse)engine.SampleMouse(null);
@@ -237,7 +239,7 @@ internal sealed class PetWindow
         engine.OffsetInitialPosition(new P(index*30,0));
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
-        layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag();}}};
+        layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag(true);}}};
         ConfigureHoldThresholds();
         engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>key.StartsWith("self.config.",StringComparison.Ordinal)?RoleSettingCapabilities.Read(settings,key[12..]):null};
         engine.HostAction=(action,resolve)=>{
@@ -294,6 +296,7 @@ internal sealed class PetWindow
     private void OnUp()
     {
         if(!pressed)return;pressed=false;layer.Release();
+        if(!dragging)followIntent.Released(clock.ElapsedMilliseconds,false);
         if(dragging){clickCount=0;FinishDrag();}
         else if(role.Functions==null)engine.PatHead();
         else if(engine.CanInteract)
@@ -316,10 +319,12 @@ internal sealed class PetWindow
         if(count==1&&role.Package.Version!=RolePackage.ContractVersion)role.Dispatch("input.tap");
         role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
     }
-    private void FinishDrag()
+    private void FinishDrag(bool cancelled=false)
     {
         dragging=false;if(clock.ElapsedMilliseconds-lastMouse>120)velocity=default;
-        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);engine.EndDrag(velocity,DesktopPlatform.Cursor());Render();
+        RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);if(cancelled||!foodWorld.TryDropPet(engine))engine.EndDrag(velocity,DesktopPlatform.Cursor());
+        followIntent.Released(clock.ElapsedMilliseconds,true);
+        Render();
     }
     internal void SetInstanceScale(double scale){if(closed||!double.IsFinite(scale))return;var min=SettingLimits.Get(settings,SettingLimits.Specs.First(x=>x.Key=="Scale")).Min;engine.Resize(role.Package.AnchorRes*Math.Clamp(scale,min,Math.Max(min,settings.MaxScale)));Render();}
     internal void ResetSize(){SetInstanceScale(settings.Scale);}
@@ -350,7 +355,19 @@ internal sealed class PetWindow
     }
     private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
     internal bool WantsMouse {get;private set;}
-    internal bool WantsGaze=>settings.WatchCursor;
+    private readonly FollowIntent followIntent=new();
+    private readonly int stagger=Random.Shared.Next(0,101);
+    private bool typingQuiet;
+    internal bool WantsQuiet=>settings.QuietTyping;
+    internal void UpdateTyping(long age)
+    {
+        bool quiet=WantsQuiet&&age<settings.TypingResume*1000+stagger;
+        if(quiet==typingQuiet)return;
+        typingQuiet=quiet;followIntent.Reset();
+        if(quiet){engine.SampleMouse(null);ObserveCursor(null);}
+    }
+    private double EffectiveOpacity=>typingQuiet&&settings.DimTyping&&!DirectInput?opacity*.45:opacity;
+    internal bool WantsGaze=>settings.WatchCursor&&!typingQuiet;
     private P? gazeCursor;
     private double eyeX,eyeY;
     private long lastCursorMotion,lastGazeSample;
@@ -398,11 +415,25 @@ internal sealed class PetWindow
         if(!WantsCues)cue=MouseCue.None;
         if(cue switch {MouseCue.Left=>!settings.MouseLeft,MouseCue.Right=>!settings.MouseRight,
             MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
-        // Let the player reach a resting pet. A pet crossing the cursor
-        // on its way to the other side must not park on top of it.
-        bool hold=control||DirectInput||(!engine.WalkingToMouse&&point is P p&&HandlesMouse(p));
-        if(WantsMouse)engine.SampleMouse(point,cue,hold);
-        else if(!hold&&point!=null)engine.ReactToMouse(cue);
+        if(typingQuiet)return;
+        if(point is not P cursor){engine.SampleMouse(null);return;}
+        if(!WantsMouse){
+            if(!control&&!HandlesMouse(cursor))engine.ReactToMouse(cue);
+            return;
+        }
+        if(control||DirectInput){
+            engine.SampleMouse(cursor,MouseCue.None,true);
+            return;
+        }
+        // Direct grabs always win. Passing behind a stationary cursor in transit
+        // should not trap the pet on the way to its parking position.
+        bool hit=!engine.WalkingToMouse&&engine.Contains(cursor)&&(!pixelHit||HitAt(cursor));
+        var action=followIntent.Decide(settings,clock.ElapsedMilliseconds,cursor,engine.Center,engine.DisplaySize,
+            engine.WalkingToMouse,engine.MouseParked,hit,clickThrough,stagger);
+        if(action==FollowDecision.Track){engine.SampleMouse(cursor,cue);return;}
+        if(action==FollowDecision.Free||!engine.FollowingMouse&&!hit)engine.SampleMouse(null);
+        else engine.SampleMouse(cursor,MouseCue.None,true);
+        if(!hit&&cue!=MouseCue.None)engine.ReactToMouse(cue);
     }
     internal void Step(long dt)
     {
@@ -456,12 +487,12 @@ internal sealed class PetWindow
             var renderedPixels=images.Get(frame,size,facing,edge,canvasHit,snapshot.Geometry,sample);
             displayedPixels=renderedPixels;
             displayedCat=sample;catPixels=sample==null?null:renderedPixels;
-            layer.Paint(renderedPixels,size,size,origin.X,origin.Y,opacity);
+            layer.Paint(renderedPixels,size,size,origin.X,origin.Y,EffectiveOpacity);
             rendered=frame;renderedSize=size;renderedFacing=facing;renderedEdge=edge;renderedCanvas=canvasHit;
         }
         else
         {
-            layer.Place(origin.X,origin.Y,opacity);
+            layer.Place(origin.X,origin.Y,EffectiveOpacity);
         }
         ApplyInputStyle();
     }

@@ -380,7 +380,7 @@ public sealed class FoodWorld
         if(!foods.Contains(food)||!food.Held)return false;
         food.Held=false;contacts.Remove(food);
         var eater=cancelled||!allowConsume?null:FindPet(pointer);
-        if(eater!=null)Consume(food,eater);
+        if(eater!=null)Consume(food,eater,"foodDrop");
         if(cancelled&&!foods.Any(f=>f.Held))foreach(var p in lures.Where(x=>x.Value==food).Select(x=>x.Key).ToArray())
         {lures.Remove(p);p.EndLure(false);}
         UpdateInteractions();return eater!=null;
@@ -403,11 +403,32 @@ public sealed class FoodWorld
         UpdateInteractions();
     }
     private PetEngine? FindPet(Point p)=>pets.Where(x=>x.CanInteract&&x.Contains(p)).MinBy(x=>(x.Center-p).Length);
-    private void Consume(FoodInstance food,PetEngine pet)
+    // Use the body at release, never the grab offset, a projected landing or a swept path.
+    public FoodInstance? DropTarget(PetEngine pet)
+    {
+        if(!pet.FeedingEnabled||pet.Body.State!=PhysicalState.Dragging||!pets.Contains(pet))return null;
+        FoodInstance? best=null;double nearest=double.PositiveInfinity;
+        foreach(var food in foods){
+            if(food.Held||!InRange(pet,food)||!pet.Contains(food.Center))continue;
+            double distance=(pet.Center-food.Center).Length;
+            if(distance<nearest){best=food;nearest=distance;}
+        }
+        return best;
+    }
+    public bool TryDropPet(PetEngine pet)
+    {
+        if(DropTarget(pet) is not {} food)return false;
+        pet.ReleaseForMeal();
+        Consume(food,pet,"roleDrop");
+        UpdateInteractions();
+        return true;
+    }
+    private void Consume(FoodInstance food,PetEngine pet,string source="forage")
     {
         // Success clears lure/forage before the next state-pool selection, without a failure event.
         lures.Remove(pet);forage.Remove(pet);unreachable.Remove(pet);
         var facts=FoodData(pet,food);
+        facts["feedSource"]=source;
         if(pet.ForageFlying)
         {
             // Claim now. The flight owns the pose until physical contact with the wall.

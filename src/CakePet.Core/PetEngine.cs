@@ -320,6 +320,14 @@ public sealed partial class PetEngine : IDisposable
         if(Body.State!=PhysicalState.Dragging)return;
         dragPointer=pointer;SyncAnchor();DragTo(pointer+grabOffset-AnchorOffset,velocityX);
     }
+    internal void ReleaseForMeal()
+    {
+        var anchor=AnchorWorld;dragPointer=null;
+        Body.Reset(Body.Position);Role.SetEnvironment(false,PhysicalState.Free);
+        PlaceAnchor(anchor);RefreshGeometry();
+        Role.Dispatch("input.dragEnd",new Dictionary<string,object?>{
+            ["canSnap"]=false,["snapSide"]="None",["vx"]=0d,["vy"]=0d,["feedSource"]="roleDrop"});
+    }
     public void EndDrag(Point velocity,Point? pointer=null)
     {
         if(Body.State!=PhysicalState.Dragging)return;

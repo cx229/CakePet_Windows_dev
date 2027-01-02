@@ -227,7 +227,9 @@ public sealed partial class PetEngine
         {
             double dt=Math.Min(ms,100)/1000d;
             double limit=Math.Min(Body.MaxSpeed,MouseSpeed*DisplaySize);
-            followSpeed=Math.Min(Math.Min(limit,remaining*8),followSpeed+limit*dt*6);
+            // Ease through the last two body lengths while respecting both speed ceilings.
+            var cruise=limit*Math.Clamp(.32+remaining/(DisplaySize*3),.32,1);
+            followSpeed=Math.Min(Math.Min(cruise,remaining*6),followSpeed+limit*dt*5);
             var direction=Steer(delta);
             var step=direction*(Math.Min(remaining,followSpeed*dt)/remaining);
             Face(Math.Abs(delta.X)>DisplaySize*.12?parking.Value:cursor);

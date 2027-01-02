@@ -47,6 +47,42 @@ internal static class MouseTests
             pet.ReturnHome();
             return pet;
         }
+        var intent=new FollowIntent();
+        var mode=new RoleSettings{MouseFollow=true};
+        FollowDecision Decision(long now,double x,bool parked=false,bool hit=false)=>
+            intent.Decide(mode,now,new Point(x,0),default,100,false,parked,hit,false);
+        Check(Decision(0,200)==FollowDecision.Wait&&Decision(350,300)==FollowDecision.Wait&&Decision(500,400)==FollowDecision.Track,"moving cursor does not restart the delay");
+        Check(Decision(520,90,true)==FollowDecision.Wait&&Decision(800,105,true)==FollowDecision.Wait,"parked jitter");
+        Check(Decision(1000,5,true,true)==FollowDecision.Wait&&Decision(3499,12,true,true)==FollowDecision.Wait&&
+            Decision(3500,15,true,true)==FollowDecision.Track,"slow hover and gentle clearance");
+        intent.Released(4000,true);
+        Check(Decision(8999,400)==FollowDecision.Free&&Decision(9000,410)==FollowDecision.Free&&Decision(15000,420)==FollowDecision.Free,"respect manual placement");
+        Check(Decision(15100,610)==FollowDecision.Wait&&Decision(15600,720)==FollowDecision.Track,"resume on intentional travel");
+        intent.Reset();mode=mode with{FollowMode="focus"};
+        Check(Decision(0,90,true)==FollowDecision.Wait&&Decision(12000,90,true)==FollowDecision.Wait,"focus stays parked");
+        intent.Reset();mode=mode with{FollowMode="natural"};
+        Check(Decision(0,90,true)==FollowDecision.Wait&&Decision(5300,90,true)==FollowDecision.Free,"natural resumes play");
+        intent.Reset();mode=mode with{FollowMode="free"};
+        Check(Decision(0,210)==FollowDecision.Free&&Decision(2500,220)==FollowDecision.Free,"free ignores nearby cursor");
+        var inputPause=new TypingPause();inputPause.Press(0);
+        Check(inputPause.Age(100)>3000,"single key ignored");inputPause.Press(270);
+        Check(inputPause.Age(3000)<3000&&inputPause.Age(3300)>3000,"typing grace");
+        using(var carried=Create()){
+            var meals=new[]{world.Spawn(carried,area)!,world.Spawn(carried,area)!};
+            carried.BeginDrag();carried.DragTo(new Point(370,260),0);
+            for(int n=0;n<2;n++){
+                world.Hold(meals[n]);world.Move(meals[n],carried.Center+new Point(25*n,0));
+                world.Release(meals[n],carried.Center,true);
+            }
+            Check(world.DropTarget(carried)==meals[0]&&world.Foods.Count==2,"body hover only previews the nearest meal");
+            carried.DragTo(new Point(120,110),0);
+            Check(!world.TryDropPet(carried)&&world.Foods.Count==2,"passing over food is not feeding");
+            carried.DragTo(new Point(370,260),0);carried.FeedingEnabled=false;
+            Check(!world.TryDropPet(carried),"feeding disabled");carried.FeedingEnabled=true;
+            Check(world.TryDropPet(carried)&&!world.TryDropPet(carried)&&world.Foods.Single()==meals[1]&&
+                carried.Role.Animation.Meal!=null&&carried.CanInteract,"one role drop, one meal");
+            world.Remove(carried);
+        }
         using(var rising=Create())
         {
             rising.SetClimbing(false);

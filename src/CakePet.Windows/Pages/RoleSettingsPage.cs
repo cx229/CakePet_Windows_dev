@@ -305,9 +305,25 @@ internal sealed partial class RoleSettingsPage:UserControl
         });
         const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
         var follow=Card(mouse,"跟随鼠标",followNote,s.MouseFollow,(r,v)=>r with{MouseFollow=v});
+        var styleBox=new ComboBox{ItemsSource=new[]{"专注跟随","自然跟随","自由活动"},SelectedIndex=s.FollowMode switch{"focus"=>0,"free"=>2,_=>1},MinWidth=108};
+        var explain=Ui.Text("",12,true);explain.TextWrapping=TextWrapping.Wrap;
+        void Describe()=>explain.Text=styleBox.SelectedIndex switch{
+            0=>"一直守在指针附近。拖动角色或食物仍然优先。",
+            2=>"偶尔追随远处的指针，平时自由活动。",
+            _=>"停靠一会儿后自由活动，指针明显移动时再回来。"};
+        Describe();styleBox.SelectionChanged+=(_,_)=>{Describe();Set(r=>r with{FollowMode=styleBox.SelectedIndex switch{0=>"focus",2=>"free",_=>"natural"}});};
+        follow.Add(Ui.Pair(Ui.Caption("跟随方式"),styleBox));follow.Add(explain);
+        Number(follow,"反应时间","停下后等一会儿再出发，方便直接抓住角色。",s.FollowDelay,0,2000,50,"毫秒",(r,v)=>r with{FollowDelay=v},"FollowDelay");
         Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
         Number(follow,"停靠距离","前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
-        Flag(follow,"优先跟随鼠标","跟随时不主动觅食，仍可拖动食物投喂。",s.PreferMouse,(r,v)=>r with{PreferMouse=v});
+        var priority=Ui.Switch(s.PreferMouse);
+        priority.Click+=(_,_)=>Set(r=>r with{PreferMouse=priority.IsChecked==true});
+        var preference=Ui.Pair(Ui.Caption("跟随优先于自动觅食","拖动食物投喂始终优先。"),priority);follow.Add(preference);
+        void PriorityVisibility()=>preference.Visibility=styleBox.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
+        PriorityVisibility();styleBox.SelectionChanged+=(_,_)=>PriorityVisibility();
+        var quiet=Card(mouse,"输入时勿扰","连续按键时暂停跟随和鼠标反应。只检测按键节奏，不读取内容。",s.QuietTyping,(r,v)=>r with{QuietTyping=v},expanded:s.QuietTyping);
+        Flag(quiet,"输入时淡化角色","输入结束后恢复原来的透明度。",s.DimTyping,(r,v)=>r with{DimTyping=v});
+        Number(quiet,"恢复延迟","短暂停顿时保持勿扰。",s.TypingResume,1,15,.5,"秒",(r,v)=>r with{TypingResume=v},"TypingResume");
         dependencies.Add(()=>follow.SetMasterState(current().Settings.MouseFollow,FollowAllowed(),followNote,
             !Limits().MouseFollow?"全局鼠标跟随已关闭，原设置保留":!Limits().Move?"全局移动已关闭，原设置保留":!MoveOn()?"请先开启移动。":null));
         if(pack?.Authored!=null&&editFood!=null&&!defaults)

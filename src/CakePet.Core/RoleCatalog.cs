@@ -19,6 +19,11 @@ public sealed record RoleSettings
     public bool MouseEvents {get;init;}
     public double MouseSpeed {get;init;}=3;
     public double MouseDistance {get;init;}=.85;
+    public string FollowMode {get;init;}="natural";
+    public double FollowDelay {get;init;}=500;
+    public bool QuietTyping {get;init;}
+    public bool DimTyping {get;init;}=true;
+    public double TypingResume {get;init;}=3;
     public bool PreferMouse {get;init;}=true;
     public bool MouseLeft {get;init;}=true;
     public bool MouseRight {get;init;}=true;
@@ -95,6 +100,8 @@ public sealed record RoleSettings
     public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
         RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
         MouseLeft=MouseClicks??MouseLeft,MouseRight=MouseClicks??MouseRight,MouseClicks=null,
+        FollowMode=FollowMode is "focus" or "free"?FollowMode:"natural",
+        FollowDelay=N(FollowDelay,0,2000,500),TypingResume=N(TypingResume,1,15,3),
         MouseSpeed=N(MouseSpeed,.5,8,3),MouseDistance=N(MouseDistance,.7,2,.85),
         Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,

@@ -11,6 +11,10 @@ public static class RoleSettingCapabilities
         =>new(key,name,group,"number",s=>read(s)*factor,(s,v)=>write(s,(double)v/factor),limit,factor);
     public static IReadOnlyDictionary<string,AuthoredSetting> Entries {get;}=new AuthoredSetting[]{
         Bool("mouseFollow","跟随鼠标","鼠标交互",s=>s.MouseFollow,(s,v)=>s with{MouseFollow=v}),
+        Bool("quietTyping","输入时勿扰","鼠标交互",s=>s.QuietTyping,(s,v)=>s with{QuietTyping=v}),
+        Bool("dimTyping","输入时淡化","鼠标交互",s=>s.DimTyping,(s,v)=>s with{DimTyping=v}),
+        Num("followDelay","跟随反应时间","鼠标交互","FollowDelay",1,s=>s.FollowDelay,(s,v)=>s with{FollowDelay=v}),
+        Num("typingResume","输入后恢复","鼠标交互","TypingResume",1,s=>s.TypingResume,(s,v)=>s with{TypingResume=v}),
         Bool("preferMouse","优先跟随鼠标","鼠标交互",s=>s.PreferMouse,(s,v)=>s with{PreferMouse=v}),
         Bool("mouseEvents","响应鼠标操作","鼠标交互",s=>s.MouseEvents,(s,v)=>s with{MouseEvents=v}),
         Bool("mouseLeft","左键反应","鼠标交互",s=>s.MouseLeft,(s,v)=>s with{MouseLeft=v}),

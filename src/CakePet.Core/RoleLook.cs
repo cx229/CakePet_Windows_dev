@@ -118,7 +118,7 @@ public static class RoleLook
         }
     }
     private static readonly string[] LocalOnly=["MonitorId","OffsetLeft","OffsetRight","OffsetTop","OffsetBottom","Count","ClickThrough","FullScreen","ScreenConnect","HorizontalWrap"];
-    private static readonly string[] Desktop=["WatchCursor","MouseFollow","MouseSpeed","MouseDistance","PreferMouse","MouseEvents","MouseLeft","MouseRight","MouseWheel"];
+    private static readonly string[] Desktop=["WatchCursor","MouseFollow","MouseSpeed","MouseDistance","FollowMode","FollowDelay","QuietTyping","DimTyping","TypingResume","PreferMouse","MouseEvents","MouseLeft","MouseRight","MouseWheel"];
     public static JsonObject Portable(RoleSettings settings)
     {
         var fields=JsonSerializer.SerializeToNode(settings,CoreJson.Default.RoleSettings)!.AsObject();
