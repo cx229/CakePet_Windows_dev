@@ -38,15 +38,21 @@ internal sealed partial class CatSurface
         // Share the ear ridge with the short lock. The long one stops on
         // that edge, so the little fork stays open at desktop scale.
         var shortTip=rim[134];
-        var fork=Mix(shortTip,H(-23,-9),.55f);
-        locks.AddBezier(rim[19],H(-34,-1),H(-60,-30),H(-70+bend,-68));
+        var fork=Mix(shortTip,H(-28,9),.52f);
+        locks.AddBezier(rim[19],H(-35,-3),H(-62,-43),H(-70+bend,-68));
         locks.AddBezier(H(-70+bend,-68),H(-72+bend,-74),H(-75+bend,-74),H(-76+bend,-68));
-        locks.AddBezier(H(-76+bend,-68),H(-79,-50),H(-76,-34),fork);
-        locks.AddLine(fork,shortTip);
+        locks.AddBezier(H(-76+bend,-68),H(-82,-48),H(-75,-28),fork);
+        locks.AddBezier(fork,H(-82,-22),Mix(shortTip,fork,.25f),shortTip);
         locks.AddBezier(shortTip,H(-98,-18),H(-79,1),H(-59,6));
-        g.FillPath(fur,locks);
+        // Cover the original crown stroke below the open ends, without
+        // drawing an extra seam between the lock and the forehead.
+        using var fill=(GraphicsPath)locks.Clone();
+        fill.AddLine(H(-59,6),H(-5,26));
+        fill.AddLine(H(-5,26),rim[19]);
+        fill.CloseFigure();
+        g.FillPath(fur,fill);
         g.DrawPath(ink,locks);
-        g.DrawBezier(ink,fork,H(-51,-21),H(-44,-20),H(-36,-20));
+        g.DrawBezier(ink,fork,H(-56,-13),H(-47,-11),H(-37,-10));
     }
 
     private void HoneyLeaf(PointF basePoint)
