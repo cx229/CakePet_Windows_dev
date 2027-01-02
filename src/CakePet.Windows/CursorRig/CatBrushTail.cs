@@ -42,17 +42,6 @@ internal sealed partial class CatSurface
             int i=Math.Max(0,section-begin);
             return Mix(a[i],b[i],t);
         }
-        if(look.TipStyle=="honey")
-        {
-            patch.Add(Across(43,.76f));
-            patch.Add(Across(41,.60f));
-            patch.Add(Across(44,.54f));
-            patch.Add(Across(42,.42f));
-            patch.Add(Across(44,.28f));
-            using var white=new SolidBrush(look.Mark);
-            g.FillPolygon(white,patch.ToArray());
-            return;
-        }
         if(look.TipStyle=="short")
         {
             // A short, rounded sock following the tail, including partial lap passes.

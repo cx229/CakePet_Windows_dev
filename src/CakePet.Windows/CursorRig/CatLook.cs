@@ -43,7 +43,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool LilacTail {get;init;}
     public bool Mint {get;init;}
     public bool Trailblazer {get;init;}
-    public bool Honey {get;init;}
+    public bool DoubleRing {get;init;}
+    public bool WhiteEarTips {get;init;}
     public bool HoneyScarf {get;init;}
     public bool HoneyLeaf {get;init;}
     public bool TrailScarf {get;init;}
@@ -72,7 +73,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         "mint"=>("DAF7E0","ABDBCA"),"firefly"=>("DAF7E0","48959F"),
         "robin"=>("FFFFFF","F9D3E5"),"ranger"=>("9E9CAF","CA5060"),
         "pink"=>("F18DAF","C45D88"),"wanderer"=>(mark,"DB9DA3"),
-        "xiao" or "honey" or "trailblazer"=>(mark,line),_=>(fur,line)
+        "xiao" or "trailblazer"=>(mark,line),_=>(fur,line)
     };
     public string Forehead {get;init;}
     public bool CheekGems {get;init;}
@@ -171,7 +172,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
                 "oval"=>Color.FromArgb(242,234,249),"point" or "wide"=>Paint("markColor"),
                 "arc" when face=="mint"=>Color.FromArgb(250,251,243),_=>Color.White},
             Trailblazer=Text("faceStyle","")=="trailblazer",TrailScarf=Flag("trailScarf"),
-            Honey=face=="honey",HoneyScarf=Flag("honeyScarf"),HoneyLeaf=Flag("honeyLeaf"),
+            DoubleRing=eye==""&&effect=="doubleRing",WhiteEarTips=Flag("whiteEarTips"),
+            HoneyScarf=Flag("honeyScarf"),HoneyLeaf=Flag("honeyLeaf"),
             Xiao=Text("faceStyle","")=="xiao",Wanderer=Text("faceStyle","")=="wanderer",Klein=Text("faceStyle","")=="klein",
             JadeBeads=Flag("jadeBeads"),JadeStreak=Flag("jadeStreak"),KnotCharm=Flag("knotCharm"),WindCharm=Flag("windCharm"),
             IndigoTail=Flag("indigoTail"),SilkHat=Flag("silkHat"),
@@ -211,11 +213,11 @@ internal sealed partial class CatSurface
     private void PaintFaceDetails(GraphicsPath skin)
     {
         PaintChin(skin);
+        if(look.WhiteEarTips)WhiteEarMarkings(skin);
         switch(look.InnerEar)
         {
             case "plain" when look.CustomEar:
             case "trailblazer": TrailEars(skin);break;
-            case "honey": HoneyEars(skin);break;
             case "coffee": CoffeeEars(skin);break;
             case "wolf": WolfHeadColors(skin);break;
             case "mint": case "firefly": TintedFace(skin);break;

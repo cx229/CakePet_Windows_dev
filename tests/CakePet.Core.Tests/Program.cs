@@ -105,9 +105,12 @@ try
  var stelle=AppearanceLibrary.Builtin("星");
  var honey=AppearanceLibrary.Builtin("蜂蜜猫");
  Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
- Assert(honey["eyeStyle"]!.ToString()=="honey"&&honey["honeyLeaf"]!.GetValue<bool>()&&honey["honeyScarf"]!.GetValue<bool>(),"honey eye and outfit");
+ Assert(honey["eyeStyle"]!.ToString()==""&&honey["eyeFill"]!.ToString()=="doubleRing","honey uses the base round eye");
+ foreach(var key in new[]{"faceStyle","eyeSize","eyeSpacing","earSize","earShape","innerEar","cheekFur","tailWidths","tailLength","brushTail"})
+  Assert(honey[key]==null,"honey keeps template geometry "+key);
+ Assert(honey["whiteEarTips"]!.GetValue<bool>()&&honey["honeyLeaf"]!.GetValue<bool>()&&honey["honeyScarf"]!.GetValue<bool>(),"honey eye and outfit");
  CatTemplates.Apply(honey,"白酥");
- Assert(honey["honeyLeaf"]==null&&honey["honeyScarf"]==null&&honey["forehead"]==null,"reset honey accessories");
+ Assert(honey["honeyLeaf"]==null&&honey["honeyScarf"]==null&&honey["forehead"]==null&&honey["whiteEarTips"]==null&&honey["eyeFill"]==null,"reset honey accessories");
  var caelus=AppearanceLibrary.Builtin("穹");
  Assert(stelle["eyeStyle"]!.ToString()=="stelle"&&caelus["eyeStyle"]!.ToString()=="caelus","trailblazer eyes");
  Assert(stelle["trailScarf"]!.GetValue<bool>()&&caelus["trailScarf"]!.GetValue<bool>(),"shared scarf");

@@ -6,8 +6,8 @@ namespace CakePet.Core;
 public static class AppearanceCatalog
 {
     public static readonly string[] Foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
-    public static readonly (string Id,string Name)[] Eyes=new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫斜眼"),("storybook","童话圆眼"),("ring","圆环眼"),("stelle","星·翘睫眼"),("caelus","穹·斜圆眼"),("honey","蜜彩双环眼")};
-    public static readonly string[] EarTips=["lightEars","darkEars","jadeEars"];
+    public static readonly (string Id,string Name)[] Eyes=new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫斜眼"),("storybook","童话圆眼"),("ring","圆环眼"),("stelle","星·翘睫眼"),("caelus","穹·斜圆眼")};
+    public static readonly string[] EarTips=["lightEars","darkEars","jadeEars","whiteEarTips"];
     public static readonly string[] TailPatterns=["cloudTail","jadeTail","glowTail","whiteTip","lilacTail","seafoamTail","jadeStreak","indigoTail"];
     public static bool BodyDetail(string key)=>key is "stars" or "jadeScales"||EarTips.Contains(key)||TailPatterns.Contains(key);
     public static readonly (string Group,string Key,string Name,string Origin)[] Details=OfficialOutfits().Where(x=>BodyDetail(x.Key)).ToArray();
@@ -18,7 +18,7 @@ public static class AppearanceCatalog
         var teng=CatProfiles.Display("腾咪");
         return new (string Group,string Key,string Name,string Origin)[]{
             ("头部","visor","反光护目镜","游戏糕手"),("头部","shades","圆墨镜","墨镜猫咪"),
-            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),
+            ("耳部","lightEars","浅蓝耳尖","糯米团"),("耳部","darkEars","深色耳尖",teng),("耳部","jadeEars","青耳",yue),("耳部","whiteEarTips","白尖菱纹","蜂蜜猫"),
             ("身体","jadeScales","龙鳞",yue),
             ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
             ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫、蜂蜜猫"),

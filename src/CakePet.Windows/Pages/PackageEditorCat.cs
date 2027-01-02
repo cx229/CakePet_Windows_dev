@@ -181,8 +181,8 @@ internal sealed partial class PackageEditorPage
             if(pattern=="tabby"&&kind=="fine"||Read("indigoTail")=="true")Paint("stripeTipColor","尾尖色");
             Group("脸型与细节");
             Options("faceContour","脸型",["normal","round"],["标准","圆脸"],Feature("faceContour"));
-            Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint","honey"],
-                ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫","蜂蜜猫"],Feature("cheekFur"));
+            Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint"],
+                ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫"],Feature("cheekFur"));
             Options("whiskers","胡须",["none","wolf","coffee","caramel","xiao","wanderer"],["无","外弯","上挑","短须","双线","三线"],Feature("whiskers"));
             Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave","bib"],
                 ["无","椭圆","圆弧","宽弧","尖角","波浪","小圆斑"],Feature("chinStyle"));
@@ -197,8 +197,8 @@ internal sealed partial class PackageEditorPage
             Group("耳朵");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
             Options("innerEar","内耳样式",
-                ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer","honey"],
-                ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边","白尖菱纹"],Feature("innerEar"));
+                ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer"],
+                ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边"],Feature("innerEar"));
             PatternChoice("earTipChoice","耳尖");
             var inner=Feature("innerEar");
             var palette=CursorRig.CatLook.EarPalette(inner,Read("markColor",Fallback("markColor")).TrimStart('#'),
@@ -212,7 +212,7 @@ internal sealed partial class PackageEditorPage
             Options("brushTail","尾型",["false","true"],["猫尾","蓬松狼尾"],"false");
             PatternChoice("tailPatternChoice","尾纹");
             Flag("stars","尾巴星座",faceId=="nuomi");
-            if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short","honey"],["浅色斜纹","花纹色斜纹","花纹色短尾尖","软尖斜纹"],Feature("tipStyle"));
+            if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short"],["浅色斜纹","花纹色斜纹","花纹色短尾尖"],Feature("tipStyle"));
             Group("胸前与四肢");
             Options("chestStyle","胸前花纹",["none","oval"],["无","椭圆"],Feature("chestStyle"));
             if(Feature("chestStyle")=="oval")Paint("chestColor","胸前颜色");
@@ -248,10 +248,6 @@ internal sealed partial class PackageEditorPage
         string eye=Read("eyeStyle",Read("faceStyle"));
 
         if(eye=="ring")Paint("irisColor","眼底颜色");
-        else if(eye=="honey")
-        {
-            Paint("irisColor","外环颜色");Paint("eyeRimColor","内环颜色");Paint("pupilColor","瞳孔颜色");
-        }
         else if(eye=="wolf")
         {
             Paint("eyeRimColor","眼框颜色");Paint("pupilColor","主体颜色");Paint("irisColor","下部颜色");
@@ -260,11 +256,19 @@ internal sealed partial class PackageEditorPage
         {
             bool split=eye is "" or "nuomi" or "yue" or "snow";
             string effect=Read("eyeFill",Read("gradientEyes")=="true"?Read("still")=="芝麻酥"?"split":"gradient":"solid");
-            if(effect=="split"&&!split)effect="solid";
-            Options("eyeFill","虹膜填充",split?["solid","gradient","split"]:["solid","gradient"],
-                split?["纯色","渐变","下部分色"]:["纯色","渐变"],effect);
-            if(effect!="solid")Paint("irisTop","上部颜色");
-            Paint("irisColor",effect=="solid"?"虹膜颜色":"下部颜色");
+            if((effect=="split"&&!split)||(effect=="doubleRing"&&eye!=""))effect="solid";
+            Options("eyeFill","虹膜填充",
+                eye==""?["solid","gradient","split","doubleRing"]:split?["solid","gradient","split"]:["solid","gradient"],
+                eye==""?["纯色","渐变","下部分色","双色环"]:split?["纯色","渐变","下部分色"]:["纯色","渐变"],effect);
+            if(effect=="doubleRing")
+            {
+                Paint("irisColor","外环颜色");Paint("eyeRimColor","内环颜色");Paint("highlightColor","高光颜色");
+            }
+            else
+            {
+                if(effect!="solid")Paint("irisTop","上部颜色");
+                Paint("irisColor",effect=="solid"?"虹膜颜色":"下部颜色");
+            }
             Paint("pupilColor",eye=="bicolor"?"上眼睑颜色":"瞳孔颜色");
             if(eye is "nuomi" or "yue" or "amber" or "indigo" or "storybook")Paint("eyeAccentColor",eye is "nuomi" or "yue"?"眼下缘颜色":"眼角颜色");
         }

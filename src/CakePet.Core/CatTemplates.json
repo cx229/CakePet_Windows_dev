@@ -297,12 +297,12 @@
   },
   "蜂蜜猫": {
     "still": "蜂蜜猫",
-    "faceStyle": "honey",
     "furColor": "FEF0C0",
     "outlineColor": "30290C",
     "markColor": "FFFFFF",
     "pattern": "plain",
-    "eyeStyle": "honey",
+    "eyeStyle": "",
+    "eyeFill": "doubleRing",
     "eyeLineColor": "30290C",
     "irisColor": "DC76D6",
     "eyeRimColor": "9CCCDB",
@@ -322,11 +322,10 @@
     "whiteTip": true,
     "forehead": "tuft",
     "chinStyle": "bib",
-    "cheekFur": "honey",
-    "innerEar": "honey",
+    "whiteEarTips": true,
     "pawStyle": "tint",
     "chestStyle": "oval",
-    "tipStyle": "honey",
+    "tipStyle": "short",
     "mouthStyle": "hidden"
   }
 }
