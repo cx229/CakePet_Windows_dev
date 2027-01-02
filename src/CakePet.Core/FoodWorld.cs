@@ -121,6 +121,7 @@ public sealed class FoodWorld
             Nodes(Field(pair.Value,"actions")).Any(n=>Text(Field(n,"type"))=="animation.set"&&Items(Field(n,"modes")).Select(Text).Any(p.Role.Package.IsPlayable)));
     // Only direct events are observable. Reactions are never broadcast as new input.
     private bool observing;
+    private int observerOffset;
     // Computed once per pet. Only skip a dispatch if every declared observer has a
     // numeric upper bound. Compound conditions and dynamic bounds still run normally.
     private readonly Dictionary<PetEngine,double> observeRange=new();
@@ -129,7 +130,11 @@ public sealed class FoodWorld
         if(observing||pets.Count<2)return;
         observing=true;
         try{
-            foreach(var other in pets.ToArray()){
+            var candidates=pets.ToArray();
+            observerOffset=(observerOffset+1)%candidates.Length;
+            int start=observerOffset,responded=0;
+            for(int i=0;i<candidates.Length;i++){
+                var other=candidates[(start+i)%candidates.Length];
                 if(other==source||!other.CanInteract||other.Foraging||other.FollowingMouse||other.IsLuring||
                     other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true||
                     other.Role.Package.CatAt(other.Role.Animation.Current)?.Asleep==true||
@@ -139,7 +144,10 @@ public sealed class FoodWorld
                 var data=RoleData(other,source);
                 data["action"]=action;
                 other.Role.Dispatch("role.observed",data);
-                if(other.Role.PresentationProtected)petReady[other]=clockMs+5000;
+                if(other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true){
+                    petReady[other]=clockMs+5000;
+                    if(++responded>=2)break;
+                }
             }
         }finally{observing=false;}
     }
@@ -388,6 +396,7 @@ public sealed class FoodWorld
     public void Remove(FoodInstance food)
     {
         if(!foods.Remove(food))return;
+        if(HighlightedFood==food)HighlightedFood=null;
         food.Held=false;contacts.Remove(food);
         foreach(var key in ignored.Keys.Where(x=>x.Food==food).ToArray())ignored.Remove(key);
         foreach(var p in forage.Where(x=>x.Value==food).Select(x=>x.Key).ToArray())
@@ -404,6 +413,8 @@ public sealed class FoodWorld
     }
     private PetEngine? FindPet(Point p)=>pets.Where(x=>x.CanInteract&&x.Contains(p)).MinBy(x=>(x.Center-p).Length);
     // Use the body at release, never the grab offset, a projected landing or a swept path.
+    public FoodInstance? HighlightedFood {get;private set;}
+    public void PreviewDrop(PetEngine? pet)=>HighlightedFood=pet==null?null:DropTarget(pet);
     public FoodInstance? DropTarget(PetEngine pet)
     {
         if(!pet.FeedingEnabled||pet.Body.State!=PhysicalState.Dragging||!pets.Contains(pet))return null;
@@ -417,6 +428,7 @@ public sealed class FoodWorld
     }
     public bool TryDropPet(PetEngine pet)
     {
+        HighlightedFood=null;
         if(DropTarget(pet) is not {} food)return false;
         pet.ReleaseForMeal();
         Consume(food,pet,"roleDrop");

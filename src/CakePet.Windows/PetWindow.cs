@@ -291,7 +291,7 @@ internal sealed class PetWindow
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
         monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
-        engine.DragPointerTo(p,velocity.X);Render();
+        engine.DragPointerTo(p,velocity.X);foodWorld.PreviewDrop(engine);Render();
     }
     private void OnUp()
     {
@@ -321,6 +321,7 @@ internal sealed class PetWindow
     }
     private void FinishDrag(bool cancelled=false)
     {
+        foodWorld.PreviewDrop(null);
         dragging=false;if(clock.ElapsedMilliseconds-lastMouse>120)velocity=default;
         RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);if(cancelled||!foodWorld.TryDropPet(engine))engine.EndDrag(velocity,DesktopPlatform.Cursor());
         followIntent.Released(clock.ElapsedMilliseconds,true);

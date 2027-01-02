@@ -50,7 +50,8 @@
         "accentChance": 0.5,
         "activityParameter": "activity",
         "sleepParameter": "sleep",
-        "continueParameter": "again"
+        "continueParameter": "again",
+        "gapParameter": "activityGap"
       },
       "min": -10,
       "max": 10,
@@ -2883,6 +2884,201 @@
           "type": "animation.set",
           "modes": [
             "侧尾"
+          ],
+          "interrupt": true
+        }
+      ],
+      "requires": [
+        "role.observed"
+      ]
+    },
+    "party_visit": {
+      "name": "凑近看看",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.playChance]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "input.tap"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    5
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    "[self.params.playRange]"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "movement.approach",
+          "target": "[event.role]",
+          "speed": 1.6,
+          "distance": 0.55,
+          "durationMs": 1100
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "走动短距离"
+          ],
+          "interrupt": true
+        }
+      ],
+      "requires": [
+        "role.observed"
+      ]
+    },
+    "party_arrive": {
+      "name": "回应伙伴落地",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.playChance]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "physics.throwEnded"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    5
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    "[self.params.playRange]"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "侧尾",
+            "拍尾"
+          ],
+          "interrupt": true
+        }
+      ],
+      "requires": [
+        "role.observed"
+      ]
+    },
+    "party_leap": {
+      "name": "回应伙伴飞跃",
+      "groups": [
+        "角色互动"
+      ],
+      "probability": "[self.params.playChance]",
+      "conditions": {
+        "all": [
+          {
+            "signal": {
+              "event": "role.observed",
+              "filters": [
+                {
+                  "compare": [
+                    "[event.action]",
+                    "==",
+                    "physics.leapLanded"
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    5
+                  ]
+                },
+                {
+                  "compare": [
+                    "[event.role.distance]",
+                    "<=",
+                    "[self.params.playRange]"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "compare": [
+              "[self.idle]",
+              "==",
+              true
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "facing.target",
+          "target": "[event.role]"
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "抬头回应",
+            "高兴"
           ],
           "interrupt": true
         }
@@ -5846,7 +6042,10 @@
     "f022",
     "watch_lift",
     "watch_throw",
-    "watch_meal"
+    "watch_meal",
+    "party_visit",
+    "party_arrive",
+    "party_leap"
   ],
   "appearance": {
     "model": "baisu/2"
@@ -5910,6 +6109,14 @@
           "f_roll_speed",
           "f009"
         ]
+      },
+      "playTogether": {
+        "name": "结伴玩耍",
+        "functions": [
+          "party_visit",
+          "party_arrive",
+          "party_leap"
+        ]
       }
     },
     "parameters": {
@@ -5952,6 +6159,30 @@
         "default": 0.48,
         "min": 0,
         "max": 1
+      },
+      "playChance": {
+        "name": "回应附近伙伴的概率",
+        "note": "只在空闲时回应点击和落地。",
+        "type": "number",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+      },
+      "playRange": {
+        "name": "互动范围（身长）",
+        "note": "以角色之间的空隙计算。",
+        "type": "number",
+        "default": 2,
+        "min": 1,
+        "max": 5
+      },
+      "activityGap": {
+        "name": "日常活动间隔（秒）",
+        "note": "以这个时长为中心随机变化。",
+        "type": "number",
+        "default": 20,
+        "min": 5,
+        "max": 60
       }
     },
     "pages": [
@@ -5959,6 +6190,7 @@
         "name": "日常生活",
         "note": "闲逛、打盹和自然醒来",
         "keys": [
+          "activityGap",
           "activity",
           "sleep",
           "again"
@@ -5982,6 +6214,17 @@
         ],
         "modules": [
           "watch"
+        ]
+      },
+      {
+        "name": "结伴玩耍",
+        "note": "听到附近的动静时，偶尔凑近看看。",
+        "keys": [
+          "playChance",
+          "playRange"
+        ],
+        "modules": [
+          "playTogether"
         ]
       }
     ],
@@ -6078,14 +6321,15 @@
       },
       "party": {
         "name": "热闹派对",
-        "note": "更常围观和活动，吃饱还会长大。适合同时召唤多个角色。",
+        "note": "小伙伴被摸头时凑近看看，落地时互相回应。活动更频繁，吃饱会长大。",
         "modules": [
           "meals",
           "greetings",
           "watch",
           "pat",
           "mouse",
-          "landing"
+          "landing",
+          "playTogether"
         ],
         "settings": {
           "moveEnabled": true,
@@ -6103,11 +6347,14 @@
           "activity": 0.82,
           "sleep": 0.14,
           "again": 0.2,
-          "attention": 0.86
+          "attention": 0.86,
+          "playChance": 0.72,
+          "playRange": 3,
+          "activityGap": 10
         },
         "hide": []
       }
     }
   },
-  "contentVersion": "1.1"
+  "contentVersion": "1.2"
 }

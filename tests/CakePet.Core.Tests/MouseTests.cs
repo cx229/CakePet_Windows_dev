@@ -48,9 +48,9 @@ internal static class MouseTests
             return pet;
         }
         var intent=new FollowIntent();
-        var mode=new RoleSettings{MouseFollow=true};
+        var followOptions=new RoleSettings{MouseFollow=true};
         FollowDecision Decision(long now,double x,bool parked=false,bool hit=false)=>
-            intent.Decide(mode,now,new Point(x,0),default,100,false,parked,hit,false);
+            intent.Decide(followOptions,now,new Point(x,0),default,100,false,parked,hit,false);
         Check(Decision(0,200)==FollowDecision.Wait&&Decision(350,300)==FollowDecision.Wait&&Decision(500,400)==FollowDecision.Track,"moving cursor does not restart the delay");
         Check(Decision(520,90,true)==FollowDecision.Wait&&Decision(800,105,true)==FollowDecision.Wait,"parked jitter");
         Check(Decision(1000,5,true,true)==FollowDecision.Wait&&Decision(3499,12,true,true)==FollowDecision.Wait&&
@@ -58,11 +58,11 @@ internal static class MouseTests
         intent.Released(4000,true);
         Check(Decision(8999,400)==FollowDecision.Free&&Decision(9000,410)==FollowDecision.Free&&Decision(15000,420)==FollowDecision.Free,"respect manual placement");
         Check(Decision(15100,610)==FollowDecision.Wait&&Decision(15600,720)==FollowDecision.Track,"resume on intentional travel");
-        intent.Reset();mode=mode with{FollowMode="focus"};
+        intent.Reset();followOptions=followOptions with{FollowMode="focus"};
         Check(Decision(0,90,true)==FollowDecision.Wait&&Decision(12000,90,true)==FollowDecision.Wait,"focus stays parked");
-        intent.Reset();mode=mode with{FollowMode="natural"};
+        intent.Reset();followOptions=followOptions with{FollowMode="natural"};
         Check(Decision(0,90,true)==FollowDecision.Wait&&Decision(5300,90,true)==FollowDecision.Free,"natural resumes play");
-        intent.Reset();mode=mode with{FollowMode="free"};
+        intent.Reset();followOptions=followOptions with{FollowMode="free"};
         Check(Decision(0,210)==FollowDecision.Free&&Decision(2500,220)==FollowDecision.Free,"free ignores nearby cursor");
         var inputPause=new TypingPause();inputPause.Press(0);
         Check(inputPause.Age(100)>3000,"single key ignored");inputPause.Press(270);

@@ -42,11 +42,15 @@ internal sealed class FoodWindow
     internal void Render()
     {
         if(closingFromWorld)return;
-        int w=Math.Max(1,(int)Math.Round(food.Width)),h=Math.Max(1,(int)Math.Round(food.Height));
-        var x=food.Center.X-food.Width/2;var y=food.Center.Y-food.Height/2;var frame=food.Animation.Current;
+        bool active=world.HighlightedFood==food;
+        double zoom=active?1.12:1;
+        int w=Math.Max(1,(int)Math.Round(food.Width*zoom)),h=Math.Max(1,(int)Math.Round(food.Height*zoom));
+        var x=food.Center.X-w/2d;var y=food.Center.Y-h/2d;
+        double opacity=active?1:food.Opacity;
+        var frame=food.Animation.Current;
         if(frame!=rendered||lastW!=w||lastH!=h)
-        {layer.Paint(cache.GetFoodPixels(visual,frame,w,h),w,h,x,y,food.Opacity);rendered=frame;lastW=w;lastH=h;}
-        else layer.Place(x,y,food.Opacity);
+        {layer.Paint(cache.GetFoodPixels(visual,frame,w,h),w,h,x,y,opacity);rendered=frame;lastW=w;lastH=h;}
+        else layer.Place(x,y,opacity);
     }
     internal void CloseFromWorld(){if(closingFromWorld)return;closingFromWorld=true;held=false;layer.Release();layer.Dispose();}
 }

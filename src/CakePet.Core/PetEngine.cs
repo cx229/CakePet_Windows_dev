@@ -264,11 +264,12 @@ public sealed partial class PetEngine : IDisposable
                 if(!LeapEnabled||!ClimbEnabled||!CanInteract||Role.Snapped||Role.StaticStandby||Space==null||!Equals(Fact(facts,"inActivityRange"),true)||Space.Nearest(target,wrap:HorizontalWrap) is not BoundaryContact contact)return false;
                 StopTargetMovement();StopForage();EndLure(false);return TryDirectedLeap(contact,null);
             }
-            if(!CanInteract||Role.StaticStandby||Role.Snapped)return false;
+            if(!CanInteract||Role.StaticStandby||Role.Snapped||!Body.MotionEnabled||Body.MaxSpeed<=0)return false;
             var distance=TryNumber(resolve(Field(action,"distance")),out var d)?d:type=="movement.retreat"?2:.5;
             var speed=TryNumber(resolve(Field(action,"speed")),out var sp)?sp:1;
             if(distance<0||speed<=0)return false;
             StopFollowing();StopForage();EndLure(false);
+            approachRemaining=TryNumber(resolve(Field(action,"durationMs")),out var timeout)&&timeout>0?timeout/1000d:null;
             movementTarget=Identity(facts);lastMovementFacts=facts;movingAway=type=="movement.retreat";movementDistance=distance;
             movementDistanceUnit=Text(Field(action,"distanceUnit"))=="px"?"px":"rw";movementSpeedUnit=Text(Field(action,"speedUnit"))=="px/s"?"px/s":"rw/s";
             movementSpeed=Math.Min(speed,movementSpeedUnit=="px/s"?10000:10);return true;
@@ -586,7 +587,8 @@ public sealed partial class PetEngine : IDisposable
         var end=SurfaceMotion.NextWall(side,delta);
         if(SurfaceMotion.Touching(Body.Position,Bounds).HasFlag(end)&&!(ConnectedEdges?.Invoke()??Edge.None).HasFlag(end)&&Body.TryAttach(end,Bounds))RefreshGeometry();
     }
-    private void StopTargetMovement(){movementTarget=null;lastMovementFacts=null;}
+    private double? approachRemaining;
+    private void StopTargetMovement(){movementTarget=null;lastMovementFacts=null;approachRemaining=null;}
     private void FinishTargetMovement(bool reached,IReadOnlyDictionary<string,object?>? facts)
     {
         facts??=lastMovementFacts;StopTargetMovement();
@@ -595,6 +597,10 @@ public sealed partial class PetEngine : IDisposable
     private void AdvanceTargetMovement(double seconds)
     {
         if(movementTarget==null)return;
+        if(approachRemaining.HasValue){
+            approachRemaining-=seconds;
+            if(approachRemaining<=0){FinishTargetMovement(false,lastMovementFacts);return;}
+        }
         var facts=ResolveObject?.Invoke(movementTarget);
         if(facts==null||!CanInteract||Role.StaticStandby||Role.Snapped||!Equals(Fact(facts,"inActivityRange"),true)||!TryNumber(Fact(facts,"x"),out var x)||!TryNumber(Fact(facts,"y"),out var y))
         {FinishTargetMovement(false,facts);return;}

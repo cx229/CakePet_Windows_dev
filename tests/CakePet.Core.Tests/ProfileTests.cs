@@ -66,6 +66,19 @@ internal static class ProfileTests
         source.BeginDrag();
         Check(near.Role.FunctionPath=="watch_lift","nearby idle observer");
         Check(far.Role.FunctionPath!="watch_lift"&&passive.Role.FunctionPath!="watch_lift"&&busy.Role.FunctionPath=="external","respect range, profile and active animation");
+        var party=profiles.Write(profiles.Switch(quiet,"party"),"playChance",1d);
+        Check(!profiles.Disabled(party).Contains("party_visit")&&profiles.Disabled(lively).Contains("party_visit"),"distinct social preset");
+        using var guest=Create(310,party);
+        using var guest2=Create(340,party);
+        using var guest3=Create(370,party);
+        using var host=Create(150,party);
+        host.Role.Dispatch("input.tap");
+        var guests=new[]{guest,guest2,guest3};
+        Check(guests.Count(g=>g.Role.FunctionPath=="party_visit")==2,"limited local response");
+        foreach(var g in guests){
+            for(int i=0;i<90;i++)g.Step(16);
+            Check(g.Role.ReadDebugValue("self.targetMoving") is not true,"bounded social approach");
+        }
         Console.WriteLine("Profile and local observation tests passed.");
     }
 }

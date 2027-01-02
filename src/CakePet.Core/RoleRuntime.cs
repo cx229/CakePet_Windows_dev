@@ -75,7 +75,7 @@ public sealed class RoleRuntime
     {
         if(!initialized)return;
         Functions?.Dispatch(evt,data);
-        if(evt is "input.dragStart" or "physics.rollEntered" or "food.consumed")Observed?.Invoke(evt);
+        if(evt is "input.dragStart" or "physics.rollEntered" or "food.consumed" or "physics.throwEnded" or "physics.leapLanded" or "input.tap")Observed?.Invoke(evt);
     }
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}

@@ -96,7 +96,7 @@ internal sealed partial class PackageEditorPage
         if(editor.Document["behavior"]?["parameters"] is JsonObject inputs)
             foreach(var item in inputs)yield return "[self.params."+item.Key+"]";
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.food.art","event.food.definitionId","event.food.mode","event.food.packName","event.count","event.timer"})yield return "["+name+"]";
-        foreach(var key in new[]{"self.name","self.weekday","self.date","self.animation","self.pressed","self.holdSeconds","event.role.distancePx","event.food","event.seconds","event.range","event.unit","event.target"})yield return "["+key+"]";
+        foreach(var key in new[]{"self.name","self.weekday","self.date","self.animation","self.pressed","self.holdSeconds","event.role.distancePx","event.feedSource","event.food","event.seconds","event.range","event.unit","event.target"})yield return "["+key+"]";
         foreach(var d in AndroidVariables.Where(x=>!HiddenPickerVariables.Contains(x.Id)))yield return "["+d.Id+"]";
         foreach(var key in RoleSettingCapabilities.Entries.Keys)yield return "[self.config."+key+"]";
         if(editor.Document["variables"] is JsonObject vars)foreach(var v in vars){yield return "[self.vars."+v.Key+"]";if(v.Value?["type"]?.ToString()=="object")foreach(var field in new[]{"name","packName","distance","distancePx","x","y","held","scale"})yield return "[self.vars."+v.Key+"."+field+"]";}
@@ -572,7 +572,7 @@ internal sealed partial class PackageEditorPage
             switch(id)
             {
                 case "role.observed":
-                    Options("action","附近动作",new[]{"","input.dragStart","physics.rollEntered","food.consumed"},new[]{"不限","被提起","开始滚动","吃东西"});
+                    Options("action","附近动作",new[]{"","input.dragStart","physics.rollEntered","food.consumed","input.tap","physics.throwEnded","physics.leapLanded"},new[]{"不限","被提起","开始滚动","吃东西","被点击","抛掷落地","飞跃落地"});
                     TextField("role.distance","最远距离（身长）","3",true);break;
                 case "input.clicks":TextField("count","连续点击次数","1",true);break;
                 case "input.holdReached":case "input.holdReleased":TextField("seconds",id=="input.holdReached"?"达到时长（秒）":"至少按住（秒）","0.5",true);break;

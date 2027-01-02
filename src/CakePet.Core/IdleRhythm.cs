@@ -35,6 +35,10 @@ internal sealed class IdleRhythm
         int Number(JsonElement item,int fallback)=>item.ValueKind==JsonValueKind.Number&&item.TryGetInt32(out int n)?Math.Clamp(n,1000,3600000):fallback;
         int Duration()
         {
+            if(Text(Field(plan,"gapParameter")) is {Length:>0} binding&&parameter(binding) is double seconds){
+                int center=(int)Math.Clamp(seconds*1000,1500,2700000);
+                return random.Next(center*7/10,center*13/10+1);
+            }
             var range=Items(Field(plan,"steadyMs")).ToArray();
             int min=Number(range.ElementAtOrDefault(0),16000),max=Number(range.ElementAtOrDefault(1),32000);
             return random.Next(min,Math.Max(min,max)+1);
