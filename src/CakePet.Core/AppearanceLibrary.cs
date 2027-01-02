@@ -13,7 +13,7 @@ public sealed class AppearanceLibrary
         ("脸型与嘴巴","faceStyle faceContour cheekFur whiskers chinStyle chinColor jadeCurl blush mole cheekGems forehead noseLines mouthStyle outingMouth mouthColor"),
         ("耳朵","earSize earShape innerEar innerEarColor innerEarAccentColor jadeEars lightEars darkEars"),
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail tipStyle whiteTip stars jadeTail glowTail cloudTail seafoamTail lilacTail"),
-        ("装扮","wolfLock bow bell trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
+        ("装扮","wolfLock bow bell honeyLeaf honeyScarf trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
         ("肉垫","pads padColor"),
         ("食物","foodChoice foodChoices foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
@@ -35,7 +35,7 @@ public sealed class AppearanceLibrary
         foreach(string key in new[]{"brushTail","whiteTip","dragonHorns","jadeEars","jadeScales","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",
             "starPatch","rubyDrop","starCollar","brassRing","seafoamTail",
-            "trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})copy[key]??=false;
+            "honeyLeaf","honeyScarf","trailScarf","jadeBeads","jadeStreak","knotCharm","windCharm","indigoTail","silkHat","iceFlower","nightFlower","moonHook","petalCollar","rangerHat","crescentCollar","songHalo","featherWings","starCape","lilacTail"})copy[key]??=false;
         copy["stars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["bell"]??=copy["faceStyle"]?.ToString()=="yuan";
         return copy;

@@ -70,6 +70,8 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
+            if(i==5&&look.Honey&&pose.Drive=="rest"&&!pose.Has("feed"))
+                v.Z-=5*pose.TailFront*(1-pose.Flat)*(1-pose.Peek);
             if(i is 8 or 9)
             {
                 // Space the eyes around the moving muzzle, not the skull origin.
@@ -251,7 +253,7 @@ internal sealed partial class CatSurface
                 if(overlay&&pose.HasBody)cat.Overlay(true);
                 return buffer;
             }
-            using var pawMask=(look.TrailScarf||look.TravelerPendant||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
+            using var pawMask=(look.HoneyScarf||look.TrailScarf||look.TravelerPendant||look.Bell||look.Bow||look.GoldRibbon||look.TasselCollar||look.StarCollar||look.CrescentCollar||look.PetalCollar||look.StarCape||look.Scarf)&&pose.Hang>0 ? new GraphicsPath(FillMode.Winding) : null;
             cat.collarPawMask=pawMask;
             cat.Layers(form,pack,-1);
             if(pose.HasBody)
@@ -843,7 +845,8 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
+            if(look.CheekFur=="honey")ShapedCheeks(c.Points,[0,1,3,6,10,14,7,3,1,0]);
+            else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
             else if(look.CheekFur=="robin")ShapedCheeks(c.Points,[0,4,18,8,0,3,22,13,5,1,0,0]);
@@ -935,6 +938,9 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
+        if(look.Forehead=="tuft")HoneyTuft(c.Points);
+        if(look.HoneyLeaf)HoneyLeaf(edgeR);
+        if(look.HoneyScarf&&pose.RestAmount<.62f)HoneyScarf(c.Points);
         if(look.TrailScarf&&pose.RestAmount<.62f)TrailScarf(c.Points);
         if(look.WolfLock||look.Whiskers=="wolf"||look.Visor)WolfAccessories();
         if(look.Whiskers=="coffee"||look.Shades)CoffeeAccessories();
@@ -1114,6 +1120,7 @@ internal sealed partial class CatSurface
                 open=Math.Min(1,2.1f*open);
             }
             if(look.EyeStyle is "stelle" or "caelus")TrailEye(j,open,style,iris,pupilInk);
+            else if(look.EyeStyle=="honey")HoneyEye(j,open,style,iris,pupilInk);
             else if(look.EyeStyle=="ring")RingEye(open);
             else if(look.EyeStyle is "amber" or "indigo" or "storybook")TravelerEye(j,open,style,iris,pupilInk);
             else if(look.EyeStyle=="marchStar")MarchEye(j,open,style);

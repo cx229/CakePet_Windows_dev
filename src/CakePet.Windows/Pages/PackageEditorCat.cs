@@ -181,13 +181,13 @@ internal sealed partial class PackageEditorPage
             if(pattern=="tabby"&&kind=="fine"||Read("indigoTail")=="true")Paint("stripeTipColor","尾尖色");
             Group("脸型与细节");
             Options("faceContour","脸型",["normal","round"],["标准","圆脸"],Feature("faceContour"));
-            Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint"],
-                ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫"],Feature("cheekFur"));
+            Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint","honey"],
+                ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫","蜂蜜猫"],Feature("cheekFur"));
             Options("whiskers","胡须",["none","wolf","coffee","caramel","xiao","wanderer"],["无","外弯","上挑","短须","双线","三线"],Feature("whiskers"));
-            Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave"],
-                ["无","椭圆","圆弧","宽弧","尖角","波浪"],Feature("chinStyle"));
+            Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave","bib"],
+                ["无","椭圆","圆弧","宽弧","尖角","波浪","小圆斑"],Feature("chinStyle"));
             if(Feature("chinStyle")!="none")Paint("chinColor","下巴颜色");
-            Options("forehead","额纹",["none","gem","zigzag","brows"],["无","菱形印记","折线","双眉斑"],Feature("forehead"));
+            Options("forehead","额纹",["none","gem","zigzag","brows","tuft"],["无","菱形印记","折线","双眉斑","双翘毛"],Feature("forehead"));
             panel.Children.Add(Ui.Text("面部点缀",12,true));
             Flag("cheekGems","颊侧宝石",faceId=="robin");
             Flag("noseLines","鼻梁短纹",faceId=="caramel");
@@ -197,8 +197,8 @@ internal sealed partial class PackageEditorPage
             Group("耳朵");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
             Options("innerEar","内耳样式",
-                ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer"],
-                ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边"],Feature("innerEar"));
+                ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer","honey"],
+                ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边","白尖菱纹"],Feature("innerEar"));
             PatternChoice("earTipChoice","耳尖");
             var inner=Feature("innerEar");
             var palette=CursorRig.CatLook.EarPalette(inner,Read("markColor",Fallback("markColor")).TrimStart('#'),
@@ -212,7 +212,7 @@ internal sealed partial class PackageEditorPage
             Options("brushTail","尾型",["false","true"],["猫尾","蓬松狼尾"],"false");
             PatternChoice("tailPatternChoice","尾纹");
             Flag("stars","尾巴星座",faceId=="nuomi");
-            if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short"],["浅色斜纹","花纹色斜纹","花纹色短尾尖"],Feature("tipStyle"));
+            if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short","honey"],["浅色斜纹","花纹色斜纹","花纹色短尾尖","软尖斜纹"],Feature("tipStyle"));
             Group("胸前与四肢");
             Options("chestStyle","胸前花纹",["none","oval"],["无","椭圆"],Feature("chestStyle"));
             if(Feature("chestStyle")=="oval")Paint("chestColor","胸前颜色");
@@ -248,6 +248,10 @@ internal sealed partial class PackageEditorPage
         string eye=Read("eyeStyle",Read("faceStyle"));
 
         if(eye=="ring")Paint("irisColor","眼底颜色");
+        else if(eye=="honey")
+        {
+            Paint("irisColor","外环颜色");Paint("eyeRimColor","内环颜色");Paint("pupilColor","瞳孔颜色");
+        }
         else if(eye=="wolf")
         {
             Paint("eyeRimColor","眼框颜色");Paint("pupilColor","主体颜色");Paint("irisColor","下部颜色");

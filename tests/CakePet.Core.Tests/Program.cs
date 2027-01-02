@@ -103,6 +103,11 @@ try
  CatTemplates.Apply(presetForm,"白酥");
  Assert(presetForm["silkHat"]==null&&presetForm["jadeBeads"]==null&&presetForm["windCharm"]==null&&presetForm["knotCharm"]==null,"clear trio outfits");
  var stelle=AppearanceLibrary.Builtin("星");
+ var honey=AppearanceLibrary.Builtin("蜂蜜猫");
+ Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
+ Assert(honey["eyeStyle"]!.ToString()=="honey"&&honey["honeyLeaf"]!.GetValue<bool>()&&honey["honeyScarf"]!.GetValue<bool>(),"honey eye and outfit");
+ CatTemplates.Apply(honey,"白酥");
+ Assert(honey["honeyLeaf"]==null&&honey["honeyScarf"]==null&&honey["forehead"]==null,"reset honey accessories");
  var caelus=AppearanceLibrary.Builtin("穹");
  Assert(stelle["eyeStyle"]!.ToString()=="stelle"&&caelus["eyeStyle"]!.ToString()=="caelus","trailblazer eyes");
  Assert(stelle["trailScarf"]!.GetValue<bool>()&&caelus["trailScarf"]!.GetValue<bool>(),"shared scarf");

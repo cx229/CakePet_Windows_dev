@@ -30,7 +30,7 @@ internal sealed partial class PackageEditorPage
         static string Variant(string key)=>key switch
         {
             "rangerHat" or "silkHat"=>"hat",
-            "trailScarf" or "scarf"=>"scarf",
+            "honeyScarf" or "trailScarf" or "scarf"=>"scarf",
             "visor" or "shades" or "starPatch"=>"glasses",
             "dragonHorns" or "crownHorns"=>"horns",
             _=>key

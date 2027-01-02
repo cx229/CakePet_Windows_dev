@@ -45,7 +45,7 @@ internal sealed partial class Launcher
                 source.DecodePixelWidth=144;source.StreamSource=stream;source.EndInit();source.Freeze();image.Source=source;
             }
             card.Children.Add(image);
-            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕" or "冰糕" or "魈" or "流浪者" or "童话猫" or "克猫猫" or "星" or "穹"=>"初心丶CX",_=>""};
+            string creator=skin switch{"白酥" or "芝麻酥" or "雪花酥"=>"兰源","元咪" or "糯米团" or "狼咪" or "咖啡喵" or "萤绒绒" or "月咪" or "腾咪" or "薄荷猫" or "谐乐小喵" or "不死途" or "焦糖糕" or "冰糕" or "魈" or "流浪者" or "童话猫" or "克猫猫" or "星" or "穹" or "蜂蜜猫"=>"初心丶CX",_=>""};
             var title=Ui.CompactText(CatProfiles.Display(skin),14);title.TextAlignment=TextAlignment.Center;card.Children.Add(title);
             var by=Ui.CompactText(creator,12,true);by.TextAlignment=TextAlignment.Center;card.Children.Add(by);
             strip.Children.Add(new Border{Background=Ui.Brush("Surface"),CornerRadius=new CornerRadius(16),
@@ -67,7 +67,7 @@ internal sealed partial class Launcher
         Credit("Shimeji（Kilkakon）","感谢为部分桌宠交互和物理逻辑提供参考。","Sky",
             Link("查看 Shimeji","https://github.com/Kilkakon/Shimeji"));
         body.Children.Add(credits);
-        var note=Ui.Text("白酥为基础模板，其他内置形象的角色灵感来自《崩坏：星穹铁道》。相关角色与素材权利归各自权利人所有。",12,true);
+        var note=Ui.Text("白酥为基础模板，部分内置形象的角色灵感来自《崩坏：星穹铁道》。相关角色与素材权利归各自权利人所有。",12,true);
         note.Margin=new Thickness(6,8,6,0);body.Children.Add(note);
         Title("版本与反馈");
         string sha=typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(x=>x.Key=="CakePetCommit")?.Value??"";

@@ -14,6 +14,55 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        if(mode=="@honey")
+        {
+            Directory.CreateDirectory(output);
+            var form=AppearanceLayers.Freeze(AppearanceLibrary.Builtin("蜂蜜猫"));
+            void Save(CatPose pose,string name,bool overlay=false,int size=600)
+            {
+                var pixels=CursorRig.CatSurface.Draw(pose,form,size,1,overlay,pack,useTrack:false);
+                var bmp=BitmapSource.Create(size,size,96,96,PixelFormats.Pbgra32,null,pixels,size*4);
+                var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+                using var file=File.Create(Path.Combine(output,name+".png"));
+                enc.Save(file);
+            }
+            Save(pack.CatAt(pack.Modes["外出"].Frames[0])!,"outing",false,1000);
+            foreach(var (name,id) in new[]{("sit","静坐"),("walk","走路"),("lift","轻晃提起"),("eat","投食")})
+            {
+                var track=new CatTransition();
+                int now=0,n=0;
+                void Key(string action,int index,int count,bool save=true)
+                {
+                    var key=pack.CatAt(pack.Modes[action].Frames[index])!;
+                    for(int i=0;i<count;i++,now+=40)
+                    {
+                        var sample=track.Sample(key,action,count*40,i*40,now)!;
+                        if(!save)continue;
+                        Save(sample,$"{name}-{n:D3}");
+                        if(n==0||n==4||n==14)Save(sample,$"rig-{name}-{n:D3}",true);
+                        n++;
+                    }
+                }
+                if(id=="静坐")
+                {
+                    Key(id,0,61);Key(id,1,3);Key(id,2,4);Key(id,3,3);Key(id,4,4);
+                }
+                else if(id=="走路"||id=="轻晃提起")
+                {
+                    int steps=id=="走路"?3:2;
+                    for(int i=0;i<steps*2;i++)Key(id,i%steps,id=="走路"?2:9,false);
+                    for(int i=0;i<steps*6;i++)Key(id,i%steps,id=="走路"?2:9);
+                }
+                else
+                {
+                    Key("静坐",0,10);
+                    Key("吸引",0,9);
+                    for(int i=0;i<6;i++)Key("投食",i,2);
+                    Key("静坐",0,14);
+                }
+            }
+            return;
+        }
         if(mode.StartsWith("@presets=",StringComparison.Ordinal))
         {
             PresetFrames(pack,mode[9..].Split(',',StringSplitOptions.TrimEntries),output);
