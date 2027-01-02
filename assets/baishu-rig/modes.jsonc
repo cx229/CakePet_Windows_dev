@@ -2512,13 +2512,13 @@
       "actions": [
         {
           "type": "vibration.play",
-          "duration": 30
+          "duration": 30,
+          "platform": "android"
         },
         {
           "type": "size.reset"
         }
-      ],
-      "platform": "android"
+      ]
     },
     "f_instance_init": {
       "name": "初始化角色",
@@ -2722,7 +2722,8 @@
       "actions": [
         {
           "type": "vibration.play",
-          "duration": 15
+          "duration": 15,
+          "platform": "android"
         },
         {
           "type": "food.create"
@@ -2730,8 +2731,7 @@
       ],
       "groups": [
         "玩家交互"
-      ],
-      "platform": "android"
+      ]
     },
     "watch_lift": {
       "name": "围观提起",
@@ -4377,7 +4377,8 @@
         }
       ],
       "type": "skeletal",
-      "rig": "skeletal/baisu.cp3d.json"
+      "rig": "skeletal/baisu.cp3d.json",
+      "movement": "instant"
     },
     "探头": {
       "loopMode": "timed",
@@ -6619,7 +6620,10 @@
           "autoFeed": false,
           "feedGrowEnabled": false,
           "thinkingEnabled": false,
-          "forageLeapProbability": 0.55
+          "forageLeapProbability": 0.55,
+          "forageStrategy": "smart",
+          "forageLandingLimit": 2,
+          "forageLeap": false
         },
         "values": {
           "activity": 0.06,
@@ -6661,7 +6665,10 @@
           "mouseWheel": true,
           "wallClimb": true,
           "leapEnabled": true,
-          "snapEnabled": true
+          "snapEnabled": true,
+          "forageStrategy": "free",
+          "forageLandingLimit": 2,
+          "forageLeap": true
         },
         "values": {
           "activity": 0.28,
@@ -6698,7 +6705,10 @@
           "mouseWheel": true,
           "wallClimb": true,
           "leapEnabled": true,
-          "snapEnabled": true
+          "snapEnabled": true,
+          "forageStrategy": "smart",
+          "forageLandingLimit": 2,
+          "forageLeap": true
         },
         "values": {
           "activity": 0.52,
@@ -6736,7 +6746,10 @@
           "mouseWheel": true,
           "wallClimb": true,
           "leapEnabled": true,
-          "snapEnabled": true
+          "snapEnabled": true,
+          "forageStrategy": "smart",
+          "forageLandingLimit": 3,
+          "forageLeap": true
         },
         "values": {
           "activity": 0.82,
@@ -6759,5 +6772,5 @@
       }
     }
   },
-  "contentVersion": "1.3"
+  "contentVersion": "1.4"
 }

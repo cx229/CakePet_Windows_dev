@@ -7,6 +7,10 @@ public static class SettingLimits
     public static IReadOnlyList<NumericSetting> Specs {get;}=new NumericSetting[]{
         new("Count","召唤数量","显示与交互",1,30,1,"个"),new("Scale","大小","显示与交互",.5,3,.01,"倍"),new("Opacity","透明度","显示与交互",0,1,.01,""),
         new("MaxSpeed","最大速度","移动",0,20000,100,"px/s"),new("Gravity","重力强度","移动",0,10000,100,"px/s²"),new("Bounce","反弹系数","移动",0,2,.1,""),new("ThrowCoefficient","抛掷系数","移动",0,3,.05,"倍"),new("ForageMultiplier","觅食速度加成","觅食",0,3,.05,"倍"),new("ForageLeapProbability","觅食飞跃概率","觅食",0,1,.01,""),new("LeapProbability","飞跃概率","移动",0,.5,.01,""),new("LeapSpeed","飞跃速度","移动",100,5000,25,"px/s"),
+        new("ForageMinDistance","最短飞跃距离","觅食",0,8,.25,"身长"),
+        new("ForageLandingRange","落点避让范围","觅食",.25,4,.25,"身长"),
+        new("ForageLandingLimit","同一落点飞跃上限","觅食",1,10,1,"只"),
+        new("ForageLeapInterval","飞跃觅食间隔","觅食",0,60,1,"秒"),
         new("GazeSeconds","视线关注时长","鼠标交互",0.5,20,0.5,"秒"),
         new("GazeRest","视线休息间隔","鼠标交互",0,30,1,"秒"),
         new("GazeSpeed","视线移动速度","鼠标交互",0.3,3,0.1,"倍"),
@@ -39,7 +43,7 @@ public static class SettingLimits
     {
         if(settings.Limits==null||settings.Limits.Count==0)return settings;
         var node=System.Text.Json.JsonSerializer.SerializeToNode(settings,CoreJson.Indented.RoleSettings)!.AsObject();
-        foreach(var spec in Specs){if(!settings.Limits.ContainsKey(spec.Key))continue;var limit=Get(settings,spec);var parent=Parent(node,spec.Key);var leaf=Leaf(spec.Key);if(parent[leaf] is not JsonValue v||!double.TryParse(v.ToString(),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var n))continue;var value=Math.Clamp(n,limit.Min,limit.Max);parent[leaf]=spec.Key is "Count" or "FoodLimit" or "FoodLifetimeSeconds"?JsonValue.Create((int)Math.Round(value)):JsonValue.Create(value);}
+        foreach(var spec in Specs){if(!settings.Limits.ContainsKey(spec.Key))continue;var limit=Get(settings,spec);var parent=Parent(node,spec.Key);var leaf=Leaf(spec.Key);if(parent[leaf] is not JsonValue v||!double.TryParse(v.ToString(),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var n))continue;var value=Math.Clamp(n,limit.Min,limit.Max);parent[leaf]=spec.Key is "Count" or "ForageLandingLimit" or "FoodLimit" or "FoodLifetimeSeconds"?JsonValue.Create((int)Math.Round(value)):JsonValue.Create(value);}
         return node.DeserializeRole();
     }
     private static RoleSettings DeserializeRole(this JsonObject node)=>System.Text.Json.JsonSerializer.Deserialize(node.ToJsonString(),CoreJson.Indented.RoleSettings)??throw new InvalidDataException("无效设置");
@@ -60,7 +64,7 @@ public static class SettingLimits
             "显示-适应"=>new[]{"MonitorId","ScreenConnect"},
             "移动"=>new[]{"Move","MaxSpeed","GravityEnabled","Gravity","GravityEdges","BounceEnabled","Bounce","BounceEdges","Throw","ThrowCoefficient","Climb","Leap","LeapProbability","LeapSpeed"},
             "鼠标交互"=>new[]{"WatchCursor","GazeMode","GazeSeconds","GazeRest","GazeSpeed","GazeRange","CursorThreshold","FollowInterest","MouseEvents","MouseFollow","MouseSpeed","MouseDistance","FollowMode","FollowDelay","QuietTyping","DimTyping","TypingResume","PreferMouse","MouseLeft","MouseRight","MouseWheel"},
-            "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageLeapProbability","ForageMultiplier"},
+            "觅食"=>new[]{"Forage","ForagePath","ForageLeap","ForageStrategy","ForageMinDistance","ForageLandingRange","ForageLandingLimit","ForageLeapInterval","ForageLeapProbability","ForageMultiplier"},
             "吸附边缘"=>new[]{"Snap","SnapDistance","SnapSpeed","SnapEdges"},
             "投食"=>new[]{"Feed","AutoFeed","FoodMinSeconds","FoodMaxSeconds","FoodLimit","FoodLifetimeSeconds","FoodAutoExpire","FoodScale","FoodOpacity","FoodAtEdge","FoodWeights","FoodAppearances","Grow","FeedGrowth","MaxScale"},
             "碎碎念"=>new[]{"Thinking","ThoughtStyle","ThoughtLocation","ThoughtRestMin","ThoughtRestMax"},

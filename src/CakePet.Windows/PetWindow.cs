@@ -27,6 +27,9 @@ internal sealed class PetWindow
     private readonly FoodWorld foodWorld;
     private readonly Stopwatch clock=Stopwatch.StartNew();
     private long lastMouse;
+    [DllImport("user32.dll")]private static extern uint GetDoubleClickTime();
+    private readonly long clickWindow=Math.Clamp((long)GetDoubleClickTime(),300,480);
+    private long feedbackUntil;
     private int clickCount;
     private long lastClick,pressedSince;
     private double[] holdThresholds=Array.Empty<double>();
@@ -185,6 +188,9 @@ internal sealed class PetWindow
         desktopCues=role.Package.Authored?.DesktopCues(settings)??new();
         if(!settings.WatchCursor||old.GazeMode!=settings.GazeMode)ObserveCursor(null);
         if(!WantsMouse)engine.SampleMouse(null);
+        engine.ForageStrategy=settings.ForageStrategy;engine.ForageMinDistance=settings.ForageMinDistance;
+        engine.ForageLandingRange=settings.ForageLandingRange;engine.ForageLandingLimit=settings.ForageLandingLimit;
+        engine.ForageLeapInterval=settings.ForageLeapInterval;
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
         else if(old.MaxScale!=settings.MaxScale&&CurrentScale>settings.MaxScale)engine.Resize(role.Package.AnchorRes*settings.MaxScale);
@@ -279,7 +285,7 @@ internal sealed class PetWindow
         engine.OffsetInitialPosition(new P(index*30,0));
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
-        layer.Lost+=()=>{if(pressed){pressed=false;if(dragging){velocity=default;FinishDrag(true);}}};
+        layer.Lost+=()=>{if(pressed){clickCount=0;pressed=false;if(dragging){velocity=default;FinishDrag(true);}}};
         ConfigureHoldThresholds();
         engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>key.StartsWith("self.config.",StringComparison.Ordinal)?RoleSettingCapabilities.Read(settings,key[12..]):null};
         engine.HostAction=(action,resolve)=>{
@@ -318,6 +324,7 @@ internal sealed class PetWindow
     private P Screen(){var p=DesktopPlatform.Cursor();return new P(p.X,p.Y);}
     private void OnDown()
     {
+        if(clickCount>0&&clock.ElapsedMilliseconds-lastClick>=clickWindow)FlushClicks();
         pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=engine.AnchorWorld;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
         if(!layer.Capture())pressed=false;
     }
@@ -326,7 +333,7 @@ internal sealed class PetWindow
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
         if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
-        if(!dragging){dragging=true;engine.BeginPointerDrag(pressedAt,pressedBody);}
+        if(!dragging){dragging=true;clickCount=0;feedbackUntil=0;engine.BeginPointerDrag(pressedAt,pressedBody);}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
@@ -345,10 +352,12 @@ internal sealed class PetWindow
             if(releaseThreshold is double minimum&&elapsed>=minimum){clickCount=0;role.Dispatch("input.holdReleased",new Dictionary<string,object?>{{"seconds",elapsed}});}
             else if(!HoldConsumed){
                 var now=clock.ElapsedMilliseconds;
-                if(clickCount>0&&now-lastClick>300)FlushClicks();
-                clickCount++;lastClick=now;
-                // Authored taps are immediate. Counted gestures remain a separate event.
-                if(role.Package.Version==RolePackage.ContractVersion)role.Dispatch("input.tap");
+                if(!role.Functions.NeedsClickCount&&role.Package.Version==RolePackage.ContractVersion)
+                    role.CompleteClicks(1);
+                else{
+                    clickCount++;lastClick=now;
+                    feedbackUntil=now+120;
+                }
             }
         }
         Render();
@@ -356,8 +365,7 @@ internal sealed class PetWindow
     private void FlushClicks()
     {
         if(clickCount==0)return;int count=clickCount;clickCount=0;if(!engine.CanInteract)return;
-        if(count==1&&role.Package.Version!=RolePackage.ContractVersion)role.Dispatch("input.tap");
-        role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
+        role.CompleteClicks(count);
     }
     private void FinishDrag(bool cancelled=false)
     {
@@ -492,7 +500,7 @@ internal sealed class PetWindow
     {
         if(closed)return;
         if(dragging)engine.UpdatePlacement(previousMouse,clock.ElapsedMilliseconds-lastMouse>120?0:velocity.Length,dt);
-        CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=300)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
+        CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=clickWindow)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
     }
@@ -542,6 +550,11 @@ internal sealed class PetWindow
         }
         double fraction=Math.Clamp((now-anchorStart)/135d,0,1);
         var shift=anchorShift*(1-fraction*fraction*(3-2*fraction));
+        // A small visual press acknowledges the click without emitting a tap or changing the physics.
+        if(!dragging&&feedbackUntil>now){
+            var amount=Math.Min(3,size*.018)*Math.Sin(Math.PI*(feedbackUntil-now)/120d);
+            shift+=SurfaceMotion.ToScreen(new P(0,amount),edge);
+        }
         var origin=snapshot.Origin+shift;
         if(sample!=displayedCat||!paintedOrigin.Equals(origin))inputHitCached=false;
         paintedOrigin=origin;paintedAnchor=snapshot.AnchorOffset-shift;

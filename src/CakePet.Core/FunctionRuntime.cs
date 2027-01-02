@@ -34,6 +34,8 @@ public sealed class FunctionRuntime
     private HashSet<string> disabled=new();
     private Dictionary<string,object> parameters=new();
     private (string Id,string Data)? applied;
+    public bool NeedsClickCount=>program.CountedBindings.Any(Allows);
+    internal bool CountedGestureSelected {get;private set;}
     public bool Allows(string id)=>!disabled.Contains(id);
     public object? Parameter(string name)=>parameters.GetValueOrDefault(name);
     internal bool Configure(RoleSettings s)
@@ -189,6 +191,7 @@ public sealed class FunctionRuntime
             var p=Field(f.Function.Value,"probability");var probability=p.ValueKind==JsonValueKind.Undefined?1:TryNumber(program.Value(p,k=>ReadBound(f.Context.Bindings,k,ReadValue),random),out var n)?Math.Clamp(n,0,1):0;
             return onlyFunction!=null||evt=="menu.actionSelected"||random.NextDouble()<probability;
         }).Select(f=>f.Function.Key),scope,evt,ReadSnapshot,random);
+        if(evt=="input.clicks")CountedGestureSelected=selected.Count!=0;
         exclusiveResources=program.EffectiveRules(scope,evt,ReadSnapshot).SelectMany(rule=>Items(Field(rule,"exclusiveResources")).Select(Text)).ToHashSet(StringComparer.Ordinal);
         resourceOwners.Clear();presented.Clear();pendingRestrictions.Clear();
         int actionBudget=8192;

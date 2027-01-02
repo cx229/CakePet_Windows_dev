@@ -212,9 +212,9 @@ public sealed partial class PetEngine : IDisposable
         Body.Constrain(bounds);
         Role.SystemValue=ReadFunctionValue;Role.PlatformAction=ExecuteFunctionAction;
         Body.ProjectMotion=(from,next)=>Space==null?ConnectedMotion?.Invoke(from,next):null;
-        Role.FrameEntered+=OnFrame;
+        Role.FrameEntered+=OnFrame;Role.MotionAdvanced+=ApplyFrameMotion;
         Role.ChooseAutomaticFunction=ChooseAmbientAction;
-        ApplyFrameMotion(Role.Animation.Current);
+        ApplyEntryMotion(Role.Animation.Current);
     }
     private long nextFoodCheck,nextLeapCheck;
     internal long SatisfiedUntil;
@@ -405,10 +405,41 @@ public sealed partial class PetEngine : IDisposable
             if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;
             forageTarget=null;return false;
         }
-        if(allowLeap&&ForageLeapEnabled&&Space!=null&&random.NextDouble()<ForageLeapProbability&&Space.Nearest(target,wrap:HorizontalWrap) is BoundaryContact destination&&TryDirectedLeap(destination,target))return true;
+        if(allowLeap&&ForageLeapEnabled&&Space!=null&&Space.Nearest(target,wrap:HorizontalWrap) is BoundaryContact destination&&TryDirectedLeap(destination,target))return true;
         forageTarget=target;TryAttachCurrent();
         if(Body.State!=PhysicalState.Climbing||!double.IsFinite(ForageDistance(target))){forageTarget=null;return false;}
         UpdateForageFacing();if(Role.Functions!=null){Role.RefreshFunctions();return true;}if(Role.EnterSustained(ForagePath,requireAnimation:false))return true;forageTarget=null;return false;
+    }
+    // Only gate the irreversible launch. Walking, tracking and choosing a food
+    // remain independent of other eaters, including when the player moves a lure.
+    public string ForageStrategy {get;set;}="smart";
+    public double ForageMinDistance {get;set;}=1;
+    public double ForageLandingRange {get;set;}=1;
+    public int ForageLandingLimit {get;set;}=2;
+    public double ForageLeapInterval {get;set;}=3;
+    private bool foodFlight;
+    private long? lastFoodLaunch;
+    private bool ShouldLeapForFood(Point start,Point landing)
+    {
+        if(ForageStrategy=="free")return random.NextDouble()<ForageLeapProbability;
+        if(lastFoodLaunch is long last&&elapsedSinceAppeared-last<ForageLeapInterval*1000)return false;
+        var distance=(landing-start).Length;
+        if(distance<DisplaySize*ForageMinDistance)return false;
+        double probability=ForageLeapProbability;
+        if(ForageStrategy=="far"){
+            // Favour leaping only when following the edge would be a long detour or trip.
+            if(ForageDistance(landing)<Math.Max(3,ForageMinDistance)*DisplaySize)return false;
+        }
+        if(Neighbours!=null){
+            int incoming=0;
+            foreach(var pet in Neighbours){
+                if(pet==this||!pet.foodFlight||pet.Body.State!=PhysicalState.Flying||pet.Body.LeapTarget is not Point target)continue;
+                if((target-landing).Length>ForageLandingRange*(DisplaySize+pet.DisplaySize)*.5)continue;
+                if(ForageStrategy=="avoid"||++incoming>=ForageLandingLimit)return false;
+                probability*=.35;
+            }
+        }
+        return random.NextDouble()<probability;
     }
     private bool TryDirectedLeap(BoundaryContact destination,Point? food)
     {
@@ -416,8 +447,11 @@ public sealed partial class PetEngine : IDisposable
         var start=AnchorWorld;var launch=Space.Touching(start,HorizontalWrap);
         var selected=Space.ForageLeapTarget(start,launch,destination,HorizontalWrap);
         if(selected is not {} choice)return false;
+        if(food.HasValue&&!ShouldLeapForFood(start,choice.Target))return false;
         var delta=choice.Target-start;
         if(!Body.BeginLeapDirection(choice.Side,choice.Target,delta,launch,LeapSpeed))return false;
+        foodFlight=food.HasValue;
+        if(foodFlight)lastFoodLaunch=elapsedSinceAppeared;
         flightContact=null;forageTarget=food;surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
         if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
         startingLeap=true;try{Role.SetEnvironment(false,PhysicalState.Flying);PlaceAnchor(start);}finally{startingLeap=false;}
@@ -507,12 +541,12 @@ public sealed partial class PetEngine : IDisposable
             if(choice is not {} selected)return false;
             var delta=selected.Target-start;
             if(!Body.BeginLeapDirection(selected.Side,selected.Target,delta,launch,LeapSpeed))return false;
-            surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
+            foodFlight=false;surfaceSegment=null;flightLaunchAnchor=start;LastFlightImpact=Edge.None;
             if(Math.Abs(delta.X)>1e-7)Facing=delta.X<0?-1:1;
             startingLeap=true;
             try{Role.SetEnvironment(false,PhysicalState.Flying);PlaceAnchor(start);}
             finally{startingLeap=false;}
-            RefreshGeometry();ApplyFrameMotion(Role.Animation.Current);return true;
+            RefreshGeometry();ApplyEntryMotion(Role.Animation.Current);return true;
         }
         var touched=SurfaceMotion.Touching(Body.Position,Bounds);
         var open=ConnectedEdges?.Invoke()??Edge.None;var choices=SurfaceMotion.Sides.Where(x=>!touched.HasFlag(x)&&!open.HasFlag(x)).ToArray();
@@ -522,10 +556,10 @@ public sealed partial class PetEngine : IDisposable
         var p=new Point(Bounds.Left+random.NextDouble()*(Bounds.Right-Bounds.Left),
             Bounds.Top+random.NextDouble()*(Bounds.Bottom-Bounds.Top));
         if(!Body.BeginLeap(side,p,Bounds,LeapSpeed))return false;
-        flightLaunchAnchor=Body.Position;LastFlightImpact=Edge.None;
+        foodFlight=false;flightLaunchAnchor=Body.Position;LastFlightImpact=Edge.None;
         if(Body.Velocity.X!=0)Facing=Body.Velocity.X<0?-1:1;
         startingLeap=true;try{Role.SetEnvironment(false,PhysicalState.Flying);}finally{startingLeap=false;}
-        RefreshGeometry();ApplyFrameMotion(Role.Animation.Current);return true;
+        RefreshGeometry();ApplyEntryMotion(Role.Animation.Current);return true;
     }
     private void TryAttachCurrent()
     {
@@ -539,14 +573,18 @@ public sealed partial class PetEngine : IDisposable
     private void OnFrame(Frame frame)
     {
         if(startingLeap)return;
-        RefreshGeometry();ApplyFrameMotion(frame);RefreshGeometry();
+        RefreshGeometry();ApplyEntryMotion(frame);RefreshGeometry();
     }
-    private void ApplyFrameMotion(Frame frame)
+    private void ApplyEntryMotion(Frame frame)
+    {
+        if(frame.InstantMove)ApplyFrameMotion(frame,1);
+    }
+    private void ApplyFrameMotion(Frame frame,double fraction)
     {
         if(PlacementRest>0||suspendedReaction||FollowingMouse||Role.PresentationProtected&&(forageEatHolding||AirborneFree))return;
         if(Role.UsesFallback||movementTarget!=null||Role.StaticStandby||Body.SnappedEdge!=Edge.None||
            Body.State is not (PhysicalState.Free or PhysicalState.Climbing or PhysicalState.Flying)||frame.Dx==0&&frame.Dy==0)return;
-        var scale=DisplaySize/Role.Package.AnchorRes;
+        var scale=fraction*DisplaySize/Role.Package.AnchorRes;
         if(Foraging&&!ForageDriving)return;
         if(Foraging&&(Role.Functions==null||ForagePathSetting=="track"))return;
         if(ForageDriving&&Space!=null&&CurrentContact() is BoundaryContact forageContact&&forageTarget is Point target&&frame.Dy>=0)
@@ -720,6 +758,6 @@ public sealed partial class PetEngine : IDisposable
     }
     public void Dispose()
     {
-        Body.ProjectMotion=null;Body.FlightContacts=null;ConnectedLimits=null;ConnectedEdges=null;ConnectedMotion=null;Role.FrameEntered-=OnFrame;Role.ChooseAutomaticFunction=null;ChooseForage=null;
+        Body.ProjectMotion=null;Body.FlightContacts=null;ConnectedLimits=null;ConnectedEdges=null;ConnectedMotion=null;Role.FrameEntered-=OnFrame;Role.MotionAdvanced-=ApplyFrameMotion;Role.ChooseAutomaticFunction=null;ChooseForage=null;
     }
 }

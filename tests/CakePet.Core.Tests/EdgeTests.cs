@@ -36,6 +36,26 @@ internal static class EdgeTests
         Check(ThoughtPlacement.Follow(body,screen,260,41,8)==new Point(-260,763),"one pixel overflow flips");
         Check(ThoughtPlacement.Follow(new(-1950,-130,-1850,-30),screen,180,32,8)==new Point(-1920,-22),"left clamp");
         var area=new Bounds(0,0,800,600);
+        {
+            var world=new FoodWorld(new Random(5));var space=new DesktopSpace([area]);
+            PetEngine Create(string strategy){
+                var runtime=new RoleRuntime(pack,new Random(11));
+                var p=new PetEngine(runtime,area,100,new Point(350,500),new Random(6));
+                p.SetDesktopSpace(space,false);world.Add(p);runtime.Initialize();p.ReturnHome();
+                p.SetClimbing(true);p.SetAutoForage(true);p.ForageLeapProbability=1;p.ForageStrategy=strategy;
+                return p;
+            }
+            using var leader=Create("smart");using var walker=Create("avoid");using var other=Create("avoid");
+            using var free=Create("free");using var tracker=Create("smart");using var third=Create("smart");
+            var target=new Point(400,20);
+            Check(leader.StartForage(target)&&leader.ForageFlying,"first leap");
+            Check(walker.StartForage(target)&&!walker.ForageFlying&&walker.Foraging,"occupied landing still walks");
+            Check(other.StartForage(new Point(740,20))&&other.ForageFlying,"new landing independent of old flight");
+            Check(free.StartForage(target)&&free.ForageFlying,"free strategy permits group jumping");
+            Check(third.StartForage(target)&&third.Foraging&&!third.ForageFlying,"full landing switches to walking");
+            tracker.SetForagePath("track");
+            Check(tracker.StartForage(target)&&tracker.Foraging&&!tracker.ForageFlying,"tracking never reserves a landing");
+        }
         foreach(var (wall,position) in new[]{
             (Edge.Top,new Point(400,20)),(Edge.Bottom,new Point(400,580)),
             (Edge.Left,new Point(20,300)),(Edge.Right,new Point(780,300))})

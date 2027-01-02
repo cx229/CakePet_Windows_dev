@@ -8,6 +8,7 @@ public readonly record struct Interval(int Min, int Max)
 public enum LoopKind { Off, Timed, Infinite }
 public sealed record Frame(string Resource, Interval Delay, int Dx, int Dy, int AnchorX, int? AnchorY, string Align, string Transform, string? Pose = null)
 {
+    public bool InstantMove {get;init;}
     public int EyeKey {get;init;}
     public string? LayerMode { get; init; }
 }
@@ -51,6 +52,9 @@ public sealed partial class RolePackage
     public bool HasCatAttachments=>CatTemplates.HasAttachments(Appearance);
     public JsonElement Appearance { get; }
     public string Root { get; }
+    public IReadOnlyList<string> ModeGroupOrder {get;}
+    private readonly Dictionary<string,string[]> modeTags=new(StringComparer.Ordinal);
+    public IReadOnlyList<string> ModeTags(string id)=>modeTags.TryGetValue(id,out var tags)?tags:Array.Empty<string>();
     public string Id { get; }
     public string Name { get; }
     public string ShortName { get; }
@@ -101,12 +105,17 @@ public sealed partial class RolePackage
         Modes = modes; Functions = functions; Texts = texts; Warnings = warnings;
         if (Prop(doc,"modes").ValueKind != JsonValueKind.Object || Prop(doc,"functions").ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Missing modes or functions object.");
+        static string[] Tags(JsonElement list)=>FunctionProgram.Items(list).Select(FunctionProgram.Text)
+            .Where(t=>!string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.Ordinal).ToArray();
+        ModeGroupOrder=Tags(Prop(doc,"modeGroups"));
         foreach (var entry in Prop(doc,"modes").EnumerateObject())
         {
             try
             {
                 if(CatTemplates.NeedsClock(Appearance,entry.Name))timedModes.Add(entry.Name);
                 var m = entry.Value;
+                modeTags[entry.Name]=Tags(Prop(m,"groups"));
+                var instant=Str(m,"movement","smooth")=="instant";
                 var comic=ComicTrack.Read(m);
                 var loop = Str(m,"loopMode","") switch {
                     "off" => LoopKind.Off, "timed" => LoopKind.Timed, "infinite" => LoopKind.Infinite,
@@ -117,7 +126,7 @@ public sealed partial class RolePackage
                 if (type == "skeletal" && Prop(m,"motion").ValueKind == JsonValueKind.String)
                 {
                     var motion = SkeletalMotion.Find(Str(m,"motion","")) ?? throw new InvalidDataException("未知骨骼动作。");
-                    var samples = motion.Frames(Int(m,"dx",motion.Dx), Int(m,"dy",0));
+                    var samples = motion.Frames(Int(m,"dx",motion.Dx), Int(m,"dy",0)).Select(f=>f with{InstantMove=instant}).ToArray();
                     var following = Str(m,"nextMode","");
                     modes.Add(entry.Name,new Mode(entry.Name,samples,loop,duration,Prop(m,"finishCycle").ValueKind != JsonValueKind.False,
                         string.IsNullOrWhiteSpace(following) || following == "null" ? null : following,ReadThinking(Prop(m,"thinking"),warnings),type));
@@ -144,7 +153,7 @@ public sealed partial class RolePackage
                     var pose=recoverOuting?"外出·1":Str(f,"pose","idle");
                     if (type == "skeletal" ? !SkeletalRigAsset.IsAsset(path)||!SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : (SkeletalRigAsset.IsAsset(path) ? !SkeletalRigAsset.IsReadable(path)||!SkeletalRigAsset.HasPose(path,pose) : !imageReady(path))) throw new InvalidDataException("Missing or unreadable animation resource or pose: "+res);
                     var frame=new Frame(res, Range(Prop(f,"delay")), Int(f,"dx",0), Int(f,"dy",0), Int(f,"anchorX",-1),
-                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose);
+                        Prop(f,"anchorY").TryInt(), Str(f,"verticalAlign","bottom"), Str(f,"transform","none"), pose){InstantMove=Str(f,"movement",instant?"instant":"smooth")=="instant"};
                     if(SkeletalRigAsset.IsAsset(path))
                     {
                         var model=SkeletalRigAsset.Model(path);

@@ -11,6 +11,7 @@ public sealed class FunctionProgram
     public IReadOnlyDictionary<string,JsonElement> Compounds { get; }
     public IReadOnlyDictionary<string,JsonElement> Rules { get; }
     public IReadOnlySet<string> DisabledGroups { get; }
+    internal readonly HashSet<string> CountedBindings=new(StringComparer.Ordinal);
     private readonly Dictionary<string,HashSet<string>> mouseBindings=new();
     public HashSet<string> ActiveMouseEvents(RoleSettings settings)
     {
@@ -57,7 +58,7 @@ public sealed class FunctionProgram
         DisabledGroups=Items(Field(root,"disabledFunctionGroups")).Select(Text).ToHashSet(StringComparer.Ordinal);
         // Do not register background mouse input for packs with no bound actions.
         var visited=new HashSet<string>(StringComparer.Ordinal);
-        bool buttons=false,wheel=false;
+        bool buttons=false,wheel=false,counted=false;
         HashSet<string> current=new();
         void Inspect(JsonElement node,int depth)
         {
@@ -65,6 +66,7 @@ public sealed class FunctionProgram
             if(node.ValueKind==JsonValueKind.Array){foreach(var item in node.EnumerateArray())Inspect(item,depth+1);return;}
             if(node.ValueKind!=JsonValueKind.Object)return;
             var evt=Text(Field(node,"event"));
+            if(evt is "input.clicks" or "input.doubleTap")counted=true;
             if(evt.StartsWith("mouse."))current.Add(evt);
             switch(evt)
             {
@@ -77,7 +79,8 @@ public sealed class FunctionProgram
         }
         foreach(var (id,f) in Functions)
             if(Scope(f)=="role"&&Enabled(f)&&Items(Field(f,"actions")).Any()){
-                current=new();visited.Clear();Inspect(Field(f,"conditions"),0);
+                current=new();counted=false;visited.Clear();Inspect(Field(f,"conditions"),0);
+                if(counted)CountedBindings.Add(id);
                 if(current.Count>0)mouseBindings[id]=current;
             }
         HasMouseButtons=buttons;

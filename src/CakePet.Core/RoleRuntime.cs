@@ -36,6 +36,7 @@ public sealed class RoleRuntime
     public bool Snapped { get; private set; }
     public bool StaticStandby { get; private set; }
     public event Action<Frame>? FrameEntered;
+    internal event Action<Frame,double>? MotionAdvanced;
     public event Action? ContextChanged;
     // Called only at a natural function-chain boundary, never on reset or state entry.
     public Func<bool>? ChooseAutomaticFunction { get; set; }
@@ -78,6 +79,21 @@ public sealed class RoleRuntime
         if(!initialized)return;
         Functions?.Dispatch(evt,data);
         if(evt is "input.dragStart" or "physics.rollEntered" or "food.consumed" or "physics.throwEnded" or "physics.leapLanded" or "input.tap")Observed?.Invoke(evt);
+    }
+    public void CompleteClicks(int count)
+    {
+        if(!initialized||Functions==null||count<1)return;
+        if(Package.Version!=RolePackage.ContractVersion){
+            if(count==1)Dispatch("input.tap");
+            Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
+            return;
+        }
+        if(Functions.NeedsClickCount){
+            Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
+            if(Functions.CountedGestureSelected)return;
+        }
+        // Unclaimed sequences (including continuous pats) still belong to tap bindings.
+        for(int i=0;i<count;i++)Dispatch("input.tap");
     }
     public void RefreshFunctions(bool force=false){if(initialized)Functions?.Dispatch(refresh:force);}
     public void AdvanceFunctions(long milliseconds){if(!initialized||Functions==null)return;Functions.Advance(milliseconds);functionScan+=milliseconds;if(functionScan>=50){functionScan%=50;RefreshFunctions();}}
@@ -188,6 +204,7 @@ public sealed class RoleRuntime
         Animation=new AnimationCursor(Package,mode,random){Meal=meal};
         Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);
         Animation.ModeEntered+=_=>PublishContext();
+        Animation.MotionAdvanced+=(f,part)=>MotionAdvanced?.Invoke(f,part);
         Animation.TimeAdvanced+=Thoughts.Advance;
         if(idle)Animation.TimeAdvanced+=rhythm.Advance;
         PublishContext();FrameEntered?.Invoke(Animation.Current);

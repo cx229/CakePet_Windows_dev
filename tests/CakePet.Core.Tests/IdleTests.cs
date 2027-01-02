@@ -20,6 +20,21 @@ internal static class IdleTests
         Check(drowsy.Animation.Mode.Id=="摸摸头","ordinary pat before a nap");
         for(int tick=0;tick<300&&!drowsy.Resting;tick++)drowsy.Advance(100);
         Check(drowsy.Resting&&drowsy.Animation.StartMode is ("香箱睡" or "盘成一团" or "趴着睡"),"brief pat preserves time toward next nap");
+        var clicks=new RoleRuntime(pack,new Random(4));
+        clicks.Configure(life);clicks.Initialize();
+        var actions=new List<string>();
+        clicks.PlatformAction=a=>{actions.Add(a.GetProperty("type").GetString()!);return true;};
+        clicks.CompleteClicks(3);clicks.CompleteClicks(4);
+        Check(actions.SequenceEqual(new[]{"food.create","size.reset"})&&Convert.ToDouble(clicks.Functions!.Values["pat_count"])==0,
+            "counted clicks commit once without tap or Android vibration");
+        clicks.CompleteClicks(1);clicks.CompleteClicks(2);
+        Check(Convert.ToDouble(clicks.Functions!.Values["pat_count"])==3,"uncaptured click sequences still pat");
+        var walk=new AnimationCursor(pack,"走路",new Random(1));var ms=walk.FrameDuration;double travelled=0;
+        walk.MotionAdvanced+=(frame,part)=>travelled+=frame.Dx*part;
+        walk.Advance(ms/2);
+        Check(travelled>0&&travelled<7,"mid-key displacement");
+        walk.Advance(ms-ms/2);Check(Math.Abs(travelled-7)<1e-8,"one key retains exact stride");
+        walk.Advance(walk.FrameDuration+1);Check(travelled>14&&travelled<15,"cross-key tick");
         var role=new RoleRuntime(pack,new Random(73));
         role.Configure(restored);
         role.Initialize();

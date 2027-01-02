@@ -43,6 +43,11 @@ public sealed record RoleSettings
     public bool Forage {get;init;}=true;
     public string ForagePath {get;init;}="edge";
     public bool ForageLeap {get;init;}=true;
+    public string ForageStrategy {get;init;}="smart";
+    public double ForageMinDistance {get;init;}=1;
+    public double ForageLandingRange {get;init;}=1;
+    public int ForageLandingLimit {get;init;}=2;
+    public double ForageLeapInterval {get;init;}=3;
     public double ForageLeapProbability {get;init;}=.9;
     public bool Feed {get;init;}=true;
     public bool AutoFeed {get;init;}=true;
@@ -116,6 +121,9 @@ public sealed record RoleSettings
         Gravity=N(Gravity,0,10000,3000),MaxSpeed=N(MaxSpeed,0,20000,7100),Bounce=N(Bounce,0,2,.7),
         GravityEdges=GravityEdges&Edge.All,BounceEdges=BounceEdges&Edge.All,SnapEdges=SnapEdges&Edge.All,
         ThrowCoefficient=N(ThrowCoefficient,0,5,1),SnapSpeed=N(SnapSpeed,0,5000,800),SnapDistance=N(SnapDistance,0,600,100),
+        ForageStrategy=ForageStrategy is "free" or "far" or "avoid"?ForageStrategy:"smart",
+        ForageMinDistance=N(ForageMinDistance,0,8,1),ForageLandingRange=N(ForageLandingRange,.25,4,1),
+        ForageLandingLimit=Math.Clamp(ForageLandingLimit,1,10),ForageLeapInterval=N(ForageLeapInterval,0,60,3),
         ForagePath=ForagePath=="track"?"track":"edge",ForageLeapProbability=N(ForageLeapProbability,0,1,.9),LeapProbability=N(LeapProbability,0,1,.1),LeapSpeed=N(LeapSpeed,100,5000,840),ForageMultiplier=N(ForageMultiplier,0,5,1),
         FoodMinSeconds=Math.Clamp(FoodMinSeconds,1,3600),FoodMaxSeconds=Math.Clamp(FoodMaxSeconds,Math.Clamp(FoodMinSeconds,1,3600),3600),FoodLifetimeSeconds=Math.Clamp(FoodLifetimeSeconds,FoodAutoExpire==true?1:0,86400),FoodLimit=Math.Clamp(FoodLimit,1,100),FoodScale=N(FoodScale,.1,5,1.4),FoodOpacity=N(FoodOpacity,.05,1,.7),FeedGrowth=N(FeedGrowth,0,1,.03),MaxScale=N(MaxScale,Math.Clamp(double.IsFinite(Scale)?Scale:.5,.5,3),10,3),
         OffsetLeft=N(OffsetLeft,-500,600,0),OffsetRight=N(OffsetRight,-500,600,0),OffsetTop=N(OffsetTop,-500,1200,0),OffsetBottom=N(OffsetBottom,-500,1200,0),MonitorId=MonitorId??""};
@@ -136,7 +144,7 @@ public sealed record RoleSettings
         return s with{Move=move,MouseLeft=left,MouseRight=right,MouseWheel=wheel,
             MouseEvents=s.MouseEvents&&(left||right||wheel)&&(move&&g.MouseFollow&&s.MouseFollow||pack.Authored?.DesktopCues(s).Count>0),WatchCursor=s.WatchCursor&&pack.SupportsGaze,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
-            Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage&&pack.Profiles.SectionEnabled(s,"forage"),
+            ForageLeap=climb&&g.Leap&&s.ForageLeap,Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage&&pack.Profiles.SectionEnabled(s,"forage"),
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
     }
 }

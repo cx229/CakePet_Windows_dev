@@ -64,6 +64,11 @@ public static class RoleSettingCapabilities
         Num("snapThreshold","吸附距离","吸附边缘","SnapDistance",1,s=>s.SnapDistance,(s,v)=>s with{SnapDistance=v}),
         Num("leapProbability","飞跃概率","移动","LeapProbability",1,s=>s.LeapProbability,(s,v)=>s with{LeapProbability=v}),
         Num("forageMultiplier","觅食移动倍率","觅食","ForageMultiplier",1,s=>s.ForageMultiplier,(s,v)=>s with{ForageMultiplier=v}),
+        new("forageStrategy","飞跃觅食策略","觅食","string",s=>s.ForageStrategy,(s,v)=>s with{ForageStrategy=(string)v}),
+        Num("forageMinDistance","最短飞跃距离","觅食","ForageMinDistance",1,s=>s.ForageMinDistance,(s,v)=>s with{ForageMinDistance=v}),
+        Num("forageLandingRange","落点避让范围","觅食","ForageLandingRange",1,s=>s.ForageLandingRange,(s,v)=>s with{ForageLandingRange=v}),
+        Num("forageLandingLimit","同一落点飞跃上限","觅食","ForageLandingLimit",1,s=>s.ForageLandingLimit,(s,v)=>s with{ForageLandingLimit=(int)Math.Round(v)}),
+        Num("forageLeapInterval","飞跃觅食间隔","觅食","ForageLeapInterval",1,s=>s.ForageLeapInterval,(s,v)=>s with{ForageLeapInterval=v}),
         Num("forageLeapProbability","觅食飞跃概率","觅食","ForageLeapProbability",1,s=>s.ForageLeapProbability,(s,v)=>s with{ForageLeapProbability=v}),
         Num("feedingFishScale","食物大小","投食","FoodScale",1,s=>s.FoodScale,(s,v)=>s with{FoodScale=v}),
         Num("feedingFishAlpha","食物透明度","投食","FoodOpacity",1,s=>s.FoodOpacity,(s,v)=>s with{FoodOpacity=v}),
@@ -79,6 +84,7 @@ public static class RoleSettingCapabilities
         var old=entry.Read(settings);object? next;
         if(operation=="reset")next=entry.Read(new RoleSettings());
         else if(operation=="toggle")next=old is bool b?!b:null;
+        else if(entry.Type=="string")next=operation=="set"&&raw is "smart" or "free" or "far" or "avoid"?raw:null;
         else if(entry.Type=="boolean")next=operation=="set"&&raw is bool flag?flag:null;
         else
         {
