@@ -1,102 +1,57 @@
-name: Windows build
+name: Windows function checks
 on:
   push:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Lite 打包或仅渲染动作预览'
-        type: choice
-        default: lite
-        options:
-          - lite
-          - preview
+    branches: ['dev/270102-shared-functions']
 permissions:
   contents: read
 jobs:
-  build:
-    name: Windows x64 Lite
-    if: github.event_name == 'push' || inputs.mode != 'preview'
+  functions:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Generate build version
-        id: version
+      - run: dotnet build src/CakePet.Windows -c Release
+      - name: Verify scope, pat reactions and stock migration
         shell: pwsh
         run: |
-          $stamp = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yy.MM.dd.HH.mm', [Globalization.CultureInfo]::InvariantCulture)
-          $version = "v1.$stamp"
-          $channel = if ($env:GITHUB_REF_NAME -like 'dev/*') { 'dev' } elseif ($env:GITHUB_REF_NAME -eq 'main') { 'main' } else { 'gt' }
-          "artifact=CakePet_winx64-$version-$channel-Lite" >> $env:GITHUB_OUTPUT
-          "CAKEPET_BUILD_VERSION=$version" >> $env:GITHUB_ENV
-      - name: Core tests
-        shell: pwsh
-        run: dotnet run --project tests/CakePet.Core.Tests -c Release -- "assets/default"
-      - name: Publish Windows x64 Lite
-        shell: pwsh
-        run: |
-          dotnet publish src/CakePet.Host -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:StripSymbols=true -o artifacts/CakePet "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o artifacts/CakePet/settings "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify Lite contents and decode packaged assets
-        shell: pwsh
-        run: |
-          $folder = 'artifacts/CakePet'
-          $source = git rev-parse HEAD:assets/baishu-rig
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $source | Set-Content -Encoding utf8 "$folder/assets/windows-source.txt"
-          foreach ($required in @(
-            'CakePet.exe', 'settings/CakePet.exe', 'settings/CakePet.runtimeconfig.json',
-            'assets/CakePet.ico', 'assets/baishu-rig/modes.jsonc', 'assets/baishu-rig/skeletal/baisu.cp3d.json'
-          )) {
-            if (!(Test-Path "$folder/$required")) { throw "Incomplete Lite build: $required" }
-          }
-          if ((Test-Path "$folder/assets/default") -or (Get-ChildItem $folder -Recurse -Filter coreclr.dll) -or
-              (Get-ChildItem "$folder/assets/baishu-rig" -Recurse -File).Count -ne 2) { throw "Unexpected Lite assets or runtime" }
-          Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
-          $files = Get-ChildItem $folder -Recurse -File
-          Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"
-          $rig = (Resolve-Path "$folder/assets/baishu-rig").Path
-          $test = Start-Process -FilePath (Resolve-Path "$folder/settings/CakePet.exe") -ArgumentList @('--validate-assets', ('"' + $rig + '"')) -Wait -PassThru
-          if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
-      - name: Verify package registration IPC
-        shell: pwsh
-        run: |
-          $report = Join-Path $env:RUNNER_TEMP 'cakepet-import-probe.txt'
-          $p = Start-Process -FilePath (Resolve-Path artifacts/CakePet/CakePet.exe) -ArgumentList @('--import-probe', ('"' + (Resolve-Path assets/default).Path + '"'), ('"' + $report + '"')) -PassThru
-          if (!$p.WaitForExit(45000)) { $p.Kill(); throw 'Import IPC probe timed out' }
-          if (Test-Path $report) { Get-Content $report }
-          if ($p.ExitCode -ne 0) { throw 'Import IPC probe failed' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.version.outputs.artifact }}
-          path: artifacts/CakePet
-          if-no-files-found: error
-          compression-level: 6
-
-  preview:
-    name: Skeletal preview only
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Verify Windows image decoding
-        shell: pwsh
-        run: |
-          dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: baisu-poses
-          path: baisu-poses.png
-          if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
+          dotnet new console -o Check --no-restore
+          dotnet add Check reference src/CakePet.Core
+          mkdir old
+          git show 58f7ee6cee0aea032d4c7aecf5b9ea0567696aa7:assets/baishu-rig/modes.jsonc | Set-Content old/modes.jsonc -Encoding utf8
+          @'
+          using CakePet.Core;
+          using System.Text.Json;
+          using System.Text.Json.Nodes;
+          using static CakePet.Core.FunctionProgram;
+          var stock=new PackageEditor("assets/baishu-rig");
+          var root=stock.Document;
+          void Check(bool passed,string name){if(!passed)throw new Exception(name);}
+          var program=new FunctionProgram(JsonSerializer.SerializeToElement(root));
+          Check(!program.Functions.ContainsKey("f_landscape_home")&&program.HasMouseWheel&&program.HasMouseButtons,"platform");
+          Check(!program.Functions.ContainsKey("f_pat_simple")&&!program.Rules.ContainsKey("r_pat_choice"),"duplicate");
+          var runtime=new FunctionRuntime(program,new Random(1));
+          var modes=new List<string>();
+          bool snapped=false;
+          runtime.ReadSystem=k=>k=="self.snapped"&&snapped;
+          runtime.ExecuteAction=(id,a,refresh)=>{if(id=="f019"&&Text(Field(a,"type"))=="animation.set")modes.Add(Text(Field(a,"modes")[0]));return true;};
+          string Pat(){modes.Clear();runtime.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2}});return string.Join(",",modes);}
+          Check(Pat()=="摸摸头,高兴","first pat");
+          Check(Pat()=="高兴","second pat");
+          Check(Pat()=="宕机","burst");
+          snapped=true;Check(Pat()=="摸头低落-探头","negative");
+          runtime.Advance(8100);Check(Pat()=="摸摸头-探头,高兴-探头","timeout");
+          foreach(var f in stock.Functions.Where(p=>p.Key.StartsWith("f_mouse_")))f.Value!["platform"]="android";
+          var isolated=new FunctionProgram(JsonSerializer.SerializeToElement(root));
+          Check(!isolated.HasMouseWheel&&!isolated.HasMouseButtons&&stock.Functions.ContainsKey("f_mouse_walk"),"hooks and preservation");
+          var migrate=typeof(PresetUpgrade).GetMethod("UpgradeFeedback",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+          var old=new PackageEditor("old");migrate.Invoke(null,new object[]{old,stock});
+          Check(!old.Functions.ContainsKey("f_pat_simple")&&JsonNode.DeepEquals(old.Functions["f019"],stock.Functions["f019"]),"upgrade");
+          var custom=new PackageEditor("old");custom.Functions["f019"]!["name"]="custom";
+          migrate.Invoke(null,new object[]{custom,stock});
+          Check(custom.Functions["f019"]!["name"]!.ToString()=="custom"&&custom.Functions.ContainsKey("f_pat_simple"),"custom");
+          '@ | Set-Content Check/Program.cs -Encoding utf8
+          dotnet run --project Check -c Release

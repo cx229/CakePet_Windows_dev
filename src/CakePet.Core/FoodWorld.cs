@@ -69,7 +69,18 @@ public sealed class FoodWorld
     {
         var program=pet.Role.Package.Authored;
         if(program==null)return Array.Empty<JsonElement>();
-        return program.Functions.Values.Concat(program.Compounds.Values).Concat(program.Rules.Values).SelectMany(n=>Walk(n));
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        IEnumerable<JsonElement> Visit(JsonElement root,int depth=0)
+        {
+            foreach(var node in Walk(root))
+            {
+                yield return node;
+                var id=Text(Field(node,"compound"));
+                if(depth<48&&program.Compounds.TryGetValue(id,out var compound)&&seen.Add(id))
+                    foreach(var child in Visit(compound,depth+1))yield return child;
+            }
+        }
+        return program.Functions.Values.Where(program.Enabled).Concat(program.Rules.Values).SelectMany(n=>Visit(n));
     }
     private static double Gap(PetEngine a,Point center,double width,double height)
     {
@@ -117,7 +128,10 @@ public sealed class FoodWorld
         bool first=Greets(a),second=Greets(b);
         bool Ready(PetEngine p)=>p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
             !p.FollowingMouse&&clockMs>=petReady.GetValueOrDefault(p);
-        if(!first&&!second||first&&!Ready(a)||second&&!Ready(b)||random.NextDouble()>=.25)return;
+        if(!first&&!second||first&&!Ready(a)||second&&!Ready(b))return;
+        // The first eligible encounter introduces the interaction. Subsequent
+        // greetings retain both cooldowns and a chance to pass quietly.
+        if(pairReady.ContainsKey(pair)&&random.NextDouble()>=.5)return;
         void Send(PetEngine self,PetEngine other)
         {
             var data=RoleData(self,other);

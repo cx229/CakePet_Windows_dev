@@ -8,6 +8,14 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
+    private static readonly string[] FunctionPlatforms=["all","windows","android"];
+    private static readonly string[] FunctionPlatformNames=["通用","仅 Windows","仅 Android"];
+    private static int FunctionPlatformIndex(JsonObject node)
+    {
+        string value=node["platform"]?.ToString()??"";
+        return value.Length==0?0:Array.IndexOf(FunctionPlatforms,value);
+    }
+
     private void AuthoredFunctions(string? selected=null,bool creating=false,string? linkedScope=null,string? linkedCommand=null)
     {
         animationDetail=null;animationList=null;
@@ -102,7 +110,13 @@ internal sealed partial class PackageEditorPage
                     var node=editor.Function(id);var name=node["name"]?.ToString()??id;
                     TextBlock CompactLine(string value,double size,bool muted){var line=Ui.Text(value,size,muted);line.TextWrapping=TextWrapping.NoWrap;line.TextTrimming=TextTrimming.CharacterEllipsis;line.ToolTip=value;return line;}
                     var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};var title=CompactLine(name,14,false);title.FontWeight=FontWeights.Medium;
-                    labels.Children.Add(Ui.TitleWithAccessory(title,node["enabled"]?.ToString()=="false"?Ui.DisabledBadge(()=>ToggleFunction(id)):null));
+                    int platform=FunctionPlatformIndex(node);
+                    var badges=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                    badges.Children.Add(new Border{Background=Ui.Brush(platform==1?"AccentSoft":"Tile"),CornerRadius=new CornerRadius(4),
+                        Margin=new Thickness(5,0,0,0),Padding=new Thickness(4,1,4,1),
+                        Child=Ui.Text(platform<0?"未知平台":FunctionPlatformNames[platform],10,true)});
+                    if(node["enabled"]?.ToString()=="false")badges.Children.Add(Ui.DisabledBadge(()=>ToggleFunction(id)));
+                    labels.Children.Add(Ui.TitleWithAccessory(title,badges));
                     labels.Children.Add(CompactLine("条件："+(FoodLifecycle.IsLifecycle(node)?"食物出现时 · 食物被吃时":CompactConditionSummary(node["conditions"])),10,true));
                     labels.Children.Add(CompactLine("行为："+ActionSummary(node),10,true));
                     var row=Ui.Nav(name,()=>Open(id));row.Padding=new Thickness(0);row.Margin=new Thickness(0);row.BorderThickness=new Thickness(0);row.MinHeight=0;
@@ -133,6 +147,12 @@ internal sealed partial class PackageEditorPage
         void Begin(string id)
         {
             active=id;scopeDrafts.Clear();collapsedConditions.Clear();collapsedActionNodes.Clear();conditionsOpen=true;actionsOpen=true;
+            // Show the branch conditions first. Expand a branch to edit its effects.
+            if(editor.Function(id)["actions"] is JsonArray topActions)
+                foreach(var parent in topActions.OfType<JsonObject>())
+                    if(parent["actions"] is JsonArray branches)
+                        foreach(var child in branches.OfType<JsonObject>())
+                            if(child["actions"] is JsonArray)collapsedActionNodes.Add(child);
             finishFunctionEdit=()=>{if(!dirty&&!pendingNew){Clear();return true;}if(Staged)return Accept();var choice=Notice.Show("保存当前功能的修改？","功能编辑",MessageBoxButton.YesNoCancel);if(choice==MessageBoxResult.Cancel)return false;if(choice==MessageBoxResult.Yes)return Accept();Cancel();return true;};
             RefreshList();Render();
         }
@@ -152,8 +172,16 @@ internal sealed partial class PackageEditorPage
             settings.Children.Add(Ui.More(("删除功能",()=>{if(Notice.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
             var titleTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleTools.Children.Add(scopeBox);
             var groupButton=Ui.Light("",()=>{if(EditFunctionMembership(node)){Changed();Render();}});var groupLabel=memberships.Length==0?"未分组":string.Join(" · ",memberships);var groupText=Ui.Text(groupLabel,12);groupText.MaxWidth=100;groupText.TextWrapping=TextWrapping.NoWrap;groupText.TextTrimming=TextTrimming.CharacterEllipsis;groupButton.Content=groupText;groupButton.ToolTip="所属分组："+groupLabel;groupButton.Margin=new Thickness(4,0,0,0);titleTools.Children.Add(groupButton);titleTools.Children.Add(settings);top.Children.Add(Ui.Pair(name,titleTools));
+            var platformBox=new ComboBox{ItemsSource=FunctionPlatformNames,SelectedIndex=FunctionPlatformIndex(node),
+                Width=116,FontSize=12,Margin=new Thickness(0,0,6,0),ToolTip="适用平台"};
+            System.Windows.Automation.AutomationProperties.SetName(platformBox,"适用平台");
+            platformBox.SelectionChanged+=(_,_)=>{
+                if(platformBox.SelectedIndex<0)return;
+                node["platform"]=FunctionPlatforms[platformBox.SelectedIndex];
+                Changed();RefreshList();
+            };
             var footer=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
-            footer.Children.Add(Ui.Button("取消",()=>{Cancel();if(linkedScope!=null)back();}));footer.Children.Add(Ui.Button("确定",()=>{if(Accept()&&linkedScope!=null)back();},true));var bottom=new DockPanel();DockPanel.SetDock(enabled,Dock.Left);bottom.Children.Add(enabled);if(memberships.Any(g=>(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(v=>v?.ToString()==g))){var inherited=Ui.Text("所属分组已禁用",12,true);inherited.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(inherited,Dock.Left);bottom.Children.Add(inherited);}bottom.Children.Add(footer);DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
+            footer.Children.Add(Ui.Button("取消",()=>{Cancel();if(linkedScope!=null)back();}));footer.Children.Add(Ui.Button("确定",()=>{if(Accept()&&linkedScope!=null)back();},true));var bottom=new DockPanel();DockPanel.SetDock(enabled,Dock.Left);bottom.Children.Add(enabled);DockPanel.SetDock(platformBox,Dock.Left);bottom.Children.Add(platformBox);if(memberships.Any(g=>(editor.Document["disabledFunctionGroups"] as JsonArray??new()).Any(v=>v?.ToString()==g))){var inherited=Ui.Text("所属分组已禁用",12,true);inherited.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(inherited,Dock.Left);bottom.Children.Add(inherited);}bottom.Children.Add(footer);DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
             var columns=new Grid{Margin=new Thickness(0,8,0,8)};
             columns.ColumnDefinitions.Add(new ColumnDefinition{Width=scope=="food"?new GridLength(0):new GridLength(1,GridUnitType.Star)});
             columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});columns.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});columns.RowDefinitions.Add(new RowDefinition{Height=new GridLength(0)});

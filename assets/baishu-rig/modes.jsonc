@@ -13,6 +13,7 @@
   "usage": "默认道具：小鱼干。\n专属装饰：无，保留白酥原本的素净外形。\n专属动作：暂无。",
   "gestureSchema": 1,
   "idleEdition": 1,
+  "feedbackEdition": 1,
   "variables": {
     "pat_count": {
       "name": "摸头次数",
@@ -21,14 +22,77 @@
     },
     "mood": {
       "idleRhythm": {
-        "steadyMs": [16000, 32000],
-        "restAfterMs": 90000,
-        "restModes": ["香箱睡", "趴着睡", "盘成一团"],
-        "wakeModes": ["醒来", "伸懒腰"],
-        "lowMoodOnly": ["宕机", "炸毛", "宕机-探头"],
-        "accentChance": 0.35
+        "steadyMs": [
+          14000,
+          26000
+        ],
+        "restAfterMs": 70000,
+        "restModes": [
+          "香箱睡",
+          "趴着睡",
+          "盘成一团"
+        ],
+        "wakeModes": [
+          "醒来",
+          "伸懒腰"
+        ],
+        "lowMoodOnly": [
+          "宕机",
+          "炸毛",
+          "宕机-探头"
+        ],
+        "accentChance": 0.5
       },
-      "min": -10, "max": 10, "idlePools": [{"from": 7, "to": 10, "modes": ["高兴", "高兴", "摇头", "静坐"]}, {"from": 3, "to": 6, "modes": ["侧尾", "高兴", "摇头", "静坐", "趴着"]}, {"from": -6, "to": -3, "modes": ["摸头低落", "不满", "拍尾", "无语", "趴着"]}, {"from": -10, "to": -7, "modes": ["闹脾气", "很生气", "气得发抖", "赌气", "生气", "生气", "暴怒", "尖叫"]}],
+      "min": -10,
+      "max": 10,
+      "idlePools": [
+        {
+          "from": 4,
+          "to": 10,
+          "modes": [
+            "高兴",
+            "高兴",
+            "摇头",
+            "静坐"
+          ]
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "modes": [
+            "侧尾",
+            "高兴",
+            "摇头",
+            "静坐",
+            "趴着"
+          ]
+        },
+        {
+          "from": -3,
+          "to": -1,
+          "modes": [
+            "摸头低落",
+            "不满",
+            "拍尾",
+            "无语",
+            "趴着"
+          ]
+        },
+        {
+          "from": -10,
+          "to": -4,
+          "modes": [
+            "闹脾气",
+            "很生气",
+            "气得发抖",
+            "赌气",
+            "生气",
+            "生气",
+            "暴怒",
+            "尖叫"
+          ]
+        }
+      ],
       "name": "心情值",
       "type": "number",
       "default": 0
@@ -175,7 +239,11 @@
             "趴着",
             "走路",
             "扒鱼",
-            "宕机"
+            "宕机",
+            "侧尾",
+            "拍尾",
+            "打哈欠",
+            "伸懒腰"
           ],
           "avoidCurrent": true,
           "conditions": {
@@ -204,7 +272,11 @@
             "炸毛",
             "摇头",
             "趴着",
-            "宕机"
+            "宕机",
+            "侧尾",
+            "拍尾",
+            "打哈欠",
+            "伸懒腰"
           ],
           "avoidCurrent": true,
           "conditions": {
@@ -424,7 +496,8 @@
           ],
           "interrupt": true
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f_mouse_park": {
       "name": "鼠标旁停靠",
@@ -446,7 +519,8 @@
           ],
           "interrupt": true
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f_mouse_leftDown": {
       "name": "鼠标左键按下",
@@ -463,7 +537,8 @@
             "轻轻低头"
           ]
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f_mouse_rightDown": {
       "name": "鼠标右键按下",
@@ -480,7 +555,8 @@
             "轻轻摇头"
           ]
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f_mouse_wheelUp": {
       "name": "滚轮向上",
@@ -497,7 +573,8 @@
             "高兴"
           ]
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f_mouse_wheelDown": {
       "name": "滚轮向下",
@@ -514,7 +591,8 @@
             "摸头低落"
           ]
         }
-      ]
+      ],
+      "platform": "windows"
     },
     "f010": {
       "name": "探头中",
@@ -1086,7 +1164,7 @@
       ]
     },
     "f019": {
-      "name": "摸摸头－复杂",
+      "name": "摸摸头",
       "keepCurrentReaction": true,
       "groups": [
         "玩家交互"
@@ -1120,19 +1198,6 @@
           "value": 1
         },
         {
-          "type": "variable.set",
-          "variable": "mood",
-          "operation": "add",
-          "value": 1,
-          "conditions": {
-            "compare": [
-              "[self.vars.pat_count]",
-              "==",
-              1
-            ]
-          }
-        },
-        {
           "type": "actions.priority",
           "actions": [
             {
@@ -1141,7 +1206,7 @@
                 "compare": [
                   "[self.vars.pat_count]",
                   ">=",
-                  4
+                  3
                 ]
               },
               "actions": [
@@ -1245,9 +1310,9 @@
               "type": "actions.sequence",
               "conditions": {
                 "compare": [
-                  "[self.vars.mood]",
-                  ">=",
-                  5
+                  "[self.vars.pat_count]",
+                  "==",
+                  2
                 ]
               },
               "actions": [
@@ -1309,7 +1374,7 @@
                 "compare": [
                   "[self.vars.mood]",
                   "<=",
-                  -3
+                  -1
                 ]
               },
               "actions": [
@@ -1429,10 +1494,50 @@
                       "max": 4000
                     }
                   }
+                },
+                {
+                  "type": "animation.set",
+                  "modes": [
+                    "高兴",
+                    "摇头"
+                  ],
+                  "conditions": {
+                    "compare": [
+                      "[self.snapped]",
+                      "==",
+                      false
+                    ]
+                  }
+                },
+                {
+                  "type": "animation.set",
+                  "modes": [
+                    "高兴-探头"
+                  ],
+                  "conditions": {
+                    "compare": [
+                      "[self.snapped]",
+                      "==",
+                      true
+                    ]
+                  }
                 }
               ]
             }
           ]
+        },
+        {
+          "type": "variable.set",
+          "variable": "mood",
+          "operation": "add",
+          "value": 1,
+          "conditions": {
+            "compare": [
+              "[self.vars.pat_count]",
+              "==",
+              1
+            ]
+          }
         },
         {
           "type": "timer.start",
@@ -1443,95 +1548,29 @@
     },
     "f_pat_window": {
       "name": "连续摸头计数归零",
-      "groups": ["玩家交互"],
-      "conditions": {"signal": {"event": "timer.ended", "filters": [{"compare": ["[event.timer]", "==", "连续摸头"]}]}},
-      "actions": [{"type": "variable.set", "variable": "pat_count", "operation": "set", "value": 0}]
-    },
-    "f_pat_simple": {
-      "name": "摸摸头－简单",
       "groups": [
         "玩家交互"
       ],
-      "enabled": false,
       "conditions": {
-        "all": [
-          {
-            "signal": {
-              "event": "input.clicks",
-              "filters": [
-                {
-                  "compare": [
-                    "[event.count]",
-                    "==",
-                    2
-                  ]
-                }
+        "signal": {
+          "event": "timer.ended",
+          "filters": [
+            {
+              "compare": [
+                "[event.timer]",
+                "==",
+                "连续摸头"
               ]
             }
-          },
-          {
-            "compound": "c_ready"
-          }
-        ]
+          ]
+        }
       },
       "actions": [
         {
-          "type": "animation.set",
-          "modes": [
-            "摸摸头"
-          ],
-          "interrupt": true,
-          "conditions": {
-            "compare": [
-              "[self.snapped]",
-              "==",
-              false
-            ]
-          }
-        },
-        {
-          "type": "animation.set",
-          "modes": [
-            "摸摸头-探头"
-          ],
-          "interrupt": true,
-          "conditions": {
-            "compare": [
-              "[self.snapped]",
-              "==",
-              true
-            ]
-          }
-        },
-        {
-          "type": "thinking.set",
-          "policy": "hold",
-          "pool": {
-            "p001": {
-              "min": 500,
-              "max": 4000
-            },
-            "p002": {
-              "min": 500,
-              "max": 4000
-            },
-            "t018": {
-              "min": 500,
-              "max": 4000
-            },
-            "t020": {
-              "min": 500,
-              "max": 4000
-            },
-            "t026": {
-              "min": 500,
-              "max": 4000
-            },
-            "t040": {
-              "min": 500,
-              "max": 4000
-            }
-          }
+          "type": "variable.set",
+          "variable": "pat_count",
+          "operation": "set",
+          "value": 0
         }
       ]
     },
@@ -2115,9 +2154,12 @@
         {
           "type": "animation.set",
           "modes": [
-            "摸摸头"
+            "摸摸头",
+            "高兴",
+            "摇头"
           ],
-          "interrupt": true
+          "interrupt": true,
+          "avoidCurrent": true
         }
       ]
     },
@@ -2408,21 +2450,10 @@
           ],
           "interrupt": true,
           "conditions": {
-            "all": [
-              {
-                "compare": [
-                  "[self.snapped]",
-                  "==",
-                  false
-                ]
-              },
-              {
-                "compare": [
-                  "[self.mouseFollowing]",
-                  "==",
-                  false
-                ]
-              }
+            "compare": [
+              "[self.snapped]",
+              "==",
+              false
             ]
           }
         },
@@ -2535,7 +2566,8 @@
       ],
       "groups": [
         "环境适应"
-      ]
+      ],
+      "platform": "android"
     },
     "f_landscape_quiet": {
       "name": "横屏安静",
@@ -2557,7 +2589,8 @@
       ],
       "groups": [
         "环境适应"
-      ]
+      ],
+      "platform": "android"
     },
     "f_food_create_three": {
       "name": "三击刷新食物",
@@ -2606,38 +2639,6 @@
             "f_mouse_walk",
             "f_mouse_park",
             "f001"
-          ]
-        }
-      ]
-    },
-    "r_pat_choice": {
-      "conditions": {
-        "all": [
-          {
-            "signal": {
-              "event": "input.clicks",
-              "filters": [
-                {
-                  "compare": [
-                    "[event.count]",
-                    "==",
-                    2
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "compound": "c_ready"
-          }
-        ]
-      },
-      "selection": [
-        {
-          "type": "priority",
-          "functions": [
-            "f_pat_simple",
-            "f019"
           ]
         }
       ]
@@ -5022,7 +5023,6 @@
     "f_food_unreachable",
     "f019",
     "f_pat_window",
-    "f_pat_simple",
     "f_food_create_three",
     "f_size_reset_four",
     "f_menu_open",

@@ -15,10 +15,24 @@ public sealed class FunctionProgram
     public bool HasMouseWheel {get;}
     public FunctionProgram(JsonElement root)
     {
-        Functions=Map(Field(root,"functions"));
+        // Keep the authored JSON intact. All runtime consumers (including
+        // mouse subscriptions, previews and food) see only local bindings.
+        var functions=Map(Field(root,"functions"));
+        var excluded=functions.Where(p=>!OnWindows(p.Value)).Select(p=>p.Key).ToHashSet(StringComparer.Ordinal);
+        foreach(string id in excluded)functions.Remove(id);
+        Functions=functions;
         Variables=Map(Field(root,"variables"));
         Compounds=Map(Field(root,"compoundConditions"));
-        Rules=Map(Field(root,"rules"));
+        var rules=Map(Field(root,"rules"));
+        if(excluded.Count>0)
+            foreach(var (id,rule) in rules.ToArray())
+            {
+                var refs=Items(Field(rule,"selection")).SelectMany(g=>Items(Field(g,"functions")))
+                    .Concat(Items(Field(rule,"order"))).Concat(Items(Field(rule,"exclude")))
+                    .Select(x=>x.ValueKind==JsonValueKind.String?Text(x):Text(Field(x,"id"))).ToArray();
+                if(refs.Length!=0&&refs.All(excluded.Contains))rules.Remove(id);
+            }
+        Rules=rules;
         DisabledGroups=Items(Field(root,"disabledFunctionGroups")).Select(Text).ToHashSet(StringComparer.Ordinal);
         // Do not register background mouse input for packs with no bound actions.
         var visited=new HashSet<string>(StringComparer.Ordinal);
@@ -53,7 +67,13 @@ public sealed class FunctionProgram
     public static IEnumerable<JsonElement> Items(JsonElement node)=>node.ValueKind==JsonValueKind.Array?node.EnumerateArray().ToArray():Array.Empty<JsonElement>();
     private static Dictionary<string,JsonElement> Map(JsonElement node)=>node.ValueKind==JsonValueKind.Object?node.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value.Clone(),StringComparer.Ordinal):new(StringComparer.Ordinal);
     public static string Scope(JsonElement node)=>Text(Field(node,"scope")) is {Length:>0} scope?scope:"role";
-    public bool Enabled(JsonElement node)=>Field(node,"enabled").ValueKind!=JsonValueKind.False&&!Items(Field(node,"groups")).Select(Text).Any(DisabledGroups.Contains);
+    private static bool OnWindows(JsonElement node)
+    {
+        var target=Field(node,"platform");
+        return target.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ||
+               target.ValueKind==JsonValueKind.String && Text(target) is "" or "all" or "windows";
+    }
+    public bool Enabled(JsonElement node)=>OnWindows(node)&&Field(node,"enabled").ValueKind!=JsonValueKind.False&&!Items(Field(node,"groups")).Select(Text).Any(DisabledGroups.Contains);
     public static IEnumerable<JsonElement> Nodes(JsonElement array,int depth=0)
     {
         if(depth>48)yield break;

@@ -70,16 +70,92 @@ public static class PresetUpgrade
 
     // Reconstruct the last shipped values for comparison only. A renamed or
     // edited binding, a custom duration or any changed frame stays intact.
+    private static JsonObject PreviousBindings(PackageEditor stock)
+    {
+        var prior=new JsonObject();
+        foreach(string id in new[]{"f001","f019","f028","f_pat_window","f_landscape_home","f_landscape_quiet"})
+            prior[id]=stock.Functions[id]?.DeepClone();
+        if(stock.Document["feedbackEdition"]==null)return prior;
+        foreach(string id in new[]{"f_landscape_home","f_landscape_quiet"})prior[id]?.AsObject().Remove("platform");
+        foreach(var action in prior["f001"]!["actions"]!.AsArray().Take(2))
+            if(action?["modes"] is JsonArray modes)
+                for(int i=modes.Count-1;i>=0;i--)if(modes[i]?.ToString() is "侧尾" or "拍尾" or "打哈欠" or "伸懒腰")modes.RemoveAt(i);
+        var preview=prior["f028"]!["actions"]![0]!.AsObject();
+        preview.Remove("avoidCurrent");preview["modes"]=new JsonArray("摸摸头");
+        var pat=prior["f019"]!.AsObject();pat["name"]="摸摸头－复杂";
+        var actions=pat["actions"]!.AsArray();
+        var bonus=actions[2];actions.RemoveAt(2);actions.Insert(1,bonus);
+        var branches=actions[2]!["actions"]!.AsArray();
+        branches[0]!["conditions"]!["compare"]![2]=4;
+        branches[1]!["conditions"]=new JsonObject{["compare"]=new JsonArray("[self.vars.mood]",">=",5)};
+        branches[2]!["conditions"]!["compare"]![2]=-3;
+        var normal=branches[3]!["actions"]!.AsArray();
+        while(normal.Count>3)normal.RemoveAt(3);
+        prior["f_pat_simple"]=new JsonObject{["name"]="摸摸头－简单",["enabled"]=false,
+            ["groups"]=pat["groups"]!.DeepClone(),["conditions"]=pat["conditions"]!.DeepClone(),["actions"]=normal.DeepClone()};
+        return prior;
+    }
+    internal static void UpgradeFeedback(PackageEditor editor,PackageEditor stock)
+    {
+        var doc=editor.Document;
+        if(doc["feedbackEdition"]!=null||stock.Document["feedbackEdition"]?.ToString()!="1"||
+            doc["id"]?.ToString()!="baisu-rig"||doc["appearance"]?["model"]?.ToString()!="baisu/2")return;
+        var prior=PreviousBindings(stock);
+        var functions=editor.Functions;
+        bool Unchanged(string id)=>JsonNode.DeepEquals(functions[id],prior[id]);
+        var oldRule=new JsonObject{["conditions"]=prior["f019"]!["conditions"]!.DeepClone(),
+            ["selection"]=new JsonArray(new JsonObject{["type"]="priority",["functions"]=new JsonArray("f_pat_simple","f019")})};
+        if(Unchanged("f019")&&Unchanged("f_pat_simple")&&Unchanged("f_pat_window")&&doc["rules"] is JsonObject rules&&
+            JsonNode.DeepEquals(rules["r_pat_choice"],oldRule)&&
+            !rules.Any(x=>x.Key!="r_pat_choice"&&x.Value?.ToJsonString().Contains("f_pat_simple")==true))
+        {
+            functions["f019"]=stock.Functions["f019"]!.DeepClone();
+            functions.Remove("f_pat_simple");rules.Remove("r_pat_choice");
+            if(doc["functionOrder"] is JsonArray order)
+                for(int i=order.Count-1;i>=0;i--)if(order[i]?.ToString()=="f_pat_simple")order.RemoveAt(i);
+        }
+        foreach(string id in new[]{"f028","f_landscape_home","f_landscape_quiet"})
+            if(Unchanged(id))functions[id]=stock.Functions[id]!.DeepClone();
+        foreach(var (id,entry) in stock.Functions)
+        {
+            if(!id.StartsWith("f_mouse_",StringComparison.Ordinal)||entry is not JsonObject next)continue;
+            var prev=next.DeepClone().AsObject();prev.Remove("platform");
+            if(JsonNode.DeepEquals(functions[id],prev))functions[id]=next.DeepClone();
+        }
+        if(Unchanged("f001")&&new[]{"侧尾","拍尾","打哈欠","伸懒腰"}.All(editor.Modes.ContainsKey))
+            functions["f001"]=stock.Functions["f001"]!.DeepClone();
+        if(doc["variables"]?["mood"] is JsonObject mood)
+        {
+            foreach(var key in new[]{"idlePools","idleRhythm"})
+                if(JsonNode.DeepEquals(mood[key],PriorMood(stock,key)))mood[key]=stock.Document["variables"]!["mood"]![key]!.DeepClone();
+        }
+        doc["feedbackEdition"]=1;
+    }
+    private static JsonNode PriorMood(PackageEditor stock,string key)
+    {
+        var previous=stock.Document["variables"]!["mood"]![key]!.DeepClone();
+        if(stock.Document["feedbackEdition"]==null)return previous;
+        if(key=="idleRhythm")
+        {
+            previous["steadyMs"]=new JsonArray(16000,32000);previous["restAfterMs"]=90000;previous["accentChance"]=.35;
+        }
+        else if(previous is JsonArray {Count:4})
+            foreach(var (i,lo,hi) in new[]{(0,7,10),(1,3,6),(2,-6,-3),(3,-10,-7)})
+            {previous[i]!["from"]=lo;previous[i]!["to"]=hi;}
+        return previous;
+    }
+
     internal static void UpgradeIdle(PackageEditor editor,PackageEditor stock)
     {
         var doc=editor.Document;
         if(doc["idleEdition"]!=null||stock.Document["idleEdition"]?.ToString()!="1")return;
         var functions=editor.Functions;
+        var prior=PreviousBindings(stock);
         if(doc["variables"]?["mood"] is JsonObject mood && mood["idleRhythm"]==null &&
-           JsonNode.DeepEquals(functions["f001"],stock.Functions["f001"]) &&
-           JsonNode.DeepEquals(mood["idlePools"],stock.Document["variables"]?["mood"]?["idlePools"]))
+           JsonNode.DeepEquals(functions["f001"],prior["f001"]) &&
+           JsonNode.DeepEquals(mood["idlePools"],PriorMood(stock,"idlePools")))
             mood["idleRhythm"]=stock.Document["variables"]!["mood"]!["idleRhythm"]!.DeepClone();
-        var old=stock.Functions["f019"]!.DeepClone();
+        var old=prior["f019"]!.DeepClone();
         old.AsObject().Remove("keepCurrentReaction");
         var actions=old["actions"]!.AsArray();
         actions.RemoveAt(3);
@@ -92,7 +168,7 @@ public static class PresetUpgrade
                 ["type"]="variable.set",["variable"]="mood",["operation"]=op,["value"]=3});
         if(!functions.ContainsKey("f_pat_window")&&JsonNode.DeepEquals(functions["f019"],old))
         {
-            functions["f019"]=stock.Functions["f019"]!.DeepClone();
+            functions["f019"]=(functions.ContainsKey("f_pat_simple")?prior:stock.Functions)["f019"]!.DeepClone();
             functions["f_pat_window"]=stock.Functions["f_pat_window"]!.DeepClone();
             if(doc["functionOrder"] is JsonArray order&&!order.Any(n=>n?.ToString()=="f_pat_window"))order.Add("f_pat_window");
         }
@@ -114,7 +190,7 @@ public static class PresetUpgrade
         var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"feedbackEdition\"")&&raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
         if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
             UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
@@ -256,6 +332,11 @@ public static class PresetUpgrade
         {
             UpgradeIdle(editor,new PackageEditor(bundled));
             changed|=doc["idleEdition"]!=null;
+        }
+        if(bundled!=null&&doc["feedbackEdition"]==null)
+        {
+            UpgradeFeedback(editor,new PackageEditor(bundled));
+            changed|=doc["feedbackEdition"]!=null;
         }
         if(changed)editor.Save();
         bool Used(JsonNode? n,string name)=>n switch{
