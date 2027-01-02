@@ -70,9 +70,22 @@ internal sealed partial class PackageEditorPage
             window.Content=Notice.Attach(new Grid{Children={page}});window.UpdateLayout();
             if(page.SettingsPage==null)throw new InvalidOperationException("Missing role settings");
             foreach(var section in new[]{1,3,4,6,0}){page.RefreshSettings(section);window.UpdateLayout();}
+            page.SettingsPage.OpenMouse();window.UpdateLayout();
             foreach(var label in new[]{"玩法细节","形象","设置"}){
                 page.SelectTab(label);window.UpdateLayout();
                 if(page.activeTab!=label)throw new InvalidOperationException("Missing role tab "+label);
+                if(label=="玩法细节"&&page.editor.Preview().Profiles.Modules.Any(m=>m.Id=="company")){
+                    page.selectedPlay="module:company";page.RoleFunctions();window.UpdateLayout();
+                    static IEnumerable<Button> Buttons(DependencyObject parent){
+                        if(parent is Button button)yield return button;
+                        for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+                            foreach(var b in Buttons(VisualTreeHelper.GetChild(parent,i)))yield return b;
+                    }
+                    var demos=Buttons(page).Where(b=>b.Tag is Sample).ToList();
+                    if(demos.Count<2)throw new InvalidOperationException("Missing social previews");
+                    foreach(var demo in demos)demo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                }
             }
         }finally{window.Close();app.Shutdown();}
     }
@@ -512,7 +525,7 @@ internal sealed partial class PackageEditorPage
             var layers=new Grid{Children={linked}};
             Check(linked.SettingsPage?.SelectedSection==4,"role settings failed during initial navigation");
             window.Content=Notice.Attach(layers);window.UpdateLayout();
-            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="移动与交互"));
+            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="鼠标交互"));
             mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
             Check(Find<Button>(linked.SettingsPage!).Any(b=>b.IsVisible&&Equals(b.Content,"编辑功能 ›")),"missing mouse shortcut");

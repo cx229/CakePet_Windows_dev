@@ -130,10 +130,16 @@ internal sealed partial class PackageEditorPage
         bar.Children.Add(custom);
         bool show=customTabs.Contains(kind);
         foreach(var b in new[]{builtins,custom}){
-            b.Padding=new Thickness(9,3,9,3);b.Margin=new Thickness(0,0,4,0);b.MinWidth=0;
-            b.Background=Ui.Brush((b==custom)==show?"AccentSoft":"Surface");
+            var active=(b==custom)==show;
+            b.Padding=new Thickness(12,6,12,6);b.Margin=new Thickness(0,0,6,0);b.MinWidth=0;
+            b.Background=Ui.Brush(active?"AccentSoft":"Tile");b.Foreground=Ui.Brush(active?"Ink":"Muted");
+            b.FontWeight=active?FontWeights.SemiBold:FontWeights.Normal;
+            b.BorderThickness=new Thickness(0);
         }
-        panel.Children.Add(Ui.Pair(bar,plus));
+        plus.Background=Ui.Brush("AccentSoft");plus.BorderThickness=new Thickness(0);
+        plus.Width=34;plus.Height=32;
+        var shelf=Ui.Pair(bar,plus);shelf.Margin=new Thickness(4,4,4,8);
+        panel.Children.Add(shelf);
         if(!show){if(stock!=null)panel.Children.Add(stock);return;}
         panel.Children.Add(row);
         var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(p=>p?.HasBody==true);
@@ -143,13 +149,13 @@ internal sealed partial class PackageEditorPage
             string name=item["name"]?.ToString()??label;
             var preview=AppearanceLibrary.Snapshot(form);
             foreach(var field in fields)preview[field]=look[field]?.DeepClone();
-            var image=new Image{Height=48};
+            var image=new Image{Height=57};
             if(pose!=null){
                 if(kind=="eyes"){preview["visor"]=false;preview["shades"]=false;preview["starPatch"]=false;}
                 image.Source=kind=="eyes"?EyeCloseup(pose.WithEyes(null),AppearanceLayers.Freeze(preview),pack):
                     DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(preview),pack,132);
             }
-            var tile=Ui.PreviewTile(image,name,80,()=>apply(editor,new(kind,item["id"]?.ToString()??"",name,look)));
+            var tile=Ui.PreviewTile(image,name,90,()=>apply(editor,new(kind,item["id"]?.ToString()??"",name,look)));
             tile.ToolTip=name+" · 右键管理";tile.Margin=new Thickness(2);tile.MinWidth=0;
             Ui.SelectTile(tile,JsonNode.DeepEquals(current,look));
             var remove=new MenuItem{Header="移除收藏"};

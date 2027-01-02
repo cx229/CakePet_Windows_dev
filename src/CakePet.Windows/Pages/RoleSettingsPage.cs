@@ -12,8 +12,8 @@ internal sealed partial class RoleSettingsPage:UserControl
     private Action? refreshLimits;
     internal void RefreshGlobalLimits()=>refreshLimits?.Invoke();
     internal Guid RoleId=>current().Id;
-    private readonly Dictionary<string,Action> parameterLinks=new();
-    internal void OpenParameter(string key){if(parameterLinks.TryGetValue(key,out var show))show();}
+    private Action? openMouse;
+    internal void OpenMouse()=>openMouse?.Invoke();
     internal int SelectedSection {get;private set;}
     public RoleSettingsPage(Func<RoleEntry> current,RolePackage? pack,Action<Func<RoleEntry,RoleEntry>> change,Action back,bool defaults=false,bool globalThinking=true,Action<string>? applyHabits=null,Action? exportHabits=null,Action? importHabits=null,Action? resetHabits=null,int initialSection=0,Action<int>? reopen=null,Func<IReadOnlyList<LivePet>>? instances=null,Action<Guid>? debugInstance=null,Func<GlobalFeatureLimits>? globalLimits=null,Action? importRole=null,Action? exportRole=null,Action? renameRole=null,Action? editMaterial=null,Action? resetRole=null,Action? deleteRole=null,Action<string,string?>? editFood=null,Func<string,System.Windows.Media.ImageSource?>? foodPreview=null,bool embedded=false,bool advanced=false,Func<Grid>? dialogRoot=null)
     {
@@ -288,10 +288,33 @@ internal sealed partial class RoleSettingsPage:UserControl
         int displayIndex=sections.Count;
         var interaction=Section("显示-交互","命中模式、透明度、活动范围");interaction.Children.Add(interactionPanel);
         mouseIndex=sections.Count;
-        const string mouseNote="视线、跟随和按键反应可分别设置";
+        openMouse=()=>Select(mouseIndex);
+        const string mouseNote="可以只看不追。预装按键反应随跟随一起启停。";
         var mouse=Section("鼠标交互",mouseNote);
         bool gaze=defaults||pack?.SupportsGaze==true;
-        if(gaze)Card(mouse,"视线跟随鼠标","眼睛看向指针，身体可以留在原地。",s.WatchCursor,(r,v)=>r with{WatchCursor=v},details:false);
+        if(gaze){
+            var eyes=Card(mouse,"视线跟随鼠标","看一会儿再移开视线，不会打断正在做的事。",s.WatchCursor,(r,v)=>r with{WatchCursor=v});
+            string[] modes=["glance","natural","often","always"];
+            var attention=new ComboBox{ItemsSource=new[]{"偶尔看一眼","自然关注","经常关注","持续注视"},SelectedIndex=Array.IndexOf(modes,s.GazeMode),MinWidth=118};
+            var hint=Ui.Text("",12,true);
+            eyes.Add(Ui.Pair(Ui.Caption("关注方式"),attention));eyes.Add(hint);
+            var timing=new SettingCard("注视节奏","按自然关注设置基准时长。",initiallyExpanded:false,androidLayout:true);
+            Number(timing,"注视时长","到时间就移开视线。",s.GazeSeconds,.5,20,.5,"秒",(r,v)=>r with{GazeSeconds=v},"GazeSeconds");
+            Number(timing,"休息间隔","休息后再有明显移动才会重新看。",s.GazeRest,0,30,1,"秒",(r,v)=>r with{GazeRest=v},"GazeRest");
+            void DescribeEyes(){
+                timing.Visibility=attention.SelectedIndex==3?Visibility.Collapsed:Visibility.Visible;
+                hint.Text=attention.SelectedIndex switch{
+                    0=>"短暂瞥一眼，留更多时间自己玩。",2=>"看得更久，休息间隔更短。",
+                    3=>"指针停住也会继续看，动作表情仍然优先。",_=>"指针明显移动时看一会儿，小幅晃动不会延长注视。"};
+            }
+            DescribeEyes();attention.SelectionChanged+=(_,_)=>{if(attention.SelectedIndex>=0){DescribeEyes();Set(r=>r with{GazeMode=modes[attention.SelectedIndex]});}};
+            eyes.AddChild(timing);
+            var motion=new SettingCard("眼球运动","调整目光转动的速度和幅度。",initiallyExpanded:false,androidLayout:true);
+            Number(motion,"转动速度","",s.GazeSpeed,.3,3,.1,"倍",(r,v)=>r with{GazeSpeed=v},"GazeSpeed");
+            Number(motion,"转动幅度","",s.GazeRange,.25,1.3,.05,"倍",(r,v)=>r with{GazeRange=v},"GazeRange");
+            eyes.AddChild(motion);
+        }
+        bool desktop=pack?.Authored?.DesktopCues(s).Count>0;
         var cues=pack?.Authored?.ActiveMouseEvents(s)??new HashSet<string>();
         bool Has(string key)=>defaults||cues.Contains("mouse."+key);
         bool canReact=defaults||cues.Overlaps(new[]{"mouse.leftDown","mouse.rightDown","mouse.wheelUp","mouse.wheelDown"});
@@ -300,7 +323,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             var v=current().Settings;var parts=new List<string>();
             if(gaze&&v.WatchCursor)parts.Add("视线");
             if(v.MouseFollow&&FollowAllowed())parts.Add("跟随");
-            if(canReact&&v.MouseEvents)parts.Add("按键");
+            if(canReact&&v.MouseEvents&&(desktop||v.MouseFollow&&FollowAllowed()))parts.Add("按键");
             return parts.Count==0?"已关闭":string.Join(" · ",parts);
         });
         const string followNote="按住 Ctrl 暂停跟随，松开后继续。";
@@ -313,6 +336,11 @@ internal sealed partial class RoleSettingsPage:UserControl
             _=>"停靠一会儿后自由活动，指针明显移动时再回来。"};
         Describe();styleBox.SelectionChanged+=(_,_)=>{Describe();Set(r=>r with{FollowMode=styleBox.SelectedIndex switch{0=>"focus",2=>"free",_=>"natural"}});};
         follow.Add(Ui.Pair(Ui.Caption("跟随方式"),styleBox));follow.Add(explain);
+        var timeout=new SettingCard("停止关注","指针不再明显移动时，恢复自主生活。",initiallyExpanded:false,androidLayout:true);
+        Number(timeout,"等待时间","到达停靠点后，角色可以先休息一会儿。",s.FollowInterest,1,30,1,"秒",(r,v)=>r with{FollowInterest=v},"FollowInterest");
+        follow.AddChild(timeout);
+        void TimeoutVisibility()=>timeout.Visibility=styleBox.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
+        TimeoutVisibility();styleBox.SelectionChanged+=(_,_)=>TimeoutVisibility();
         Number(follow,"反应时间","停下后等一会儿再出发，方便直接抓住角色。",s.FollowDelay,0,2000,50,"毫秒",(r,v)=>r with{FollowDelay=v},"FollowDelay");
         Number(follow,"跟随速度","受「移动」中的最大速度限制。",s.MouseSpeed,.5,8,.25,"身长/秒",(r,v)=>r with{MouseSpeed=v},"MouseSpeed");
         Number(follow,"停靠距离","前方拥挤时，角色可能停得更远。",s.MouseDistance,.7,2,.05,"身长",(r,v)=>r with{MouseDistance=v},"MouseDistance");
@@ -321,6 +349,8 @@ internal sealed partial class RoleSettingsPage:UserControl
         var preference=Ui.Pair(Ui.Caption("跟随优先于自动觅食","拖动食物投喂始终优先。"),priority);follow.Add(preference);
         void PriorityVisibility()=>preference.Visibility=styleBox.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
         PriorityVisibility();styleBox.SelectionChanged+=(_,_)=>PriorityVisibility();
+        var sensitivity=Card(mouse,"小范围移动","视线和身体共用灵敏度，眼睛会先注意到移动。",expanded:false);
+        Number(sensitivity,"重新关注距离","距离越大，越不容易被小动作吸引。",s.CursorThreshold,.1,1,.05,"身长",(r,v)=>r with{CursorThreshold=v},"CursorThreshold");
         var quiet=Card(mouse,"输入时勿扰","连续按键时暂停跟随和鼠标反应。只检测按键节奏，不读取内容。",s.QuietTyping,(r,v)=>r with{QuietTyping=v},expanded:s.QuietTyping);
         Flag(quiet,"输入时淡化角色","输入结束后恢复原来的透明度。",s.DimTyping,(r,v)=>r with{DimTyping=v});
         Number(quiet,"恢复延迟","短暂停顿时保持勿扰。",s.TypingResume,1,15,.5,"秒",(r,v)=>r with{TypingResume=v},"TypingResume");
@@ -329,7 +359,8 @@ internal sealed partial class RoleSettingsPage:UserControl
         if(pack?.Authored!=null&&editFood!=null&&!defaults)
             mouse.Children.Add(Ui.Pair(Ui.Caption("鼠标事件"),Ui.Light("编辑功能 ›",()=>editFood("mouse",null))));
         if(canReact){
-            var reactions=Card(mouse,"响应鼠标操作","在桌面点击或滚动时做出反应，角色可以留在原地。",s.MouseEvents,(r,v)=>r with{MouseEvents=v});
+            var reactions=new SettingCard("响应鼠标操作",desktop?"此素材包允许部分操作在未跟随时触发。":"关闭跟随时暂停响应，保留下面的选择。",s.MouseEvents,v=>Set(r=>r with{MouseEvents=v}),initiallyExpanded:false,androidLayout:true);
+            if(desktop)mouse.Children.Add(reactions);else follow.AddChild(reactions);
             if(Has("leftDown"))Flag(reactions,"鼠标左键","按下左键时触发。",s.MouseLeft,(r,v)=>r with{MouseLeft=v});
             if(Has("rightDown"))Flag(reactions,"鼠标右键","按下右键时触发。",s.MouseRight,(r,v)=>r with{MouseRight=v});
             if(Has("wheelUp")||Has("wheelDown"))Flag(reactions,"鼠标滚轮","按滚动方向触发对应动作。",s.MouseWheel,(r,v)=>r with{MouseWheel=v});
@@ -376,37 +407,6 @@ internal sealed partial class RoleSettingsPage:UserControl
         }
         else
         {
-        var parameterValues=profiles.Values(s);
-        var entries=new List<(int,string,string)>();
-        foreach(var page in profiles.Pages){
-            if(!profiles.ShowsPage(s,page,pack?.Authored))continue;
-            var keys=page.Keys.Distinct().Where(k=>profiles.Parameters.ContainsKey(k)&&profiles.Shows(s,k)).ToArray();
-            if(keys.Length==0)continue;
-            var pageIndex=sections.Count;
-            entries.Add((pageIndex,page.Name,page.Note));
-            foreach(var key in keys)parameterLinks.TryAdd(key,()=>Select(pageIndex));
-            var panel=Section(page.Name,page.Note,custom:true);
-            LinkFunctions(panel,"关联功能",string.Join(" ",keys));
-            foreach(var key in keys){
-                var def=profiles.Parameters[key];var value=parameterValues[key];
-                RoleSettings Write(RoleSettings old,object v)=>profiles.Write(old,key,v);
-                if(value is bool enabled)Card(panel,def.Name,def.Note,enabled,(r,v)=>Write(r,v),details:false);
-                else if(value is double n){
-                    var card=Card(panel,"","",details:false,plain:true);
-                    if(def.Min==0&&def.Max<=1)Number(card,def.Name,def.Note,n*100,0,def.Max*100,1,"%",(r,v)=>Write(r,v/100));
-                    else Number(card,def.Name,def.Note,n,def.Min,def.Max,def.Max-def.Min<=1?.01:1,"",(r,v)=>Write(r,v));
-                }
-                else if(def.Options.Length>0){
-                    var optionBox=new ComboBox{ItemsSource=def.Options,SelectedItem=value,MinWidth=110};
-                    optionBox.SelectionChanged+=(_,_)=>{if(optionBox.SelectedItem is string t)Set(r=>Write(r,t));};
-                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),optionBox)));
-                }else{
-                    var text=new TextBox{Text=value.ToString(),MinWidth=140,MaxWidth=250};
-                    text.LostKeyboardFocus+=(_,_)=>Set(r=>Write(r,text.Text));
-                    panel.Children.Add(Ui.Card(Ui.Pair(Ui.Caption(def.Name,def.Note),text)));
-                }
-            }
-        }
         // Keep the old section IDs, deep links and per-section tools. One scroll surface per topic.
         void Topic(string title,string note,params int[] candidates)
         {
@@ -439,11 +439,13 @@ internal sealed partial class RoleSettingsPage:UserControl
             }
             NavGroup("",(parent,title,note));
         }
-        Topic("基本设置","大小、显示、点击穿透与屏幕适应",0,displayIndex,6);
-        Topic("移动与交互","鼠标、移动、攀爬与吸附边缘",mouseIndex,1,3);
+        Topic("基本设置","大小、透明度与点击穿透",0,displayIndex);
+        Topic("鼠标交互","视线、跟随与输入勿扰",mouseIndex);
+        Topic("移动","速度、重力、抛掷与飞跃",1);
+        Topic("吸附与边缘","靠边停一下吸附，往回拉一点轻放",3);
         Topic("投食与觅食","食物外观、刷新与觅食方式",4,2);
         Topic("碎碎念","气泡、内容与显示频率",5);
-        Topic("日常与互动",string.Join(" · ",entries.Take(3).Select(e=>e.Item2)),entries.Select(e=>e.Item1).ToArray());
+        Topic("屏幕与显示","显示器与多屏适配",6);
         Topic("随机模式","定时改变角色的行为",7);
         if(expandSections.Count>0){
             var extra=new StackPanel();

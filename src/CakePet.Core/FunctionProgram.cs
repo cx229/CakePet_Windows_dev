@@ -23,6 +23,7 @@ public sealed class FunctionProgram
         return mouseBindings.Where(pair=>!off.Contains(pair.Key)&&Functions.TryGetValue(pair.Key,out var f)&&Text(Field(f,"mouseScope"))=="desktop")
             .SelectMany(pair=>pair.Value).ToHashSet();
     }
+    public bool UsesMouseEvents(string id)=>mouseBindings.ContainsKey(id);
     public bool HasMouseButtons {get;}
     public bool HasMouseWheel {get;}
     public BehaviorProfiles Profiles {get;}

@@ -63,7 +63,14 @@ internal sealed partial class PackageEditorPage
         button.FontSize=15;button.Padding=new Thickness(0);button.Margin=new Thickness(4,0,0,0);
         button.ToolTip="重置"+label;
         System.Windows.Automation.AutomationProperties.SetName(button,"重置"+label);
-        void Check(){if(button.IsVisible)button.IsEnabled=changed();}
+        button.BorderThickness=new Thickness(0);
+        void Check(){
+            if(!button.IsVisible)return;
+            var dirty=changed();button.IsEnabled=dirty;
+            button.Background=dirty?Ui.Brush("AccentSoft"):System.Windows.Media.Brushes.Transparent;
+            button.Foreground=Ui.Brush(dirty?"Accent":"Muted");
+            button.Opacity=dirty?1:.28;
+        }
         button.IsVisibleChanged+=(_,_)=>Check();
         button.Loaded+=(_,_)=>{refreshResets+=Check;Check();};
         button.Unloaded+=(_,_)=>refreshResets-=Check;

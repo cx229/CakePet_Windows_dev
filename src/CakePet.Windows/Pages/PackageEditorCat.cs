@@ -44,12 +44,12 @@ internal sealed partial class PackageEditorPage
         void Row(string key,string label,FrameworkElement control)
         {
             cells??=InspectorCells(panel);
-            var title=Ui.Text(label,12);
+            var title=Ui.Text(label,13,true);
             title.VerticalAlignment=VerticalAlignment.Center;
             var header=Beside(title,reset(key,label));
             if(control is Control item)
             {
-                item.FontSize=12;item.MinWidth=0;item.MinHeight=25;
+                item.FontSize=13;item.MinWidth=0;item.MinHeight=31;
                 item.Margin=new Thickness(0);
                 if(item is not CheckBox)
                 {
@@ -57,7 +57,8 @@ internal sealed partial class PackageEditorPage
                     item.Padding=new Thickness(4,2,4,2);
                 }
             }
-            var cell=new StackPanel{Margin=new Thickness(3,0,3,3)};
+            header.Margin=new Thickness(0,0,0,4);
+            var cell=new StackPanel{Margin=new Thickness(6,4,6,8)};
             cell.Children.Add(header);cell.Children.Add(control);
             cells.Children.Add(cell);
         }
@@ -79,8 +80,8 @@ internal sealed partial class PackageEditorPage
             var value=form[key]?.ToString()?.TrimStart('#')??"";
             if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
                 value=Fallback(key);
-            var sample=new Border{Width=21,Height=14,CornerRadius=new CornerRadius(4),BorderBrush=Ui.Brush("Ink"),BorderThickness=new Thickness(.5)};
-            var code=Ui.Text("",11);
+            var sample=new Border{Width=30,Height=21,CornerRadius=new CornerRadius(6),BorderBrush=Ui.Brush("Muted"),BorderThickness=new Thickness(.5)};
+            var code=Ui.Text("",12);code.VerticalAlignment=VerticalAlignment.Center;
             code.Margin=new Thickness(8,0,0,0);
             void Display()
             {
@@ -97,6 +98,8 @@ internal sealed partial class PackageEditorPage
                 Display();update(key);
                 if(key is "markColor" or "stripeTipColor")rebuild();
             });
+            button.Background=Ui.Brush("Tile");button.BorderBrush=Ui.Brush("Line");
+            button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
             Row(key,label,button);
         }
@@ -211,13 +214,17 @@ internal sealed partial class PackageEditorPage
     private readonly Dictionary<string,bool> foldState=new();
     private StackPanel FoldGroup(Panel parent,string title,FrameworkElement? extra=null)
     {
-        var body=new StackPanel{Margin=new Thickness(4,6,4,4)};
-        var group=new Expander{Header=Ui.Text(title,14),HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
+        var body=new StackPanel{Margin=new Thickness(0,8,0,2)};
+        var heading=Ui.Text(title,15);heading.FontWeight=FontWeights.SemiBold;
+        var accent=new Border{Width=4,Height=17,CornerRadius=new CornerRadius(2),Background=Ui.Brush("Accent"),Margin=new Thickness(0,1,9,1)};
+        var caption=new StackPanel{Orientation=Orientation.Horizontal,Children={accent,heading}};
+        var group=new Expander{Header=caption,HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
         group.Expanded+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=true;};
         group.Collapsed+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=false;};
         var grid=new Grid{Children={group}};
         if(extra!=null){extra.Margin=new Thickness(0,1,31,0);extra.VerticalAlignment=VerticalAlignment.Top;extra.HorizontalAlignment=HorizontalAlignment.Right;grid.Children.Add(extra);}
-        var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(8,6,8,6);card.Margin=new Thickness(0,0,0,8);parent.Children.Add(card);
+        var card=Ui.Card(grid);card.BorderBrush=Ui.Brush("Line");card.BorderThickness=new Thickness(1);
+        card.Padding=new Thickness(10,10,10,8);card.Margin=new Thickness(1,2,1,12);parent.Children.Add(card);
         return body;
     }
 }
