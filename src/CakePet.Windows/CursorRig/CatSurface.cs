@@ -210,7 +210,7 @@ internal sealed partial class CatSurface
             if(pose.MealArt is {} art)look=look with { Food=art };
             // The tug prop for these presets is always the white fish. Leave the saved
             // meal preference alone for the food icon and both feed modes.
-            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
+            if((look.Still is "元咪" or "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "蜂蜜猫"||look.Food is "萤绒绒" or "薄荷猫" or "谐乐小喵" or "不死途" or "蜂蜜猫")&&(pose.Mode=="扒鱼"||pose.Has("catch")||pose.Has("pull")||pose.Has("recoil")))
                 look=look with { Food="白酥" };
             CatPose? First(string id)=>pack!=null&&pack.Modes.TryGetValue(id,out var mode)&&mode.Frames.Count>0
                 ?pack.CatAt(mode.Frames[0]):null;

@@ -14,6 +14,63 @@ internal static class CatSheet
     // Each preset followed by its bones. Two samples per stride key.
     public static void Preview(RolePackage pack,string mode,string output)
     {
+        if(mode=="@honey")
+        {
+            Directory.CreateDirectory(output);
+            var form=AppearanceLayers.Freeze(AppearanceLibrary.Builtin("蜂蜜猫"));
+            int frames=0;
+            void Save(CatPose pose,string name,int size=700,int facing=1)
+            {
+                var pixels=CursorRig.CatSurface.Draw(pose,form,size,facing,false,pack,useTrack:false);
+                var bmp=BitmapSource.Create(size,size,96,96,PixelFormats.Pbgra32,null,pixels,size*4);
+                var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+                using var file=File.Create(Path.Combine(output,name+".png"));
+                enc.Save(file);
+                frames++;
+            }
+            var food=pack.CatAt(pack.Modes["食物"].Frames[0])!.Timed("食物",0);
+            Save(food,"cone",1200);
+            Save(food.WithMeal("白酥"),"fish",700);
+            Save(pack.CatAt(pack.Modes["扒鱼"].Frames[4])!.Timed("扒鱼",0),"tug");
+            foreach(bool peek in new[]{false,true})
+            {
+                var track=new CatTransition();
+                int now=0,n=0;
+                string id=peek?"投食-探头":"投食";
+                void Key(string mode,int ix,int count,int duration)
+                {
+                    var key=pack.CatAt(pack.Modes[mode].Frames[ix])!;
+                    for(int i=0;i<count;i++,now+=40)
+                    {
+                        var sample=track.Sample(key,mode,duration,i*40,now)!;
+                        Save(sample,(peek?"peek-":"eat-")+n.ToString("D3"));
+                        if(n==21||n==23)
+                        {
+                            Save(sample,(peek?"mirrored-peek-":"mirrored-eat-")+n,700,-1);
+                            if(!peek)Save(sample.WithMeal("白酥"),"fish-"+n);
+                        }
+                        n++;
+                    }
+                }
+                Key(peek?"探头":"静坐",0,10,400);
+                Key(peek?"吸引-探头":"吸引",0,9,360);
+                for(int age=0;age<600;age+=40,now+=40)
+                {
+                    var key=pack.CatAt(pack.Modes[id].Frames[Math.Min(age/100,pack.Modes[id].Frames.Count-1)])!;
+                    var sample=track.Sample(key,id,100,age%100,now)!;
+                    Save(sample,(peek?"peek-":"eat-")+n.ToString("D3"));
+                    if(n==21||n==23)
+                    {
+                        Save(sample,(peek?"mirrored-peek-":"mirrored-eat-")+n,700,-1);
+                        if(!peek)Save(sample.WithMeal("白酥"),"fish-"+n);
+                    }
+                    n++;
+                }
+                Key(peek?"探头":"静坐",0,14,560);
+            }
+            File.WriteAllText(Path.Combine(output,"checks.txt"),$"{frames} frames including food, feeding, ledge, mirror, override and tug");
+            return;
+        }
         if(mode.StartsWith("@presets=",StringComparison.Ordinal))
         {
             PresetFrames(pack,mode[9..].Split(',',StringSplitOptions.TrimEntries),output);

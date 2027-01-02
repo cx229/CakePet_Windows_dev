@@ -110,7 +110,17 @@ try
  Assert(borrowedPads["padStyle"]!.ToString()=="four"&&borrowedPads["honeyScarf"]?.ToString()!="true","borrow pads only");
  CatTemplates.Apply(borrowedPads,"白酥");
  Assert(borrowedPads["padStyle"]==null&&!borrowedPads["pads"]!.GetValue<bool>(),"restore default paw pads");
- Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
+ Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatProfiles.Prop("蜂蜜猫")=="芽芽甜筒"&&
+        CatTemplates.IsFoodArt("蜂蜜猫")&&honey["foodArt"]!.ToString()=="蜂蜜猫"&&
+        CatTemplates.Food(AppearanceLayers.Freeze(honey))=="蜂蜜猫","honey cat and sprout cone");
+ var oldHoney=honey.DeepClone().AsObject();
+ oldHoney["foodArt"]="白酥";
+ Assert(CatTemplates.Food(AppearanceLayers.Freeze(oldHoney))=="蜂蜜猫","upgrade honey placeholder");
+ oldHoney["foodChoice"]="白酥";
+ Assert(CatTemplates.Food(AppearanceLayers.Freeze(oldHoney))=="白酥","keep explicitly selected fish");
+ var coneChoice=AppearanceLibrary.Builtin("白酥");
+ coneChoice["foodChoice"]="蜂蜜猫";
+ Assert(CatTemplates.Food(AppearanceLayers.Freeze(coneChoice))=="蜂蜜猫","cone available to other coats");
  Assert(honey["eyeStyle"]!.ToString()==""&&honey["eyeFill"]!.ToString()=="doubleRing","honey uses the base round eye");
  Assert(honey["eyeSize"]!.GetValue<double>()==.95&&honey["eyeWidth"]!.GetValue<double>()==.92&&
         honey["eyeSpacing"]!.GetValue<double>()==1.1058,"honey paired eye proportions");

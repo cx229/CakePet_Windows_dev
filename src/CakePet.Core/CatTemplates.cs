@@ -55,6 +55,7 @@ public static class CatTemplates
         string choice=Field("foodChoice");
         if(IsFoodArt(choice)||choice.StartsWith("custom-",StringComparison.Ordinal))return choice;
         string art=Field("foodArt");
+        if(art=="蜂蜜猫"||art is ("" or "白酥")&&Field("preset")=="蜂蜜猫")return "蜂蜜猫";
         if(art=="冰糕"||art==""&&(Field("preset")=="冰糕"||Field("faceStyle")=="march"))return "冰糕";
         if(art=="焦糖糕"||art==""&&(Field("preset")=="焦糖糕"||Field("faceStyle")=="caramel"))return "焦糖糕";
         // Ranger originally shipped with a white fish placeholder.

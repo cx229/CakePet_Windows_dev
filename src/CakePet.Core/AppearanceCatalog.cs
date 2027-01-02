@@ -5,7 +5,7 @@ namespace CakePet.Core;
 // Stable renderer keys, independent of display labels and the installed package list.
 public static class AppearanceCatalog
 {
-    public static readonly string[] Foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
+    public static readonly string[] Foods=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕","蜂蜜猫"];
     public static readonly (string Id,string Name)[] Eyes=new[]{("","圆眼"),("yuan","弯弯眼"),("nuomi","红边眼"),("yue","双红边眼"),("snow","水光眼"),("wolf","平顶眼"),("coffee","椭圆眼"),("firefly","萤光眼"),("bicolor","双色半睁眼"),("song","歌羽眼"),("ranger","暮红眼"),("crimson","绯夜眼"),("marchStar","冰晶星瞳"),("amber","琥珀眼"),("indigo","靛紫斜眼"),("storybook","童话圆眼"),("ring","圆环眼"),("stelle","星·翘睫眼"),("caelus","穹·斜圆眼")};
     public static readonly string[] EarTips=["lightEars","darkEars","jadeEars","whiteEarTips"];
     public static readonly string[] TailPatterns=["cloudTail","jadeTail","glowTail","whiteTip","lilacTail","seafoamTail","jadeStreak","indigoTail"];
