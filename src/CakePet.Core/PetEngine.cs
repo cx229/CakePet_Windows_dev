@@ -290,6 +290,7 @@ public sealed partial class PetEngine : IDisposable
             movementDistanceUnit=Text(Field(action,"distanceUnit"))=="px"?"px":"rw";movementSpeedUnit=Text(Field(action,"speedUnit"))=="px/s"?"px/s":"rw/s";
             movementSpeed=Math.Min(speed,movementSpeedUnit=="px/s"?10000:10);return true;
         }
+        if(type=="size.reset"){RestoreSize();return true;}
         if(type is "size.set" or "size.add" or "size.subtract" or "size.multiply")
         {
             if(!TryNumber(resolve(Field(action,"value")),out var value))return false;
@@ -497,6 +498,8 @@ public sealed partial class PetEngine : IDisposable
         if(!double.IsFinite(amount)||amount<=0)return;
         Resize(Math.Min(Math.Max(DisplaySize,MaxDisplaySize),DisplaySize+amount));
     }
+    public double? BaseScale {get;set;}
+    public void RestoreSize()=>Resize(Math.Clamp(Role.Package.AnchorRes*(BaseScale??Role.AppliedSettings.Scale),1,Math.Max(1,MaxDisplaySize)));
     public void Resize(double size)
     {
         if(!double.IsFinite(size)||size<=0||size==DisplaySize)return;

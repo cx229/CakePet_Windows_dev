@@ -169,45 +169,69 @@ internal sealed partial class PackageEditorPage
         var badge=Ui.Text("动作预览",12,true);badge.HorizontalAlignment=HorizontalAlignment.Left;
         var block=new StackPanel{Children={badge,stage,chips}};
         var card=Ui.Card(block);card.Background=Ui.Brush("AccentSoft");
-        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(60)};
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(33)};
         var stills=new WpfImageCache(model);var rng=new Random(1);
-        var demo=demos[0];int index=0;long elapsed=0,start=0;
-        AnimationCursor actor=new(model,demo.Clips[0],rng);AnimationCursor? guest=null;
+        var demo=demos[0];int index=0;long elapsed=0,settled=-1;
+        var watch=new System.Diagnostics.Stopwatch();
+        var cursors=new AnimationCursor[3];var finished=new bool[3];
+        const int travelTime=2600;
         var actors=Enumerable.Range(0,3).Select(_=>new Image{Stretch=Stretch.Uniform,RenderTransformOrigin=new System.Windows.Point(.5,.5)}).ToArray();
         var tracks=actors.Select(_=>new CatTransition()).ToArray();
         foreach(var image in actors)stage.Children.Add(image);
         void Paint(long dt){
-            elapsed+=dt;actor.Advance(dt);guest?.Advance(dt);
-            if(index+1<demo.Clips.Length&&(actor.Ended||elapsed-start>=1450||actor.Mode.Id!=demo.Clips[index])){
-                actor=new(model,demo.Clips[++index],rng);start=elapsed;
-            }
-            bool queue=demo.Travel=="queue";
-            int count=guest==null?1:queue?3:2;
+            elapsed+=dt;
+            bool queue=demo.Travel=="queue",meet=demo.Travel=="meet";
+            int count=demo.Partner==""?1:queue?3:2;
             var stride=Math.Min(98,Math.Max(48,(stage.ActualWidth>0?stage.ActualWidth:400)/(count+1)));
-            double progress=Math.Min(1,elapsed/2600d);
+            double progress=Math.Min(1,elapsed/(double)travelTime);
+            progress=progress*progress*(3-2*progress);
+            bool allDone=true;
             for(int i=0;i<actors.Length;i++){
                 var img=actors[i];if(i>=count){img.Source=null;continue;}
-                var cursor=i==0?actor:guest!;
+                var cursor=cursors[i];
+                bool walking=queue||demo.Travel=="walk"||meet&&cursor.StartMode is ("走动短距离" or "走路");
+                var frame=cursor.FrameIndex;
+                cursor.Advance(dt);
+                bool cycle=cursor.FrameIndex<frame||cursor.Mode.Frames.Count==1;
+                bool loopEnd=cursor.Mode.Loop==LoopKind.Infinite&&cursor.ModeElapsed>=travelTime&&cycle;
+                if(!finished[i]&&(cursor.Ended||loopEnd||walking&&progress>=1&&cycle)){
+                    if(walking&&progress<1)cursor=new(model,cursor.StartMode,rng);
+                    else if(i==0&&index+1<demo.Clips.Length)cursor=new(model,demo.Clips[++index],rng);
+                    else{
+                        finished[i]=true;
+                        if(model.IsPlayable("静坐"))cursor=new(model,"静坐",rng);
+                    }
+                }
+                allDone&=finished[i];cursors[i]=cursor;
                 var pose=tracks[i].Sample(model,cursor,elapsed+110*i);
                 img.Source=pose==null?stills.Get(cursor.Current):DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:model.Appearance,model,160);
                 img.Width=img.Height=count==1?124:stride*1.12;
-                var gap=demo.Travel=="meet"?1.85-progress:.96;
-                var x=(i-(count-1)*.5)*stride*gap;
-                if(queue||demo.Travel=="walk")x+=(progress-.5)*stride;
+                var x=(i-(count-1)*.5)*stride*.96;
+                if(meet&&count==2){
+                    bool approach=demo.Clips[0] is "走动短距离" or "走路";
+                    if((i==0)==approach)x+=(approach?-1:1)*(1-progress)*stride*.85;
+                }
+                if(queue||demo.Travel=="walk")x+=(progress-.5)*stride*.85;
                 img.RenderTransform=new TransformGroup{Children={new ScaleTransform(i>0&&!queue?-1:1,1),new TranslateTransform(x,0)}};
+            }
+            if(allDone){
+                if(settled<0)settled=elapsed;
+                if(elapsed-settled>=550)timer.Stop();
             }
         }
         void Start(Sample next,bool animate){
-            timer.Stop();tracks=actors.Select(_=>new CatTransition()).ToArray();demo=next;index=0;elapsed=start=0;
-            actor=new(model,demo.Clips[0],rng);guest=demo.Partner==""?null:new(model,demo.Partner,rng);
-            badge.Text="动作预览  ·  "+demo.Title+(guest==null?"":"  ·  用当前形象模拟伙伴");
+            timer.Stop();tracks=actors.Select(_=>new CatTransition()).ToArray();demo=next;index=0;elapsed=0;settled=-1;
+            Array.Clear(finished);
+            cursors[0]=new(model,demo.Clips[0],rng);
+            if(demo.Partner!="")for(int i=1;i<3;i++)cursors[i]=new(model,demo.Partner,rng);
+            badge.Text="动作预览  ·  "+demo.Title+(demo.Partner==""?"":"  ·  用当前形象模拟伙伴");
             foreach(Button b in chips.Children)b.Background=Ui.Brush(Equals(b.Tag,demo)?"Surface":"AccentSoft");
-            Paint(0);if(animate)timer.Start();
+            Paint(0);if(animate){watch.Restart();timer.Start();}
         }
         foreach(var sample in demos){
             var b=Ui.Light("▶  "+sample.Title,()=>Start(sample,true));b.Tag=sample;b.Margin=new Thickness(3);chips.Children.Add(b);
         }
-        timer.Tick+=(_,_)=>{Paint(60);if(elapsed>=Math.Max(3200,1500*demo.Clips.Length)||actor.Ended&&guest==null&&index==demo.Clips.Length-1)timer.Stop();};
+        timer.Tick+=(_,_)=>{Paint(Math.Clamp(watch.ElapsedMilliseconds,1,100));watch.Restart();};
         card.Unloaded+=(_,_)=>{timer.Stop();stills.Clear();};Start(demo,false);
         return card;
     }

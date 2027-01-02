@@ -30,6 +30,7 @@ internal sealed class PetWindow
     [DllImport("user32.dll")]private static extern uint GetDoubleClickTime();
     private readonly long clickWindow=Math.Clamp((long)GetDoubleClickTime(),300,480);
     private long feedbackUntil;
+    private bool wasPreview,wasPress;
     private int clickCount;
     private long lastClick,pressedSince;
     private double[] holdThresholds=Array.Empty<double>();
@@ -192,6 +193,7 @@ internal sealed class PetWindow
         engine.ForageLandingRange=settings.ForageLandingRange;engine.ForageLandingLimit=settings.ForageLandingLimit;
         engine.ForageLeapInterval=settings.ForageLeapInterval;
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
+        engine.BaseScale=settings.Scale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
         else if(old.MaxScale!=settings.MaxScale&&CurrentScale>settings.MaxScale)engine.Resize(role.Package.AnchorRes*settings.MaxScale);
         configured=true;opacity=settings.Opacity;fullScreen=settings.FullScreen;ClickThrough=settings.ClickThrough;pixelHit=settings.PixelHit;thinkingEnabled=settings.Thinking&&globalThinking;role.Thoughts.Enabled=thinkingEnabled;role.Thoughts.RestDuration=new Interval(settings.ThoughtRestMin*1000,settings.ThoughtRestMax*1000);
@@ -290,7 +292,6 @@ internal sealed class PetWindow
         engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>key.StartsWith("self.config.",StringComparison.Ordinal)?RoleSettingCapabilities.Read(settings,key[12..]):null};
         engine.HostAction=(action,resolve)=>{
             switch(CakePet.Core.FunctionProgram.Text(CakePet.Core.FunctionProgram.Field(action,"type"))){
-                case "size.reset":ResetSize();return true;
                 case "opacity.set":if(resolve(CakePet.Core.FunctionProgram.Field(action,"value")) is double v&&double.IsFinite(v)){opacity=Math.Clamp(v,.05,1);return true;}return false;
                 case "food.create":if(!CanFeed)return false;var foodId=resolve(CakePet.Core.FunctionProgram.Field(action,"food")) as string;var spawned=SpawnFood(foodId);if(spawned==null)return false;foodWorld.ResetSpawnTimer(engine);return true;
                 case "menu.open":OpenMenu();return true;
@@ -332,13 +333,13 @@ internal sealed class PetWindow
     {
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
-        if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<5)return;
+        if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<6*layer.Dpi)return;
         if(!dragging){dragging=true;clickCount=0;feedbackUntil=0;engine.BeginPointerDrag(pressedAt,pressedBody);}
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
         monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
-        engine.DragPointerTo(p,velocity.X);engine.UpdatePlacement(p,velocity.Length,0);foodWorld.PreviewDrop(engine);Render();
+        engine.DragPointerTo(p,velocity.X);engine.PlacementScale=layer.Dpi;engine.UpdatePlacement(p,velocity.Length,0);foodWorld.PreviewDrop(engine);Render();
     }
     private void OnUp()
     {
@@ -356,7 +357,7 @@ internal sealed class PetWindow
                     role.CompleteClicks(1);
                 else{
                     clickCount++;lastClick=now;
-                    feedbackUntil=now+120;
+                    feedbackUntil=now+210;
                 }
             }
         }
@@ -364,7 +365,7 @@ internal sealed class PetWindow
     }
     private void FlushClicks()
     {
-        if(clickCount==0)return;int count=clickCount;clickCount=0;if(!engine.CanInteract)return;
+        if(clickCount==0)return;int count=clickCount;clickCount=0;
         role.CompleteClicks(count);
     }
     private void FinishDrag(bool cancelled=false)
@@ -381,7 +382,7 @@ internal sealed class PetWindow
         Render();
     }
     internal void SetInstanceScale(double scale){if(closed||!double.IsFinite(scale))return;var min=SettingLimits.Get(settings,SettingLimits.Specs.First(x=>x.Key=="Scale")).Min;engine.Resize(role.Package.AnchorRes*Math.Clamp(scale,min,Math.Max(min,settings.MaxScale)));Render();}
-    internal void ResetSize(){SetInstanceScale(settings.Scale);}
+    internal void ResetSize(){if(!closed){engine.RestoreSize();Render();}}
     internal void ClearFreezes(){foreach(var freeze in freezes.ToArray())freeze.Close();}
     internal void ReturnHome(){if(!closed){engine.ReturnHome();Render();}}
     internal void Pat(){if(!closed){engine.PatHead();Render();}}
@@ -399,7 +400,7 @@ internal sealed class PetWindow
     {
         if(closed)return;
         var snapshot=engine.RenderGeometry;
-        var bitmap=images.Get(snapshot.Frame,snapshot.Size,snapshot.Facing,snapshot.Edge,false,snapshot.Geometry,displayedCat);
+        var bitmap=images.Get(snapshot.Frame,snapshot.Size,displayedCat==null?snapshot.Facing:renderedFacing,snapshot.Edge,false,snapshot.Geometry,displayedCat);
         var freeze=new FreezeWindow(bitmap,displayedCat==null?snapshot.Origin:paintedOrigin,snapshot.Size);freezes.Add(freeze);freeze.Closed+=(_,_)=>freezes.Remove(freeze);freeze.Show();
     }
     internal void ToggleDebug()
@@ -507,6 +508,7 @@ internal sealed class PetWindow
     internal void Step(long dt)
     {
         if(closed)return;
+        engine.PlacementScale=layer.Dpi;
         if(dragging)engine.UpdatePlacement(previousMouse,clock.ElapsedMilliseconds-lastMouse>120?0:velocity.Length,dt);
         CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=clickWindow)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
@@ -538,29 +540,43 @@ internal sealed class PetWindow
         // Keep reactions live. Slow breathing needs fewer redraws than entry and wake-up.
         bool resting=displayedCat?.Asleep==true&&displayedCat.RestAmount>=.999f;
         if(resting)spacing=50;
-        bool reuse=spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
+        bool reuse=!wasPress&&!wasPreview&&!catTrack.Turning&&feedbackUntil<=now&&spacing>0&&displayedCat!=null&&lastPoseMode==mode&&
             ReferenceEquals(rendered,frame)&&renderedFacing==facing&&renderedSize==size&&
             renderedEdge==edge&&now-lastPoseTime<spacing&&
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
             (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
-        var sample=previewMode!=null?role.Package.CatAt(frame)?.Timed(previewMode,previewTime):reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
+        var sample=previewMode!=null?catTrack.Sample(role.Package.CatAt(frame),previewMode,150,previewTime%150,now,true,previewTime):reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
         if(!reuse){
             lastPoseTime=now;lastPoseMode=mode;
-            if(sample!=null)sample=LookAt(sample,now,edge,facing);
+            if(sample!=null){
+                sample=catTrack.Turn(sample,facing,now,out facing);
+                sample=LookAt(sample,now,edge,facing);
+            }
         }
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
-        if(previewMode!=null||sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;
+        bool preview=previewMode!=null;
+        if(rendered==null||size!=renderedSize)anchorShift=default;
+        else if(preview!=wasPreview||preview&&edge!=renderedEdge){
+            anchorShift=paintedOrigin-snapshot.Origin;
+            anchorStart=now;
+        }
+        else if(edge!=renderedEdge||sample==null||displayedCat==null)anchorShift=default;
         else if(rendered?.AnchorY!=frame.AnchorY||rendered?.AnchorX!=frame.AnchorX)
         {
             anchorShift=snapshot.AnchorOffset-paintedAnchor;
             anchorStart=now;
         }
-        double fraction=Math.Clamp((now-anchorStart)/135d,0,1);
+        wasPreview=preview;
+        double fraction=Math.Clamp((now-anchorStart)/180d,0,1);
         var shift=anchorShift*(1-fraction*fraction*(3-2*fraction));
         // A small visual press acknowledges the click without emitting a tap or changing the physics.
-        if(!dragging&&feedbackUntil>now){
-            var amount=Math.Min(3,size*.018)*Math.Sin(Math.PI*(feedbackUntil-now)/120d);
+        wasPress=!dragging&&feedbackUntil>now;
+        if(wasPress){
+            double age=210-(feedbackUntil-now);
+            double pulse=Math.Sin(Math.PI*Math.Min(120,age)/120d);
+            var amount=Math.Min(3,size*.018)*pulse;
+            if(sample is {HasBody:true})sample=sample.Press((float)Math.Sin(Math.PI*(age<70?age/140:.5+(age-70)/280)));
             shift+=SurfaceMotion.ToScreen(new P(0,amount),edge);
         }
         var origin=snapshot.Origin+shift;

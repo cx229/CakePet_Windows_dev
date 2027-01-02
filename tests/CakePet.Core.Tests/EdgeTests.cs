@@ -16,12 +16,14 @@ internal static class EdgeTests
             pet.SetDesktopSpace(new DesktopSpace([walls]),false);pet.SetClimbing(true);pet.Role.Initialize();
             var point=new Point(400,790);
             pet.BeginPointerDrag(point,point);pet.UpdatePlacement(point,0,220);
+            Check(pet.Placement?.Snap!=true,"short pause should not pin");pet.UpdatePlacement(point,0,160);
             Check(pet.Placement?.Snap==true&&pet.Body.State==PhysicalState.Dragging,"preview keeps capture");
             // Even a fast first mouse sample must remember that the player pulled away.
             var mid=new Point(400,780);pet.DragPointerTo(mid,0);pet.UpdatePlacement(mid,1600,10);
-            var lifted=new Point(400,756);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,20,320);
+            Check(pet.Placement?.Snap==true,"fast jitter keeps preview");
+            var lifted=new Point(400,660);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,20,320);
             Check(pet.Placement?.Snap==false,"pull back to place");
-            pet.DragPointerTo(point,0);pet.UpdatePlacement(point,20,250);
+            pet.DragPointerTo(point,0);pet.UpdatePlacement(point,20,390);
             Check(pet.Placement?.Snap==true,"rearm snap");
             pet.EndDrag(default,point);Check(pet.Body.SnappedEdge==Edge.Bottom,"confirmed snap");
             pet.BeginPointerDrag(point,pet.AnchorWorld);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,0,500);

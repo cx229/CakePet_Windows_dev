@@ -22,6 +22,12 @@ internal static class IdleTests
         Check(drowsy.Resting&&drowsy.Animation.StartMode is ("香箱睡" or "盘成一团" or "趴着睡"),"brief pat preserves time toward next nap");
         var clicks=new RoleRuntime(pack,new Random(4));
         clicks.Configure(life);clicks.Initialize();
+        var sized=new RoleRuntime(pack,new Random(4));sized.Configure(life);
+        using(var pet=new PetEngine(sized,new Bounds(0,0,3840,2160),120,new Point(200,200))){
+            sized.Initialize();pet.MaxDisplaySize=3*pack.AnchorRes;
+            pet.Resize(2.3*pack.AnchorRes);sized.CompleteClicks(4);
+            Check(Math.Abs(pet.DisplaySize-1.7*pack.AnchorRes)<.01,"quadruple click restores configured instance size");
+        }
         var actions=new List<string>();
         clicks.PlatformAction=a=>{actions.Add(a.GetProperty("type").GetString()!);return true;};
         clicks.CompleteClicks(3);clicks.CompleteClicks(4);
@@ -29,6 +35,10 @@ internal static class IdleTests
             "counted clicks commit once without tap or Android vibration");
         clicks.CompleteClicks(1);clicks.CompleteClicks(2);
         Check(Convert.ToDouble(clicks.Functions!.Values["pat_count"])==3,"uncaptured click sequences still pat");
+        var turns=new CatTransition();var key=pack.CatAt(pack.Modes["走路"].Frames[0])!;
+        turns.Turn(key,1,0,out _);var pivot=turns.Turn(key,-1,135,out var facing);
+        Check(pivot.Side<.01f&&turns.Turning&&key.Side>.9f,"turn through front without mutating asset");
+        turns.Turn(key,-1,270,out facing);Check(facing==-1&&!turns.Turning,"turn settles");
         var walk=new AnimationCursor(pack,"走路",new Random(1));var ms=walk.FrameDuration;double travelled=0;
         walk.MotionAdvanced+=(frame,part)=>travelled+=frame.Dx*part;
         walk.Advance(ms/2);

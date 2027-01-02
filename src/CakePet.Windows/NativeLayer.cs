@@ -45,6 +45,7 @@ internal sealed class NativeLayer:IDisposable
                 case 0x21:return 3;
                 case 0x14:return 1;
                 case 0x10:layer.Dispose();return 0;
+                case 0x203: // WM_LBUTTONDBLCLK also starts a press
                 case 0x201:layer.Down?.Invoke();return 0;
                 case 0x200:layer.Move?.Invoke();return 0;
                 case 0x202:layer.Up?.Invoke();return 0;
