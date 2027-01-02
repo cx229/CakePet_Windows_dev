@@ -7,6 +7,8 @@ using static System.MathF;
 
 namespace CakePet.Windows.CursorRig;
 
+internal enum PairMotion { Scuffle, PawStrike }
+
 internal sealed partial class CatSurface
 {
     private void ScuffleSkin()
@@ -54,9 +56,10 @@ internal sealed partial class CatSurface
 
     private static float Ramp(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
     internal const int PairWidth=960, PairHeight=400;
-    internal static unsafe byte[] DrawScuffle(JsonElement form,int ms,bool overlay=false,RolePackage? pack=null)
+    internal static unsafe void DrawPair(PairMotion motion,JsonElement form,int ms,bool overlay,RolePackage pack,byte[] buffer)
     {
-        var buffer=new byte[PairWidth*PairHeight*4];
+        if(buffer.Length!=PairWidth*PairHeight*4)throw new ArgumentException("Invalid preview buffer",nameof(buffer));
+        Array.Clear(buffer);
         fixed(byte* bytes=buffer)
         {
             using var bitmap=new Bitmap(PairWidth,PairHeight,PairWidth*4,PixelFormat.Format32bppPArgb,(IntPtr)bytes);
@@ -65,6 +68,11 @@ internal sealed partial class CatSurface
             var look=CatLook.Read(form);
             using var pen=Stroke(look.Line,look.Stroke);
             using var fill=new SolidBrush(look.Fur);
+            if(motion==PairMotion.PawStrike)
+            {
+                DrawPawStrike(g,pen,fill,look,form,pack,ms,overlay);
+                return;
+            }
             const int impact=CatPose.ScuffleImpact, exit=CatPose.ScuffleExit;
             float dash=Pow(Ramp((ms-3750)/750f),2);
             bool leaving=ms>=exit-200;
@@ -90,6 +98,5 @@ internal sealed partial class CatSurface
             }
             if(ms>=impact-315&&ms<exit+650)Cloud(g,ms-impact,look.Line);
         }
-        return buffer;
     }
 }

@@ -582,6 +582,19 @@ try
   ProfileTests.Run(rigEditor.Preview());
   SharingTests.Run(rigEditor.Preview());
   EdgeTests.Run(rigEditor.Preview());
+  Assert(!rigEditor.Preview().Modes.ContainsKey("猫猫拳")&&!links.Any(l=>l.Motion=="猫猫拳"),"paw strike is preview-only");
+  var facing=CatPose.PawStrike(7000);
+  var waiting=CatPose.PawBrace(7000);
+  Assert(Enumerable.Range(0,CatPose.Count).All(j=>facing.Joint(j)==waiting.Joint(j)),"matched approach");
+  foreach(int ms in new[]{8000,8750})
+  {
+   var attack=CatPose.PawStrike(ms);
+   var guard=CatPose.PawBrace(ms);
+   Assert(attack.Rearing==1&&attack.Eyes==null&&guard.Rearing==0&&guard.Eyes is {Left:"squeeze",Right:"squeeze"},"two distinct poses at contact");
+   Assert(guard.Joint(5).Y>CatPose.PawBrace(ms-200).Joint(5).Y,"head dips on each tap");
+  }
+  Assert(CatPose.PawBrace(9100).Eyes!=null&&CatPose.PawBrace(CatPose.PawStrikeLength-1).Eyes==null,"open eyes after rising");
+
   Assert(links.Any(l=>l.Motion=="趴着"&&l.Entry=="扒鱼")&&links.Any(l=>l.Motion=="走动短距离"&&l.Entry=="落地"),"unrelated preset chains retained");
   Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).ToHashSet().SetEquals(new[]{"f_mouse_wheelUp","f019","f023","f028","f040","f_role_encounter","party_leap"}),"shared animation references including nearby greetings and party landing");
   Assert(!links.Any(l=>l.Motion=="生气"&&(l.Entry is "摇头" or "摸摸头")),"a normal pat must not end in anger");

@@ -11,24 +11,34 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private static BitmapSource ScuffleThumbnail(JsonElement appearance,RolePackage pack)
+    private sealed record PairClip(PairMotion Motion,string Title,int Duration,int CoverTime,Int32Rect Crop);
+    private static readonly Dictionary<string,PairClip> PairClips=new()
+    {
+        ["\0pair.scuffle"]=new(PairMotion.Scuffle,"打成一团",CatPose.ScuffleLength,4100,new(112,54,736,308)),
+        ["\0pair.pawStrike"]=new(PairMotion.PawStrike,"猫猫拳",CatPose.PawStrikeLength,8000,new(176,90,608,232))
+    };
+
+    private static BitmapSource PairThumbnail(PairClip clip,JsonElement appearance,RolePackage pack)
     {
         const int w=CatSurface.PairWidth,h=CatSurface.PairHeight;
-        var pixels=CatSurface.DrawScuffle(appearance,4100,pack:pack);
+        var pixels=new byte[w*h*4];
+        CatSurface.DrawPair(clip.Motion,appearance,clip.CoverTime,false,pack,pixels);
         var bitmap=BitmapSource.Create(w,h,96,96,PixelFormats.Pbgra32,null,pixels,w*4);
-        var tile=new CroppedBitmap(bitmap,new Int32Rect(112,54,736,308));
+        var tile=new CroppedBitmap(bitmap,clip.Crop);
         tile.Freeze();
         return tile;
     }
 
     // Both instances share a snapshot of the draft. Never create desktop roles.
-    private void ScufflePreview(CatPlayer player,JsonElement appearance)
+    private void PairPreview(PairClip clip,CatPlayer player,JsonElement appearance)
     {
-        var dialog=EditorDialog("打成一团 · 双角色预览",1010,540);
+        var dialog=EditorDialog(clip.Title+" · 双角色预览",1010,540);
         dialog.Compact=true;
         var panel=new DockPanel{Margin=new Thickness(16,0,16,16)};
         dialog.Content=panel;
-        const int w=CatSurface.PairWidth,h=CatSurface.PairHeight,duration=CatPose.ScuffleLength;
+        const int w=CatSurface.PairWidth,h=CatSurface.PairHeight;
+        int duration=clip.Duration;
+        var frame=new byte[w*h*4];
         var pixels=new WriteableBitmap(w,h,96,96,PixelFormats.Pbgra32,null);
         var view=new Image{Source=pixels,Stretch=Stretch.Uniform,MaxHeight=h};
         if(player.Mirror)
@@ -49,7 +59,8 @@ internal sealed partial class PackageEditorPage
         var rig=Ui.Light("骨架",()=>{});
         void Draw()
         {
-            pixels.WritePixels(new Int32Rect(0,0,w,h),CatSurface.DrawScuffle(appearance,time,bones,player.Pack),w*4,0);
+            CatSurface.DrawPair(clip.Motion,appearance,time,bones,player.Pack,frame);
+            pixels.WritePixels(new Int32Rect(0,0,w,h),frame,w*4,0);
             updating=true;timeline.Value=time;updating=false;
             stamp.Text=$"  {time/1000.0:0.00} / {duration/1000.0:0.00} s";
             rig.Content=bones?"隐藏骨架":"骨架";
