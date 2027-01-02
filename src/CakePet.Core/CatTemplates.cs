@@ -81,7 +81,7 @@ public static class CatTemplates
         form["model"]="baisu/2";
         // Clear only inherited defaults when switching to a different coat.
         if(form["preset"]?.ToString() is string previous && Palettes[previous] is JsonObject old)
-            foreach(string key in new[]{"eyeWidth","eyeSpacing"})
+            foreach(string key in new[]{"eyeSize","eyeWidth","eyeSpacing"})
                 if(old[key]!=null && JsonNode.DeepEquals(old[key],form[key]))form.Remove(key);
         form["preset"]=name;
         form.Remove("faceStyle");
