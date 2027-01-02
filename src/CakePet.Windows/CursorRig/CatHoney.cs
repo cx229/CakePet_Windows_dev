@@ -96,8 +96,8 @@ internal sealed partial class CatSurface
         for(int i=-span;i<=span;i++)
         {
             float u=i/(float)span;
-            band[span+i]=Band(i,-3);
-            band[3*span+1-i]=Band(i,21*(1-u*u)-1);
+            band[span+i]=Band(i,0);
+            band[3*span+1-i]=Band(i,21*(1-u*u));
         }
         g.FillPolygon(cloth,band);g.DrawPolygon(ink,band);
 
@@ -105,18 +105,20 @@ internal sealed partial class CatSurface
         var anchor=V(Band(0,16));
         float scale=Math.Min(.69f-.19f*side-.11f*pose.Hang,Math.Clamp((976-anchor.Y)/86,0,1));
         float sway=.75f*Math.Clamp(pose.CollarSwing,-19,19)-20*side;
-        PointF D(float x,float y)=>P(anchor+new Vector2(x*1.03f+sway*y*y/6400,y)*scale);
+        // Shear both flat ribbons about the pin. Straight cuts stay straight during sway.
+        PointF D(float x,float y)=>P(anchor+new Vector2(x+sway*y/80,y)*scale);
         if(scale>.12f)
         {
-            using var ends=new GraphicsPath();
-            ends.AddBezier(D(-8,4),D(-14,29),D(-31,51),D(-39,61));
-            ends.AddBezier(D(-39,61),D(-39,72),D(-23,83),D(-12,85));
-            ends.AddBezier(D(-12,85),D(-4,68),D(2,47),D(4,34));
-            ends.AddLine(D(4,34),D(10,70));
-            ends.AddLine(D(10,70),D(31,67));
-            ends.AddBezier(D(31,67),D(28,44),D(16,12),D(7,4));
-            ends.CloseFigure();
-            g.FillPath(cloth,ends);g.DrawPath(ink,ends);
+            using var edge=Stroke(ink.Color,ink.Width);
+            edge.LineJoin=LineJoin.Miter;
+            edge.MiterLimit=2;
+            void Ribbon(PointF[] corners)
+            {
+                g.FillPolygon(cloth,corners);
+                g.DrawPolygon(edge,corners);
+            }
+            Ribbon([D(-4,5),D(11,3),D(36,60),D(12,69)]);
+            Ribbon([D(-12,3),D(7,6),D(-14,86),D(-47,61)]);
         }
         PointF Q(float x,float y)=>P(anchor+(axis*x+down*y)*(1.18f-.21f*side));
         using var clasp=new GraphicsPath();

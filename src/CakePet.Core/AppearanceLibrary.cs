@@ -14,7 +14,7 @@ public sealed class AppearanceLibrary
         ("耳朵","earSize earShape innerEar innerEarColor innerEarAccentColor jadeEars lightEars darkEars whiteEarTips"),
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail tipStyle whiteTip stars jadeTail glowTail cloudTail seafoamTail lilacTail"),
         ("装扮","wolfLock bow bell honeyLeaf honeyScarf trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor attachments"),
-        ("肉垫","pads padColor"),
+        ("肉垫","pads padColor padStyle"),
         ("食物","foodChoice foodChoices foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
     public static string Name(JsonObject form)=>form["skinName"]?.ToString()??form["still"]?.ToString()??"白酥";

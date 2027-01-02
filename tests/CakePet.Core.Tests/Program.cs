@@ -104,6 +104,12 @@ try
  Assert(presetForm["silkHat"]==null&&presetForm["jadeBeads"]==null&&presetForm["windCharm"]==null&&presetForm["knotCharm"]==null,"clear trio outfits");
  var stelle=AppearanceLibrary.Builtin("星");
  var honey=AppearanceLibrary.Builtin("蜂蜜猫");
+ Assert(honey["pads"]!.GetValue<bool>()&&honey["padStyle"]!.ToString()=="four"&&honey["padColor"]!.ToString()=="F18A8D","honey paw pads");
+ var borrowedPads=AppearanceLibrary.Borrow(AppearanceLibrary.Builtin("白酥"),honey,
+     new[]{Array.FindIndex(AppearanceLibrary.Parts,p=>p.Name=="肉垫")});
+ Assert(borrowedPads["padStyle"]!.ToString()=="four"&&borrowedPads["honeyScarf"]?.ToString()!="true","borrow pads only");
+ CatTemplates.Apply(borrowedPads,"白酥");
+ Assert(borrowedPads["padStyle"]==null&&!borrowedPads["pads"]!.GetValue<bool>(),"restore default paw pads");
  Assert(CatProfiles.Short("蜂蜜猫")=="猫"&&CatTemplates.Food(AppearanceLayers.Freeze(honey))=="白酥","honey cat identity and fish");
  Assert(honey["eyeStyle"]!.ToString()==""&&honey["eyeFill"]!.ToString()=="doubleRing","honey uses the base round eye");
  foreach(var key in new[]{"faceStyle","eyeSize","eyeSpacing","earSize","innerEar","tailWidths","tailLength","brushTail"})

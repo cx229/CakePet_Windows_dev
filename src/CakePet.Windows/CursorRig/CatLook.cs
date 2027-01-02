@@ -84,6 +84,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public Color ChestColor {get;init;}
     public string PawStyle {get;init;}
     public Color PawColor {get;init;}
+    public bool FourToes {get;init;}
     public bool TintedPaws=>PawStyle is "tint" or "softTint";
     public bool Socks=>PawStyle is "sock" or "striped";
     public string TipStyle {get;init;}
@@ -164,6 +165,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             CheekGems=Optional("cheekGems",face=="robin"),NoseLines=Optional("noseLines",face=="caramel"),
             ChestPatch=Trait("chestStyle")=="oval",
             ChestColor=Text("chestColor","")!=""?Paint("chestColor"):face=="mint"?Color.FromArgb(250,251,243):Color.White,
+            FourToes=Text("padStyle","three")=="four",
             PawStyle=paws,PawColor=Text("pawColor","")!=""?Paint("pawColor"):paws switch{
                 "tint" or "softTint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
             TipStyle=Trait("tipStyle"),MouthStyle=Trait("mouthStyle"),OutingMouth=Trait("outingMouth"),

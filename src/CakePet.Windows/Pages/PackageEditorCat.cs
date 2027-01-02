@@ -220,7 +220,11 @@ internal sealed partial class PackageEditorPage
             Options("pawStyle","爪部花纹",["none","tint","softTint","sock","striped"],["无","爪尖","柔边爪尖","短袜","条纹短袜"],PawStyle());
             if(PawStyle()!="none")Paint("pawColor","爪部颜色");
             Flag("pads","露出肉垫",false);
-            if(Read("pads")=="true")Paint("padColor","肉垫颜色");
+            if(Read("pads")=="true")
+            {
+                Options("padStyle","肉垫样式",["three","four"],["三趾","四趾"],"three");
+                Paint("padColor","肉垫颜色");
+            }
             return panel;
         }
         Group("眼睛");

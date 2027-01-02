@@ -36,6 +36,10 @@ internal static class CatSheet
                     }
                     frames++;
                 }
+                if(name=="lift-004")
+                {
+                    File.WriteAllText(Path.Combine(output,"paws.txt"),string.Join(" ",new[]{13,16,19,22}.Select(j=>j+"="+pose.Joint(j).Z)));
+                }
                 if(name is "sit-000" or "sit-064" or "walk-004" or "lift-004" or "eat-021" or "eat-023")
                 {
                     var original=BitmapSource.Create(size,size,96,96,PixelFormats.Pbgra32,null,white,size*4);
