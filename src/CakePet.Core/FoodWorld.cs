@@ -271,6 +271,8 @@ public sealed class FoodWorld
     public bool IsAutomatic(PetEngine pet)=>schedules.ContainsKey(pet);
     public void ResetSpawnTimer(PetEngine pet)
     {if(schedules.TryGetValue(pet,out var s))schedules[pet]=s with{Remaining=s.Period.Sample(random)};}
+    public Point? AttentionTarget(PetEngine pet)=>forage.TryGetValue(pet,out var food)?food.Center:
+        lures.TryGetValue(pet,out var held)?held.Center:null;
     public event Action<FoodInstance>? Spawned;
     public event Action<FoodInstance>? Removed;
     public FoodWorld(Random? random=null)=>this.random=random??new Random();

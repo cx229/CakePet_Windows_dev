@@ -346,6 +346,46 @@ internal sealed class PetWindow
     }
     private void UpdateDebug(){if(debug!=null)debug.Refresh(CaptureDebugSnapshot());}
     internal bool WantsMouse {get;private set;}
+    internal bool WantsGaze=>settings.WatchCursor&&role.Package.HasSkeletalAppearance;
+    private P? gazeCursor;
+    private double eyeX,eyeY;
+    private long lastCursorMotion,lastGazeSample;
+    internal void ObserveCursor(P? cursor)
+    {
+        if(cursor!=gazeCursor)lastCursorMotion=clock.ElapsedMilliseconds;
+        gazeCursor=cursor;
+    }
+    private static readonly EyeExpression DefaultEyes=new("auto","auto","auto",1,1,1,0,0,0,0,1,1,1);
+    private CatPose LookAt(CatPose pose,long now,Edge edge,int facing)
+    {
+        var delta=Math.Clamp(now-lastGazeSample,1L,120L);
+        lastGazeSample=now;
+        var spec=pose.Eyes??DefaultEyes;
+        if(pose.Asleep||pose.HasEyeCues||pose.Has("outing")||role.Animation.Meal!=null||
+           spec.Left is not ("auto" or "normal" or "half")||spec.Right is not ("auto" or "normal" or "half")||
+           spec.X!=0||spec.Y!=0||spec.RightSettings is {X:not 0} or {Y:not 0}){
+            eyeX=eyeY=0;return pose;
+        }
+        var target=foodWorld.AttentionTarget(engine);
+        if(target==null&&WantsGaze&&!role.PresentationProtected&&!DirectInput&&
+           (engine.FollowingMouse||now-lastCursorMotion<3200))target=gazeCursor;
+        double x=0,y=0;
+        if(target is P point){
+            var v=point-engine.Center;
+            double scale=Math.Max(engine.DisplaySize*.85,v.Length);
+            (double dx,double dy)=edge switch{
+                Edge.Top=>(-v.X,-v.Y),Edge.Left=>(v.Y,-v.X),Edge.Right=>(-v.Y,v.X),_=>(v.X,v.Y)};
+            x=dx*(facing<0?-1:1)*16/scale;
+            y=dy*13/scale;
+        }
+        double blend=1-Math.Exp(-delta/105d);
+        eyeX+=(x-eyeX)*blend;eyeY+=(y-eyeY)*blend;
+        float gx=(float)Math.Round(eyeX*2)/2,gy=(float)Math.Round(eyeY*2)/2;
+        if(gx==0&&gy==0)return pose;
+        var right=spec.RightSettings;
+        var look=spec with{X=gx,Y=gy,RightSettings=right==null?null:right with{X=gx,Y=gy}};
+        return pose.WithEyes(look,pose.PreviousEyes,pose.EyeProgress);
+    }
     internal bool WantsCues {get;private set;}
     private bool DirectInput=>pressed||menuOpen||clickCount>0;
     internal bool HandlesMouse(P p)=>DirectInput||(!clickThrough||DesktopPlatform.ControlDown)&&(pixelHit?HitAt(p):engine.Contains(p));
@@ -388,7 +428,10 @@ internal sealed class PetWindow
             body.State is not (PhysicalState.Dragging or PhysicalState.Flying)&&
             (resting&&!role.Package.HasCatAttachments||!role.Package.HasTimedLayers(mode))&&role.Package.CatAt(frame)?.HasEyeCues!=true;
         var sample=reuse?displayedCat:catTrack.Sample(role.Package,role.Animation,now,body,facing);
-        if(!reuse){lastPoseTime=now;lastPoseMode=mode;}
+        if(!reuse){
+            lastPoseTime=now;lastPoseMode=mode;
+            if(sample!=null)sample=LookAt(sample,now,edge,facing);
+        }
         // Align the painted canvas across changes of anchor (e.g. pickup).
         // Physics and interaction events still follow the authored keyframes.
         if(sample==null||displayedCat==null||size!=renderedSize||edge!=renderedEdge)anchorShift=default;

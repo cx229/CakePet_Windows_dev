@@ -155,7 +155,7 @@ internal static class WorkspaceTests
             editCopy.Materialize();
             Check(editCopy.Root!=slim&&RolePackage.Load(editCopy.Root).Name=="测试","lazy materialization");
         }
-        // Upgrade only byte-identical orphaned stock images in experimental installs.
+        // Upgrade the manifest without deleting or rewriting original artwork.
         var priorRoot=Path.Combine(temp,"earlier-builtin");
         CatTemplates.CopyPreset(rigRoot,priorRoot,"白酥");
         var prior=new PackageEditor(priorRoot);
@@ -168,11 +168,14 @@ internal static class WorkspaceTests
         using(var targetFile=File.Create(prior.ResourcePath("支鱼/芝麻酥.png")))stockFish.CopyTo(targetFile);
         File.WriteAllText(prior.ResourcePath("支鱼/雪花酥.png"),"custom");
         prior.Save();
+        var stillBytes=File.ReadAllBytes(prior.ResourcePath("外出/白酥.png"));
+        var fishBytes=File.ReadAllBytes(prior.ResourcePath("支鱼/芝麻酥.png"));
         PresetUpgrade.Run(priorRoot);PresetUpgrade.Run(priorRoot);
         var upgraded=new PackageEditor(priorRoot);
         Check(upgraded.Mode("外出")["frames"]==null&&upgraded.Mode("生气")["eyes"]?["right"]?.ToString()=="angry"&&
-            !File.Exists(prior.ResourcePath("外出/白酥.png"))&&!File.Exists(prior.ResourcePath("支鱼/芝麻酥.png"))&&
-            File.ReadAllText(prior.ResourcePath("支鱼/雪花酥.png"))=="custom","preset cleanup damaged or retained artwork");
+            stillBytes.SequenceEqual(File.ReadAllBytes(prior.ResourcePath("外出/白酥.png")))&&
+            fishBytes.SequenceEqual(File.ReadAllBytes(prior.ResourcePath("支鱼/芝麻酥.png")))&&
+            File.ReadAllText(prior.ResourcePath("支鱼/雪花酥.png"))=="custom","preset upgrade failed or modified original artwork");
         using(var conflict=new PackageDraft(priorRoot,lazy:true))
         {
             File.AppendAllText(prior.ResourcePath("支鱼/雪花酥.png")," edit");
