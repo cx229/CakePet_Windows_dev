@@ -37,7 +37,15 @@ internal sealed partial class CatSurface
         var saved=g.Save();
         g.ScaleTransform(1,open);
         using var rim=new GraphicsPath();
-        rim.AddEllipse(-54,-62,108,124);
+        if(pose.Challenge>0)
+        {
+            float s=joint==8?-1:1;
+            float inner=-60+44*pose.Challenge;
+            rim.AddLine(-51*s,inner,50*s,-49);
+            rim.AddBezier(50*s,-49,70*s,21,40*s,62,0,62);
+            rim.AddBezier(0,62,-35*s,62,-60*s,28,-51*s,inner);
+        }
+        else rim.AddEllipse(-54,-62,108,124);
         using Brush blue=look.Gradient?new LinearGradientBrush(new PointF(0,-66),new PointF(0,66),look.IrisTop,look.Iris):new SolidBrush(look.Iris);
         using var gleam=new SolidBrush(look.Glint);
         g.FillPath(blue,rim);
@@ -52,7 +60,7 @@ internal sealed partial class CatSurface
         using var rose=new SolidBrush(Color.FromArgb(255,174,198));
         g.FillEllipse(depth,Box(new(x,y-12),42*size,49*size));
         g.FillEllipse(rose,Box(new(x,y+44),24,12));
-        if(glint>0)g.FillEllipse(gleam,Box(new(x-14,y-25),15*glint,15*glint));
+        if(glint>0)g.FillEllipse(gleam,Box(new(x-14,y-25+12*pose.Challenge),15*glint,15*glint));
         g.Restore(clip);
         using var border=Stroke(look.EyeLine,8);
         g.DrawPath(border,rim);

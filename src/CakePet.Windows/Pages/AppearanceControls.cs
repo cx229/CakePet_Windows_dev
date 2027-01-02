@@ -125,6 +125,14 @@ internal sealed partial class PackageEditorPage
         var keys=clips.ToArray();
         var current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
         var membership=keys.ToDictionary(k=>k,k=>editor.Membership(false,k).Where(g=>!string.IsNullOrWhiteSpace(g)).DefaultIfEmpty("未分组").ToArray());
+        // A paired preview has no single-role mode. Keep it out of frame edits,
+        // multi-select and the function engine, even if a pack uses the same title.
+        const string pairId="\0pair.scuffle",pairTitle="打成一团",pairGroup="角色互动";
+        membership.Add(pairId,[pairGroup]);
+        keys=[..keys,pairId];
+        string Title(string key)=>key==pairId?pairTitle:key;
+        System.Text.Json.JsonElement CurrentLook()=>AppearanceLayers.Freeze(
+            AppearanceLayers.Resolve(editor.Document["appearance"]!.AsObject(),editor.Document["wardrobe"] as JsonArray));
         var used=membership.Values.SelectMany(g=>g).ToHashSet();
         var categories=editor.Groups(false).Concat(membership.Values.SelectMany(x=>x)).Where(used.Contains).Distinct().ToList();
         // One tile per action in the overview. Filters still use every membership.
@@ -164,7 +172,7 @@ internal sealed partial class PackageEditorPage
             (editor.Mode(key)["keyframes"]??editor.Mode(key)["frames"]) is JsonArray list&&list.Any(x=>x?["look"]!=null);
         void Mark(string key,TextBlock badge)
         {
-            PaintBadge(badge,MotionBadge(key));
+            PaintBadge(badge,key==pairId?Badge.None:MotionBadge(key));
         }
         bool queued=false;
         void DrawVisible()
@@ -184,6 +192,12 @@ internal sealed partial class PackageEditorPage
                 if(y+button.ActualHeight<0||y>scroll.ActualHeight)continue;
                 try
                 {
+                    if(id==pairId)
+                    {
+                        image.Source=ScuffleThumbnail(CurrentLook(),pack);
+                        if(--budget==0){DrawVisible();return;}
+                        continue;
+                    }
                     var frames=pack.Modes[id].Frames;
                     var frame=pack.CatAt(frames[0])?.Comic?.Gesture=="boxNap"?frames[^1]:frames[frames.Count/2];
                     if(pack.CatAt(frame) is {} pose)
@@ -206,10 +220,11 @@ internal sealed partial class PackageEditorPage
         void Refresh(bool reset)
         {
             string group=search.Text.Trim().Length>0?"全部":category;
-            var names=keys.Where(k=>k.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&
+            var names=keys.Where(k=>(Title(k).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)||
+                k==pairId&&pairGroup.Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase))&&
                 (group switch{
-                    "全部" or "分类"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
-                    "已设漫画"=>pack.Modes[k].Frames.Any(f=>pack.CatAt(f)?.Comic!=null),
+                    "全部" or "分类"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>k!=pairId&&Edited(k),"已调形象"=>k!=pairId&&Styled(k),
+                    "已设漫画"=>k!=pairId&&pack.Modes[k].Frames.Any(f=>pack.CatAt(f)?.Comic!=null),
                     _=>membership[k].Contains(group)
                 }));
             if(group=="最近预览")names=names.OrderBy(k=>recentClips.IndexOf(k));
@@ -251,7 +266,7 @@ internal sealed partial class PackageEditorPage
             scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         }
         string? anchor=null;
-        string[] VisibleKeys()=>sections.Where(s=>s.Header?.IsExpanded!=false).SelectMany(s=>s.Ids).ToArray();
+        string[] VisibleKeys()=>sections.Where(s=>s.Header?.IsExpanded!=false).SelectMany(s=>s.Ids).Where(k=>k!=pairId).ToArray();
         void Sync()
         {
             total.Text=$"已选 {player.Scope.Motions.Count} 个";
@@ -276,7 +291,7 @@ internal sealed partial class PackageEditorPage
             anchor=key;player.ScopeChanged?.Invoke();
         }
         bulkBar.Children.Add(Ui.Light("选中筛选结果",()=>{
-            player.Scope.Motions.UnionWith(filtered);player.ScopeChanged?.Invoke();
+            player.Scope.Motions.UnionWith(filtered.Where(k=>k!=pairId));player.ScopeChanged?.Invoke();
         }));
         bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;player.Scope.Motions.Clear();player.ScopeChanged?.Invoke();}));
         bulkBar.Children.Add(total);
@@ -284,9 +299,16 @@ internal sealed partial class PackageEditorPage
         void Pick(string key)
         {
             if(!cards.ContainsKey(key))return;
-            if(Bulk()&&(System.Windows.Input.Keyboard.Modifiers&(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift))!=0){Toggle(key);return;}
-            current=key;recentClips.Remove(key);recentClips.Insert(0,key);
+            if(key!=pairId&&Bulk()&&(System.Windows.Input.Keyboard.Modifiers&(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift))!=0){Toggle(key);return;}
+            recentClips.Remove(key);recentClips.Insert(0,key);
             if(recentClips.Count>12)recentClips.RemoveAt(12);
+            if(key==pairId)
+            {
+                Safe(()=>ScufflePreview(player,CurrentLook()));
+                if(category=="最近预览")Refresh(false);
+                return;
+            }
+            current=key;
             foreach(var (id,entry) in cards)Ui.SelectTile(entry.Button,key==id);
             play(key);
             if(category=="最近预览")Refresh(false);
@@ -294,8 +316,14 @@ internal sealed partial class PackageEditorPage
         foreach(var key in keys)
         {
             var art=new Image{Height=38};
-            var button=Ui.PreviewTile(art,key,80,()=>Pick(key));
+            var button=Ui.PreviewTile(art,Title(key),80,()=>Pick(key));
             button.Margin=new Thickness(2);button.Padding=new Thickness(2);button.MinWidth=0;
+            if(key==pairId)
+            {
+                button.ToolTip="打成一团 · 用两个当前形象预览";
+                cards[key]=(button,art,new TextBlock());
+                continue;
+            }
             var badge=Ui.Text("",13);
             badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
             var stack=(StackPanel)button.Content;button.Content=null;

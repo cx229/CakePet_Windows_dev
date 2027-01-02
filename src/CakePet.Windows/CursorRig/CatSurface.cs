@@ -1128,7 +1128,7 @@ internal sealed partial class CatSurface
             {
                 float h=67*open;
                 using var ring=new GraphicsPath();
-                if(pose.Has("outing")&&look.EyeStyle is not ("nuomi" or "yue"))
+                if((pose.Has("outing")||pose.Challenge>.5f)&&look.EyeStyle is not ("nuomi" or "yue"))
                 {
                     // The sloping lid travels with each eye in the diving pose.
                     int sign=j==8?1:-1;
