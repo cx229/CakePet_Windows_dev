@@ -855,9 +855,7 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            // Keep the single tuft's upper edge and tip at samples 48–52.
-            // Ease the lower edge into the jaw instead of cutting straight inward.
-            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,5,13,25,23.5f,20.5f,16.5f,12,7.8f,4,1.3f,.2f,0]);
+            if(look.CheekFur=="single")SingleCheeks(c.Points);
             else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
@@ -865,6 +863,7 @@ internal sealed partial class CatSurface
             else if(look.CheekFur=="ranger")ShapedCheeks(c.Points,[0,3,26,13,0,7,22,11,1,8,3,0]);
             else if(look.CheekFur=="mint")ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
         }
+        if(look.Forehead=="tuft"&&pose.Fur<=.25f)TuftContour(c.Points);
         if(Grip>0)FitGripFace(c.Points);
         Coat(c.Points,5);
         if((look.DarkEars||look.LightEars)&&!look.JadeEars)NuomiEars(c.Points);
@@ -958,7 +957,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
-        if(look.Forehead=="tuft")HoneyTuft(c.Points);
+        if(look.Forehead=="tuft"&&pose.Fur<=.25f)HoneyTuft(c.Points);
         if(look.HoneyLeaf)HoneyLeaf(edgeR);
         if(look.HoneyScarf&&pose.RestAmount<.62f)HoneyScarf(c.Points);
         if(look.TrailScarf&&pose.RestAmount<.62f)TrailScarf(c.Points);

@@ -27,32 +27,65 @@ internal sealed partial class CatSurface
         g.Restore(state);
     }
 
-    private void HoneyTuft(List<PointF> rim)
+    // The four arcs are fitted to the ink in the seated drawing, after
+    // levelling the eye line. Keep their ends on the moving face cage.
+    private void SingleCheeks(List<PointF> rim)
     {
-        // Root on the animated crown. Only the two exposed edges are inked.
+        PointF Move(PointF point,float x,float y)=>
+            P(V(point)+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
+        var chin=rim[80];
+        for(int side=-1;side<=1;side+=2)
+        {
+            bool left=side<0;
+            int AtSide(int i)=>80-side*(80-i);
+            var temple=rim[AtSide(46)];
+            var basePoint=rim[AtSide(51)];
+            var tip=left?Move(basePoint,-24.5f,-1):Move(basePoint,20.5f,-15);
+            var cheek=new Contour(temple);
+            cheek.To(left?Move(temple,-8,23):Move(temple,6,18),
+                left?Move(tip,10,-21):Move(tip,-13,-13),tip,5);
+            // Split the long lower arc at its midpoint so the collar still
+            // samples the same part of the chin in the shared 140-point rim.
+            var a=left?Move(tip,36,98):Move(tip,-26,113);
+            var b=left?Move(chin,-92,-5):Move(chin,101,0);
+            var ab=Mix(a,b,.5f);
+            var first=Mix(tip,a,.5f);
+            var last=Mix(b,chin,.5f);
+            var u=Mix(first,ab,.5f);
+            var v=Mix(ab,last,.5f);
+            cheek.To(first,u,Mix(u,v,.5f),9);
+            cheek.To(v,last,chin,20);
+            for(int i=1;i<34;i++)rim[AtSide(46+i)]=cheek.Points[i];
+        }
+    }
+
+    // Sample the outline on the shared head rim: the short tuft is in
+    // front of the tall one. Their inner strokes are open, not outlined fins.
+    private void TuftContour(List<PointF> rim)
+    {
         var origin=V(rim[10]);
         PointF H(float x,float y)=>P(origin+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
+        var top=new Contour(rim[130]);
+        var small=H(-96,-22);
+        float bend=Math.Clamp(pose.CollarSwing,-20,20)*.16f;
+        var large=H(-50+bend,-69);
+        top.To(rim[132],H(-114,-29),small,6);
+        top.To(H(-81,-10),H(-61,-3),H(-41,2),4);
+        top.To(H(-56,-16),H(-64+bend,-48),large,7);
+        top.To(H(-34+bend,-13),H(29,-2),H(70,4),13);
+        top.To(H(93,-19),rim[28],rim[30],10);
+        for(int i=1;i<top.Points.Count;i++)rim[(130+i)%140]=top.Points[i];
+        rim[140]=rim[0];
+    }
+
+    private void HoneyTuft(List<PointF> rim)
+    {
+        var origin=V(rim[7]);
+        PointF H(float x,float y)=>P(origin+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
         using var ink=Stroke(look.Line,7.5f);
-        using var locks=new GraphicsPath();
-        // Both locks follow the crown. Keep the short one clear of the
-        // inner ear stroke when the ear turns or the cat tilts its head.
-        var shortTip=H(-69,-28);
-        var fork=H(-32,-10);
-        locks.AddBezier(rim[19],H(-6,-5),H(-28,-40),H(-36+bend,-68));
-        locks.AddBezier(H(-36+bend,-68),H(-38+bend,-74),H(-41+bend,-74),H(-42+bend,-68));
-        locks.AddBezier(H(-42+bend,-68),H(-48,-46),H(-42,-23),fork);
-        locks.AddBezier(fork,H(-45,-13),H(-58,-20),shortTip);
-        locks.AddBezier(shortTip,H(-62,-7),H(-46,10),H(-26,15));
-        // Cover the original crown stroke below the open ends, without
-        // drawing an extra seam between the lock and the forehead.
-        using var fill=(GraphicsPath)locks.Clone();
-        fill.AddLine(H(-26,15),H(8,26));
-        fill.AddLine(H(8,26),rim[19]);
-        fill.CloseFigure();
-        g.FillPath(fur,fill);
-        g.DrawPath(ink,locks);
-        g.DrawBezier(ink,fork,H(-22,-7),H(-14,-6),H(-4,-6));
+        g.DrawBezier(ink,rim[136],H(-45,69),H(-33,86),H(-11,92));
+        g.DrawBezier(ink,rim[0],H(16,73),H(22,74),H(28,75));
+        g.DrawBezier(ink,rim[20],H(135,86),H(152,90),H(167,107));
     }
 
     private void HoneyLeaf(PointF basePoint)
