@@ -213,8 +213,24 @@ public sealed partial class PetEngine : IDisposable
         Role.SystemValue=ReadFunctionValue;Role.PlatformAction=ExecuteFunctionAction;
         Body.ProjectMotion=(from,next)=>Space==null?ConnectedMotion?.Invoke(from,next):null;
         Role.FrameEntered+=OnFrame;
-        Role.ChooseAutomaticFunction=()=> (CanForage&&ChooseForage?.Invoke()==true) || (CanStartLeap()&&this.random.NextDouble()<Math.Clamp(LeapProbability,0,1)&&TryStartLeap());
+        Role.ChooseAutomaticFunction=ChooseAmbientAction;
         ApplyFrameMotion(Role.Animation.Current);
+    }
+    private long nextFoodCheck,nextLeapCheck;
+    internal long SatisfiedUntil;
+    internal bool Resting=>Role.Package.CatAt(Role.Animation.Current)?.Asleep==true;
+    internal double Habit(string name,double fallback)=>Role.Functions?.Parameter(name) is double v?v:fallback;
+    private bool ChooseAmbientAction(){
+        if(PlacementRest>0||Resting||Foraging||movementTarget!=null||Role.PresentationProtected)return false;
+        if(CanForage&&elapsedSinceAppeared>=nextFoodCheck&&ForageAvailable?.Invoke()==true){
+            nextFoodCheck=elapsedSinceAppeared+random.Next(5000,11001);
+            if(random.NextDouble()<Habit("appetite",1)&&ChooseForage?.Invoke()==true)return true;
+        }
+        if(!FollowingMouse&&CanStartLeap()&&elapsedSinceAppeared>=nextLeapCheck){
+            nextLeapCheck=elapsedSinceAppeared+random.Next(8000,18001);
+            return random.NextDouble()<Math.Clamp(LeapProbability,0,1)&&TryStartLeap();
+        }
+        return false;
     }
     private object? ReadFunctionValue(string key)=>key switch
     {
@@ -238,7 +254,7 @@ public sealed partial class PetEngine : IDisposable
         "self.relativeVy"=>Body.Velocity.Y/DisplaySize,"self.size"=>DisplaySize/Role.Package.AnchorRes,
         "self.config.throwEnabled"=>Body.ThrowEnabled,"self.config.climbEnabled" or "self.config.wallClimb"=>ClimbEnabled,
         "self.config.forageEnabled"=>AutoForageEnabled&&Role.Functions?.IsRestricted("food.forageSuppress")!=true&&!Role.StaticStandby,"self.config.leapEnabled"=>LeapEnabled,"self.config.snapEnabled"=>Body.SnapEnabled,
-        "self.orientation"=>"landscape",_=>ReadHostValue?.Invoke(key)
+        "self.onFloor"=>Body.ClimbEdge==Edge.Bottom,"self.orientation"=>"landscape",_=>ReadHostValue?.Invoke(key)
     };
     private bool ExecuteFunctionAction(JsonElement action)=>ExecuteExternalAction(action,expression=>Role.Functions?.Resolve(expression),Role.Package);
     public bool ExecuteExternalAction(JsonElement action,Func<JsonElement,object?> resolve,RolePackage source)
@@ -373,7 +389,7 @@ public sealed partial class PetEngine : IDisposable
         Role.SetEnvironment(false,Body.State);RefreshGeometry();TryAttachCurrent();
     }
     public bool PatHead(){elapsedSinceInteraction=0;return Role.Trigger(Body.SnappedEdge==Edge.None?"pat_head/pat_head":"snap/pat_head/pat_head");}
-    public void RegisterInteraction()=>elapsedSinceInteraction=0;
+    public void RegisterInteraction(){elapsedSinceInteraction=0;EndVisit();}
     public bool MenuAction(string mode)=>Role.TriggerMode("menu/pool",mode);
     public void SetAutoForage(bool enabled)
     {AutoForageEnabled=enabled;if(!AutoForageEnabled)StopForage();}
@@ -591,6 +607,10 @@ public sealed partial class PetEngine : IDisposable
         if(SurfaceMotion.Touching(Body.Position,Bounds).HasFlag(end)&&!(ConnectedEdges?.Invoke()??Edge.None).HasFlag(end)&&Body.TryAttach(end,Bounds))RefreshGeometry();
     }
     private double? approachRemaining;
+    internal bool AvailableForCompany=>CanInteract&&!Resting&&!FollowingMouse&&!Foraging&&!IsLuring&&!Role.Snapped&&
+        !Role.PresentationProtected&&movementTarget==null&&PlacementRest==0&&Body.MotionEnabled&&!Role.StaticStandby;
+    internal void FaceCompanion(Point position)=>Face(position);
+    internal void EndVisit(){if(movementTarget is PetEngine)StopTargetMovement();}
     private void StopTargetMovement(){movementTarget=null;lastMovementFacts=null;approachRemaining=null;}
     private void FinishTargetMovement(bool reached,IReadOnlyDictionary<string,object?>? facts)
     {
@@ -600,6 +620,8 @@ public sealed partial class PetEngine : IDisposable
     private void AdvanceTargetMovement(double seconds)
     {
         if(movementTarget==null)return;
+        if(movementTarget is PetEngine peer&&(!peer.CanInteract||peer.FollowingMouse||peer.Foraging||peer.Role.Snapped))
+        {StopTargetMovement();return;}
         if(approachRemaining.HasValue){
             approachRemaining-=seconds;
             if(approachRemaining<=0){FinishTargetMovement(false,lastMovementFacts);return;}

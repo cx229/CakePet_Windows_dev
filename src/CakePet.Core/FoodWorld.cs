@@ -45,7 +45,7 @@ public sealed class FoodInstance
 }
 
 // One world owns food lifetime and cross-role interactions. Each food has its own cursor.
-public sealed class FoodWorld
+public sealed partial class FoodWorld
 {
     private readonly Random random;
     private readonly List<PetEngine> pets=new();
@@ -135,7 +135,7 @@ public sealed class FoodWorld
             int start=observerOffset,responded=0;
             for(int i=0;i<candidates.Length;i++){
                 var other=candidates[(start+i)%candidates.Length];
-                if(other==source||!other.CanInteract||other.Foraging||other.FollowingMouse||other.IsLuring||
+                if(other==source||other.PlacementRest>0||!other.CanInteract||other.Foraging||other.FollowingMouse||other.IsLuring||
                     other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true||
                     other.Role.Package.CatAt(other.Role.Animation.Current)?.Asleep==true||
                     clockMs<petReady.GetValueOrDefault(other)||other.Role.Functions==null)continue;
@@ -158,7 +158,7 @@ public sealed class FoodWorld
         if(gap>1.25){encounters.Remove(pair);return;}
         if(gap>1||!encounters.Add(pair)||clockMs<pairReady.GetValueOrDefault(pair))return;
         bool first=Greets(a),second=Greets(b);
-        bool Ready(PetEngine p)=>p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
+        bool Ready(PetEngine p)=>p.PlacementRest==0&&p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
             !p.FollowingMouse&&p.Role.ReadDebugValue("self.targetMoving") is not true&&
             p.Role.Package.CatAt(p.Role.Animation.Current)?.Asleep!=true&&clockMs>=petReady.GetValueOrDefault(p);
         if(!first&&!second||first&&!Ready(a)||second&&!Ready(b))return;
@@ -295,7 +295,7 @@ public sealed class FoodWorld
     public void ResetSpawnTimer(PetEngine pet)
     {if(schedules.TryGetValue(pet,out var s))schedules[pet]=s with{Remaining=s.Period.Sample(random)};}
     public Point? AttentionTarget(PetEngine pet)=>forage.TryGetValue(pet,out var food)?food.Center:
-        lures.TryGetValue(pet,out var held)?held.Center:null;
+        lures.TryGetValue(pet,out var held)?held.Center:VisitTarget(pet);
     public event Action<FoodInstance>? Spawned;
     public event Action<FoodInstance>? Removed;
     public FoodWorld(Random? random=null)=>this.random=random??new Random();
@@ -310,7 +310,7 @@ public sealed class FoodWorld
         pet.Role.Observed=null;pet.Neighbours=null;
         encounters.RemoveWhere(x=>x.A==pet||x.B==pet);
         foreach(var key in pairReady.Keys.Where(x=>x.A==pet||x.B==pet).ToArray())pairReady.Remove(key);
-        petReady.Remove(pet);flightMeals.Remove(pet);
+        CancelVisits(pet);petReady.Remove(pet);flightMeals.Remove(pet);
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
         observeRange.Remove(pet);proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
@@ -452,6 +452,7 @@ public sealed class FoodWorld
     }
     private void DeliverMeal(FoodInstance food,PetEngine pet,Dictionary<string,object?> facts)
     {
+        pet.SatisfiedUntil=clockMs+(long)(pet.Habit("satiety",0)*1000);
         pet.Eat(food.Center,facts);pet.StopForage(false);pet.EndLure(false);
         if(food.Functions!=null&&food.DefinitionId!=null&&food.Owner.Role.Package.Authored?.HasFoodConsumption(food.DefinitionId)==true)
         {
@@ -477,7 +478,7 @@ public sealed class FoodWorld
         var b=pet.ActivityArea??new Bounds(pet.Bounds.Left,pet.Bounds.Top,pet.Bounds.Right+pet.DisplaySize,pet.Bounds.Bottom+pet.DisplaySize);
         return f.Center.X>=b.Left&&f.Center.X<=b.Right&&f.Center.Y>=b.Top&&f.Center.Y<=b.Bottom;
     }
-    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>(f.Held||!pet.SuppressAutoForage)&&!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
+    private FoodInstance? BestForage(PetEngine pet)=>foods.Where(f=>(f.Held||clockMs>=pet.SatisfiedUntil&&!pet.SuppressAutoForage&&!pet.Resting)&&!Ignored(pet,f)&&InRange(pet,f)&&double.IsFinite(pet.ForageDistance(f.Center))) .OrderByDescending(f=>f.Held).ThenBy(f=>pet.ForageDistance(f.Center)).FirstOrDefault();
     private bool ChooseForage(PetEngine pet,FoodInstance? preferred=null)
     {
         if(!pet.CanForage||flightMeals.ContainsKey(pet))return false;
@@ -547,6 +548,6 @@ public sealed class FoodWorld
             food.Functions?.Advance(milliseconds);food.Functions?.Dispatch();
             food.Animation.Advance(milliseconds);
         }
-        UpdateInteractions();UpdateUnreachable(milliseconds);UpdateNearby();
+        UpdateInteractions();UpdateUnreachable(milliseconds);UpdateNearby();InviteNearby();
     }
 }

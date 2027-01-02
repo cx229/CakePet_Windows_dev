@@ -182,6 +182,8 @@ internal sealed class PetWindow
         if(!settings.QuietTyping)typingQuiet=false;
         WantsMouse=settings.MouseFollow;
         WantsCues=settings.MouseEvents;
+        desktopCues=role.Package.Authored?.DesktopCues(settings)??new();
+        if(!settings.WatchCursor||old.GazeMode!=settings.GazeMode)ObserveCursor(null);
         if(!WantsMouse)engine.SampleMouse(null);
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
@@ -414,11 +416,12 @@ internal sealed class PetWindow
     internal bool WantsGaze=>settings.WatchCursor&&!typingQuiet;
     private P? gazeCursor;
     private double eyeX,eyeY;
-    private long lastCursorMotion,lastGazeSample;
+    private readonly CursorInterest interest=new();
+    private HashSet<string> desktopCues=new();
+    private long lastGazeSample;
     internal void ObserveCursor(P? cursor)
     {
-        if(cursor!=gazeCursor)lastCursorMotion=clock.ElapsedMilliseconds;
-        gazeCursor=cursor;
+        gazeCursor=interest.Observe(cursor,clock.ElapsedMilliseconds,engine.DisplaySize,settings,stagger/100d)?cursor:null;
     }
     private static readonly EyeExpression DefaultEyes=new("auto","auto","auto",1,1,1,0,0,0,0,1,1,1);
     private CatPose LookAt(CatPose pose,long now,Edge edge,int facing)
@@ -432,8 +435,7 @@ internal sealed class PetWindow
             eyeX=eyeY=0;return pose;
         }
         var target=foodWorld.AttentionTarget(engine);
-        if(target==null&&WantsGaze&&!role.PresentationProtected&&!DirectInput&&
-           (engine.FollowingMouse||now-lastCursorMotion<3200))target=gazeCursor;
+        if(target==null&&WantsGaze&&!role.PresentationProtected&&!DirectInput)target=gazeCursor;
         double x=0,y=0;
         if(target is P point){
             var v=point-engine.Center;
@@ -443,7 +445,8 @@ internal sealed class PetWindow
             x=dx*(facing<0?-1:1)*16/scale;
             y=dy*13/scale;
         }
-        double blend=1-Math.Exp(-delta/105d);
+        x*=settings.GazeRange;y*=settings.GazeRange;
+        double blend=1-Math.Exp(-delta*settings.GazeSpeed/105d);
         eyeX+=(x-eyeX)*blend;eyeY+=(y-eyeY)*blend;
         float gx=(float)Math.Round(eyeX*2)/2,gy=(float)Math.Round(eyeY*2)/2;
         if(gx==0&&gy==0)return pose;
@@ -461,6 +464,9 @@ internal sealed class PetWindow
             MouseCue.WheelUp or MouseCue.WheelDown=>!settings.MouseWheel,_=>false})cue=MouseCue.None;
         if(typingQuiet)return;
         if(point is not P cursor){engine.SampleMouse(null);return;}
+        bool independent=desktopCues.Contains(cue switch{
+            MouseCue.Left=>"mouse.leftDown",MouseCue.Right=>"mouse.rightDown",MouseCue.WheelUp=>"mouse.wheelUp",MouseCue.WheelDown=>"mouse.wheelDown",_=>""});
+        if(!independent&&!engine.FollowingMouse)cue=MouseCue.None;
         if(!WantsMouse){
             if(!control&&!HandlesMouse(cursor))engine.ReactToMouse(cue);
             return;
@@ -468,6 +474,9 @@ internal sealed class PetWindow
         if(control||DirectInput){
             engine.SampleMouse(cursor,MouseCue.None,true);
             return;
+        }
+        if(engine.PlacementRest>0||role.Package.CatAt(role.Animation.Current)?.Asleep==true){
+            engine.SampleMouse(null);return;
         }
         // Direct grabs always win. Passing behind a stationary cursor in transit
         // should not trap the pet on the way to its parking position.
@@ -477,7 +486,7 @@ internal sealed class PetWindow
         if(action==FollowDecision.Track){engine.SampleMouse(cursor,cue);return;}
         if(action==FollowDecision.Free||!engine.FollowingMouse&&!hit)engine.SampleMouse(null);
         else engine.SampleMouse(cursor,MouseCue.None,true);
-        if(!hit&&cue!=MouseCue.None)engine.ReactToMouse(cue);
+        if(!hit&&cue!=MouseCue.None&&(independent||action==FollowDecision.Wait&&engine.FollowingMouse))engine.ReactToMouse(cue);
     }
     internal void Step(long dt)
     {

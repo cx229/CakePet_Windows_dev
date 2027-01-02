@@ -17,6 +17,12 @@ public sealed class FunctionProgram
         var blocked=Profiles.Disabled(settings);
         return mouseBindings.Where(pair=>!blocked.Contains(pair.Key)).SelectMany(pair=>pair.Value).ToHashSet();
     }
+    // Global desktop events are an explicit author opt-in. Bundled bindings belong to following.
+    public HashSet<string> DesktopCues(RoleSettings settings){
+        var off=Profiles.Disabled(settings);
+        return mouseBindings.Where(pair=>!off.Contains(pair.Key)&&Functions.TryGetValue(pair.Key,out var f)&&Text(Field(f,"mouseScope"))=="desktop")
+            .SelectMany(pair=>pair.Value).ToHashSet();
+    }
     public bool HasMouseButtons {get;}
     public bool HasMouseWheel {get;}
     public BehaviorProfiles Profiles {get;}

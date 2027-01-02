@@ -51,7 +51,13 @@
         "activityParameter": "activity",
         "sleepParameter": "sleep",
         "continueParameter": "again",
-        "gapParameter": "activityGap"
+        "gapParameter": "activityGap",
+        "walkModes": [
+          "走路",
+          "蠕动"
+        ],
+        "walkParameter": "walkChance",
+        "restParameter": "restAfter"
       },
       "min": -10,
       "max": 10,
@@ -3086,6 +3092,115 @@
       "requires": [
         "role.observed"
       ]
+    },
+    "meetFriends": {
+      "name": "靠近小伙伴",
+      "groups": [
+        "角色互动"
+      ],
+      "invitation": "meet",
+      "conditions": {
+        "event": "role.meet"
+      },
+      "actions": [
+        {
+          "type": "movement.approach",
+          "target": "[event.role]",
+          "distance": 0.42,
+          "speed": 1.8,
+          "durationMs": 2100,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "join"
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "侧尾",
+            "拍尾"
+          ],
+          "interrupt": true,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "lead"
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "走动短距离"
+          ],
+          "interrupt": true,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "join"
+            ]
+          }
+        }
+      ]
+    },
+    "walkTogether": {
+      "name": "排队散步",
+      "groups": [
+        "角色互动"
+      ],
+      "invitation": "walk",
+      "conditions": {
+        "event": "role.stroll"
+      },
+      "actions": [
+        {
+          "type": "movement.approach",
+          "target": "[event.role]",
+          "distance": 0.18,
+          "speed": 1.8,
+          "durationMs": 3500,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "join"
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "走路"
+          ],
+          "interrupt": true,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "lead"
+            ]
+          }
+        },
+        {
+          "type": "animation.set",
+          "modes": [
+            "走路"
+          ],
+          "interrupt": true,
+          "conditions": {
+            "compare": [
+              "[event.position]",
+              "==",
+              "join"
+            ]
+          }
+        }
+      ]
     }
   },
   "rules": {
@@ -6045,7 +6160,9 @@
     "watch_meal",
     "party_visit",
     "party_arrive",
-    "party_leap"
+    "party_leap",
+    "meetFriends",
+    "walkTogether"
   ],
   "appearance": {
     "model": "baisu/2"
@@ -6058,6 +6175,15 @@
         "name": "相遇打招呼",
         "functions": [
           "f_role_encounter"
+        ],
+        "previews": [
+          {
+            "title": "打招呼",
+            "clips": [
+              "高兴"
+            ],
+            "partner": "抬头回应"
+          }
         ]
       },
       "meals": {
@@ -6074,6 +6200,20 @@
         "sections": [
           "feed",
           "forage"
+        ],
+        "previews": [
+          {
+            "title": "进食",
+            "clips": [
+              "投食"
+            ]
+          },
+          {
+            "title": "捕食",
+            "clips": [
+              "扒鱼"
+            ]
+          }
         ]
       },
       "watch": {
@@ -6082,6 +6222,22 @@
           "watch_lift",
           "watch_meal",
           "watch_throw"
+        ],
+        "previews": [
+          {
+            "title": "围观提起",
+            "clips": [
+              "抬头回应"
+            ],
+            "partner": "提起"
+          },
+          {
+            "title": "围观进食",
+            "clips": [
+              "侧尾"
+            ],
+            "partner": "投食"
+          }
         ]
       },
       "pat": {
@@ -6089,6 +6245,28 @@
         "functions": [
           "f019",
           "f_pat_window"
+        ],
+        "previews": [
+          {
+            "title": "摸一下",
+            "clips": [
+              "摸摸头"
+            ]
+          },
+          {
+            "title": "连摸三下",
+            "clips": [
+              "摸摸头",
+              "摸摸头",
+              "摸摸头"
+            ]
+          },
+          {
+            "title": "探头摸摸",
+            "clips": [
+              "摸头-探头"
+            ]
+          }
         ]
       },
       "mouse": {
@@ -6108,6 +6286,15 @@
           "f_roll_wind",
           "f_roll_speed",
           "f009"
+        ],
+        "previews": [
+          {
+            "title": "翻滚落地",
+            "clips": [
+              "翻滚",
+              "落地"
+            ]
+          }
         ]
       },
       "playTogether": {
@@ -6116,6 +6303,49 @@
           "party_visit",
           "party_arrive",
           "party_leap"
+        ],
+        "previews": [
+          {
+            "title": "凑近看看",
+            "clips": [
+              "走动短距离"
+            ],
+            "partner": "摸摸头",
+            "travel": "meet"
+          },
+          {
+            "title": "落地回应",
+            "clips": [
+              "拍尾"
+            ],
+            "partner": "落地"
+          }
+        ]
+      },
+      "company": {
+        "name": "主动结伴",
+        "functions": [
+          "meetFriends",
+          "walkTogether"
+        ],
+        "previews": [
+          {
+            "title": "聚一聚",
+            "clips": [
+              "侧尾",
+              "拍尾"
+            ],
+            "partner": "走动短距离",
+            "travel": "meet"
+          },
+          {
+            "title": "排队走",
+            "clips": [
+              "走路"
+            ],
+            "partner": "走路",
+            "travel": "queue"
+          }
         ]
       }
     },
@@ -6183,6 +6413,70 @@
         "default": 20,
         "min": 5,
         "max": 60
+      },
+      "appetite": {
+        "name": "主动寻食意愿",
+        "note": "看见食物时，每隔几秒决定一次是否出发。",
+        "type": "number",
+        "default": 0.32,
+        "min": 0,
+        "max": 1
+      },
+      "satiety": {
+        "name": "吃饱后休息（秒）",
+        "note": "暂停自动寻食，仍可手动投喂。",
+        "type": "number",
+        "default": 65,
+        "min": 0,
+        "max": 300
+      },
+      "walkChance": {
+        "name": "散步偏好",
+        "note": "自主活动时，倾向走动还是原地做小动作。",
+        "type": "number",
+        "default": 0.46,
+        "min": 0,
+        "max": 1
+      },
+      "restAfter": {
+        "name": "打盹前的活动时间（秒）",
+        "note": "累计空闲时光。摸头不会让它忘记困意。",
+        "type": "number",
+        "default": 70,
+        "min": 15,
+        "max": 300
+      },
+      "company": {
+        "name": "主动邀约",
+        "note": "偶尔邀请空闲的伙伴聚一聚或散步。",
+        "type": "number",
+        "default": 0.34,
+        "min": 0,
+        "max": 1
+      },
+      "companyRange": {
+        "name": "邀约范围（身长）",
+        "note": "只邀请彼此都够得着的伙伴。",
+        "type": "number",
+        "default": 3,
+        "min": 1,
+        "max": 6
+      },
+      "companyRest": {
+        "name": "社交间隔（秒）",
+        "note": "结伴后，各自自由活动一会儿。",
+        "type": "number",
+        "default": 32,
+        "min": 10,
+        "max": 180
+      },
+      "parade": {
+        "name": "结伴散步偏好",
+        "note": "调低更常停下来相聚，调高更常排队散步。",
+        "type": "number",
+        "default": 0.45,
+        "min": 0,
+        "max": 1
       }
     },
     "pages": [
@@ -6192,8 +6486,64 @@
         "keys": [
           "activityGap",
           "activity",
+          "walkChance"
+        ],
+        "previews": [
+          {
+            "title": "散步",
+            "clips": [
+              "走路"
+            ],
+            "travel": "walk"
+          },
+          {
+            "title": "蠕动",
+            "clips": [
+              "蠕动"
+            ]
+          },
+          {
+            "title": "打哈欠",
+            "clips": [
+              "打哈欠"
+            ]
+          },
+          {
+            "title": "伸懒腰",
+            "clips": [
+              "伸懒腰"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "睡眠与休息",
+        "note": "在安静的间隙打盹和自然醒来",
+        "keys": [
+          "restAfter",
           "sleep",
           "again"
+        ],
+        "previews": [
+          {
+            "title": "趴着睡",
+            "clips": [
+              "趴着睡"
+            ]
+          },
+          {
+            "title": "盘成一团",
+            "clips": [
+              "盘成一团"
+            ]
+          },
+          {
+            "title": "醒来",
+            "clips": [
+              "醒来",
+              "伸懒腰"
+            ]
+          }
         ]
       },
       {
@@ -6225,6 +6575,30 @@
         ],
         "modules": [
           "playTogether"
+        ]
+      },
+      {
+        "name": "食欲",
+        "note": "主动觅食与吃饱后的休息",
+        "keys": [
+          "appetite",
+          "satiety"
+        ],
+        "modules": [
+          "meals"
+        ]
+      },
+      {
+        "name": "主动结伴",
+        "note": "最多三个空闲伙伴短暂同行，散开后各自活动。",
+        "keys": [
+          "company",
+          "companyRange",
+          "companyRest",
+          "parade"
+        ],
+        "modules": [
+          "company"
         ]
       }
     ],
@@ -6258,7 +6632,8 @@
           "snap",
           "mouse",
           "thinking",
-          "random"
+          "random",
+          "walkChance"
         ]
       },
       "classic": {
@@ -6276,11 +6651,17 @@
           "feedingEnabled": true,
           "watchCursor": true,
           "mouseFollow": false,
-          "mouseEvents": false,
+          "mouseEvents": true,
           "autoFeed": false,
           "feedGrowEnabled": false,
           "thinkingEnabled": true,
-          "forageLeapProbability": 0.55
+          "forageLeapProbability": 0.55,
+          "mouseLeft": true,
+          "mouseRight": true,
+          "mouseWheel": true,
+          "wallClimb": true,
+          "leapEnabled": true,
+          "snapEnabled": true
         },
         "values": {
           "activity": 0.28,
@@ -6291,14 +6672,15 @@
       },
       "life": {
         "name": "自然生活",
-        "note": "自己活动和休息，自动刷新食物，也会留意附近的小伙伴。",
+        "note": "会散步、自然醒来，偶尔和身边的伙伴聚一聚。",
         "modules": [
           "meals",
           "greetings",
           "watch",
           "pat",
           "mouse",
-          "landing"
+          "landing",
+          "company"
         ],
         "settings": {
           "moveEnabled": true,
@@ -6306,11 +6688,17 @@
           "feedingEnabled": true,
           "watchCursor": true,
           "mouseFollow": false,
-          "mouseEvents": false,
+          "mouseEvents": true,
           "autoFeed": true,
           "feedGrowEnabled": false,
           "thinkingEnabled": true,
-          "forageLeapProbability": 0.55
+          "forageLeapProbability": 0.55,
+          "mouseLeft": true,
+          "mouseRight": true,
+          "mouseWheel": true,
+          "wallClimb": true,
+          "leapEnabled": true,
+          "snapEnabled": true
         },
         "values": {
           "activity": 0.52,
@@ -6321,7 +6709,7 @@
       },
       "party": {
         "name": "热闹派对",
-        "note": "小伙伴被摸头时凑近看看，落地时互相回应。活动更频繁，吃饱会长大。",
+        "note": "主动邀约、排队散步、围观和回应伙伴。休息后再找食物。",
         "modules": [
           "meals",
           "greetings",
@@ -6329,7 +6717,8 @@
           "pat",
           "mouse",
           "landing",
-          "playTogether"
+          "playTogether",
+          "company"
         ],
         "settings": {
           "moveEnabled": true,
@@ -6337,11 +6726,17 @@
           "feedingEnabled": true,
           "watchCursor": true,
           "mouseFollow": false,
-          "mouseEvents": false,
+          "mouseEvents": true,
           "autoFeed": true,
           "feedGrowEnabled": true,
           "thinkingEnabled": true,
-          "forageLeapProbability": 0.85
+          "forageLeapProbability": 0.85,
+          "mouseLeft": true,
+          "mouseRight": true,
+          "mouseWheel": true,
+          "wallClimb": true,
+          "leapEnabled": true,
+          "snapEnabled": true
         },
         "values": {
           "activity": 0.82,
@@ -6350,11 +6745,19 @@
           "attention": 0.86,
           "playChance": 0.72,
           "playRange": 3,
-          "activityGap": 10
+          "activityGap": 10,
+          "company": 0.8,
+          "companyRest": 18,
+          "parade": 0.64,
+          "companyRange": 4,
+          "walkChance": 0.6,
+          "restAfter": 50,
+          "appetite": 0.38,
+          "satiety": 55
         },
         "hide": []
       }
     }
   },
-  "contentVersion": "1.2"
+  "contentVersion": "1.3"
 }

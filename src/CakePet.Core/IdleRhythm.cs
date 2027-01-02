@@ -13,7 +13,8 @@ internal sealed class IdleRhythm
     private long quiet;
     private string[] pool=[];
     private bool climbing;
-    public void Reset(){phase=Phase.Entry;quiet=0;pool=[];lastAccent=null;}
+    public void Interrupt(){phase=Phase.Entry;pool=[];}
+    public void Reset(){Interrupt();quiet=0;lastAccent=null;}
     public bool Same(string[] modes,bool wall)=>pool.SequenceEqual(modes)&&climbing==wall;
     public void Advance(long ms)=>quiet=Math.Min(86400000L,quiet+ms);
     private static string Mode(JsonElement plan,string name,string fallback)=>Text(Field(plan,name)) is {Length:>0} id?id:fallback;
@@ -53,7 +54,7 @@ internal sealed class IdleRhythm
         }
         if(phase==Phase.Hold)
         {
-            if(!edge&&!wall&&mood>-7&&quiet>=Number(Field(plan,"restAfterMs"),90000)&&random.NextDouble()<Chance("sleepParameter",1))
+            if(!edge&&!wall&&mood>-7&&quiet>=(Text(Field(plan,"restParameter")) is {Length:>0} restKey&&parameter(restKey) is double secs?secs*1000:Number(Field(plan,"restAfterMs"),90000))&&random.NextDouble()<Chance("sleepParameter",1))
             {
                 phase=Phase.Rest;
                 var rest=Valid("restModes");
@@ -76,6 +77,8 @@ internal sealed class IdleRhythm
                     if(themed.Length>0&&random.NextDouble()<.8)choices=themed;
                     break;
                 }
+                var walks=Valid("walkModes").Where(m=>modes.Contains(m)&&m!=lastAccent).ToArray();
+                if(walks.Length>0&&random.NextDouble()<Chance("walkParameter",0))choices=walks;
                 var fresh=choices.Where(m=>m!=lastAccent).ToArray();
                 if(fresh.Length>0)
                 {

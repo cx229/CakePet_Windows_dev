@@ -110,7 +110,7 @@ public sealed class RoleRuntime
                     IdleRhythm.Eligible(candidates,Field(config,"idleRhythm"))&&
                     animationDispatch!=Functions.DispatchSerial)
                 {
-                    bool wall=Physics==PhysicalState.Climbing;
+                    bool wall=Physics==PhysicalState.Climbing&&ReadSystem("self.onFloor") is not true;
                     if(ambient&&!Animation.Ended&&rhythm.Same(candidates,wall))return true;
                     TryNumber(Functions.Values.GetValueOrDefault(idleKey),out var value);
                     bool Supplemental(string m)=>Package.IsPlayable(m)&&Package.Modes[m].Loop!=LoopKind.Infinite&&Package.Modes[m].Next==null;
@@ -181,7 +181,7 @@ public sealed class RoleRuntime
     private bool Play(string path,string mode,bool fallback=false,ConsumedFood? meal=null,bool idle=false)
     {
         ambient=idle;
-        if(!idle)rhythm.Reset();
+        if(!idle)rhythm.Interrupt();
         UsesFallback=fallback;FunctionPath=path;
         Animation=new AnimationCursor(Package,mode,random){Meal=meal};
         Animation.FrameEntered+=f=>FrameEntered?.Invoke(f);

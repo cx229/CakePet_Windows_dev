@@ -93,9 +93,14 @@ internal static class SharingTests
             var noMeals=plans.SetModule(life,"meals",false).Effective(pack);
             Check(!noMeals.Feed&&!noMeals.AutoFeed&&!noMeals.Forage,"hidden meals still running");
             var watching=(life with{MouseEvents=true,Move=false}).Effective(pack);
-            Check(watching.MouseEvents&&!watching.MouseFollow&&watching.WatchCursor,"independent mouse controls");
-            Check(!plans.SetModule(watching,"mouse",false).Effective(pack).MouseEvents,"mouse bindings filtered");
-            Check(!plans.Switch(watching,"life",true).MouseEvents,"profile restores mouse settings");
+            Check(!watching.MouseEvents&&!watching.MouseFollow&&watching.WatchCursor,"no background mouse reactions");
+            var following=(life with{MouseFollow=true}).Effective(pack);
+            Check(following.MouseEvents&&following.MouseLeft&&following.MouseRight,"follow includes buttons");
+            var gaze=new CursorInterest();
+            Check(gaze.Observe(new Point(1,1),0,120,life,.5)&&!gaze.Observe(new Point(3,5),4000,120,life,.5),"tiny jitter cannot sustain gaze");
+            Check(!gaze.Observe(new Point(450,5),4500,120,life,.5)&&gaze.Observe(new Point(510,5),8500,120,life,.5),"look away then refocus");
+            Check(!plans.SetModule(following,"mouse",false).Effective(pack).MouseEvents,"mouse bindings filtered");
+            Check(plans.Switch(watching,"life",true).MouseEvents,"profile restores mouse settings");
             var muted=plans.SetModule(a.Settings,"watch",false);
             Check(plans.Disabled(muted).Contains("watch_meal")&&!plans.Disabled(b.Settings).Contains("watch_meal"),"module scope");
             Check(before==File.ReadAllText(source.ResourcePath("modes.jsonc")),"export mutated source");

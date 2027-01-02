@@ -79,6 +79,16 @@ internal static class ProfileTests
             for(int i=0;i<90;i++)g.Step(16);
             Check(g.Role.ReadDebugValue("self.targetMoving") is not true,"bounded social approach");
         }
+        var walk=profiles.Write(profiles.Write(party,"company",1d),"parade",1d);
+        var scene=new FoodWorld(new Random(121));
+        using var one=Create(1200,walk);using var two=Create(1460,walk);
+        foreach(var pet in new[]{one,two}){
+            world.Remove(pet);pet.SetDesktopSpace(new DesktopSpace([new Bounds(0,0,3000,600)]),false);scene.Add(pet);
+        }
+        scene.Advance(100);
+        Check(one.Role.FunctionPath=="walkTogether"&&two.Role.FunctionPath=="walkTogether","a local invitation creates one pair");
+        one.BeginDrag();scene.Advance(80);
+        Check(two.Role.ReadDebugValue("self.targetMoving") is not true,"drag dissolves shared walk");
         Console.WriteLine("Profile and local observation tests passed.");
     }
 }

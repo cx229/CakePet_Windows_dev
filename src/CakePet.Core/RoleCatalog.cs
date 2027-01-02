@@ -16,7 +16,14 @@ public sealed record RoleSettings
     public double Opacity {get;init;}=1;
     public bool Move {get;init;}=true;
     public bool MouseFollow {get;init;}
-    public bool MouseEvents {get;init;}
+    public bool MouseEvents {get;init;}=true;
+    public string GazeMode {get;init;}="natural";
+    public double GazeSeconds {get;init;}=3;
+    public double GazeRest {get;init;}=4;
+    public double GazeSpeed {get;init;}=1;
+    public double GazeRange {get;init;}=1;
+    public double CursorThreshold {get;init;}=.35;
+    public double FollowInterest {get;init;}=5;
     public double MouseSpeed {get;init;}=3;
     public double MouseDistance {get;init;}=.85;
     public string FollowMode {get;init;}="natural";
@@ -100,6 +107,9 @@ public sealed record RoleSettings
     public RoleSettings Normalize()=>this with{Count=Math.Clamp(Count,1,30),Scale=double.IsFinite(Scale)?Math.Clamp(Scale,.5,3):1.4,Opacity=double.IsFinite(Opacity)?Math.Clamp(Opacity,0,1):1,
         RandomMode=(RandomMode??new()).Normalize(),ThoughtLocation=Enum.IsDefined(ThoughtLocation)?ThoughtLocation:ThinkingLocation.BelowPet,ThoughtStyle=(ThoughtStyle??new()).Normalize(),ThoughtRestMin=Math.Clamp(ThoughtRestMin,1,300),ThoughtRestMax=Math.Clamp(ThoughtRestMax,Math.Clamp(ThoughtRestMin,1,300),300),
         MouseLeft=MouseClicks??MouseLeft,MouseRight=MouseClicks??MouseRight,MouseClicks=null,
+        GazeMode=GazeMode is "glance" or "often" or "always"?GazeMode:"natural",
+        GazeSeconds=N(GazeSeconds,.5,20,3),GazeRest=N(GazeRest,0,30,4),GazeSpeed=N(GazeSpeed,.3,3,1),
+        GazeRange=N(GazeRange,.25,1.3,1),CursorThreshold=N(CursorThreshold,.1,1,.35),FollowInterest=N(FollowInterest,1,30,5),
         FollowMode=FollowMode is "focus" or "free"?FollowMode:"natural",
         FollowDelay=N(FollowDelay,0,2000,500),TypingResume=N(TypingResume,1,15,3),
         MouseSpeed=N(MouseSpeed,.5,8,3),MouseDistance=N(MouseDistance,.7,2,.85),
@@ -124,7 +134,7 @@ public sealed record RoleSettings
         bool left=s.MouseLeft&&inputs.Contains("mouse.leftDown"),right=s.MouseRight&&inputs.Contains("mouse.rightDown");
         bool wheel=s.MouseWheel&&(inputs.Contains("mouse.wheelUp")||inputs.Contains("mouse.wheelDown"));
         return s with{Move=move,MouseLeft=left,MouseRight=right,MouseWheel=wheel,
-            MouseEvents=s.MouseEvents&&(left||right||wheel),WatchCursor=s.WatchCursor&&pack.SupportsGaze,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
+            MouseEvents=s.MouseEvents&&(left||right||wheel)&&(move&&g.MouseFollow&&s.MouseFollow||pack.Authored?.DesktopCues(s).Count>0),WatchCursor=s.WatchCursor&&pack.SupportsGaze,MouseFollow=move&&g.MouseFollow&&s.MouseFollow,ClickThrough=g.ClickThrough&&s.ClickThrough,
             Climb=climb,Throw=move&&s.Throw,Snap=s.Snap,
             Leap=climb&&g.Leap&&s.Leap,Forage=move&&(climb||s.ForagePath=="track")&&s.Forage&&pack.Profiles.SectionEnabled(s,"forage"),
             Feed=feed,AutoFeed=feed&&s.AutoFeed};
