@@ -150,12 +150,12 @@ public static class PresetUpgrade
         var doc=editor.Document;
         if(doc["idleEdition"]!=null||stock.Document["idleEdition"]?.ToString()!="1")return;
         var functions=editor.Functions;
-        var prior=PreviousBindings(stock);
+        var priorBindings=PreviousBindings(stock);
         if(doc["variables"]?["mood"] is JsonObject mood && mood["idleRhythm"]==null &&
-           JsonNode.DeepEquals(functions["f001"],prior["f001"]) &&
+           JsonNode.DeepEquals(functions["f001"],priorBindings["f001"]) &&
            JsonNode.DeepEquals(mood["idlePools"],PriorMood(stock,"idlePools")))
             mood["idleRhythm"]=stock.Document["variables"]!["mood"]!["idleRhythm"]!.DeepClone();
-        var old=prior["f019"]!.DeepClone();
+        var old=priorBindings["f019"]!.DeepClone();
         old.AsObject().Remove("keepCurrentReaction");
         var actions=old["actions"]!.AsArray();
         actions.RemoveAt(3);
@@ -168,7 +168,7 @@ public static class PresetUpgrade
                 ["type"]="variable.set",["variable"]="mood",["operation"]=op,["value"]=3});
         if(!functions.ContainsKey("f_pat_window")&&JsonNode.DeepEquals(functions["f019"],old))
         {
-            functions["f019"]=(functions.ContainsKey("f_pat_simple")?prior:stock.Functions)["f019"]!.DeepClone();
+            functions["f019"]=(functions.ContainsKey("f_pat_simple")?priorBindings:stock.Functions)["f019"]!.DeepClone();
             functions["f_pat_window"]=stock.Functions["f_pat_window"]!.DeepClone();
             if(doc["functionOrder"] is JsonArray order&&!order.Any(n=>n?.ToString()=="f_pat_window"))order.Add("f_pat_window");
         }
@@ -187,10 +187,9 @@ public static class PresetUpgrade
         const string rig="skeletal/baisu.cp3d.json";
         if(!File.Exists(Path.Combine(root,rig)))return;
         var outside=Path.Combine(root,"外出");
-        var fish=Path.Combine(root,"支鱼");
         var file=Path.Combine(root,"modes.jsonc");
         var raw=File.ReadAllText(file);
-        if((bundled==null||raw.Contains("\"feedbackEdition\"")&&raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!Directory.Exists(fish)&&!raw.Contains("\"炸毛-立毛\""))return;
+        if((bundled==null||raw.Contains("\"feedbackEdition\"")&&raw.Contains("\"idleEdition\"")&&raw.Contains("\"interactionEdition\"")&&raw.Contains("\"tailAnchorEdition\"")&&raw.Contains("\"comicEdition\"")&&raw.Contains("\"restEdition\"")&&raw.Contains("\"boxNapEdition\"")&&raw.Contains("\"mousePresetVersion\""))&&!Directory.Exists(outside)&&!raw.Contains("\"炸毛-立毛\""))return;
         if(bundled!=null&&raw.Contains("\"f_mouse_walk\"")&&!raw.Contains("\"mousePresetVersion\""))
             UpgradeMouseTrial(root,bundled);
         var editor=new PackageEditor(root);
@@ -311,13 +310,7 @@ public static class PresetUpgrade
         {
             var path=editor.ResourcePath(res);
             if(!File.Exists(path))return false;
-            if(res.StartsWith("外出/"))return CatTemplates.StockPortrait(res,path)!=null;
-            var name=res switch{"支鱼/芝麻酥.png"=>"Sesame","支鱼/雪花酥.png"=>"Snow",_=>null};
-            if(name==null)return false;
-            using var image=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.Food."+name);
-            using var source=File.OpenRead(path);
-            return image!=null&&image.Length==source.Length&&
-                System.Security.Cryptography.SHA256.HashData(image).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(source));
+            return res.StartsWith("外出/")&&CatTemplates.StockPortrait(res,path)!=null;
         }
         if(doc["appearance"]?["skeletonEnabled"]?.ToString()!="false"&&
            modes["外出"] is JsonObject away&&away["frames"] is JsonArray {Count:1} framesOut&&
@@ -339,12 +332,6 @@ public static class PresetUpgrade
             changed|=doc["feedbackEdition"]!=null;
         }
         if(changed)editor.Save();
-        bool Used(JsonNode? n,string name)=>n switch{
-            JsonArray list=>list.Any(v=>Used(v,name)),JsonObject o=>o.Any(p=>Used(p.Value,name)),
-            JsonValue value=>string.Equals(value.ToString().Replace('\\','/'),name,StringComparison.OrdinalIgnoreCase),_=>false};
-        foreach(var name in CatTemplates.Names.Select(k=>"外出/"+k+".png").Concat(new[]{"支鱼/芝麻酥.png","支鱼/雪花酥.png"}))
-            if(!Used(doc,name)&&Recognized(name))File.Delete(editor.ResourcePath(name));
-        foreach(var dir in new[]{outside,fish})
-            if(Directory.Exists(dir)&&!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
+        // Upgrading a manifest never removes files from the material directory.
     }
 }
