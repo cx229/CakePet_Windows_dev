@@ -907,7 +907,9 @@ internal sealed partial class CatSurface
         else if(fit<=0)
         {
             Trace(c.Points,line,0,39);
-            Trace(c.Points,line,39,57);Dot(c.Points[58],4.5f);
+            Trace(c.Points,line,39,LowEarRoots?40:57);
+            if(LowEarRoots)Trace(c.Points,line,42,57);
+            Dot(c.Points[58],4.5f);
             Trace(c.Points,line,59,61);
             Trace(c.Points,fine,61,72);
             if(raised+down+pose.Dizzy>.01f)
@@ -925,7 +927,9 @@ internal sealed partial class CatSurface
             // Shift the open stroke towards the chest as the head turns.
             float profile=fit*turn;
             using var jawInk=Stroke(Detail,7.3f+2.9f*profile);
-            Trace(c.Points,look.CheekFur=="single"?jawInk:line,39,60);
+            var cheekInk=look.CheekFur=="single"?jawInk:line;
+            Trace(c.Points,cheekInk,39,LowEarRoots?40:60);
+            if(LowEarRoots)Trace(c.Points,cheekInk,42,60);
             float end=72+13*profile,start=87+fit*2+7*profile;
             PointF OnJaw(float t)=>Mix(c.Points[(int)t],c.Points[(int)t+1],t-(int)t);
             Trace(c.Points,jawInk,60,(int)end);
@@ -940,11 +944,16 @@ internal sealed partial class CatSurface
             g.DrawLine(jawInk,OnJaw(start),c.Points[first]);
             Trace(c.Points,jawInk,first,117);
         }
-        bool temples=look.SoftEars&&look.Forehead=="tuft"&&look.InnerEar=="plain";
+        bool temples=LowEarRoots;
         if(temples)
         {
             Trace(c.Points,fine,117,118);
             TempleLines(c.Points,fine);
+            if(pose.Peek<=.99f&&prone<=.99f)
+            {
+                var dash=c.Points[41];
+                g.DrawLine(fine,dash,P(V(dash)+Vector2.TransformNormal(new Vector2(12,-1),bones[5])));
+            }
         }
         else { Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f); }
         Trace(c.Points,line,120,140);
@@ -974,7 +983,8 @@ internal sealed partial class CatSurface
         }
         }
         if(look.Forehead=="tuft")HoneyTuft(c.Points);
-        if(look.HoneyLeaf)HoneyLeaf(edgeR);
+        if(LowEarRoots&&look.WhiteEarTips)EarDiamond(c.Points[39]);
+        if(look.HoneyLeaf)HoneyLeaf(LowEarRoots?c.Points[39]:edgeR);
         if(look.HoneyScarf&&pose.RestAmount<.62f)HoneyScarf(c.Points);
         if(look.TrailScarf&&pose.RestAmount<.62f)TrailScarf(c.Points);
         if(look.WolfLock||look.Whiskers=="wolf"||look.Visor)WolfAccessories();

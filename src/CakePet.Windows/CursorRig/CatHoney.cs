@@ -22,10 +22,13 @@ internal sealed partial class CatSurface
             tip.AddLine(E(50,-105),E(-55,-105));
             tip.CloseFigure();
             g.FillPath(light,tip);
-            if(j==7)g.FillPolygon(detail,new[]{E(14,7),E(22,-7),E(31,10),E(21,22)});
+            if(j==7&&!LowEarRoots)g.FillPolygon(detail,new[]{E(14,7),E(22,-7),E(31,10),E(21,22)});
         }
         g.Restore(state);
     }
+
+    private bool LowEarRoots=>look.SoftEars&&look.Forehead=="tuft"&&look.InnerEar=="plain"
+        &&look.CheekFur=="single"&&pose.Fur<=.25f;
 
     // The four arcs are fitted to the ink in the seated drawing, after
     // levelling the eye line. Keep their ends on the moving face cage.
@@ -41,6 +44,19 @@ internal sealed partial class CatSurface
             var temple=rim[AtSide(46)];
             var basePoint=rim[AtSide(51)];
             var tip=left?Move(basePoint,-24.5f,-1):Move(basePoint,20.5f,-15);
+            if(LowEarRoots)
+            {
+                // Keep the ear tip on the shared rig. Turn the outer edge back
+                // towards the face before the short temple stroke branches off.
+                var peak=rim[AtSide(30)];
+                var root=Mix(Move(rim[AtSide(40)],-9*side,44),At(5,162*side,-51),.55f);
+                var ear=new Contour(peak);
+                ear.To(Move(peak,31*side,0),Move(root,46*side,-47),root,10);
+                temple=Mix(root,tip,.58f);
+                temple=Move(temple,-14*side,0);
+                ear.To(Move(root,2*side,16),Move(temple,-5*side,-13),temple,6);
+                for(int k=1;k<=16;k++)rim[AtSide(30+k)]=ear.Points[k];
+            }
             var cheek=new Contour(temple);
             cheek.To(left?Move(temple,-8,23):Move(temple,6,18),
                 left?Move(tip,10,-21):Move(tip,-13,-13),tip,5);
@@ -99,10 +115,17 @@ internal sealed partial class CatSurface
             return P(root+Vector2.Lerp(Vector2.TransformNormal(local,bones[5]),
                 Vector2.TransformNormal(local,bones[joint]),.45f));
         }
-        g.DrawBezier(ink,T(6,7,4),T(6,9,16),T(6,14,29),T(6,22,37));
-        g.DrawBezier(ink,T(7,4,1),T(7,7,7),T(7,9,15),T(7,13,21));
+        g.DrawBezier(ink,T(6,5,6),T(6,7,17),T(6,12,27),T(6,18,34));
+        g.DrawBezier(ink,T(7,2,1),T(7,4,8),T(7,7,14),T(7,10,18));
         var dash=rim[119];
         g.DrawLine(ink,dash,P(V(dash)+Vector2.TransformNormal(new Vector2(-15,3),bones[5])));
+    }
+
+    private void EarDiamond(PointF anchor)
+    {
+        PointF D(float x,float y)=>P(V(anchor)+Vector2.TransformNormal(new Vector2(x,y),bones[7]));
+        using var ink=new SolidBrush(look.Line);
+        g.FillPolygon(ink,new[]{D(-24,-18),D(-11,-34),D(-8,-14),D(-20,-4)});
     }
 
     private void HoneyLeaf(PointF basePoint)
