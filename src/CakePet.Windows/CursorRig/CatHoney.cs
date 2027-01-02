@@ -35,14 +35,16 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        // Lift the long lock above the ears. The shorter one sweeps across
-        // the crown, leaving the inner ear stroke visible below its tip.
-        locks.AddBezier(H(23,1),H(-23,1),H(-66,-26),H(-73+bend,-73));
-        locks.AddBezier(H(-73+bend,-73),H(-75+bend,-79),H(-78+bend,-78),H(-79+bend,-70));
-        locks.AddBezier(H(-79+bend,-70),H(-83,-44),H(-71,-6),H(-43,7));
-        locks.AddBezier(H(-43,7),H(-65,5),H(-86,-14),H(-95+bend*.45f,-29));
-        locks.AddBezier(H(-95+bend*.45f,-29),H(-99,-33),H(-101,-32),H(-100,-26));
-        locks.AddBezier(H(-100,-26),H(-94,-3),H(-77,13),H(-58,20));
+        // A broad sweep on top, with the short lock starting at the ear ridge.
+        // Follow a little of the ear motion without pulling the tuft off the skull.
+        PointF S(float x,float y)=>Mix(H(-105+x,-39+y),
+            P(V(rim[134])+Vector2.TransformNormal(new Vector2(x,y),bones[5])),.45f);
+        locks.AddBezier(H(27,1),H(-31,1),H(-58,-33),H(-70+bend,-68));
+        locks.AddBezier(H(-70+bend,-68),H(-72+bend,-74),H(-75+bend,-74),H(-76+bend,-68));
+        locks.AddBezier(H(-76+bend,-68),H(-83,-43),H(-72,-9),H(-48,3));
+        locks.AddBezier(H(-48,3),H(-69,-1),S(21,23),S(5,2));
+        locks.AddBezier(S(5,2),S(1,-3),S(-2,-2),S(0,5));
+        locks.AddBezier(S(0,5),S(9,29),H(-76,11),H(-58,16));
         g.FillPath(fur,locks);
         g.DrawPath(ink,locks);
     }
