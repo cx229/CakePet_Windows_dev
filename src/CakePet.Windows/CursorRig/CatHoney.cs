@@ -35,13 +35,14 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        // A rounded turn at each tip avoids a needle-like join at desktop scale.
-        locks.AddBezier(H(23,2),H(-12,1),H(-52,-16),H(-66+bend,-50));
-        locks.AddBezier(H(-66+bend,-50),H(-68+bend,-55),H(-73+bend,-55),H(-74+bend,-48));
-        locks.AddBezier(H(-74+bend,-48),H(-78,-26),H(-64,-4),H(-38,8));
-        locks.AddBezier(H(-38,8),H(-59,8),H(-83,-1),H(-97+bend*.5f,-11));
-        locks.AddBezier(H(-97+bend*.5f,-11),H(-102,-15),H(-106,-12),H(-104,-6));
-        locks.AddBezier(H(-104,-6),H(-99,10),H(-83,21),H(-63,25));
+        // Lift the long lock above the ears. The shorter one sweeps across
+        // the crown, leaving the inner ear stroke visible below its tip.
+        locks.AddBezier(H(23,1),H(-23,1),H(-66,-26),H(-73+bend,-73));
+        locks.AddBezier(H(-73+bend,-73),H(-75+bend,-79),H(-78+bend,-78),H(-79+bend,-70));
+        locks.AddBezier(H(-79+bend,-70),H(-83,-44),H(-71,-6),H(-43,7));
+        locks.AddBezier(H(-43,7),H(-65,5),H(-86,-14),H(-95+bend*.45f,-29));
+        locks.AddBezier(H(-95+bend*.45f,-29),H(-99,-33),H(-101,-32),H(-100,-26));
+        locks.AddBezier(H(-100,-26),H(-94,-3),H(-77,13),H(-58,20));
         g.FillPath(fur,locks);
         g.DrawPath(ink,locks);
     }
@@ -103,7 +104,7 @@ internal sealed partial class CatSurface
 
         // Keep the loose ends hanging down as the chest turns.
         var anchor=V(Band(0,16));
-        float scale=Math.Min(.69f-.19f*side-.11f*pose.Hang,Math.Clamp((976-anchor.Y)/86,0,1));
+        float scale=Math.Min(1.06f*(.69f-.19f*side-.11f*pose.Hang),Math.Clamp((976-anchor.Y)/86,0,1));
         float sway=.75f*Math.Clamp(pose.CollarSwing,-19,19)-20*side;
         // Shear both flat ribbons about the pin. Straight cuts stay straight during sway.
         PointF D(float x,float y)=>P(anchor+new Vector2(x+sway*y/80,y)*scale);
@@ -120,7 +121,7 @@ internal sealed partial class CatSurface
             Ribbon([D(-4,5),D(11,3),D(36,60),D(12,69)]);
             Ribbon([D(-12,3),D(7,6),D(-14,86),D(-47,61)]);
         }
-        PointF Q(float x,float y)=>P(anchor+(axis*x+down*y)*(1.18f-.21f*side));
+        PointF Q(float x,float y)=>P(anchor+(axis*x+down*y)*(1.25f-.22f*side));
         using var clasp=new GraphicsPath();
         clasp.AddBezier(Q(-11,-5),Q(-10,-9),Q(6,-11),Q(11,-8));
         clasp.AddBezier(Q(11,-8),Q(10,16),Q(-11,15),Q(-11,-5));

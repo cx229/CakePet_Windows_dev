@@ -855,7 +855,7 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,3,7,13,10,7,4,2,1,0]);
+            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,5,13,25,14,8,4,2,1,0]);
             else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
@@ -1164,16 +1164,19 @@ internal sealed partial class CatSurface
                 {
                     if(look.OuterEyeCorner&&!tired)
                     {
-                        // Extend only the outer ink, behind the unmodified iris and eyelid.
+                        // Continue the upper lid towards a soft outer point, then
+                        // taper back into the lower lid. Keep the round iris intact.
                         float sign=j==8?-1:1;
                         float spread=Math.Clamp((open-.16f)/.7f,0,1);
-                        PointF C(float x,float y)=>new(sign*(x+9*spread),y*open);
+                        PointF C(float x,float y)=>new(sign*x,y*open);
                         using var corner=new GraphicsPath();
-                        corner.AddBezier(C(14,-62),C(29,-56),C(57,-40),C(57,-21));
-                        corner.AddBezier(C(57,-21),C(57,-10),C(49,8),C(41,24));
-                        corner.CloseFigure();
+                        corner.AddBezier(C(0,-67),C(26,-67),C(43+3*spread,-47),C(50+7*spread,-24));
+                        corner.AddBezier(C(50+7*spread,-24),C(52+7*spread,-20),C(52+7*spread,-17),C(52+6*spread,-12));
+                        corner.AddBezier(C(52+6*spread,-12),C(51+5*spread,-2),C(53,17),C(45,35));
                         using var ink=new SolidBrush(look.EyeLine);
+                        using var rim=Stroke(look.EyeLine,line.Width);
                         g.FillPath(ink,corner);
+                        g.DrawPath(rim,corner);
                     }
                     ring.AddBezier(-54,1,-54,-h*.57f,-32,-h,1,-h);
                     ring.AddBezier(1,-h,33,-h,54,-h*.57f,54,0);
@@ -1222,7 +1225,7 @@ internal sealed partial class CatSurface
                     if(look.DoubleRing)
                     {
                         float shine=settings?.Shine??1;
-                        if(shine>0)g.FillEllipse(glint,x-4,(top+5)*open,19*shine,24*open*shine);
+                        if(shine>0)g.FillEllipse(glint,x-5,(top+5)*open,22*shine,28*open*shine);
                     }
                     else if(look.EyeStyle=="snow")
                         g.FillEllipse(glint,x-13,(top+2)*open,26*(settings?.Shine??1),27*open*(settings?.Shine??1));

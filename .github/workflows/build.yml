@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Windows x64 Lite
-    if: github.event_name == 'push' || inputs.mode != 'preview'
+    if: github.ref_name != 'experiment/honey-cat' && (github.event_name == 'push' || inputs.mode != 'preview')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,24 +79,23 @@ jobs:
 
   preview:
     name: Skeletal preview only
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'
+    if: github.ref_name == 'experiment/honey-cat' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'preview')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Verify Windows image decoding
+      - name: Render honey cat
         shell: pwsh
         run: |
-          dotnet run --project src/CakePet.Windows -c Release -- --validate-assets "assets/default"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --no-build --project src/CakePet.Windows -c Release -- --validate-assets "assets/baishu-rig" --pose-sheet "baisu-poses.png"
+          dotnet run --project src/CakePet.Windows -c Release -- --cat-preview assets/baishu-rig "@honey" frames
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: baisu-poses
-          path: baisu-poses.png
+          name: honey-poses
+          path: frames
           if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
+          retention-days: 1
+      - name: Core tests
+        run: dotnet run --project tests/CakePet.Core.Tests -c Release -- "assets/default"
