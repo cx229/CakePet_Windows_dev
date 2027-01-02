@@ -855,7 +855,9 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,5,13,25,14,8,4,2,1,0]);
+            // Keep the single tuft's upper edge and tip at samples 48–52.
+            // Ease the lower edge into the jaw instead of cutting straight inward.
+            if(look.CheekFur=="single")ShapedCheeks(c.Points,[0,1,5,13,25,23.5f,20.5f,16.5f,12,7.8f,4,1.3f,.2f,0]);
             else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.

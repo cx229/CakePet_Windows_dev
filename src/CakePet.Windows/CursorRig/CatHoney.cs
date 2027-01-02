@@ -35,24 +35,24 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        // Share the ear ridge with the short lock. The long one stops on
-        // that edge, so the little fork stays open at desktop scale.
-        var shortTip=rim[134];
-        var fork=Mix(shortTip,H(-28,9),.52f);
-        locks.AddBezier(rim[19],H(-35,-3),H(-62,-43),H(-70+bend,-68));
-        locks.AddBezier(H(-70+bend,-68),H(-72+bend,-74),H(-75+bend,-74),H(-76+bend,-68));
-        locks.AddBezier(H(-76+bend,-68),H(-82,-48),H(-75,-28),fork);
-        locks.AddBezier(fork,H(-82,-22),Mix(shortTip,fork,.25f),shortTip);
-        locks.AddBezier(shortTip,H(-98,-18),H(-79,1),H(-59,6));
+        // Both locks follow the crown. Keep the short one clear of the
+        // inner ear stroke when the ear turns or the cat tilts its head.
+        var shortTip=H(-69,-28);
+        var fork=H(-32,-10);
+        locks.AddBezier(rim[19],H(-6,-5),H(-28,-40),H(-36+bend,-68));
+        locks.AddBezier(H(-36+bend,-68),H(-38+bend,-74),H(-41+bend,-74),H(-42+bend,-68));
+        locks.AddBezier(H(-42+bend,-68),H(-48,-46),H(-42,-23),fork);
+        locks.AddBezier(fork,H(-45,-13),H(-58,-20),shortTip);
+        locks.AddBezier(shortTip,H(-62,-7),H(-46,10),H(-26,15));
         // Cover the original crown stroke below the open ends, without
         // drawing an extra seam between the lock and the forehead.
         using var fill=(GraphicsPath)locks.Clone();
-        fill.AddLine(H(-59,6),H(-5,26));
-        fill.AddLine(H(-5,26),rim[19]);
+        fill.AddLine(H(-26,15),H(8,26));
+        fill.AddLine(H(8,26),rim[19]);
         fill.CloseFigure();
         g.FillPath(fur,fill);
         g.DrawPath(ink,locks);
-        g.DrawBezier(ink,fork,H(-56,-13),H(-47,-11),H(-37,-10));
+        g.DrawBezier(ink,fork,H(-22,-7),H(-14,-6),H(-4,-6));
     }
 
     private void HoneyLeaf(PointF basePoint)
