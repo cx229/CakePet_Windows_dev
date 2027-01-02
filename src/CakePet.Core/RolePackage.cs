@@ -227,7 +227,7 @@ public sealed partial class RolePackage
                 modes[mode.Id]=mode with{Next=null};
         }
         foreach(var key in modes.Keys) playable[key]=!disabled.Contains(key)&&CheckChain(key);
-        if(requireStandby&&PlayableModes.Count==0) throw new InvalidDataException("素材包没有可读取的动画资源。");
+        if(requireStandby&&PlayableModes.Count==0&&!(Version==ContractVersion&&Prop(doc,"draft").ValueKind==JsonValueKind.True)) throw new InvalidDataException("素材包没有可读取的动画资源。");
         if(Authored!=null)foreach(var pair in Authored.Functions){foreach(var action in FunctionProgram.Nodes(FunctionProgram.Field(pair.Value,"actions"))){var type=FunctionProgram.Text(FunctionProgram.Field(action,"type"));if(type=="animation.set")foreach(var mode in FunctionProgram.Items(FunctionProgram.Field(action,"modes")).Select(FunctionProgram.Text))if(!IsPlayable(mode)&&!disabled.Contains(mode))warnings.Add((FunctionProgram.Text(FunctionProgram.Field(pair.Value,"name")) is {Length:>0} label?label:pair.Key)+" · 动画不可用："+mode);}}
     }
     public static RolePackage Load(string root, Func<string,bool>? imageReady=null)

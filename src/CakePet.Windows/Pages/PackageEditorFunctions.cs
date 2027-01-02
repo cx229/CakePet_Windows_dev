@@ -44,6 +44,10 @@ internal sealed partial class PackageEditorPage
             editor.Function(id)["conditions"]?.ToJsonString().Contains("mouse.",StringComparison.Ordinal)==true;
         if(linkedSettings)expandedFolders.Add("authored:"+relatedTitle);
         var header=Ui.Pair(Ui.Caption(linkedSettings?relatedTitle:linkedScope=="food"?"食物":linkedScope=="preview"?"首页预览":"功能"),tools);DockPanel.SetDock(header,Dock.Top);left.Children.Add(header);
+        if(!linkedSettings){
+            var plans=Ui.Light("玩法方案与设置页",()=>Manage(EditBehavior));
+            DockPanel.SetDock(plans,Dock.Top);left.Children.Add(plans);
+        }
         var field=Ui.Search(query,"搜索功能");DockPanel.SetDock(field,Dock.Top);left.Children.Add(field);left.Children.Add(scroll);
         query.TextChanged+=(_,_)=>RefreshList();
         void Manage(Func<bool> edit){if(!FinishFunctionEdit())return;if(edit())CommitChanges();RefreshList();}

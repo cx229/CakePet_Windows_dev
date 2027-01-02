@@ -146,7 +146,8 @@ public sealed class FoodWorld
         if(gap>1||!encounters.Add(pair)||clockMs<pairReady.GetValueOrDefault(pair))return;
         bool first=Greets(a),second=Greets(b);
         bool Ready(PetEngine p)=>p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
-            !p.FollowingMouse&&clockMs>=petReady.GetValueOrDefault(p);
+            !p.FollowingMouse&&p.Role.ReadDebugValue("self.targetMoving") is not true&&
+            p.Role.Package.CatAt(p.Role.Animation.Current)?.Asleep!=true&&clockMs>=petReady.GetValueOrDefault(p);
         if(!first&&!second||first&&!Ready(a)||second&&!Ready(b))return;
         // The first eligible encounter introduces the interaction. Subsequent
         // greetings retain both cooldowns and a chance to pass quietly.

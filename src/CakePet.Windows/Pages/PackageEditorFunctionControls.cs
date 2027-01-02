@@ -10,13 +10,13 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly Dictionary<string,string> EventLabels=new(){
         ["role.nearEntered"]="遇到角色",["role.nearLeft"]="离开角色范围",["role.instanceCreated"]="实例初始化",["role.initialized"]="角色出现时",["input.tap"]="单击角色",["input.clicks"]="连击角色",["input.doubleTap"]="双击角色",["input.holdReached"]="长按角色",["input.holdReleased"]="结束长按",["physics.snapEntered"]="吸附边缘",["physics.snapExited"]="解除吸附",["physics.throwEnded"]="抛掷落地",["physics.leapLanded"]="飞跃落地",["physics.leapStarted"]="开始飞跃",["physics.rollEntered"]="开始滚动",["food.lureLost"]="失去食物吸引",["food.consumed"]="吃到食物",["food.eaten"]="食物被吃时",["object.created"]="对象出现时",["menu.actionSelected"]="选择菜单操作",["timer.ended"]="倒计时结束",["food.unreachable"]="无法接近食物",["movement.targetReached"]="到达目标",["movement.targetLost"]="失去移动目标",["role.reset"]="角色被召回时",["input.dragStart"]="开始拖动",["input.dragEnd"]="松开角色",["food.lureStarted"]="开始食物吸引",["food.forageRequested"]="尝试寻找食物",["food.forageStarted"]="开始觅食",["config.changed"]="角色设置变更",["config.movementChanged"]="移动开关变更"};
-    private static readonly string[] SupportedEvents={"mouse.followStarted","mouse.walkStarted","mouse.arrived","mouse.leftDown","mouse.rightDown","mouse.wheelUp","mouse.wheelDown","role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
+    private static readonly string[] SupportedEvents={"role.observed","mouse.followStarted","mouse.walkStarted","mouse.arrived","mouse.leftDown","mouse.rightDown","mouse.wheelUp","mouse.wheelDown","role.nearEntered","role.nearLeft","role.instanceCreated","role.initialized","role.reset","input.tap","input.clicks","input.doubleTap","input.holdReached","input.holdReleased","input.dragStart","input.dragEnd","physics.snapEntered","physics.snapExited","physics.throwEnded","physics.leapLanded","physics.leapStarted","physics.rollEntered","food.lureStarted","food.lureLost","food.consumed","food.eaten","food.unreachable","food.forageRequested","food.forageStarted","object.created","menu.actionSelected","timer.ended","movement.targetReached","movement.targetLost","config.changed","config.movementChanged"};
     private static string EventLabel(string id)=>AndroidEvents.FirstOrDefault(x=>x.Id==id)?.Name??EventLabels.GetValueOrDefault(id,"条件");
     private static string? EventCompatibility(string id)=>SupportedEvents.Contains(id,StringComparer.Ordinal)?null:AndroidEvents.Any(x=>x.Id==id)?"安卓":"未知";
     private static string? ActionCompatibility(string id)=>AuthoredCapabilities.Actions.ContainsKey(id)||id is "size.modify" or "facing.modify" or "leap.modify"?null:AndroidActions.Any(x=>x.Id==id)?"安卓":"未知";
     private static string? VariableCompatibility(string key)
     {
-        key=key.Trim('[',']');if(key.StartsWith("self.vars.")||key.StartsWith("event.")||key.StartsWith("candidate."))return null;
+        key=key.Trim('[',']');if(key=="self.platform"||key.StartsWith("self.params.")||key.StartsWith("self.vars.")||key.StartsWith("event.")||key.StartsWith("candidate."))return null;
         if(key.StartsWith("self.config."))return RoleSettingCapabilities.Entries.ContainsKey(key[12..])?null:AndroidVariables.Any(x=>x.Id==key)?"安卓":"未知";
         if(key.StartsWith("self.app")||key is "self.orientation" or "self.battery" or "self.charging" or "self.keyboard" or "self.keyboardVisible" or "self.screenOn")return "安卓";
         return AndroidVariables.Any(x=>x.Id==key)||VariableLabels.ContainsKey(key)?null:"未知";
@@ -71,6 +71,7 @@ internal sealed partial class PackageEditorPage
     {
         if(reference.Trim('[',']') is string path&&path.StartsWith("self.params."))return editor.Document["behavior"]?["parameters"]?[path[12..]]?["name"]?.ToString()??path;
         var key=reference.Trim('[',']');
+        if(key=="self.platform")return "运行平台";
         var authored=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(authored!=null)return authored.Name;
         if(VariableLabels.TryGetValue(key,out var label))return label;
         if(key.StartsWith("self.vars.")){var parts=key[10..].Split('.');var name=editor.Document["variables"]?[parts[0]]?["name"]?.ToString()??"未找到的变量";return parts.Length==1?name:name+" · "+(parts[1] switch{"name"=>"名称","packName"=>"素材包","distance"=>"距离","distancePx"=>"距离（像素）","x"=>"横坐标","y"=>"纵坐标","held"=>"持有状态","scale"=>"大小",_=>"属性"});}
@@ -91,6 +92,7 @@ internal sealed partial class PackageEditorPage
     }
     private IEnumerable<string> VariableReferences()
     {
+        yield return "[self.platform]";
         if(editor.Document["behavior"]?["parameters"] is JsonObject inputs)
             foreach(var item in inputs)yield return "[self.params."+item.Key+"]";
         foreach(var name in new[]{"self.size","self.speed","self.vx","self.vy","self.relativeVx","self.relativeVy","self.snapped","self.dragging","self.throwing","self.flying","self.climbing","self.foodLureActive","self.forageTravelActive","self.orientation","self.timeMinute","self.config.moveEnabled","self.config.throwEnabled","self.config.climbEnabled","self.config.forageEnabled","self.config.leapEnabled","self.config.snapEnabled","self.foodName","self.held","self.x","self.y","self.viewWidth","self.viewHeight","self.config.forageLeapEnabled","event.role","event.role.name","event.role.packName","event.role.distance","event.role.scale","event.role.relativeX","event.role.relativeY","event.food.name","event.food.ownerName","event.food.art","event.food.definitionId","event.food.mode","event.food.packName","event.count","event.timer"})yield return "["+name+"]";
@@ -193,6 +195,7 @@ internal sealed partial class PackageEditorPage
         new("movement.targetLost","失去目标","role","roleInteraction","","移动目标失去或不可用时触发。",new PickerParameter[]{new("target","object",true,null),new("target.name","string",false,null),new("target.packName","string",false,null),new("target.distance","number",false,null)}),
         new("role.instanceCreated","首次创建角色时","role","role","","每个角色首次创建时执行一次，用于设置初始大小和角色设置。",new PickerParameter[]{}),
         new("config.changed","角色设置变化","role","config","","指定角色设置的值发生变化时触发，可按修改前后的值筛选。",new PickerParameter[]{new("setting","string",true,null),new("oldValue","value",true,null),new("newValue","value",true,null)}),
+        new("role.observed","附近角色有动静","role","roleInteraction","","按动作和相隔的身长判断。围观不会再次触发围观。",new PickerParameter[]{}),
         new("role.nearEntered","遇到角色","role","roleInteraction","","其他角色进入设定距离范围时触发，可保存本次遇到的角色。",new PickerParameter[]{}),
         new("role.nearLeft","角色离开","role","roleInteraction","","其他角色离开设定距离范围时触发。",new PickerParameter[]{}),
         new("input.doubleTap","双击","role","input","","连续点击角色两次时触发。",new PickerParameter[]{}),
@@ -446,6 +449,7 @@ internal sealed partial class PackageEditorPage
         ("animation","当前动画","string"),("function","当前功能","string"),("name","名称","string"),("packName","素材包名称","string"),("ownerName","投放者名称","string"),("art","食物外观","string"),("definitionId","食物功能 ID","string"),("mode","食物展示动画","string"),("scale","大小","number"),("x","横向位置","number"),("y","纵向位置","number"),("relativeX","相对横向位置","number"),("relativeY","相对纵向位置","number"),("distance","距离","number"),("distancePx","距离（像素）","number"),("viewWidth","显示宽度","number"),("viewHeight","显示高度","number"),("alpha","透明度","number"),("held","持有状态","boolean"),("snapped","吸附状态","boolean"),("dragging","拖动状态","boolean"),("throwing","抛掷状态","boolean"),("flying","飞跃状态","boolean"),("climbing","攀岩状态","boolean"),("inActivityRange","处于活动范围","boolean"),("vx","横向速度","number"),("vy","纵向速度","number"),("facing","朝向","string"),("routeDistance","沿墙距离","number")};
     private IEnumerable<PickerEntry> ConditionEntries(string scope)
     {
+        yield return new("系统环境","运行平台","区分 Windows 和 Android 的触发条件",Comparison("self.platform","string"));
         if(scope=="role"&&editor.Document["behavior"]?["parameters"] is JsonObject inputs)
             foreach(var item in inputs)yield return new("方案参数",item.Value?["name"]?.ToString()??item.Key,"由玩家在设置页调整",Comparison("self.params."+item.Key,item.Value?["type"]?.ToString()??"number"));
         foreach(var (id,label) in new[]{("all","同时满足"),("any","任一满足"),("not","不满足")})
@@ -493,7 +497,7 @@ internal sealed partial class PackageEditorPage
     }
     private string PickerReferenceType(string key)
     {
-        key=key.Trim('[',']');var d=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(d!=null)return d.Type;
+        key=key.Trim('[',']');if(key.StartsWith("self.params."))return editor.Document["behavior"]?["parameters"]?[key[12..]]?["type"]?.ToString()??"number";var d=AndroidVariables.FirstOrDefault(x=>x.Id==key);if(d!=null)return d.Type;
         if(key.StartsWith("self.config.")&&RoleSettingCapabilities.Entries.TryGetValue(key[12..],out var setting))return setting.Type;
         if(key.StartsWith("self.vars.")){var p=key[10..].Split('.');if(p.Length==1)return editor.Document["variables"]?[p[0]]?["type"]?.ToString()??"number";}
         return PickerObjectProperties.FirstOrDefault(x=>key.EndsWith("."+x.Id)).Type??"string";
@@ -518,7 +522,7 @@ internal sealed partial class PackageEditorPage
     private JsonObject? EditConditionLeaf(JsonObject? old,string scope="role")
     {
         if(old!=null)return EditConditionParameters(old,scope);
-        return PickAuthored("添加条件",ConditionEntries(scope),new[]{"逻辑组合","自定义变量","玩家交互","鼠标交互","角色状态","移动与位置","角色交互","食物交互",OwnProperty(scope),OwnSetting(scope),"时间与计时","系统环境","动画与碎碎念","角色生命周期","食物生命周期","预览生命周期"},Array.Empty<string>(),item=>item.Immediate?item.Node.DeepClone().AsObject():EditConditionParameters(item.Node,scope));
+        return PickAuthored("添加条件",ConditionEntries(scope),new[]{"逻辑组合","方案参数","自定义变量","玩家交互","鼠标交互","角色状态","移动与位置","角色交互","食物交互",OwnProperty(scope),OwnSetting(scope),"时间与计时","系统环境","动画与碎碎念","角色生命周期","食物生命周期","预览生命周期"},Array.Empty<string>(),item=>item.Immediate?item.Node.DeepClone().AsObject():EditConditionParameters(item.Node,scope));
     }
     private JsonObject? EditConditionParameters(JsonObject old,string scope)
     {
@@ -545,6 +549,7 @@ internal sealed partial class PackageEditorPage
             string[]? ids=null,labels=null;
             if(key=="self.snapSide"||key=="self.climbSide"||key=="self.gravitySide"){ids=new[]{"0","1","2","3"};labels=new[]{"下边","左边","右边","上边"};}
             else if(key=="self.weekday"){ids=new[]{"1","2","3","4","5","6","7"};labels=new[]{"周一","周二","周三","周四","周五","周六","周日"};}
+            else if(key=="self.platform"){ids=new[]{"windows","android"};labels=new[]{"Windows","Android"};}
             else if(key=="self.orientation"){ids=new[]{"portrait","landscape"};labels=new[]{"竖屏","横屏"};}
             else if(key=="self.facing"||key.EndsWith(".facing")){ids=new[]{"left","right"};labels=new[]{"朝左","朝右"};}
             else if(key=="self.foragePath"){ids=new[]{"edge","track"};labels=new[]{"边缘","跟踪"};}
@@ -565,6 +570,9 @@ internal sealed partial class PackageEditorPage
             void Options(string key,string label,string[] ids,string[] labels,string fallback=""){var c=LabeledChoice(ids,x=>Array.IndexOf(ids,x) is int i&&i>=0?labels[i]:"其他",Existing(key)?.ToString()??fallback);FieldRow(fields,label,c);readers[key]=()=>string.IsNullOrEmpty(ChoiceValue(c))?null:Scalar(ChoiceValue(c));}
             switch(id)
             {
+                case "role.observed":
+                    Options("action","附近动作",new[]{"","input.dragStart","physics.rollEntered","food.consumed"},new[]{"不限","被提起","开始滚动","吃东西"});
+                    TextField("role.distance","最远距离（身长）","3",true);break;
                 case "input.clicks":TextField("count","连续点击次数","1",true);break;
                 case "input.holdReached":case "input.holdReleased":TextField("seconds",id=="input.holdReached"?"达到时长（秒）":"至少按住（秒）","0.5",true);break;
                 case "food.unreachable":TextField("seconds","持续时间（秒）","3",true);break;
@@ -592,7 +600,7 @@ internal sealed partial class PackageEditorPage
             }
             collect=()=>{
                 var copy=signal.DeepClone().AsObject();copy["event"]=id;var updated=new JsonArray(filters.OfType<JsonObject>().Where(x=>!readers.Keys.Any(key=>x["compare"]?.AsArray().FirstOrDefault()?.ToString()=="[event."+key+"]")).Select(x=>(JsonNode?)x.DeepClone()).ToArray());
-                foreach(var p in readers){var value=p.Value();if(value!=null)updated.Add(SignalFilter(p.Key,value,id=="input.holdReleased"&&p.Key=="seconds"?">=":"=="));}
+                foreach(var p in readers){var value=p.Value();if(value!=null)updated.Add(SignalFilter(p.Key,value,id=="role.observed"&&p.Key=="role.distance"?"<=":id=="input.holdReleased"&&p.Key=="seconds"?">=":"=="));}
                 if(id=="environment.appCurrent"){var app=readers["package"]();return app==null?null:new JsonObject{["compare"]=new JsonArray(JsonValue.Create("[self.appPackage]"),JsonValue.Create("=="),app)};}
                 if(readers.Count==0&&captures.Count==0&&node.ContainsKey("event"))return node;
                 copy["filters"]=updated;var captured=copy["capture"] as JsonObject??new JsonObject();foreach(var c in captures){var value=ChoiceValue(c.Value);if(value.Length>0)captured[c.Key]=value;else captured.Remove(c.Key);}if(captured.Count>0&&captured.Parent==null)copy["capture"]=captured;else if(captured.Count==0)copy.Remove("capture");

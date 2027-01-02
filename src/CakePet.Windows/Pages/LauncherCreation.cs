@@ -256,6 +256,15 @@ internal sealed partial class Launcher
                 Tile("从文件添加","选择角色 ZIP",null,ImportZip,true);
             if(creatingPack)
             {
+                Tile("空白素材包","从零创建动作和功能",null,()=>Safe(()=>{
+                    var stage=Directory.CreateTempSubdirectory("CakePet-draft-");imports.Add(stage);
+                    var doc=new JsonObject{
+                        ["id"]=Guid.NewGuid().ToString("N"),["version"]=RolePackage.ContractVersion,["draft"]=true,
+                        ["name"]="新素材包",["modes"]=new JsonObject(),["functions"]=new JsonObject()
+                    };
+                    File.WriteAllText(Path.Combine(stage.FullName,"modes.jsonc"),doc.ToJsonString());
+                    Add(new(stage.FullName,"新素材包",""),"空白 · 待编辑",null,true,BehaviorProfiles.Empty);
+                }),true);
                 var import=Tile("导入","ZIP 或目录",null,()=>{},true);
                 var menu=new ContextMenu{PlacementTarget=import};
                 AddMenu(menu,"导入 ZIP",ImportZip);

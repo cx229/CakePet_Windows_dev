@@ -1176,20 +1176,20 @@
       "conditions": {
         "all": [
           {
-            "signal": {
-              "event": "input.clicks",
-              "filters": [
-                {
-                  "any": [
-                    {
-                      "all": [
-                        {
-                          "compare": [
-                            "[self.platform]",
-                            "==",
-                            "windows"
-                          ]
-                        },
+            "any": [
+              {
+                "all": [
+                  {
+                    "compare": [
+                      "[self.platform]",
+                      "==",
+                      "windows"
+                    ]
+                  },
+                  {
+                    "signal": {
+                      "event": "input.clicks",
+                      "filters": [
                         {
                           "compare": [
                             "[event.count]",
@@ -1198,16 +1198,23 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "all": [
-                        {
-                          "compare": [
-                            "[self.platform]",
-                            "==",
-                            "android"
-                          ]
-                        },
+                    }
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "compare": [
+                      "[self.platform]",
+                      "==",
+                      "android"
+                    ]
+                  },
+                  {
+                    "signal": {
+                      "event": "input.clicks",
+                      "filters": [
                         {
                           "compare": [
                             "[event.count]",
@@ -1217,10 +1224,10 @@
                         }
                       ]
                     }
-                  ]
-                }
-              ]
-            }
+                  }
+                ]
+              }
+            ]
           },
           {
             "compound": "c_ready"
