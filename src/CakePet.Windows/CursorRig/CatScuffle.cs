@@ -11,7 +11,7 @@ internal enum PairMotion { Scuffle, PawStrike }
 
 internal sealed partial class CatSurface
 {
-    private void ScuffleSkin()
+    private void ScuffleSkin(bool showCuffs)
     {
         Tail(false);
         float a=pose.Arch;
@@ -24,6 +24,7 @@ internal sealed partial class CatSurface
             leg.To(F(foot,14+2*a,9),F(foot,14+2*a,4),F(foot,13+2*a,-8));
             leg.To(F(foot-1,19,-5),F(foot-1,11,-36),leg.Points[0]);
             RestCoat(leg,foot);
+            if(showCuffs&&foot==16)StrikeCuff(leg,foot);
         }
         var skin=new Contour(F(2,0,-48-5*a));
         skin.To(F(2,42,-48-5*a),F(1,43,-29),F(1,43,5));
@@ -39,14 +40,15 @@ internal sealed partial class CatSurface
         skin.To(F(13,-11-5*a,-6),F(12,-14-3*a,9),F(11,-13+9*a,-5+14*a));
         skin.To(F(3,-19,-32),F(2,-58,-48),skin.Points[0]);
         RestCoat(skin,13,19);
+        if(showCuffs)StrikeCuff(skin,13);
         g.DrawBezier(line,notch,Mix(F(18,-13,5),Offset(notch,-1,-18),a),F(18,-10+2*a,-5),F(18,-4+3*a,-14));
     }
 
-    private void ScuffleActor(JsonElement form,RolePackage? pack,bool overlay)
+    private void ScuffleActor(JsonElement form,RolePackage? pack,bool overlay,bool showCuffs=false)
     {
         Layers(form,pack,-1);
         if(pose.Mode=="走路")Body();
-        else ScuffleSkin();
+        else ScuffleSkin(showCuffs);
         Layers(form,pack,0);
         Head();
         if(pose.Mode=="走路")Forelimbs();

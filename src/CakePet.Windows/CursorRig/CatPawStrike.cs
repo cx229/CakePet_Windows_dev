@@ -7,6 +7,31 @@ namespace CakePet.Windows.CursorRig;
 internal sealed partial class CatSurface
 {
     private PointF StrikePoint(int j,float x,float y)=>B(j,-3*x,-3*y);
+    // Keep markings on the same anatomical wrist through the transition
+    // between the shared crouch silhouette and the raised forelimbs.
+    private bool StrikeHasCuff(int joint)=>look.Socks||joint==13&&(look.WrapPaw||look.GoldGuard);
+
+    private void StrikeCuff(GraphicsPath mask,int joint)
+    {
+        var wrist=bones[joint].Translation;
+        var along=Unit(wrist-bones[joint-1].Translation);
+        var across=new Vector2(-along.Y,along.X);
+        PointF Cuff(float x,float y)=>P(wrist+(across*x+along*y)*paw);
+        if(look.Socks)WolfSock(mask,Cuff,1);
+        if(joint!=13)return;
+        if(look.GoldGuard)GoldGuard(mask,Cuff,1,-10);
+        else if(look.WrapPaw)Wrap(mask,(x,y)=>Cuff(x,y-6),1);
+    }
+
+    private void StrikeCuff(Contour contour,int joint)
+    {
+        if(!StrikeHasCuff(joint))return;
+        using var mask=new GraphicsPath();
+        mask.AddPolygon(contour.Points.ToArray());
+        StrikeCuff(mask,joint);
+        Trace(contour.Points,line,0,contour.Points.Count-1);
+    }
+
     private void StrikeArm(int j)
     {
         var root=bones[j].Translation;var mid=bones[j+1].Translation;
@@ -39,7 +64,7 @@ internal sealed partial class CatSurface
             // A very shallow bend just behind the tip marks the wrist.
             var wrist=T(-9,-14+1.5f*sweep);
             var toe=T(16-1.5f*sweep,-2+4*palm);
-            arm.AddBezier(bottom,M(-12,-18-1*palm),T(-23,-15.8f+1.5f*sweep),wrist);
+            arm.AddBezier(bottom,M(-12,-18-palm),T(-23,-15.8f+1.5f*sweep),wrist);
             arm.AddBezier(wrist,T(2,-12.6f+1.5f*sweep),T(16-1.5f*sweep,-9+4*palm),toe);
             arm.AddBezier(toe,T(16-1.5f*sweep,9+4*palm),T(9,14+2*palm),T(0,14+2*palm));
             arm.AddBezier(T(0,14+2*palm),T(-14,14+2*palm),M(-1,19),top);
@@ -49,6 +74,7 @@ internal sealed partial class CatSurface
         if(blend>.85f)coat.AddBezier(top,StrikePoint(11,8,-35),StrikePoint(11,40,-22),bottom);
         g.FillPath(fur,coat);
         if(look.TintedPaws)MintTip(arm,T(4+2*sweep,1));
+        if(StrikeHasCuff(j+2))StrikeCuff(arm,j+2);
         g.DrawPath(line,arm);
     }
     private void StrikeSkin(JsonElement form,RolePackage pack)
@@ -141,7 +167,7 @@ internal sealed partial class CatSurface
             g.ScaleTransform(dir*scale/CatPose.ScuffleScale,scale/CatPose.ScuffleScale);
             g.TranslateTransform(-pose.Joint(0).X,-CatPose.ScuffleFloor);
             if(pose.Rearing>0)cat.StrikeSkin(form,pack);
-            else cat.ScuffleActor(form,pack,false);
+            else cat.ScuffleActor(form,pack,false,showCuffs:true);
             if(overlay)cat.Overlay();
             g.Restore(state);
         }
