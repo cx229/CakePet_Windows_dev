@@ -217,7 +217,7 @@ internal sealed partial class PackageEditorPage
                 bool searching=search.Text.Trim().Length>0;
                 var label=Ui.Text(title+"  ·  "+ids.Length,12,true);
                 label.FontWeight=FontWeights.SemiBold;
-                var fold=new Expander{Header=label,Content=row,FontSize=12,Padding=new Thickness(0),
+                var fold=new Expander{Header=label,Content=row,HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),
                     Margin=new Thickness(0,1,0,1),IsExpanded=searching||motionSections.GetValueOrDefault(title,ids.Contains(current))};
                 fold.Expanded+=(_,e)=>{
                     if(e.OriginalSource!=fold)return;

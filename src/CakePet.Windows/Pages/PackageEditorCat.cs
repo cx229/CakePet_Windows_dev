@@ -46,7 +46,11 @@ internal sealed partial class PackageEditorPage
             {
                 item.FontSize=12;item.MinWidth=0;item.MinHeight=25;
                 item.Margin=new Thickness(0);
-                if(item is not CheckBox)item.Padding=new Thickness(4,2,4,2);
+                if(item is not CheckBox)
+                {
+                    item.HorizontalAlignment=HorizontalAlignment.Stretch;
+                    item.Padding=new Thickness(4,2,4,2);
+                }
             }
             var cell=new StackPanel{Margin=new Thickness(3,0,3,3)};
             cell.Children.Add(header);cell.Children.Add(control);
@@ -61,7 +65,7 @@ internal sealed partial class PackageEditorPage
         }
         void Options(string key,string label,string[] ids,string[] titles,string initial)
         {
-            var list=new ComboBox{ItemsSource=titles,SelectedIndex=Math.Max(0,Array.IndexOf(ids,Read(key,initial))),MinWidth=116,ToolTip=label};
+            var list=new ComboBox{ItemsSource=titles,SelectedIndex=Math.Max(0,Array.IndexOf(ids,Read(key,initial))),ToolTip=label};
             list.SelectionChanged+=(_,_)=>{if(list.SelectedIndex>=0)Set(key,ids[list.SelectedIndex]);};
             Row(key,label,list);
         }
@@ -199,7 +203,7 @@ internal sealed partial class PackageEditorPage
     private StackPanel FoldGroup(Panel parent,string title,FrameworkElement? extra=null)
     {
         var body=new StackPanel{Margin=new Thickness(0,2,0,0)};
-        var group=new Expander{Header=Ui.Text(title,12,true),FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
+        var group=new Expander{Header=Ui.Text(title,12,true),HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
         group.Expanded+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=true;};
         group.Collapsed+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=false;};
         var grid=new Grid{Children={group}};

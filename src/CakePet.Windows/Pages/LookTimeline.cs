@@ -75,7 +75,7 @@ internal sealed partial class PackageEditorPage
         var info=Ui.Light("ⓘ",()=>Notice.Show(help.ToolTip?.ToString()??"","编辑范围"));
         info.Style=(Style)Application.Current.FindResource("ScopeHint");
         System.Windows.Automation.AutomationProperties.SetName(info,"编辑范围说明");
-        info.MinHeight=0;info.MinWidth=0;info.Width=32;info.Height=32;info.FontSize=13;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
+        info.MinHeight=0;info.MinWidth=0;info.Width=25;info.Height=25;info.FontSize=12;info.Margin=new Thickness(0);info.Padding=new Thickness(0);
         var card=new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(13),
             Padding=new Thickness(6,3,3,3),Margin=new Thickness(0,0,0,5)};
         if(scopePanel!=null)
@@ -96,7 +96,7 @@ internal sealed partial class PackageEditorPage
         string lastId="";
         Button Add(string name,Action run,bool multi=false)
         {
-            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(2,4,2,4);b.Margin=new Thickness(1);b.FontSize=12;
+            var b=Ui.Light(name,run);b.MinWidth=0;b.Padding=new Thickness(1,2,1,2);b.Margin=new Thickness(1);b.MinHeight=26;b.FontSize=12;
             b.HorizontalAlignment=HorizontalAlignment.Stretch;
             (multi?selection.Children:choices.Children).Add(b);return b;
         }
@@ -133,7 +133,7 @@ internal sealed partial class PackageEditorPage
             }
         };
         DockPanel.SetDock(more,Dock.Right);
-        more.ToolTip="编辑范围选项";more.MinWidth=26;more.Width=28;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
+        more.ToolTip="编辑范围选项";more.MinWidth=22;more.Width=24;more.MinHeight=26;more.Margin=new Thickness(1,0,0,0);more.Padding=new Thickness(1);bar.Children.Add(more);
         bar.Children.Add(choices);
         all=Add("全选",()=>{
             player.SetPaused(true);player.Scope.Selected=Enumerable.Range(0,frames.Count).ToHashSet();Update(true);player.ScopeChanged?.Invoke();

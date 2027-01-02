@@ -43,19 +43,19 @@ internal sealed partial class PackageEditorPage
     // transient frame/point buttons change when the playhead moves.
     private FrameworkElement EyePanel(CatPlayer player,Action changed)
     {
-        var root=new DockPanel{Margin=new Thickness(6)};
+        var root=new DockPanel{Margin=new Thickness(3)};
         var top=new StackPanel();
         DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var list=new StackPanel();
         var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(scroll);
-        var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=127};
-        var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=107};
+        var pair=new ComboBox{ItemsSource=new[]{"左右眼相同","左右眼不同"},SelectedIndex=0,ToolTip="左右眼模式",MinWidth=112,FontSize=12,MinHeight=26,Padding=new Thickness(4,2,4,2)};
+        var transition=new ComboBox{ItemsSource=new[]{"自动过渡","瞬间切换","平滑过渡"},Width=98,FontSize=12,MinHeight=26,Padding=new Thickness(4,2,4,2)};
         var note=Ui.Text("",11,true);
         top.Children.Add(note);
         Button remove=null!;
         var cues=new WrapPanel();
-        var points=new Expander{Header="帧内表情点",Margin=new Thickness(0,5,0,5)};
+        var points=new Expander{Header="帧内表情点",FontSize=12,Margin=new Thickness(0,2,0,2)};
         list.Children.Add(points);
         var tiles=new Dictionary<string,Button>();
         var previews=new Dictionary<string,List<Image>>();
@@ -202,7 +202,7 @@ internal sealed partial class PackageEditorPage
         {
             foreach(var (title,start,end) in new[]{("基础",0,4),("情绪与趣味",4,17),("视线",17,21)})
             {
-                var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,9,0,4);if(side==null&&start==0)parent.Children.Add(Ui.Pair(label,ResetEye("type","双眼表情")));
+                var label=Ui.Text(title,12,true);label.Margin=new Thickness(3,4,0,2);if(side==null&&start==0)parent.Children.Add(Ui.Pair(label,ResetEye("type","双眼表情")));
                 else parent.Children.Add(label);
                 var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=side==null?4:2};
                 grid.SizeChanged+=(_,e)=>{
@@ -214,14 +214,14 @@ internal sealed partial class PackageEditorPage
                 for(int i=start;i<end;i++)
                 {
                     string type=EyeExpression.Types[i];
-                    var image=new Image{Height=40,IsHitTestVisible=false};
+                    var image=new Image{Height=32,IsHitTestVisible=false};
                     if(!previews.TryGetValue(type,out var targets))previews[type]=targets=new();
                     targets.Add(image);
                     string titleText=eyeNames[i];
                     var tile=Ui.PreviewTile(image,titleText,66,()=>Change("type",type,true,side));
                     tile.Width=double.NaN;tile.MinWidth=0;tile.HorizontalAlignment=HorizontalAlignment.Stretch;
                     tile.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                    tile.Margin=new Thickness(2);tile.Padding=new Thickness(1,3,1,3);
+                    tile.Margin=new Thickness(1);tile.Padding=new Thickness(1,2,1,2);
                     ((StackPanel)tile.Content).Width=double.NaN;
                     if(side!=null)tile.ToolTip=(side=="left"?"左眼 · ":"右眼 · ")+titleText;
                     buttons[type]=tile;grid.Children.Add(tile);
@@ -232,14 +232,14 @@ internal sealed partial class PackageEditorPage
         foreach(string side in new[]{"left","right"})
         {
             string title=side=="left"?"左眼":"右眼";
-            var column=new StackPanel{Margin=new Thickness(2,8,2,0)};
+            var column=new StackPanel{Margin=new Thickness(2,3,2,0)};
             Grid.SetColumn(column,columns.Count);split.ColumnDefinitions.Add(new ColumnDefinition());split.Children.Add(column);
             column.Children.Add(new Border{Background=Ui.Brush("AccentSoft"),CornerRadius=new CornerRadius(8),
-                Padding=new Thickness(6,4,6,4),Child=Ui.Pair(Ui.Text(title,13),ResetEye("type",title+"表情",side))});
+                Padding=new Thickness(4,1,4,1),Child=Beside(Ui.Text(title,12),ResetEye("type",title+"表情",side))});
             var buttons=new Dictionary<string,Button>();
             AddTiles(column,side,buttons);
             var advanced=new StackPanel();
-            column.Children.Add(new Expander{Header="高级设置",Content=advanced,Margin=new Thickness(0,10,0,5)});
+            column.Children.Add(new Expander{Header="高级设置",FontSize=12,Content=advanced,Margin=new Thickness(0,5,0,3)});
             columns[side]=(buttons,advanced);
         }
         void LayoutEyes()
@@ -255,12 +255,13 @@ internal sealed partial class PackageEditorPage
             var text=Ui.Text(label+"  "+initial,12);sliders[key]=(s,initial,text,label);
             s.ValueChanged+=(_,_)=>{text.Text=label+"  "+s.Value;Change(key,(int)s.Value,false);};
             sharedRows[key]=Ui.Pair(text,Beside(s,ResetEye(key,label)));
+            sharedRows[key].MinHeight=27;
             extra.Children.Add(sharedRows[key]);
             foreach(var (side,column) in columns)
             {
                 var slider=new Slider{Minimum=min,Maximum=max,Value=initial,IsSnapToTickEnabled=true,TickFrequency=1};
                 var caption=Ui.Text(label,12);
-                var row=new StackPanel{Margin=new Thickness(0,4,0,3),Children={Ui.Pair(caption,ResetEye(key,(side=="left"?"左眼":"右眼")+label,side)),slider}};
+                var row=new StackPanel{Margin=new Thickness(0,2,0,1),Children={Beside(caption,ResetEye(key,(side=="left"?"左眼":"右眼")+label,side)),slider}};
                 column.Advanced.Children.Add(row);rows.Add((side,key,slider,caption,row));
                 slider.ValueChanged+=(_,_)=>{if(!syncing){caption.Text=label+"  "+slider.Value;Change(key,(int)slider.Value,false,side);}};
             }
@@ -269,7 +270,7 @@ internal sealed partial class PackageEditorPage
         SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
         SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
         SliderRow("tears","含泪程度",0,100,100);
-        shared.Children.Add(new Expander{Header="高级设置",Content=extra,Margin=new Thickness(0,10,0,5)});
+        shared.Children.Add(new Expander{Header="高级设置",FontSize=12,Content=extra,Margin=new Thickness(0,5,0,3)});
         void Refresh(bool force=false)
         {
             if(writing||syncing||!root.IsVisible||player.Id=="")return;

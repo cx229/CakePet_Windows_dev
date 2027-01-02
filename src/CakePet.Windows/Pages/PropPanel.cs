@@ -98,7 +98,7 @@ internal sealed partial class PackageEditorPage
     private void PropPanel(StackPanel body,StackPanel header,JsonObject data,Action record)
     {
         var pack=editor.Preview();
-        var caption=Ui.Text("角色食物",15);
+        var caption=Ui.Text("角色食物",12);
         caption.FontWeight=FontWeights.SemiBold;caption.VerticalAlignment=VerticalAlignment.Center;
         caption.ToolTip="可多选。共用此素材包的角色共享食物列表，投食权重和启用状态可分别设置。";
         var tools=new StackPanel{Orientation=Orientation.Horizontal};
@@ -165,7 +165,7 @@ internal sealed partial class PackageEditorPage
             record();body.Children.Clear();header.Children.Clear();PropPanel(body,header,data,record);
         }));
         tools.Children.Add(add);if(role!=null)tools.Children.Add(Ui.Light("投食设置 ›",OpenFeedSettings));
-        body.Children.Add(PropStage(pack,mode,()=>value,136,out var redraw));
+        body.Children.Add(PropStage(pack,mode,()=>value,110,out var redraw));
         var count=Ui.Text("",12,true);count.ToolTip=caption.ToolTip;
         body.Children.Add(Ui.Pair(count,Ui.Light("放大预览",()=>{
             var d=EditorDialog("互动预览 · "+pack.FoodLabel(value),460,460);d.Compact=true;
@@ -181,13 +181,14 @@ internal sealed partial class PackageEditorPage
         }
         foreach(string art in FoodArtIds.Skip(1).Concat(pack.FoodPictures.Select(p=>p.Id)))
         {
-            var image=new Image{Height=46,Source=PropImage(pack,pose,art)};
-            var tile=Ui.PreviewTile(image,pack.FoodLabel(art),91,()=>{
+            var image=new Image{Height=38,Source=PropImage(pack,pose,art)};
+            var tile=Ui.PreviewTile(image,pack.FoodLabel(art),78,()=>{
                 value=art;redraw();
                 if(selected.Contains(art)&&selected.Count==1){Notice.Toast("至少保留一种食物");return;}
                 if(!selected.Remove(art))selected.Add(art);
                 Sync();SaveList();
             });
+            tile.MinWidth=0;tile.Margin=new Thickness(2);tile.Padding=new Thickness(2);
             tiles[art]=tile;grid.Children.Add(tile);
         }
         Sync();
