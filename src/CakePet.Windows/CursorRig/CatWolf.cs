@@ -24,19 +24,6 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        using var cream=new SolidBrush(WolfCream);
-        // Only the crest follows the gaze. Close the upper half-ellipse
-        // below the lowest chin so the face outline defines its bottom.
-        var eyes=(pose.Joint(8)+pose.Joint(9))*.5f;
-        const float baseY=160;
-        float top=Math.Min(baseY-1,eyes.Y-6-36*Math.Clamp(pose.Gaze,0,1));
-        var head=bones[5];
-        using var skull=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
-        using var muzzle=new GraphicsPath();
-        muzzle.AddArc(eyes.X-108,top,216,2*(baseY-top),180,180);
-        muzzle.CloseFigure();
-        muzzle.Transform(skull);
-        g.FillPath(cream,muzzle);
         for(int ear=6;ear<=7;ear++)
         {
             PointF E(float x,float y)=>At(ear,ear==6?-x:x,y);
@@ -87,7 +74,7 @@ internal sealed partial class CatSurface
     {
         PointF H(float x,float y)=>At(5,x,y);
         using var whisker=Stroke(look.Line,5);
-        if(look.Wolf)foreach(int s in new[]{-1,1})
+        if(look.Whiskers=="wolf")foreach(int s in new[]{-1,1})
             g.DrawBezier(whisker,H(176*s,44),H(193*s,43),H(210*s,46),H(229*s,54));
 
         // Leave extra room above both eyelids on upward gaze.
@@ -122,7 +109,12 @@ internal sealed partial class CatSurface
             g.DrawPath(edge,lens);
             g.Restore(state);
         }
-        if(!look.Wolf)return;
+        if(look.WolfLock)BlueEarLock();
+    }
+
+    private void BlueEarLock()
+    {
+        PointF H(float x,float y)=>At(5,x,y);
         // Blue lock by the left temple. Follow the ear as it folds.
         var basePoint=Mix(At(6,-40,37),H(-157,-65),.5f);
         PointF T(float x,float y)=>P(V(basePoint)+Vector2.TransformNormal(new Vector2(x,y),bones[6]));

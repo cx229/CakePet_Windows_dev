@@ -287,6 +287,7 @@ internal sealed partial class PackageEditorPage
         var extras=Section("装扮",out var add);
         var sizes=Section("比例",out var reset);
         var props=Section("道具",out var propHeader);
+        foreach(var tab in tabs.Items.Cast<TabItem>()){tab.FontSize=12;tab.Padding=new Thickness(5,3,5,3);}
         // Keep a single scope controller and pin it inside the selected inspector.
         foreach(var tab in tabs.Items.Cast<TabItem>().Take(PropTab))
         {
@@ -389,19 +390,19 @@ internal sealed partial class PackageEditorPage
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties,ResetField);
+                eyePanel=CatPalette(palette,face,view,RefreshForm,pack,tabs.SelectedIndex==1,BindProperties,ResetField);
                 if(tabs.SelectedIndex!=1)return;
             }
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
-            var group=new StackPanel();
-            void Group(string label)=>group=FoldGroup(sizes,"比例 · "+label);
+            Panel group=sizes;
+            void Group(string label)=>group=InspectorCells(FoldGroup(sizes,label),210);
             void Control(string field,string label,double min,double max)
             {
                 var value=double.TryParse(view[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
                 var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
                 double initial=double.TryParse(defaults[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var orig)?Math.Clamp(orig,min,max):1;
-                var row=new DockPanel{Margin=new Thickness(0,2,0,2)};
-                var text=Ui.Text(label,12);text.Width=61;text.VerticalAlignment=VerticalAlignment.Center;
+                var row=new DockPanel{Margin=new Thickness(3,1,3,1)};
+                var text=Ui.Text(label,12);text.Width=53;text.VerticalAlignment=VerticalAlignment.Center;
                 row.Children.Add(text);
                 var amount=new TextBox{Width=45,Padding=new Thickness(2),FontSize=12,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
                     ToolTip=$"{min:P0} ～ {max:P0}"};
@@ -438,7 +439,7 @@ internal sealed partial class PackageEditorPage
             }
             if(tabs.SelectedIndex==1)
             {
-                group=eyePanel!;
+                group=InspectorCells(eyePanel!,210);
                 Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
                 return;
             }

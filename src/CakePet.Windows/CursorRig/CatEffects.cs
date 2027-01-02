@@ -31,8 +31,8 @@ internal sealed partial class CatSurface
             g.DrawBezier(ink,Q(dx+w-75,y+8),Q(dx+w-16,y+6),Q(dx+w,y+2),Q(dx+w-9,y-23));
             if(k%2==1)g.DrawBezier(ink,Q(-49+dx,y+7),Q(-25+dx,y+12),Q(8+dx,y+12),Q(64+dx,y+8));
         }
-        if(look.Wolf||look.Visor)WolfAccessories();
-        if(look.Coffee||look.Shades)CoffeeAccessories();
+        if(look.WolfLock||look.Whiskers=="wolf"||look.Visor)WolfAccessories();
+        if(look.Whiskers=="coffee"||look.Shades)CoffeeAccessories();
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
         if(look.SilkHat)SilkHat();
@@ -45,12 +45,12 @@ internal sealed partial class CatSurface
         if(look.FireflyClip)FireflyClip();
         if(look.EarTag)
             EarTag(Offset(center,146,-88),Matrix3x2.CreateRotation(.18f*sign));
-        if(look.Yuan)
+        if(look.Blush||look.Mole)
         {
             using var blush=new SolidBrush(look.Mark);
             using var mole=new SolidBrush(look.Pupil);
-            for(int j=-1;j<=1;j+=2)g.FillEllipse(blush,Box(Q(113*j,50),43,21));
-            g.FillEllipse(mole,Box(Offset(center,144+sign*12,39),6,6));
+            if(look.Blush)for(int j=-1;j<=1;j+=2)g.FillEllipse(blush,Box(Q(113*j,50),43,21));
+            if(look.Mole)g.FillEllipse(mole,Box(Offset(center,144+sign*12,39),6,6));
             using var cord=Stroke(Color.FromArgb(220,48,35),10);
             g.DrawBezier(cord,Q(-77,120),Q(-45,129),Q(35,133),Q(67,121));
             Bell(Q(-12,141),Vector2.UnitY,1);

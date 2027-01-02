@@ -34,7 +34,7 @@ internal sealed partial class PackageEditorPage
             ("尾巴","cloudTail","云纹尾巴",teng),("尾巴","jadeTail","青尾",yue),
             ("尾巴","glowTail","萤光尾纹","萤绒绒"),("尾巴","whiteTip","浅色尾尖","不死喵、冰糕、魈、流浪者、童话猫"),
             ("尾巴","lilacTail","淡紫尾纹","谐乐小喵"),("尾巴","seafoamTail","薄荷尾纹","薄荷猫"),
-            ("尾巴","brushTail","蓬松尾型","通用"),
+            ("耳部","wolfLock","蓝色耳饰","游戏糕手（银狼）"),
             ("颈部","trailScarf","开拓者围巾","星、穹"),
             ("颈部","jadeBeads","降魔珠链","魈"),("颈部","windCharm","青绿金扣","流浪者"),
             ("颈部","knotCharm","白珠金羽","童话猫"),
@@ -113,6 +113,7 @@ internal sealed partial class PackageEditorPage
             last=player.Index;lastClip=player.Id;
             var current=Current();
             bool Worn(string key)=>current[key] is {} val?val.ToString()=="true":
+                key=="wolfLock"&&current["faceStyle"]?.ToString()=="wolf"||
                 key=="bell"&&current["faceStyle"]?.ToString()=="yuan"||(key=="stars"||key=="lightEars")&&current["faceStyle"]?.ToString()=="nuomi"||
                 key=="glowTail"&&current["faceStyle"]?.ToString()=="firefly";
             var equipped=current["attachments"] as JsonArray??new JsonArray();
@@ -137,9 +138,9 @@ internal sealed partial class PackageEditorPage
                 var cards=new WrapPanel();body.Children.Add(cards);
                 Button Tile(JsonObject trial,string title,bool active,Action click)
                 {
-                    var image=new Image{Height=58};
+                    var image=new Image{Height=44};
                     if(pose!=null)image.Source=DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(trial),pack,140);
-                    var button=Ui.PreviewTile(image,title,88,click);Ui.SelectTile(button,active);return button;
+                    var button=Ui.PreviewTile(image,title,79,click);button.Margin=new Thickness(2);button.Padding=new Thickness(2);button.MinWidth=0;Ui.SelectTile(button,active);return button;
                 }
                 foreach(var item in builtins)
                 {

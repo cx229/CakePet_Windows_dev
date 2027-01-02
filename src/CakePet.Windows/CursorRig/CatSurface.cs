@@ -745,12 +745,26 @@ internal sealed partial class CatSurface
         var chinL=H(-152,114-12*side+9*down);
         var c=new Contour(l);
         c.To(H(-10,-132+10*pose.HeadPitch),H(10,-131+10*pose.HeadPitch),r);
-        c.To(E(7,-28,-81,1),E(7,11,-102,1),edgeR);
+        // Both ear profiles keep the same 20 samples and ear roots. The rest
+        // of the head, expressions and attachment anchors keep their indices.
+        if(look.WolfEars)
+        {
+            var peak=E(7,25,-107,1);
+            c.To(E(7,-48,-58,1),E(7,0,-99,1),peak,10);
+            c.To(E(7,38,-96,1),E(7,58,-15,1),edgeR,10);
+        }
+        else c.To(E(7,-28,-81,1),E(7,11,-102,1),edgeR);
         c.To(H(213,3),H(229+9*yaw,80),chinR);
         c.To(H(111,143+down*3),H(65,148),H(0,148));
         c.To(H(-63,148),H(-111,143-12*side),chinL);
         c.To(H(-229,76-20*side),H(-213,-3),edgeL);
-        c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
+        if(look.WolfEars)
+        {
+            var peak=E(6,-25,-107,1);
+            c.To(E(6,-58,-15,1),E(6,-38,-96,1),peak,10);
+            c.To(E(6,0,-99,1),E(6,48,-58,1),l,10);
+        }
+        else c.To(E(6,-11,-102,1),E(6,25,-94,1),l);
 
         if(pose.RestStyle=="loaf")
         {
@@ -766,7 +780,7 @@ internal sealed partial class CatSurface
         float fit=1-Math.Clamp(raised+down+pose.Reach+pose.Dizzy+pose.Peek,0,1);
         float turn=Math.Clamp(side,0,1);
         float prone=pose.Has("pull")||pose.Has("catch")?0:down;
-        bool roundCheeks=look.Coffee&&pose.Fur<=.25f;
+        bool roundCheeks=look.RoundFace&&pose.Fur<=.25f;
         if(roundCheeks)CoffeeCheeks(c.Points,prone);
         else if(fit>0)
         {
@@ -828,12 +842,12 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.Trailblazer)ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
-            else if(look.Wolf)ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
+            if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
+            else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
-            else if(look.Robin)ShapedCheeks(c.Points,[0,4,18,8,0,3,22,13,5,1,0,0]);
-            else if(look.Ranger)ShapedCheeks(c.Points,[0,3,26,13,0,7,22,11,1,8,3,0]);
-            else if(look.Mint)ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
+            else if(look.CheekFur=="robin")ShapedCheeks(c.Points,[0,4,18,8,0,3,22,13,5,1,0,0]);
+            else if(look.CheekFur=="ranger")ShapedCheeks(c.Points,[0,3,26,13,0,7,22,11,1,8,3,0]);
+            else if(look.CheekFur=="mint")ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
         }
         Coat(c.Points,5);
         if((look.DarkEars||look.LightEars)&&!look.JadeEars)NuomiEars(c.Points);
@@ -919,8 +933,8 @@ internal sealed partial class CatSurface
         }
         }
         if(look.TrailScarf&&pose.RestAmount<.62f)TrailScarf(c.Points);
-        if(look.Wolf||look.Visor)WolfAccessories();
-        if(look.Coffee||look.Shades)CoffeeAccessories();
+        if(look.WolfLock||look.Whiskers=="wolf"||look.Visor)WolfAccessories();
+        if(look.Whiskers=="coffee"||look.Shades)CoffeeAccessories();
         if(look.EarTag)EarTag(edgeR,bones[7]);
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();
@@ -932,8 +946,8 @@ internal sealed partial class CatSurface
         if(look.MoonHook)MoonHook();
         if(look.NightFlower)NightFlower();
         if(look.IceFlower)IceFlower();
-        if(look.Xiao&&!look.SilkHat&&!look.RangerHat)JadeCurl();
-        if(look.Caramel)CaramelWhiskers(c.Points);
+        if(look.JadeCurl&&!look.SilkHat&&!look.RangerHat)JadeCurl();
+        if(look.Whiskers=="caramel")CaramelWhiskers(c.Points);
         if(pose.RestAmount<.62f&&look.TravelerPendant)TravelerCharm(c.Points);
         else if(pose.RestAmount<.62f&&look.PetalCollar)PetalCollar(c.Points);
         else if(pose.RestAmount<.62f&&look.CrescentCollar)CrescentCollar(c.Points);
@@ -946,7 +960,7 @@ internal sealed partial class CatSurface
             if(look.GoldRibbon)GoldRibbon(c.Points);else Bow(c.Points);
             g.Restore(state);
         }
-        if(look.Yuan)YuanFace(c.Points);
+        if(look.Blush||look.Mole)YuanFace(c.Points);
         if(pose.RestAmount<.62f&&look.Bell)
         {
             var protection=ProtectPaws();YuanBell(c.Points);g.Restore(protection);

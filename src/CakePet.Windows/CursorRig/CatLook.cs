@@ -11,6 +11,16 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     string Pattern,float Stroke,Color IrisTop,Color Pad,bool Gradient,bool WrapPaw,bool WrapTail,bool Pads,string Still,Color Mouth,string Food,bool Yuan,bool Nuomi,bool Bow,bool Snow,bool EarTag,Color Wrap,bool Wolf,bool Visor,
     bool Coffee,bool Shades,bool Scarf)
 {
+    public bool WolfLock {get;init;}
+    public bool WolfEars {get;init;}
+    public bool RoundFace {get;init;}
+    public bool JadeCurl {get;init;}
+    public bool Blush {get;init;}
+    public bool Mole {get;init;}
+    public string CheekFur {get;init;}
+    public string Whiskers {get;init;}
+    public string ChinStyle {get;init;}
+    public Color ChinColor {get;init;}
     public bool CrownHorns {get;init;}
     public bool CloudEarring {get;init;}
     public bool TasselCollar {get;init;}
@@ -94,6 +104,11 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         bool Flag(string key)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
         float width=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("lineWidth",out var w)&&
             w.ValueKind==JsonValueKind.Number&&w.TryGetSingle(out float n)&&float.IsFinite(n)?Math.Clamp(n,.6f,1.6f):1;
+        string face=Text("faceStyle","");
+        bool Optional(string key,bool fallback)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var v)&&
+            v.ValueKind is JsonValueKind.True or JsonValueKind.False?v.GetBoolean():fallback;
+        string Trait(string key)=>Text(key,CatTemplates.FeatureDefault(key,face));
+        string chin=Trait("chinStyle");
         string eye=Text("eyeStyle",Text("faceStyle",""));
         string effect=Text("eyeFill",Flag("gradientEyes")?(Text("still","")=="芝麻酥"?"split":"gradient"):"solid");
         bool legacyBlack=preset=="黑酥"&&Text("eyeLineColor","")==""&&Text("furColor","")=="000000"
@@ -107,6 +122,12 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            WolfLock=Optional("wolfLock",face=="wolf"),WolfEars=Trait("earShape")=="wolf",
+            RoundFace=Trait("faceContour")=="round",CheekFur=Trait("cheekFur"),Whiskers=Trait("whiskers"),
+            JadeCurl=Optional("jadeCurl",face=="xiao"),Blush=Optional("blush",face=="yuan"),Mole=Optional("mole",face=="yuan"),
+            ChinStyle=chin,ChinColor=Text("chinColor","")!=""?Paint("chinColor"):chin switch{
+                "oval"=>Color.FromArgb(242,234,249),"point" or "wide"=>Paint("markColor"),
+                "arc" when face=="mint"=>Color.FromArgb(250,251,243),_=>Color.White},
             Trailblazer=Text("faceStyle","")=="trailblazer",TrailScarf=Flag("trailScarf"),
             Xiao=Text("faceStyle","")=="xiao",Wanderer=Text("faceStyle","")=="wanderer",Klein=Text("faceStyle","")=="klein",
             JadeBeads=Flag("jadeBeads"),JadeStreak=Flag("jadeStreak"),KnotCharm=Flag("knotCharm"),WindCharm=Flag("windCharm"),
@@ -144,6 +165,63 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
 
 internal sealed partial class CatSurface
 {
+    private void PaintChin(GraphicsPath skin)
+    {
+        if(look.ChinStyle=="none")return;
+        var state=g.Save();
+        g.SetClip(skin,CombineMode.Intersect);
+        using var fill=new SolidBrush(look.ChinColor);
+        var bridge=(bones[8].Translation+bones[9].Translation)*.5f;
+        PointF M(float x,float y)=>look.ChinStyle is "arc" or "wave"
+            ?At(10,x,y):P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
+        if(look.ChinStyle=="oval")
+        {
+            // Only the crest follows the gaze. Close the upper half-ellipse
+            // below the lowest chin so the face outline defines its bottom.
+            var eyes=(pose.Joint(8)+pose.Joint(9))*.5f;
+            const float baseY=160;
+            float top=Math.Min(baseY-1,eyes.Y-6-36*Math.Clamp(pose.Gaze,0,1));
+            var head=bones[5];
+            using var skull=new Matrix(head.M11,head.M12,head.M21,head.M22,head.M31,head.M32);
+            using var muzzle=new GraphicsPath();
+            muzzle.AddArc(eyes.X-108,top,216,2*(baseY-top),180,180);
+            muzzle.CloseFigure();
+            muzzle.Transform(skull);
+            g.FillPath(fill,muzzle);
+        }
+        else if(look.ChinStyle=="arc")
+        {
+            using var muzzle=new GraphicsPath();
+            muzzle.AddBezier(M(-142,106),M(-105,24),M(-57,-20),M(0,-21));
+            muzzle.AddBezier(M(0,-21),M(57,-20),M(105,24),M(142,106));
+            muzzle.AddLine(M(142,106),M(0,185));
+            muzzle.CloseFigure();
+            g.FillPath(fill,muzzle);
+        }
+        else if(look.ChinStyle=="wave")
+        {
+            using var bib=new GraphicsPath();
+            bib.AddBezier(M(-232,-21),M(-70,58),M(-60,-55),M(0,-55));
+            bib.AddBezier(M(0,-55),M(60,-55),M(70,58),M(232,-21));
+            bib.AddLine(M(232,140),M(-232,140));bib.CloseFigure();
+            g.FillPath(fill,bib);
+        }
+        else if(look.ChinStyle=="wide")
+        {
+            using var bib=new GraphicsPath();
+            bib.AddBezier(M(-326,119),M(-176,87),M(-58,-10),M(0,-10));
+            bib.AddBezier(M(0,-10),M(58,-10),M(176,87),M(326,119));
+            bib.AddLine(M(326,280),M(-326,280));
+            bib.CloseFigure();
+            g.FillPath(fill,bib);
+        }
+        else if(look.ChinStyle=="point")
+        {
+            g.FillPolygon(fill,new[]{M(-345,167),M(-6,-31),M(6,-31),M(345,167),M(345,300),M(-345,300)});
+        }
+        g.Restore(state);
+    }
+
     // Paint inside the deformed contour. Head markings travel with the skull,
     // the saddle with the spine and the tail bands with the two ribbon edges.
     private void Coat(List<PointF> points,int joint)
@@ -162,6 +240,7 @@ internal sealed partial class CatSurface
             cheek.AddLine(At(5,-215,121),At(5,-215,-110));
             cheek.CloseFigure();
             g.SetClip(cheek,CombineMode.Intersect);
+            PaintChin(skin);
             if(look.Robin)RobinFace(skin);
             else if(look.Ranger)RangerFace(skin);
             else if(look.TintedPaws&&!look.Xiao&&!look.Wanderer)TintedFace(skin);
@@ -177,6 +256,7 @@ internal sealed partial class CatSurface
             g.Restore(saved);
             return;
         }
+        if(joint==5)PaintChin(skin);
         if(look.Trailblazer&&joint==5)TrailEars(skin);
         if(look.Robin&&joint==5)RobinFace(skin);
         if(look.TintedPaws||look.Robin&&joint==2)

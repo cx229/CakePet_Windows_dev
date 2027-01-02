@@ -10,10 +10,10 @@ public sealed class AppearanceLibrary
         ("身体花纹","pattern markColor stripeStyle stripeTipColor jadeScales"),
         ("眼睛配色","irisColor pupilColor irisTop gradientEyes eyeFill highlightColor eyeRimColor eyeLineColor eyeAccentColor"),
         ("眼型","eyeStyle"),
-        ("脸型与嘴巴","faceStyle mouthColor"),
-        ("耳朵","earSize earTag fireflyClip jadeEars lightEars darkEars cloudEarring rubyDrop moonHook iceFlower"),
+        ("脸型与嘴巴","faceStyle faceContour cheekFur whiskers chinStyle chinColor jadeCurl blush mole mouthColor"),
+        ("耳朵","earSize earShape wolfLock earTag fireflyClip jadeEars lightEars darkEars cloudEarring rubyDrop moonHook iceFlower"),
         ("尾巴","tailLength tailWidths jadeStreak indigoTail brushTail whiteTip stars wrapTail jadeTail glowTail cloudTail seafoamTail lilacTail brassRing"),
-        ("装扮","bow bell trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
+        ("装扮","wolfLock bow bell trailScarf jadeBeads knotCharm windCharm silkHat iceFlower nightFlower moonHook petalCollar rangerHat crescentCollar songHalo featherWings starCape starPatch rubyDrop starCollar brassRing dragonHorns crownHorns cloudEarring tasselCollar goldGuard earTag visor shades scarf fireflyClip goldRibbon wrapPaw wrapTail wrapColor stars attachments"),
         ("肉垫","pads padColor"),
         ("食物","foodChoice foodArt"),
         ("身体比例","bodyWidth headWidth headSize eyeSize eyeSpacing lineWidth pawSize tailLength earSize tailWidths")];
@@ -28,6 +28,7 @@ public sealed class AppearanceLibrary
         foreach(var (field,value) in source)copy[field]=value?.DeepClone();
         copy.Remove("skeletonEnabled");
         copy["eyeStyle"]??=copy["faceStyle"]?.ToString()??"";
+        copy["wolfLock"]??=copy["faceStyle"]?.ToString()=="wolf";
         copy["lightEars"]??=copy["faceStyle"]?.ToString()=="nuomi";
         copy["glowTail"]??=copy["faceStyle"]?.ToString()=="firefly";
         // Keep omitted switches explicit when borrowing from other palettes.
@@ -39,6 +40,22 @@ public sealed class AppearanceLibrary
         copy["bell"]??=copy["faceStyle"]?.ToString()=="yuan";
         return copy;
     }
+    // Apply only editable visuals. Keep identity, food and imported attachments
+    // on the destination, including when writing a sparse motion/frame layer.
+    public static string[] CopyVisuals(JsonObject form,string name)
+    {
+        var source=Snapshot(Builtin(name));
+        source["faceStyle"]??="";
+        source["eyeFill"]??=source["gradientEyes"]?.ToString()=="true"?(name=="芝麻酥"?"split":"gradient"):"solid";
+        foreach(string key in new[]{"bow","earTag","visor","shades","scarf","fireflyClip","goldRibbon"})
+            source[key]??=false;
+        var fields=Parts.SelectMany(part=>part.Keys.Split(' ')).Distinct()
+            .Where(key=>key is not ("attachments" or "foodChoice" or "foodArt")).ToArray();
+        foreach(string key in fields)
+            if(source[key] is {} value)form[key]=value.DeepClone();else form.Remove(key);
+        return fields;
+    }
+
     public static JsonObject Borrow(JsonObject current,JsonObject source,IEnumerable<int> parts)
     {
         var from=Snapshot(source);var result=Snapshot(current);

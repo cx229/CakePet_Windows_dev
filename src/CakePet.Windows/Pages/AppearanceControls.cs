@@ -114,6 +114,7 @@ internal sealed partial class PackageEditorPage
     }
 
     private readonly List<string> recentClips=[];
+    private readonly Dictionary<string,bool> motionSections=new();
     private static bool CustomEyes(JsonNode? owner)=>Difference(owner,"eyes")!=null||Difference(owner,"eyeCues")!=null;
     private FrameworkElement MotionPicker(CatPlayer player,RolePackage pack,IEnumerable<string> clips,Action<string> play,string? initial=null,
         System.Windows.Threading.DispatcherTimer? refreshTimer=null)
@@ -121,8 +122,11 @@ internal sealed partial class PackageEditorPage
         var area=new DockPanel{Margin=new Thickness(0,6,0,0)};
         var keys=clips.ToArray();
         var current=initial??keys.FirstOrDefault(k=>k=="静坐")??keys.FirstOrDefault()??"";
-        var categories=keys.SelectMany(k=>editor.Membership(false,k)).Distinct().ToList();
-        if(keys.Any(k=>!editor.Membership(false,k).Any()))categories.Add("未分组");
+        var membership=keys.ToDictionary(k=>k,k=>editor.Membership(false,k).Where(g=>!string.IsNullOrWhiteSpace(g)).DefaultIfEmpty("未分组").ToArray());
+        var used=membership.Values.SelectMany(g=>g).ToHashSet();
+        var categories=editor.Groups(false).Concat(membership.Values.SelectMany(x=>x)).Where(used.Contains).Distinct().ToList();
+        // One tile per action in the overview. Filters still use every membership.
+        string MainGroup(string key)=>membership[key].FirstOrDefault(g=>g!="待机")??"待机";
         var featured=new[]{"睡眠与休息","情绪"}.Where(categories.Contains);
         var category=new ComboBox{ItemsSource=new[]{"全部动作","最近预览"}.Concat(featured)
             .Concat(new[]{"已设表情","已调形象","已设漫画"}).Concat(categories).Distinct().ToArray(),SelectedIndex=0,Width=119};
@@ -134,7 +138,9 @@ internal sealed partial class PackageEditorPage
         bool Bulk()=>player.Scope.Kind==RangeKind.Multiple;
         var bulkBar=new WrapPanel();
         DockPanel.SetDock(bulkBar,Dock.Top);area.Children.Add(bulkBar);
-        var tiles=new WrapPanel();
+        var tiles=new StackPanel();
+        var sections=new List<(Expander? Header,string[] Ids)>();
+        var filtered=Array.Empty<string>();
         var scroll=new ScrollViewer{Content=tiles,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         area.Children.Add(scroll);
         var cards=new Dictionary<string,(Button Button,Image Image,TextBlock Mark)>();
@@ -191,22 +197,48 @@ internal sealed partial class PackageEditorPage
                 (group switch{
                     "全部动作"=>true,"最近预览"=>recentClips.Contains(k),"已设表情"=>Edited(k),"已调形象"=>Styled(k),
                     "已设漫画"=>pack.Modes[k].Frames.Any(f=>pack.CatAt(f)?.Comic!=null),
-                    "未分组"=>!editor.Membership(false,k).Any(),_=>editor.Membership(false,k).Contains(group)
+                    _=>membership[k].Contains(group)
                 }));
             if(group=="最近预览")names=names.OrderBy(k=>recentClips.IndexOf(k));
-            tiles.Children.Clear();
-            foreach(var key in names)
+            foreach(var section in sections)
+                if(section.Header?.Content is WrapPanel old)old.Children.Clear();
+            if(tiles.Children.Count==1&&tiles.Children[0] is WrapPanel flat)flat.Children.Clear();
+            tiles.Children.Clear();sections.Clear();filtered=names.ToArray();
+            void AddSection(string? title,string[] ids)
             {
-                var (button,_,mark)=cards[key];Ui.SelectTile(button,key==current);
-                Mark(key,mark);
-                tiles.Children.Add(button);
+                if(ids.Length==0)return;
+                var row=new WrapPanel();
+                foreach(var id in ids)
+                {
+                    var (button,_,mark)=cards[id];Ui.SelectTile(button,id==current);
+                    Mark(id,mark);row.Children.Add(button);
+                }
+                if(title==null){tiles.Children.Add(row);sections.Add((null,ids));return;}
+                bool searching=search.Text.Trim().Length>0;
+                var label=Ui.Text(title+"  ·  "+ids.Length,12,true);
+                label.FontWeight=FontWeights.SemiBold;
+                var fold=new Expander{Header=label,Content=row,FontSize=12,Padding=new Thickness(0),
+                    Margin=new Thickness(0,1,0,1),IsExpanded=searching||motionSections.GetValueOrDefault(title,ids.Contains(current))};
+                fold.Expanded+=(_,e)=>{
+                    if(e.OriginalSource!=fold)return;
+                    if(!searching)motionSections[title]=true;
+                    scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
+                };
+                fold.Collapsed+=(_,e)=>{if(!searching&&e.OriginalSource==fold)motionSections[title]=false;};
+                sections.Add((fold,ids));tiles.Children.Add(fold);
             }
-            if(tiles.Children.Count==0)tiles.Children.Add(Ui.Text("没有匹配的动作",12,true));
+            if(group=="全部动作")
+            {
+                var grouped=filtered.ToLookup(MainGroup);
+                foreach(var title in categories.OrderBy(t=>t=="待机"?0:1))AddSection(title,grouped[title].ToArray());
+            }
+            else AddSection(null,filtered);
+            if(filtered.Length==0)tiles.Children.Add(Ui.Text("没有匹配的动作",12,true));
             if(reset)scroll.ScrollToTop();
             scroll.Dispatcher.InvokeAsync(DrawVisible,System.Windows.Threading.DispatcherPriority.Loaded);
         }
         string? anchor=null;
-        string[] VisibleKeys()=>cards.Where(c=>c.Value.Button.Parent==tiles).OrderBy(c=>tiles.Children.IndexOf(c.Value.Button)).Select(c=>c.Key).ToArray();
+        string[] VisibleKeys()=>sections.Where(s=>s.Header?.IsExpanded!=false).SelectMany(s=>s.Ids).ToArray();
         void Sync()
         {
             total.Text=$"已选 {player.Scope.Motions.Count} 个";
@@ -231,7 +263,7 @@ internal sealed partial class PackageEditorPage
             anchor=key;player.ScopeChanged?.Invoke();
         }
         bulkBar.Children.Add(Ui.Light("选中筛选结果",()=>{
-            player.Scope.Motions.UnionWith(VisibleKeys());player.ScopeChanged?.Invoke();
+            player.Scope.Motions.UnionWith(filtered);player.ScopeChanged?.Invoke();
         }));
         bulkBar.Children.Add(Ui.Light("清空选择",()=>{anchor=null;player.Scope.Motions.Clear();player.ScopeChanged?.Invoke();}));
         bulkBar.Children.Add(total);
@@ -248,8 +280,9 @@ internal sealed partial class PackageEditorPage
         }
         foreach(var key in keys)
         {
-            var art=new Image{Height=46};
-            var button=Ui.PreviewTile(art,key,90,()=>Pick(key));
+            var art=new Image{Height=38};
+            var button=Ui.PreviewTile(art,key,80,()=>Pick(key));
+            button.Margin=new Thickness(2);button.Padding=new Thickness(2);button.MinWidth=0;
             var badge=Ui.Text("",13);
             badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
             var stack=(StackPanel)button.Content;button.Content=null;

@@ -11,14 +11,19 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
+    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string[]> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
-        void Group(string title)=>panel=FoldGroup(root,title);
-        void Indent(){var inner=new StackPanel{Margin=new Thickness(18,0,0,0)};panel.Children.Add(inner);panel=inner;}
+        Panel? cells=null;
+        void Group(string title){panel=FoldGroup(root,title);cells=null;}
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
+        string faceId=Read("faceStyle");
+        string Feature(string key)=>Read(key,CatTemplates.FeatureDefault(key,faceId));
         string Fallback(string key)=>key switch{
+            "chinColor"=>Feature("chinStyle") switch{
+                "oval"=>"F2EAF9","wide" or "point"=>Read("markColor","C6CCD6").TrimStart('#'),
+                "arc" when faceId=="mint"=>"FAFBF3",_=>"FFFFFF"},
             "eyeLineColor"=>Read("outlineColor","040507").TrimStart('#'),
             "eyeAccentColor"=>Read("markColor","C6CCD6").TrimStart('#'),
             "eyeRimColor"=>"8F80A3",
@@ -27,16 +32,32 @@ internal sealed partial class PackageEditorPage
             _=>CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null)};
         void Set(string key,JsonNode value)
         {
-            if(key=="faceStyle"&&form["eyeStyle"]==null)
-            {
-                form["eyeStyle"]=Read("faceStyle");
-                update("eyeStyle");
-            }
-            form[key]=value;update(key);rebuild();
+            bool keepEyes=key=="faceStyle"&&form["eyeStyle"]==null;
+            if(keepEyes)form["eyeStyle"]=faceId;
+            form[key]=value;update(keepEyes?["eyeStyle",key]:[key]);rebuild();
         }
         void Row(string key,string label,FrameworkElement control)
         {
-            panel.Children.Add(Ui.Pair(Ui.Caption(label),Beside(control,reset(key,label))));
+            cells??=InspectorCells(panel);
+            var title=Ui.Text(label,12);
+            title.VerticalAlignment=VerticalAlignment.Center;
+            var header=Beside(title,reset(key,label));
+            if(control is Control item)
+            {
+                item.FontSize=12;item.MinWidth=0;item.MinHeight=25;
+                item.Margin=new Thickness(0);
+                if(item is not CheckBox)item.Padding=new Thickness(4,2,4,2);
+            }
+            var cell=new StackPanel{Margin=new Thickness(3,0,3,3)};
+            cell.Children.Add(header);cell.Children.Add(control);
+            cells.Children.Add(cell);
+        }
+        void Flag(string key,string label,bool fallback)
+        {
+            var toggle=Ui.Switch(Read(key,fallback?"true":"false")=="true");
+            toggle.HorizontalAlignment=HorizontalAlignment.Left;
+            toggle.Click+=(_,_)=>Set(key,toggle.IsChecked==true);
+            Row(key,label,toggle);
         }
         void Options(string key,string label,string[] ids,string[] titles,string initial)
         {
@@ -49,8 +70,8 @@ internal sealed partial class PackageEditorPage
             var value=form[key]?.ToString()?.TrimStart('#')??"";
             if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
                 value=Fallback(key);
-            var sample=new Border{Width=28,Height=18,CornerRadius=new CornerRadius(4),BorderBrush=Ui.Brush("Ink"),BorderThickness=new Thickness(.5)};
-            var code=Ui.Text("",12);
+            var sample=new Border{Width=21,Height=14,CornerRadius=new CornerRadius(4),BorderBrush=Ui.Brush("Ink"),BorderThickness=new Thickness(.5)};
+            var code=Ui.Text("",11);
             code.Margin=new Thickness(8,0,0,0);
             void Display()
             {
@@ -64,43 +85,62 @@ internal sealed partial class PackageEditorPage
                     .Select(x=>uint.TryParse(x.Value?.ToString()?.TrimStart('#'),NumberStyles.HexNumber,null,out var n)?n:0u);
                 if(!NativeColorDialog.TryChoose(Window.GetWindow(buttonOwner),0xff000000u|Convert.ToUInt32(value,16),out var argb,colors))return;
                 form[key]=value=(argb&0xffffff).ToString("X6");
-                Display();update(key);
+                Display();update([key]);
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
             Row(key,label,button);
         }
         if(!facial)
         {
-            Group("脸型与皮套");
-            Options("faceStyle","皮套样式",
+            var names=CatTemplates.Names;
+            var copy=new ComboBox{ItemsSource=new[]{"套用预装外观…"}.Concat(names.Select(CatProfiles.Display)).ToArray(),
+                SelectedIndex=0,FontSize=12,MinHeight=26,Padding=new Thickness(5,2,5,2),Margin=new Thickness(0,1,0,4),
+                ToolTip="复制外观、五官、比例和预装装扮，保留当前角色、食物及自定义装扮"};
+            copy.SelectionChanged+=(_,_)=>{
+                if(copy.SelectedIndex<1)return;
+                var fields=AppearanceLibrary.CopyVisuals(form,names[copy.SelectedIndex-1]);
+                update(fields);rebuild();
+            };
+            root.Children.Add(copy);
+            Group("脸型与细节");
+            Options("faceStyle","基础样式",
                 ["","yuan","nuomi","snow","wolf","coffee","firefly","yue","teng","mint","robin","ranger","caramel","march","xiao","wanderer","klein","trailblazer"],
                 ["基础","元咪","糯米团","雪花酥","游戏糕手","墨镜猫咪","萤绒绒","饮月咪","腾荒咪","薄荷猫","谐乐小喵","不死喵","焦糖糕","冰糕","魈","流浪者、童话猫","克猫猫","开拓者"],"");
-            Group("毛色");
+            Options("faceContour","脸型",["normal","round"],["标准","圆脸"],Feature("faceContour"));
+            Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint"],
+                ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫"],Feature("cheekFur"));
+            Options("whiskers","胡须",["none","wolf","coffee","caramel"],["无","银狼","墨镜猫咪","焦糖糕"],Feature("whiskers"));
+            Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave"],
+                ["无","椭圆","圆弧","宽弧","尖角","波浪"],Feature("chinStyle"));
+            if(Feature("chinStyle")!="none")Paint("chinColor","下巴颜色");
+            Flag("jadeCurl","额前翘毛",faceId=="xiao");
+            Flag("blush","腮红",faceId=="yuan");
+            Flag("mole","眼下痣",faceId=="yuan");
+            Group("耳朵与尾巴");
+            Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
+            var tail=new ComboBox{ItemsSource=new[]{"猫尾","蓬松狼尾"},SelectedIndex=Read("brushTail")=="true"?1:0};
+            tail.SelectionChanged+=(_,_)=>{if(tail.SelectedIndex>=0)Set("brushTail",tail.SelectedIndex==1);};
+            Row("brushTail","尾型",tail);
+            Group("毛色与花纹");
             Paint("furColor","毛色");Paint("outlineColor","描边颜色");
-            Group("花纹");
             Options("pattern","花纹",["plain","tabby","spots","mask"],["纯色","条纹","斑点","面罩"],"plain");
             string pattern=Read("pattern","plain");
-            if(pattern!="plain"||Read("faceStyle") is "yuan" or "coffee" or "firefly" or "mint" or "robin" or "ranger" or "caramel" or "march" or "xiao" or "wanderer" or "trailblazer"||
-               Read("jadeStreak")=="true"||Read("glowTail")=="true"||Read("lilacTail")=="true")
-            {
-                Indent();
-                string kind=Read("stripeStyle",Read("faceStyle")=="wolf"?"fine":"wide");
-                if(pattern=="tabby")Options("stripeStyle","条纹类型",["wide","fine"],["宽条纹","细条纹"],kind);
-                Paint("markColor",Read("faceStyle")=="trailblazer"&&pattern=="plain"?"内耳颜色":"花纹颜色");
-                if(pattern=="tabby"&&kind=="fine")Paint("stripeTipColor","尾尖与爪尖颜色");
-            }
-            if(Read("indigoTail")=="true"&&!(pattern=="tabby"&&Read("stripeStyle",Read("faceStyle")=="wolf"?"fine":"wide")=="fine"))Paint("stripeTipColor","渐变尾尖颜色");
+            string kind=Read("stripeStyle",faceId=="wolf"?"fine":"wide");
+            if(pattern=="tabby")Options("stripeStyle","条纹类型",["wide","fine"],["宽条纹","细条纹"],kind);
+            Paint("markColor",faceId=="trailblazer"&&pattern=="plain"?"内耳颜色":"花纹颜色");
+            if(pattern=="tabby"&&kind=="fine")Paint("stripeTipColor","尾尖与爪尖颜色");
+            else if(Read("indigoTail")=="true")Paint("stripeTipColor","渐变尾尖颜色");
             Group("肉垫");
             var pads=Ui.Switch(Read("pads")=="true");
             pads.Click+=(_,_)=>Set("pads",pads.IsChecked==true);
             Row("pads","露出肉垫",pads);
-            if(pads.IsChecked==true){Indent();Paint("padColor","肉垫颜色");}
+            if(pads.IsChecked==true){Paint("padColor","肉垫颜色");}
             if(Read("wrapPaw")=="true"||Read("wrapTail")=="true"){Group("绷带");Paint("wrapColor","绷带颜色");}
             return panel;
         }
         Group("眼睛");
         var eyePanel=panel;
-        panel.Children.Add(Ui.Pair(Ui.Caption("基础眼型"),reset("eyeStyle","基础眼型")));
+        panel.Children.Add(Beside(Ui.Text("基础眼型",12),reset("eyeStyle","基础眼型")));
         var eyes=new WrapPanel();panel.Children.Add(eyes);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         var styles=new Dictionary<string,Button>();
@@ -114,8 +154,9 @@ internal sealed partial class PackageEditorPage
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;trial.Remove("attachments");
-            var image=new Image{Height=42,Source=EyeCloseup(idle.WithEyes(null),System.Text.Json.JsonSerializer.SerializeToElement(trial),pack)};
-            var tile=Ui.PreviewTile(image,title,88,()=>Set("eyeStyle",style));
+            var image=new Image{Height=32,Source=EyeCloseup(idle.WithEyes(null),System.Text.Json.JsonSerializer.SerializeToElement(trial),pack)};
+            var tile=Ui.PreviewTile(image,title,72,()=>Set("eyeStyle",style));
+            tile.MinWidth=0;tile.Margin=new Thickness(1);tile.Padding=new Thickness(2);
             styles[style]=tile;eyes.Children.Add(tile);
         }
         SelectEyes();
@@ -133,10 +174,8 @@ internal sealed partial class PackageEditorPage
             if(effect=="split"&&!split)effect="solid";
             Options("eyeFill","虹膜填充",split?["solid","gradient","split"]:["solid","gradient"],
                 split?["纯色","渐变","下部分色"]:["纯色","渐变"],effect);
-            var container=panel;Indent();
             if(effect!="solid")Paint("irisTop","上部颜色");
             Paint("irisColor",effect=="solid"?"虹膜颜色":"下部颜色");
-            panel=container;
             Paint("pupilColor",eye=="bicolor"?"上眼睑颜色":"瞳孔颜色");
             if(eye is "nuomi" or "yue" or "amber" or "indigo" or "storybook")Paint("eyeAccentColor",eye is "nuomi" or "yue"?"眼下缘颜色":"眼角颜色");
         }
@@ -145,16 +184,27 @@ internal sealed partial class PackageEditorPage
         return eyePanel;
     }
 
+    private static Panel InspectorCells(Panel parent,int minimum=130)
+    {
+        var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=1};
+        grid.SizeChanged+=(_,e)=>{
+            int columns=Math.Clamp((int)(e.NewSize.Width/minimum),1,3);
+            if(grid.Columns!=columns)grid.Columns=columns;
+        };
+        parent.Children.Add(grid);
+        return grid;
+    }
+
     private readonly Dictionary<string,bool> foldState=new();
     private StackPanel FoldGroup(Panel parent,string title,FrameworkElement? extra=null)
     {
-        var body=new StackPanel{Margin=new Thickness(4,5,2,3)};
-        var group=new Expander{Header=Ui.Text(title,13,true),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
+        var body=new StackPanel{Margin=new Thickness(0,2,0,0)};
+        var group=new Expander{Header=Ui.Text(title,12,true),FontSize=12,Padding=new Thickness(0),Content=body,IsExpanded=foldState.GetValueOrDefault(title,true)};
         group.Expanded+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=true;};
         group.Collapsed+=(_,e)=>{if(e.OriginalSource==group)foldState[title]=false;};
         var grid=new Grid{Children={group}};
         if(extra!=null){extra.Margin=new Thickness(0,1,31,0);extra.VerticalAlignment=VerticalAlignment.Top;extra.HorizontalAlignment=HorizontalAlignment.Right;grid.Children.Add(extra);}
-        var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(6);parent.Children.Add(card);
+        var card=Ui.Card(grid);card.Background=Ui.Brush("Tile");card.Padding=new Thickness(4);card.Margin=new Thickness(0,0,0,4);parent.Children.Add(card);
         return body;
     }
 }

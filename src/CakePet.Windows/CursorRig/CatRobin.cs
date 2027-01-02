@@ -14,12 +14,6 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        PointF M(float x,float y)=>At(10,x,y);
-        using var bib=new GraphicsPath();
-        bib.AddBezier(M(-232,-21),M(-70,58),M(-60,-55),M(0,-55));
-        bib.AddBezier(M(0,-55),M(60,-55),M(70,58),M(232,-21));
-        bib.AddLine(M(232,140),M(-232,140));bib.CloseFigure();
-        g.FillPath(Brushes.White,bib);
         using var detail=Stroke(FeatherInk,5);
         for(int j=6;j<=7;j++)
         {

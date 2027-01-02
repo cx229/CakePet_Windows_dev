@@ -10,8 +10,8 @@ internal sealed partial class CatSurface
     {
         bool buried=pose.RestStyle=="deepCoil";
         PointF H(float x,float y)=>At(5,x,y);
-        PointF Far(float x,float y)=>At(6,x,y);
-        PointF Near(float x,float y)=>At(7,x,y);
+        PointF Far(float x,float y)=>At(6,x,look.WolfEars&&y<0?y*1.4f:y);
+        PointF Near(float x,float y)=>At(7,x,look.WolfEars&&y<0?y*1.4f:y);
         using var fine=Stroke(Detail,8);
         var c=new Contour(H(-165,72));
         if(buried)
@@ -53,6 +53,7 @@ internal sealed partial class CatSurface
             Trace(c.Points,line,91,140);
             Eye(9);
         }
+        if(look.WolfLock)BlueEarLock();
         if(look.EarTag)EarTag(Near(44,8),bones[7]);
         if(look.CrownHorns)CrownHorns();
         else if(look.DragonHorns)DragonHorns();

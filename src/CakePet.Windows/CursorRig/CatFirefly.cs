@@ -13,14 +13,6 @@ internal sealed partial class CatSurface
         if(pose.RestStyle=="deepCoil")return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        using var muzzle=new GraphicsPath();
-        PointF M(float x,float y)=>At(10,x,y);
-        muzzle.AddBezier(M(-142,106),M(-105,24),M(-57,-20),M(0,-21));
-        muzzle.AddBezier(M(0,-21),M(57,-20),M(105,24),M(142,106));
-        muzzle.AddLine(M(142,106),M(0,185));
-        muzzle.CloseFigure();
-        using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
-        g.FillPath(cream,muzzle);
         using var accent=Stroke(Color.FromArgb(58,126,133),6);
         for(int j=6;j<=7;j++)
         {

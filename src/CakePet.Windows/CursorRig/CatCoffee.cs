@@ -61,7 +61,7 @@ internal sealed partial class CatSurface
     {
         PointF H(float x,float y)=>At(5,x,y);
         using var whisker=Stroke(look.Line,5);
-        if(look.Coffee)for(int s=-1;s<=1;s+=2)
+        if(look.Whiskers=="coffee")for(int s=-1;s<=1;s+=2)
             g.DrawBezier(whisker,H(s*177,54),H(s*191,49),H(s*205,48),H(s*221,51));
         if(!look.Shades)return;
         var state=g.Save();

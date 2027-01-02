@@ -11,6 +11,19 @@ public static class CatTemplates
         using var stream=typeof(CatTemplates).Assembly.GetManifestResourceStream("CakePet.CatTemplates")!;
         return JsonNode.Parse(stream)!.AsObject();
     }
+    // Missing overrides retain the original artwork, including packs saved before
+    // the face, ear and accessory controls became independent.
+    public static string FeatureDefault(string key,string face)=>key switch
+    {
+        "faceContour"=>face=="coffee"?"round":"normal",
+        "cheekFur"=>face is "wolf" or "trailblazer" or "robin" or "ranger" or "mint"?face:"smooth",
+        "whiskers"=>face is "wolf" or "coffee" or "caramel"?face:"none",
+        "chinStyle"=>face switch {
+            "wolf"=>"oval","mint" or "firefly"=>"arc","caramel" or "march"=>"wide",
+            "ranger"=>"point","robin"=>"wave",_=>"none"},
+        "earShape"=>"cat",
+        _=>""
+    };
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
     public static string Default(string field)=>Default(field,null);
     public static string Default(string field,string? preset)=>
@@ -53,6 +66,8 @@ public static class CatTemplates
         form["model"]="baisu/2";
         form["preset"]=name;
         form.Remove("faceStyle");
+        foreach(string field in new[]{"faceContour","cheekFur","whiskers","chinStyle","chinColor","earShape",
+            "wolfLock","jadeCurl","blush","mole"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",

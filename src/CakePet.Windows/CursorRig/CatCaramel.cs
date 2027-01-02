@@ -12,13 +12,6 @@ internal sealed partial class CatSurface
         g.SetClip(skin,CombineMode.Intersect);
         var bridge=(bones[8].Translation+bones[9].Translation)*.5f;
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        using var milk=new SolidBrush(look.Mark);
-        using var bib=new GraphicsPath();
-        bib.AddBezier(M(-326,119),M(-176,87),M(-58,-10),M(0,-10));
-        bib.AddBezier(M(0,-10),M(58,-10),M(176,87),M(326,119));
-        bib.AddLine(M(326,280),M(-326,280));
-        bib.CloseFigure();
-        g.FillPath(milk,bib);
         using var pink=new SolidBrush(Color.FromArgb(241,141,175));
         using var rose=Stroke(Color.FromArgb(196,93,136),4);
         for(int j=6;j<=7;j++)
