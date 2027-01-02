@@ -266,6 +266,7 @@ internal sealed partial class CatSurface
                 cat.Layers(form,pack,0);
                 if(!pose.Has("shake"))cat.Head();
                 cat.Forelimbs();
+                if(cat.Grip>0)cat.GripTips();
                 if(pose.Reclining)cat.SideArm();
                 if(pose.CurledUp&&pose.RestAmount>.76f)cat.Tail(true);
                 if(pose.Sip>0)cat.SipTea(cat.At(10),pose.Sip,true);
@@ -849,6 +850,7 @@ internal sealed partial class CatSurface
             else if(look.CheekFur=="ranger")ShapedCheeks(c.Points,[0,3,26,13,0,7,22,11,1,8,3,0]);
             else if(look.CheekFur=="mint")ShapedCheeks(c.Points,[0,0,0,3,22,16,1,19,15,7,2,0]);
         }
+        if(Grip>0)FitGripFace(c.Points);
         Coat(c.Points,5);
         if((look.DarkEars||look.LightEars)&&!look.JadeEars)NuomiEars(c.Points);
         using var fine=Stroke(Detail,7.3f);
@@ -869,6 +871,7 @@ internal sealed partial class CatSurface
                 Bristle(c.Points,94,140,pose.Fur);
             }
         }
+        else if(Grip>0)GripInk(c.Points,fine);
         else
         {
         if(pose.Peek>.99f)

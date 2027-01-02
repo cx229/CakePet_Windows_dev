@@ -94,7 +94,7 @@ internal sealed class PetWindow
             previewResolved=true;
             var pack=role.Package;
             restPreview=pack.Candidates("standby/pool").FirstOrDefault();
-            snapPreview=pack.Candidates("snap/pool").FirstOrDefault()??
+            snapPreview=pack.IsPlayable("吸附预备")?"吸附预备":pack.Candidates("snap/pool").FirstOrDefault()??
                 pack.Authored?.PresentationModes("role","physics.snapEntered",k=>k switch{
                     "self.snapped" or "self.interactionReady" or "self.snapIdle"=>true,
                     "self.dragging" or "self.throwing" or "self.flying" or "self.foodLureActive" or "self.forageTravelActive" or "self.mouseFollowing"=>false,
@@ -289,7 +289,7 @@ internal sealed class PetWindow
         engine.OffsetInitialPosition(new P(index*30,0));
         
         layer.Down+=OnDown;layer.Move+=OnMove;layer.Up+=OnUp;layer.Menu+=OpenMenu;
-        layer.Lost+=()=>{if(pressed){clickCount=0;pressed=false;if(dragging){velocity=default;FinishDrag(true);}}};
+        layer.Lost+=()=>{if(pressed){StopPressure();clickCount=0;pressed=false;if(dragging){velocity=default;FinishDrag(true);}}};
         ConfigureHoldThresholds();
         engine.ReadHostValue=key=>key switch{"self.pressed"=>pressed&&!dragging,"self.holdSeconds"=>pressed&&!dragging?(clock.ElapsedMilliseconds-pressedSince)/1000d:0d,"self.alpha"=>opacity*100,_=>key.StartsWith("self.config.",StringComparison.Ordinal)?RoleSettingCapabilities.Read(settings,key[12..]):null};
         engine.HostAction=(action,resolve)=>{
@@ -310,7 +310,7 @@ internal sealed class PetWindow
             }
         };
         engine.GrowOnFeed=true;engine.FeedGrowth=role.Package.AnchorRes*.03;engine.MaxDisplaySize=role.Package.AnchorRes*3;
-        layer.Closed+=()=>{closed=true;ClearFreezes();debug?.Close();engine.Dispose();Closed?.Invoke(this,EventArgs.Empty);};
+        layer.Closed+=()=>{if(pressed)StopPressure();closed=true;ClearFreezes();debug?.Close();engine.Dispose();Closed?.Invoke(this,EventArgs.Empty);};
     }
     private void OpenMenu()
     {
@@ -325,27 +325,81 @@ internal sealed class PetWindow
         finally{menuOpen=false;ApplyInputStyle();}
     }
     private P Screen(){var p=DesktopPlatform.Cursor();return new P(p.X,p.Y);}
+    internal Action<Action<P>?>? CaptureMotion {get;init;}
+    private DesktopSpace? screenStops;
+    private P rawMotion;
+    private long lastRaw;
+    private void StopPressure()
+    {
+        if(screenStops!=null)CaptureMotion?.Invoke(null);
+        screenStops=null;rawMotion=default;
+    }
+    private void AccumulateMotion(P motion)
+    {
+        var now=clock.ElapsedMilliseconds;
+        if(now-lastRaw>140)rawMotion=default;
+        lastRaw=now;
+        rawMotion+=motion;
+    }
+    private void CheckPressure()
+    {
+        if(!pressed||screenStops==null||!layer.IsCaptured||rawMotion==default)return;
+        var p=Screen();
+        var side=engine.PressureEdge(p,rawMotion,screenStops);
+        if(side==Edge.None){
+            if(rawMotion.Length>=8||clock.ElapsedMilliseconds-lastRaw>140)rawMotion=default;
+            return;
+        }
+        rawMotion=default;
+        // Don't convert the last sample of a fast throw into a stationary push.
+        if((p-previousMouse).Length>6*layer.Dpi)return;
+        if(!dragging){
+            BeginGrab(p);
+            previousMouse=p;lastMouse=clock.ElapsedMilliseconds;
+        }
+        engine.UpdatePlacement(p,DragVelocity,0,side);
+    }
+    private P DragVelocity=>clock.ElapsedMilliseconds-lastMouse>120?default:velocity;
+    private void BeginGrab(P p)
+    {
+        dragging=true;clickCount=0;feedbackUntil=0;
+        engine.BeginPointerDrag(pressedAt,pressedBody);
+        engine.PlacementScale=layer.Dpi;
+        engine.DragPointerTo(p,0);
+        foodWorld.PreviewDrop(engine);
+    }
     private void OnDown()
     {
         if(clickCount>0&&clock.ElapsedMilliseconds-lastClick>=clickWindow)FlushClicks();
         pressed=true;dragging=false;pressedAt=previousMouse=Screen();pressedBody=engine.AnchorWorld;velocity=default;lastMouse=clock.ElapsedMilliseconds;pressedSince=lastMouse;holdEmitted.Clear();engine.RegisterInteraction();
         if(!layer.Capture())pressed=false;
+        else if(body.SnapEnabled&&body.SnapEdges!=Edge.None){
+            screenStops=new DesktopSpace(DesktopPlatform.Screens.Select(s=>s.Full));
+            rawMotion=default;
+            CaptureMotion?.Invoke(AccumulateMotion);
+        }
     }
     private void OnMove()
     {
         if(!pressed)return;
         var p=Screen();var dx=p.X-pressedAt.X;var dy=p.Y-pressedAt.Y;
-        if(!dragging&&Math.Sqrt(dx*dx+dy*dy)<6*layer.Dpi)return;
-        if(!dragging){dragging=true;clickCount=0;feedbackUntil=0;engine.BeginPointerDrag(pressedAt,pressedBody);}
+        if(!dragging){
+            // A short final move can reach the screen limit before normal drag slop.
+            if(Math.Sqrt(dx*dx+dy*dy)<6*layer.Dpi&&
+               (screenStops==null||Math.Max(Math.Abs(dx),Math.Abs(dy))<2*layer.Dpi||
+                engine.PressureEdge(p,new P(dx,dy),screenStops,2*layer.Dpi)==Edge.None))return;
+            BeginGrab(p);
+        }
+        if(p==previousMouse)return;
         var now=clock.ElapsedMilliseconds;var dt=Math.Max(1,now-lastMouse)/1000.0;
         var instant=new P((p.X-previousMouse.X)/dt,(p.Y-previousMouse.Y)/dt);
         velocity=velocity*.35+instant*.65;previousMouse=p;lastMouse=now;
         monitorId=DesktopPlatform.At(new P(p.X,p.Y)).Id;RefreshDesktopSpace();
-        engine.DragPointerTo(p,velocity.X);engine.PlacementScale=layer.Dpi;engine.UpdatePlacement(p,velocity.Length,0);foodWorld.PreviewDrop(engine);Render();
+        engine.DragPointerTo(p,velocity.X);engine.PlacementScale=layer.Dpi;engine.UpdatePlacement(p,velocity,0);foodWorld.PreviewDrop(engine);Render();
     }
     private void OnUp()
     {
-        if(!pressed)return;pressed=false;layer.Release();
+        if(!pressed)return;CheckPressure();StopPressure();pressed=false;layer.Release();
         if(!dragging)followIntent.Released(clock.ElapsedMilliseconds,false);
         if(dragging){clickCount=0;FinishDrag();}
         else if(role.Functions==null)engine.PatHead();
@@ -377,7 +431,7 @@ internal sealed class PetWindow
         RefreshDesktopSpace();engine.SetActivityArea(ActivityArea,frameGeometry!);
         if(cancelled){engine.CancelPlacement();engine.EndDrag(default);}
         else if(!foodWorld.TryDropPet(engine)){
-            engine.UpdatePlacement(previousMouse,velocity.Length,0);
+            engine.UpdatePlacement(previousMouse,velocity,0);
             engine.EndDrag(velocity,previousMouse);
         }
         followIntent.Released(clock.ElapsedMilliseconds,true);
@@ -448,7 +502,7 @@ internal sealed class PetWindow
         var delta=Math.Clamp(now-lastGazeSample,1L,120L);
         lastGazeSample=now;
         var spec=pose.Eyes??DefaultEyes;
-        if(pose.Asleep||pose.HasEyeCues||pose.Has("outing")||role.Animation.Meal!=null||
+        if(pose.LedgeGrip>0||pose.Asleep||pose.HasEyeCues||pose.Has("outing")||role.Animation.Meal!=null||
            spec.Left is not ("auto" or "normal" or "half")||spec.Right is not ("auto" or "normal" or "half")||
            spec.X!=0||spec.Y!=0||spec.RightSettings is {X:not 0} or {Y:not 0}){
             eyeX=eyeY=0;return pose;
@@ -511,7 +565,8 @@ internal sealed class PetWindow
     {
         if(closed)return;
         engine.PlacementScale=layer.Dpi;
-        if(dragging)engine.UpdatePlacement(previousMouse,clock.ElapsedMilliseconds-lastMouse>120?0:velocity.Length,dt);
+        CheckPressure();
+        if(dragging)engine.UpdatePlacement(previousMouse,DragVelocity,dt);
         CheckHold();if(clickCount>0&&!pressed&&clock.ElapsedMilliseconds-lastClick>=clickWindow)FlushClicks();var monitor=Monitor;monitorId=monitor.Id;RefreshDesktopSpace();engine.SetActivityArea(AreaOf(monitor),frameGeometry!);engine.Step(dt);if(body.State!=PhysicalState.Dragging)monitorId=DesktopPlatform.At(engine.AnchorWorld).Id;
         if(freezes.Count>0)foreach(var freeze in freezes)freeze.Refresh();
         if(debug!=null){debugTick+=dt;if(debugTick>=150){debugTick=0;UpdateDebug();}}
@@ -559,6 +614,7 @@ internal sealed class PetWindow
         // Physics and interaction events still follow the authored keyframes.
         bool preview=previewMode!=null;
         if(rendered==null||size!=renderedSize)anchorShift=default;
+        else if(previewMode=="吸附预备"||wasPreview&&!preview&&mode=="吸附起身")anchorShift=default;
         else if(preview!=wasPreview||preview&&edge!=renderedEdge){
             anchorShift=paintedOrigin-snapshot.Origin;
             anchorStart=now;

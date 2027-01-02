@@ -162,6 +162,7 @@ public sealed partial class CatPose
     public float Squash=>shape[6];
     public float Anger=>shape[7];
     public float Side=>shape[8];
+    public float LedgeGrip {get;private set;}
     public float Peek=>shape[9];
     public float Hang=>shape[10];
     public float Flat=>shape[11];
@@ -207,6 +208,10 @@ public sealed partial class CatPose
             layers.Any(l=>l.Kind is "wind" or "food" or "still");
         var result=new CatPose{Layers=layers,HasBody=!scene};
         if(scene)return result;
+        if(p.TryGetProperty("ledgeGrip",out var grip)){
+            result.LedgeGrip=grip.GetSingle();
+            if(!float.IsFinite(result.LedgeGrip)||result.LedgeGrip is <0 or >1)throw new FormatException();
+        }
         if(p.TryGetProperty("chew",out var chew))
         {
             result.Chew=chew.GetSingle();
@@ -326,7 +331,7 @@ public sealed partial class CatPose
     {
         var key=Blend(previous,this,amount);
         var p=(CatPose)MemberwiseClone();
-        p.local=key.local;p.shape=key.shape;
+        p.local=key.local;p.shape=key.shape;p.LedgeGrip=key.LedgeGrip;
         return p;
     }
     internal static CatPose Blend(CatPose a,CatPose b,float t)
@@ -338,6 +343,7 @@ public sealed partial class CatPose
         if(a.HasBody!=b.HasBody)return b;
         var pose=new CatPose{Layers=CatLayer.Blend(a.Layers,b.Layers,ease),HasBody=b.HasBody,Mode=b.Mode};
         if(!b.HasBody)return pose;
+        pose.LedgeGrip=a.LedgeGrip+(b.LedgeGrip-a.LedgeGrip)*ease;
         pose.SwallowStep=b.SwallowStep;
         pose.Chew=a.Chew+(b.Chew-a.Chew)*ease;
         for(int i=0;i<Count;i++)
@@ -450,7 +456,7 @@ public sealed class CatTransition
     public CatPose? Sample(CatPose? next,string id,int duration,long frameAge,long now,bool timed=false,long? modeAge=null)
     {
         if(next==null||!next.HasBody||next.Has("outing")||next.Has("roll")||next.Reach>.25f||
-            id is "探头中" or "落地" or "扒鱼" or "跳起"){
+            id is "探头中" or "吸附预备" or "吸附起身" or "落地" or "扒鱼" or "跳起"){
             lastPose=entry=null;
         }else if(mode!=id){
             // Carry the displayed skeleton across motor/keyframe changes, even across short keys.
@@ -511,7 +517,7 @@ public sealed class CatTransition
         // interpolate between an inverted limb and a grounded one.
         if(next==null||current==null||current.Has("outing")||next.HasBody!=current.HasBody||!next.HasBody||
             (next.Comic?.Gesture=="boxNap"&&next.Reach>.3f)||
-            (id=="探头中"&&mode!=id)||
+            (id is "探头中" or "吸附预备" or "吸附起身"&&mode!=id)||
             (id=="扒鱼"&&(mode!=id||next.Has("recoil")||current.Has("recoil"))))
         {
             mode=id;from=goal=current=next;return Display(current);

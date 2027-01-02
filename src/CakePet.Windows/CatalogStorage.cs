@@ -29,9 +29,11 @@ internal sealed partial class CatalogStorage
                     var manifest=Path.Combine(path,"modes.jsonc");
                     var local=ArchiveIO.Read(manifest);
                     if(local["version"]?.ToString()!=RolePackage.ContractVersion)PresetUpgrade.Run(path,rig);
-                    else if(entry.Builtin!=null&&local["contentVersion"]?.ToString() is ("1.2" or "1.3")&&
-                            PresetUpgrade.RepairWindowsClicks(local,bundledManifest.Value))
-                        ArchiveIO.Write(manifest,local.ToJsonString(ArchiveIO.Options));
+                    else if(entry.Builtin!=null){
+                        bool changed=PresetUpgrade.RepairWindowsClicks(local,bundledManifest.Value);
+                        if(PresetUpgrade.AddLedgePoses(path,local,rig,bundledManifest.Value)||changed)
+                            ArchiveIO.Write(manifest,local.ToJsonString(ArchiveIO.Options));
+                    }
                 }
                 catch(Exception ex){System.Diagnostics.Trace.TraceWarning("保留原素材包："+ex.Message);}
         if(!File.Exists(FilePath)&&Catalog.Packs.Count==0)

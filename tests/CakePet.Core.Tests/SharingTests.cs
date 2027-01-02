@@ -13,6 +13,30 @@ internal static class SharingTests
         try{
             Check(pack.Capabilities.Supports("mount.脖子")&&pack.Capabilities.Supports("eyes.gaze")&&
                 pack.Capabilities.Summary.Contains("仅 Android")&&pack.Capabilities.Issues.Count==0,"platform and mount catalog");
+            var prior=Area("prior-rig");
+            Directory.CreateDirectory(Path.Combine(prior,"skeletal"));
+            var model=ArchiveIO.Read(Path.Combine(pack.Root,"skeletal/baisu.cp3d.json"));
+            var manifest=ArchiveIO.Read(Path.Combine(pack.Root,"modes.jsonc"));
+            manifest.Remove("ledgeEdition");manifest["contentVersion"]="1.4";
+            var originalEntry=manifest["functions"]!["f010"]!["actions"]!.AsArray();
+            originalEntry[0]!["modes"]![0]="探头中";
+            originalEntry.Insert(0,new JsonObject{["type"]="facing.randomize"});
+            foreach(var clip in new[]{"吸附预备","吸附起身"}){
+                model["poses"]!.AsObject().Remove(clip+"·1");
+                manifest["modes"]!.AsObject().Remove(clip);
+            }
+            ArchiveIO.Write(Path.Combine(prior,"skeletal/baisu.cp3d.json"),model.ToJsonString());
+            var edited=manifest.DeepClone().AsObject();
+            edited["functions"]!["f010"]!["actions"]![1]!["modes"]![0]="高兴-探头";
+            var bundled=ArchiveIO.Read(Path.Combine(pack.Root,"modes.jsonc"));
+            Check(PresetUpgrade.AddLedgePoses(prior,manifest,pack.Root,bundled)&&
+                !PresetUpgrade.AddLedgePoses(prior,manifest,pack.Root,bundled),"idempotent ledge update");
+            Check(manifest["functions"]!["f010"]!["actions"]![0]!["modes"]![0]!.ToString()=="吸附起身","replace stock entry");
+            ArchiveIO.Write(Path.Combine(prior,"modes.jsonc"),manifest.ToJsonString());
+            var upgraded=RolePackage.Load(prior);
+            Check(upgraded.IsPlayable("吸附预备")&&upgraded.IsPlayable("吸附起身"),"playable upgraded poses");
+            Check(PresetUpgrade.AddLedgePoses(prior,edited,pack.Root,bundled)&&
+                edited["functions"]!["f010"]!["actions"]![1]!["modes"]![0]!.ToString()=="高兴-探头","respect authored entry");
             var trial=source.Document.DeepClone().AsObject();trial["contentVersion"]="1.3";
             foreach(var key in new[]{"f_size_reset_four","f_food_create_three"}){
                 var fn=trial["functions"]![key]!.AsObject();fn["platform"]="android";

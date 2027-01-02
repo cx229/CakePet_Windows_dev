@@ -54,12 +54,21 @@ internal sealed partial class CatSurface
             float inner=a.inner+(b.inner-a.inner)*t,outer=a.outer+(b.outer-a.outer)*t;
             float bend=a.curve+(b.curve-a.curve)*t-(spec?.Curve??0);
             float width=yuan?41:pose.Has("pat")?37:style=="sad"?40:style=="smile"?45:49;
+            width+=(33-width)*Grip;
+            if(Grip>.99f&&style=="auto"&&spec==null&&!accent)
+            {
+                width+=joint==8?4:0;
+                using var stroke=Stroke(look.EyeLine,13);
+                g.DrawLine(stroke,-width-2,-6,width+2,-6);
+                g.DrawLine(stroke,-width,6,width,6);
+                return true;
+            }
             var start=new PointF(-sign*width,inner);var end=new PointF(sign*width,outer);
             var left=new PointF(-sign*width/3,(2*inner+outer)/3+bend);
             var right=new PointF(sign*width/3,(inner+2*outer)/3+bend);
             if(accent)EyeAccent(joint,new(width,outer),new(width*.7f,outer*.67f+inner*.33f+bend*.55f),
                 new(width*.33f,outer*.5f+inner*.5f+bend*.75f),new(0,(outer+inner)/2+bend*.75f),14,28);
-            using var lid=Stroke(look.EyeLine,yuan?22:16);
+            using var lid=Stroke(look.EyeLine,yuan?22:16+9*Grip);
             g.DrawBezier(lid,start,left,right,end);
             return true;
         }

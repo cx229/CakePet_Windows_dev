@@ -645,12 +645,9 @@
       },
       "actions": [
         {
-          "type": "facing.randomize"
-        },
-        {
           "type": "animation.set",
           "modes": [
-            "探头中"
+            "吸附起身"
           ],
           "interrupt": true
         },
@@ -4059,6 +4056,50 @@
       "type": "skeletal",
       "rig": "skeletal/baisu.cp3d.json"
     },
+    "吸附预备": {
+      "loopMode": "infinite",
+      "groups": [
+        "探头"
+      ],
+      "keyframes": [
+        {
+          "delay": 1000,
+          "anchorY": 86,
+          "verticalAlign": "top",
+          "pose": "吸附预备·1"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
+    },
+    "吸附起身": {
+      "loopMode": "off",
+      "groups": [
+        "探头"
+      ],
+      "keyframes": [
+        {
+          "delay": 24,
+          "anchorY": 86,
+          "verticalAlign": "top",
+          "pose": "吸附预备·1"
+        },
+        {
+          "delay": 154,
+          "anchorY": 86,
+          "verticalAlign": "top",
+          "pose": "吸附起身·1"
+        },
+        {
+          "delay": 102,
+          "anchorY": 86,
+          "verticalAlign": "top",
+          "pose": "探头·1"
+        }
+      ],
+      "type": "skeletal",
+      "rig": "skeletal/baisu.cp3d.json"
+    },
     "探头中": {
       "loopMode": "off",
       "groups": [
@@ -6772,5 +6813,6 @@
       }
     }
   },
-  "contentVersion": "1.4"
+  "ledgeEdition": 1,
+  "contentVersion": "1.5"
 }

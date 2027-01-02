@@ -356,6 +356,7 @@ internal sealed partial class CatSurface
         c.To(Rail(152),Rail(-32),Rail(-121),60);
         c.To(Rail(-124),B(1,-125,78),B(1,-125,61));
         c.To(B(1,-125,-14),B(2,-102,-117),shoulder);
+        if(Grip>0)FitGripBody(c.Points);
         return c;
     }
 
@@ -365,7 +366,8 @@ internal sealed partial class CatSurface
         foreach(int j in new[]{13,16})
         {
             float scale=paw*(j==13?1:.91f);
-            PointF Q(float x,float y)=>B(j,x*scale,y*scale-60*(1-amount));
+            if(Grip>=.999f)continue;
+            PointF Q(float x,float y)=>B(j,x*scale,y*scale*(1-Grip)-60*(1-amount)-46*Grip);
             using var hand=new GraphicsPath();
             hand.AddBezier(Q(-55,-83),Q(-53,-20),Q(-38,37),Q(-5,38));
             hand.AddBezier(Q(-5,38),Q(28,39),Q(46,-13),Q(47,-83));

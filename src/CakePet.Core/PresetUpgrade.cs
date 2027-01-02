@@ -5,6 +5,46 @@ namespace CakePet.Core;
 // Only touch known experimental templates. A custom sequence or replacement PNG is user data.
 public static class PresetUpgrade
 {
+    // Installed presets have private copies of both files. Add missing ledge keys
+    // first, so even an interrupted update leaves the old manifest playable.
+    public static bool AddLedgePoses(string path,JsonObject local,string bundled,JsonObject stock)
+    {
+        if(local["ledgeEdition"]!=null||stock["ledgeEdition"]?.ToString()!="1"||
+           local["version"]?.ToString()!=RolePackage.ContractVersion||local["id"]?.ToString()!="baisu-rig"||
+           local["modes"] is not JsonObject modes||stock["modes"] is not JsonObject clips||
+           modes.ContainsKey("吸附预备")||modes.ContainsKey("吸附起身"))return false;
+        const string file="skeletal/baisu.cp3d.json";
+        var target=Path.Combine(path,file);
+        var model=ArchiveIO.Read(target);
+        if(model["renderer"]?.ToString()!=CatPose.Renderer||model["poses"] is not JsonObject poses||
+           poses["探头·1"]==null||ArchiveIO.Read(Path.Combine(bundled,file))["poses"] is not JsonObject keys)return false;
+        string[] names=["吸附预备","吸附起身"];
+        foreach(var name in names){
+            string key=name+"·1";
+            if(keys[key]==null||clips[name]==null||poses.ContainsKey(key)&&!JsonNode.DeepEquals(poses[key],keys[key]))return false;
+        }
+        bool changed=false;
+        foreach(var name in names){
+            string key=name+"·1";
+            if(poses[key]==null){poses[key]=keys[key]!.DeepClone();changed=true;}
+            modes[name]=clips[name]!.DeepClone();
+        }
+        if(local["functions"]?["f010"] is JsonObject fn&&stock["functions"]?["f010"] is JsonObject preset){
+            var old=preset.DeepClone().AsObject();
+            var actions=old["actions"]!.AsArray();
+            actions[0]!["modes"]![0]="探头中";
+            actions.Insert(0,new JsonObject{["type"]="facing.randomize"});
+            if(JsonNode.DeepEquals(fn,old))local["functions"]!["f010"]=preset.DeepClone();
+        }
+        if(changed){
+            ArchiveIO.Write(target,model.ToJsonString());
+            SkeletalRigAsset.Invalidate(target);
+        }
+        local["ledgeEdition"]=1;
+        if(local["contentVersion"]?.ToString()=="1.4")local["contentVersion"]="1.5";
+        return true;
+    }
+
     // Compare against the exact faulty definitions shipped in the Windows trial.
     // The catalog calls this only for shared built-ins. Never overwrite authored edits.
     public static bool RepairWindowsClicks(JsonObject local,JsonObject stock)

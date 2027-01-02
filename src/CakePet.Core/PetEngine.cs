@@ -331,7 +331,11 @@ public sealed partial class PetEngine : IDisposable
     public void BeginPointerDrag(Point pointer,Point initialAnchor)
     {
         var oldSide=Body.SnappedEdge;
-        BeginDrag();blockedEdge=oldSide;dragPointer=pointer;grabOffset=initialAnchor-pointer;
+        BeginDrag();lastPointer=pointer;dragPointer=pointer;grabOffset=initialAnchor-pointer;
+        if(oldSide!=Edge.None&&Space?.Nearest(pointer,oldSide,wrap:HorizontalWrap) is BoundaryContact wall){
+            previewEdge=oldSide;closestDistance=entryDepth=Outward(wall.Position-pointer,oldSide);
+            snapArmed=true;
+        }
         if(Space!=null)PlaceAnchor(initialAnchor);
     }
     public void DragPointerTo(Point pointer,double velocityX)

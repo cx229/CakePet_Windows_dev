@@ -51,8 +51,8 @@ internal sealed partial class ResidentHost:IDisposable
         var age=typingPause.Age(clock.ElapsedMilliseconds);
         foreach(var pet in live)pet.UpdateTyping(age);
         mouseInput.Enable(live.Any(p=>p.WantsCues));
-        if(!live.Any(p=>p.WantsMouse||p.WantsGaze||p.WantsCues))return;
         var cue=mouseInput.Take();
+        if(!live.Any(p=>p.WantsMouse||p.WantsGaze||p.WantsCues))return;
         var control=DesktopPlatform.ControlDown;
         if(control)cue=MouseCue.None;
         var cursor=DesktopPlatform.TryCursor();
@@ -233,7 +233,7 @@ internal sealed partial class ResidentHost:IDisposable
         while(existing.Count>settings.Count){var last=existing[^1];existing.RemoveAt(existing.Count-1);last.Close();}
         while(existing.Count<settings.Count)
         {
-            var role=new RoleRuntime(pair.Pack,probe?new Random(1234+existing.Count):null);var pet=new PetWindow(role,pair.Images,pets.Count,world,entry.Id,existing.Count+1){RoleName=entry.Name};
+            var role=new RoleRuntime(pair.Pack,probe?new Random(1234+existing.Count):null);var pet=new PetWindow(role,pair.Images,pets.Count,world,entry.Id,existing.Count+1){RoleName=entry.Name,CaptureMotion=mouseInput.Capture};
             pet.BuildContextMenu=()=>BuildRoleMenu(entry.Id,pet);pet.OpenSettings+=id=>OpenSettings(id);pet.ChangeSettings+=ChangeRole;pet.RecallRole+=id=>Recall(id);
             pet.ClearRoleFood+=id=>{foreach(var p in pets.Where(p=>p.RoleId==id).ToArray())world.Clear(p.Engine);};
             pets.Add(pet);existing.Add(pet);world.Add(pet.Engine,entry.Id);role.Thoughts.Enabled=settings.Thinking&&catalog.ThinkingPolicy!=ThinkingDisplayPolicy.None;thoughts.Add(role.Thoughts,pet.InstanceId,()=>pet.ThoughtLocation);

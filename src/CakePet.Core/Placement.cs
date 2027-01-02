@@ -5,55 +5,115 @@ public readonly record struct DropPreview(Edge Side,Point Anchor,bool Snap,long 
 public sealed partial class PetEngine
 {
     private Edge previewEdge,blockedEdge;
-    private double closestDistance,pullback;
-    private bool snapArmed;
+    private double closestDistance,pullback,entryDepth;
+    private bool snapArmed,placeGently;
     private long snapElapsed,previewAge;
+    private Point lastPointer;
     public DropPreview? Placement {get;private set;}
     public long PlacementRest {get;private set;}
     public void CancelPlacement()=>ResetPlacement();
     private void ResetPlacement()
     {
-        Placement=null;snapArmed=false;previewEdge=blockedEdge=Edge.None;
+        Placement=null;snapArmed=placeGently=false;previewEdge=blockedEdge=Edge.None;
         snapElapsed=previewAge=PlacementRest=0;
     }
-    // Preview only changes rendering. Capture, physics, and authored drag events remain intact.
     public double PlacementScale {get;set;}=1;
-    public void UpdatePlacement(Point cursor,double speed,long elapsed)
+    private double PullDistance=>Math.Clamp(DisplaySize*.12,8*PlacementScale,24*PlacementScale);
+    private static double Outward(Point v,Edge side)=>side switch{
+        Edge.Bottom=>v.Y,Edge.Top=>-v.Y,Edge.Right=>v.X,Edge.Left=>-v.X,_=>0};
+
+    // A physical stop can consume every pixel of a drag. Require deliberate outward
+    // motion at an exposed screen edge, including when no WM_MOUSEMOVE was sent.
+    public Edge PressureEdge(Point cursor,Point relative,DesktopSpace screens,double minimum=8)
+    {
+        if(!Body.SnapEnabled||Space==null)return Edge.None;
+        var edge=Math.Abs(relative.X)>Math.Abs(relative.Y)
+            ?relative.X>0?Edge.Right:Edge.Left :relative.Y>0?Edge.Bottom:Edge.Top;
+        if(!Body.SnapEdges.HasFlag(edge)||Outward(relative,edge)<minimum||
+           screens.Nearest(cursor,edge) is not BoundaryContact stop||stop.Distance>1.5||
+           Space.Nearest(cursor,edge,wrap:HorizontalWrap) is not BoundaryContact wall)return Edge.None;
+        // The taskbar may separate the activity line from the monitor limit.
+        return wall.Distance<=Body.SnapDistance||Outward(cursor-wall.Position,edge)>0&&
+            (Space.Clamp(cursor)-wall.Position).Length<1 ? edge : Edge.None;
+    }
+
+    public void UpdatePlacement(Point cursor,double speed,long elapsed)=>
+        UpdatePlacementCore(cursor,new Point(speed,speed),speed,elapsed,Edge.None);
+    public void UpdatePlacement(Point cursor,Point velocity,long elapsed,Edge pressure=Edge.None)=>
+        UpdatePlacementCore(cursor,velocity,velocity.Length,elapsed,pressure);
+    private void UpdatePlacementCore(Point cursor,Point velocity,double totalSpeed,long elapsed,Edge pressure)
     {
         if(Body.State!=PhysicalState.Dragging||Space==null){Placement=null;return;}
-        var near=Space.Nearest(cursor,wrap:HorizontalWrap);
-        // Latch the chosen side at corners. Only perpendicular travel can detach it.
-        double band=Math.Max(80*PlacementScale,DisplaySize);
+        var delta=cursor-lastPointer;
+        lastPointer=cursor;
+        double band=PullDistance;
         double entry=Math.Min(Body.SnapDistance,Math.Max(28*PlacementScale,DisplaySize*.35));
         double max=Math.Max(entry,Math.Max(28*PlacementScale,DisplaySize*.55));
-        if(snapArmed&&Space.Nearest(cursor,previewEdge,wrap:HorizontalWrap) is BoundaryContact held&&
-            held.Distance-closestDistance<band)near=held;
-        if(near is not BoundaryContact c||c.Distance>max+band*1.6){
-            Placement=null;snapArmed=false;previewEdge=blockedEdge=Edge.None;snapElapsed=previewAge=0;return;
+        // Either the cursor or the grabbed support point may reach the wall first.
+        // Compare actual union segments so connected display seams remain passable.
+        BoundaryContact? near=null;
+        double best=double.PositiveInfinity;
+        for(int i=0;i<Space.Edges.Count;i++){
+            if(!Space.IsWalkable(i,HorizontalWrap))continue;
+            var wall=Space.Edges[i];var edge=wall.Side;
+            var q=wall.Closest(cursor);double d=(cursor-q).Length;
+            double foot=(AnchorWorld-wall.Closest(AnchorWorld)).Length;
+            if(d<=max+DisplaySize)d=Math.Min(d,foot);
+            bool pinned=edge==previewEdge&&(snapArmed||blockedEdge==edge);
+            if(d>max+(pinned?DisplaySize:0)&&edge!=pressure)continue;
+            double rank=d;
+            if(Body.SnapEnabled&&Body.SnapEdges.HasFlag(edge)&&d<=entry)rank-=band*.5;
+            if(Outward(delta,edge)>Math.Max(1,delta.Length*.7))rank-=band*.6;
+            if(edge==previewEdge)rank-=band*.25;
+            if(pinned)rank-=max+DisplaySize+band;
+            if(edge==pressure&&!snapArmed)rank-=2*(max+DisplaySize+band);
+            if(rank<best){near=new(i,q,d);best=rank;}
         }
+        if(near is not BoundaryContact c){ResetPlacement();return;}
         var segment=Space.Edges[c.Segment];var side=segment.Side;
+        // Signed pointer depth stays responsive even when the character is clamped
+        // or the pointer is on the taskbar outside the active rectangle.
+        double depth=Outward(c.Position-cursor,side);
+        double speed=Math.Abs(Outward(velocity,side));
+        bool enabled=Body.SnapEnabled&&Body.SnapEdges.HasFlag(side);
         if(side!=previewEdge){
-            previewEdge=side;snapArmed=false;Placement=null;closestDistance=c.Distance;snapElapsed=previewAge=0;
-            if(side!=blockedEdge)blockedEdge=Edge.None;
-            pullback=c.Distance;
+            previewEdge=side;snapArmed=placeGently=false;Placement=null;
+            closestDistance=entryDepth=depth;snapElapsed=previewAge=0;
+            blockedEdge=Edge.None;
         }
         bool wasSnap=Placement?.Snap==true;
-        closestDistance=Math.Min(closestDistance,c.Distance);
-        if(snapArmed&&c.Distance-closestDistance>=band){snapArmed=false;blockedEdge=side;pullback=c.Distance;snapElapsed=0;}
-        if(blockedEdge==side){
-            pullback=Math.Max(pullback,c.Distance);
-            if(pullback-c.Distance>=band*.65){blockedEdge=Edge.None;closestDistance=c.Distance;snapElapsed=0;}
+        closestDistance=Math.Min(closestDistance,depth);
+        if(snapArmed&&(!enabled||depth-closestDistance>=band)){
+            snapArmed=false;blockedEdge=side;pullback=depth;snapElapsed=0;
         }
-        bool eligible=Body.SnapEnabled&&Body.SnapEdges.HasFlag(side)&&blockedEdge==Edge.None&&
-                      c.Distance<=entry&&speed<=Body.SnapSpeed;
-        if(eligible)snapElapsed+=elapsed;else snapElapsed=0;
-        bool snap=snapArmed||eligible&&snapElapsed>=350;
-        bool gentle=speed<=GentleSpeed;
+        bool pushing=pressure==side;
+        bool shortReturn=false;
+        if(blockedEdge==side){
+            pullback=Math.Max(pullback,depth);
+            if(pushing||pullback-depth>=band*.55){
+                shortReturn=pullback-closestDistance<=band*2.5&&depth>=closestDistance-band;
+                blockedEdge=Edge.None;closestDistance=entryDepth=depth;snapElapsed=0;
+                pushing=true;
+            }else if(c.Distance>max+band&&depth-closestDistance>DisplaySize+band){
+                blockedEdge=Edge.None;entryDepth=depth;
+            }
+        }
+        bool eligible=enabled&&blockedEdge==Edge.None&&(c.Distance<=entry||pressure==side)&&
+                      (speed<=Body.SnapSpeed||shortReturn&&Body.SnapSpeed>0);
+        if(eligible){
+            snapElapsed+=elapsed;
+            entryDepth=Math.Max(entryDepth,depth);
+            // Only a second push close to the wall accelerates a regular drag.
+            pushing|=entryDepth-depth>=band*.65&&depth<=band&&Outward(delta,side)>0;
+        }else{snapElapsed=0;entryDepth=depth;}
+        bool snap=snapArmed||eligible&&(pushing||snapElapsed>=300);
+        if(snap&&!snapArmed){snapArmed=true;closestDistance=depth;}
+        placeGently=blockedEdge==side&&depth-closestDistance<=band*2.5;
+        bool gentle=placeGently||totalSpeed<=GentleSpeed;
         bool canLand=side==Body.GravitySurface||ClimbEnabled&&Body.MotionEnabled||!Body.GravityEnabled&&side==Edge.Bottom;
-        if(!snap&&(!gentle||!canLand||c.Distance>(blockedEdge==side?max+band:max))){
+        if(!snap&&(!gentle||!canLand||c.Distance>(blockedEdge==side?max+DisplaySize:max))){
             Placement=null;previewAge=0;return;
         }
-        if(snap&&!snapArmed){snapArmed=true;closestDistance=c.Distance;}
         previewAge=Placement!=null&&snap==wasSnap?previewAge+elapsed:0;
         Placement=new(side,segment.Closest(AnchorWorld),snap,previewAge);
     }
@@ -70,7 +130,7 @@ public sealed partial class PetEngine
     {
         var world=AnchorWorld;
         var preview=Placement;
-        bool soft=velocity.Length<=GentleSpeed;
+        bool soft=placeGently||velocity.Length<=GentleSpeed;
         dragPointer=null;ResetPlacement();
         if(preview is DropPreview place&&(place.Snap||soft)&&Space!.Nearest(place.Anchor,place.Side,wrap:HorizontalWrap) is BoundaryContact contact){
             Body.Reset(Body.Position);
