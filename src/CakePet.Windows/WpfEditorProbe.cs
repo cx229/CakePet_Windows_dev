@@ -51,6 +51,32 @@ internal sealed partial class PackageEditorPage
         }
         FindContinue(editorLayers)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
+    internal static void ValidateRolePanels(string root)
+    {
+        using var timeout=new System.Threading.Timer(_=>Environment.Exit(1),null,TimeSpan.FromSeconds(40),System.Threading.Timeout.InfiniteTimeSpan);
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        Ui.EnsureTheme();Notice.FailOnUnexpectedDialog=true;
+        var window=new Window{Width=980,Height=720,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
+        try{
+            window.Show();
+            Launcher.CheckCreationPanel(root,window);
+            var entry=new CakePet.Core.RoleEntry(Guid.NewGuid(),Guid.NewGuid(),"角色编辑验证",new CakePet.Core.RoleSettings());
+            var binding=new RoleWorkspace(entry.Name,()=>1,()=>0,_=>Task.CompletedTask,
+                (pack,section,advanced)=>new RoleSettingsPage(()=>entry,pack,patch=>entry=patch(entry),()=>{},
+                    initialSection:section,instances:()=>[],debugInstance:_=>{},embedded:true,advanced:advanced),
+                (_,_)=>throw new InvalidOperationException("Unexpected material save"),_=>{},()=>entry,()=>root,()=>null,
+                (_,look)=>{entry=entry with{Look=look};return Task.CompletedTask;},value=>entry=entry with{Settings=value});
+            var page=new PackageEditorPage(root,()=>{},()=>{},role:binding);
+            window.Content=Notice.Attach(new Grid{Children={page}});window.UpdateLayout();
+            if(page.SettingsPage==null)throw new InvalidOperationException("Missing role settings");
+            foreach(var section in new[]{1,3,4,6,0}){page.RefreshSettings(section);window.UpdateLayout();}
+            foreach(var label in new[]{"玩法细节","形象","设置"}){
+                page.SelectTab(label);window.UpdateLayout();
+                if(page.activeTab!=label)throw new InvalidOperationException("Missing role tab "+label);
+            }
+        }finally{window.Close();app.Shutdown();}
+    }
+
     internal static void ValidateEyePanel(string root)
     {
         // Fail a stalled modal probe instead of leaving a hidden CI window waiting for input.
@@ -486,7 +512,7 @@ internal sealed partial class PackageEditorPage
             var layers=new Grid{Children={linked}};
             Check(linked.SettingsPage?.SelectedSection==4,"role settings failed during initial navigation");
             window.Content=Notice.Attach(layers);window.UpdateLayout();
-            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="鼠标交互"));
+            var mouseButton=Find<Button>(linked.SettingsPage!).Single(b=>Find<TextBlock>(b).Any(t=>t.Text=="移动与交互"));
             mouseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
             Check(Find<TextBlock>(linked.SettingsPage!).Any(t=>t.IsVisible&&t.Text=="跟随鼠标"),"missing mouse follow settings");
             Check(Find<Button>(linked.SettingsPage!).Any(b=>b.IsVisible&&Equals(b.Content,"编辑功能 ›")),"missing mouse shortcut");
@@ -580,6 +606,24 @@ internal sealed partial class Launcher
     }
 
     // Exercise the same layout and color bindings without touching the user's catalog.
+    internal static void CheckCreationPanel(string root,Window window)
+    {
+        var empty=System.Text.Json.JsonSerializer.Serialize(new CakePet.Core.RoleCatalog(),CakePet.Core.CoreJson.Default.RoleCatalog);
+        using var launcher=new Launcher(root,new HostReply(true,null,[],0,empty));
+        launcher.window=window;launcher.navigationHost=new ContentControl();
+        launcher.BuildHomePage();launcher.navigationHost.Content=launcher.homeShell;
+        launcher.launcherLayers=new Grid{Children={launcher.navigationHost}};
+        window.Content=Notice.Attach(launcher.launcherLayers);window.UpdateLayout();
+        var check=window.Dispatcher.InvokeAsync(()=>{
+            var dialog=(PackageEditorPage.InlineEditorDialog)((Grid)launcher.launcherLayers.Children[1]).Tag;
+            try{
+                window.UpdateLayout();
+                if(dialog.Title!="创建角色")throw new InvalidOperationException("Unexpected creation panel");
+            }finally{dialog.DialogResult=false;}
+        },DispatcherPriority.Background);
+        launcher.PickSource(false);check.Task.GetAwaiter().GetResult();
+    }
+
     internal static void ValidateHomeTheme(string root,Window window)
     {
         var empty=System.Text.Json.JsonSerializer.Serialize(new CakePet.Core.RoleCatalog(),CakePet.Core.CoreJson.Default.RoleCatalog);

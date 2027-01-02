@@ -29,6 +29,8 @@ internal static class Program
             var pack=RolePackage.Load(root,WpfImageCache.IsReadable);
             if(pack.Warnings.Count>0)throw new InvalidDataException(string.Join(Environment.NewLine,pack.Warnings));
             var cache=new WpfImageCache(pack);
+            if(args.Length==2&&pack.Id=="baisu-rig"&&pack.Profiles.Choices.Count>0)
+                PackageEditorPage.ValidateRolePanels(root);
             if(args.Length==4 && args[2]=="--pose-sheet")
             {
                 CatSheet.Write(pack,args[3]);

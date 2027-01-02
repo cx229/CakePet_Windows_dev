@@ -569,7 +569,7 @@ try
   SharingTests.Run(rigEditor.Preview());
   EdgeTests.Run(rigEditor.Preview());
   Assert(links.Any(l=>l.Motion=="趴着"&&l.Entry=="扒鱼")&&links.Any(l=>l.Motion=="走动短距离"&&l.Entry=="落地"),"unrelated preset chains retained");
-  Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).Distinct().Count()==6,"shared animation references including mouse wheel and nearby greetings");
+  Assert(links.Where(l=>l.Motion is "高兴" or "高兴-探头").Select(l=>l.Function).ToHashSet().SetEquals(new[]{"f_mouse_wheelUp","f019","f023","f028","f040","f_role_encounter","party_leap"}),"shared animation references including nearby greetings and party landing");
   Assert(!links.Any(l=>l.Motion=="生气"&&(l.Entry is "摇头" or "摸摸头")),"a normal pat must not end in anger");
  }
  foreach(var spec in SettingLimits.Specs)
