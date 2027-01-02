@@ -9,6 +9,7 @@ internal sealed class IdleRhythm
 {
     private enum Phase { Entry, Hold, Accent, Rest, Wake }
     private Phase phase;
+    public bool Resting=>phase==Phase.Rest;
     private string? lastAccent;
     private long quiet;
     private string[] pool=[];

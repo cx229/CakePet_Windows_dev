@@ -19,6 +19,8 @@ public sealed class RoleRuntime
     private long animationDispatch=-1;
     private readonly IdleRhythm rhythm=new();
     private bool ambient;
+    // The source frame of a procedural nap is an awake sitting key. Sleep belongs to the runtime.
+    public bool Resting=>ambient&&rhythm.Resting;
     private bool eventReaction;
     public bool PresentationProtected=>eventReaction&&!Animation.Ended;
     public bool StateAnimationActive=>stateAnimationOwned&&!PresentationProtected;

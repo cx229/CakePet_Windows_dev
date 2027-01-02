@@ -137,7 +137,7 @@ public sealed partial class FoodWorld
                 var other=candidates[(start+i)%candidates.Length];
                 if(other==source||other.PlacementRest>0||!other.CanInteract||other.Foraging||other.FollowingMouse||other.IsLuring||
                     other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true||
-                    other.Role.Package.CatAt(other.Role.Animation.Current)?.Asleep==true||
+                    other.Resting||
                     clockMs<petReady.GetValueOrDefault(other)||other.Role.Functions==null)continue;
                 if(!observeRange.TryGetValue(other,out var range)||
                     Gap(other,source.Center,source.DisplaySize,source.DisplaySize)>range*Math.Max(1,other.DisplaySize))continue;
@@ -160,7 +160,7 @@ public sealed partial class FoodWorld
         bool first=Greets(a),second=Greets(b);
         bool Ready(PetEngine p)=>p.PlacementRest==0&&p.CanInteract&&!p.Role.PresentationProtected&&!p.Foraging&&!p.IsLuring&&
             !p.FollowingMouse&&p.Role.ReadDebugValue("self.targetMoving") is not true&&
-            p.Role.Package.CatAt(p.Role.Animation.Current)?.Asleep!=true&&clockMs>=petReady.GetValueOrDefault(p);
+            !p.Resting&&clockMs>=petReady.GetValueOrDefault(p);
         if(!first&&!second||first&&!Ready(a)||second&&!Ready(b))return;
         // The first eligible encounter introduces the interaction. Subsequent
         // greetings retain both cooldowns and a chance to pass quietly.

@@ -26,6 +26,14 @@ internal static class ProfileTests
         Check(back.Move&&(double)values["rate"]==4&&(string)values["color"]=="blue"&&values["on"] is true,"custom settings round trip");
         Check(schema.Values(schema.Switch(back,"custom",true))["on"] is false,"reset current profile");
         var profiles=pack.Profiles;
+        var behavior=new PackageEditor(pack.Root).Document["behavior"]!.AsObject();
+        foreach(var group in behavior["pages"]!.AsArray().Concat(behavior["modules"]!.AsObject().Select(x=>x.Value))){
+            if(group?["previews"] is not System.Text.Json.Nodes.JsonArray samples)continue;
+            foreach(var sample in samples){
+                foreach(var id in sample!["clips"]!.AsArray())Check(pack.IsPlayable(id!.ToString()),"invalid sample "+id);
+                if(sample["partner"] is {} partner)Check(pack.IsPlayable(partner.ToString()),"invalid partner "+partner);
+            }
+        }
         var quiet=profiles.Switch(new RoleSettings(),"quiet");
         var lively=profiles.Write(profiles.Switch(quiet,"life"),"attention",1d);
         Check(pack.HasFood(lively)&&!pack.HasFood(quiet),"food definitions follow module selection");

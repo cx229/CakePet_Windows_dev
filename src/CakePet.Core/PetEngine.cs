@@ -218,7 +218,7 @@ public sealed partial class PetEngine : IDisposable
     }
     private long nextFoodCheck,nextLeapCheck;
     internal long SatisfiedUntil;
-    internal bool Resting=>Role.Package.CatAt(Role.Animation.Current)?.Asleep==true;
+    internal bool Resting=>Role.Resting;
     internal double Habit(string name,double fallback)=>Role.Functions?.Parameter(name) is double v?v:fallback;
     private bool ChooseAmbientAction(){
         if(PlacementRest>0||Resting||Foraging||movementTarget!=null||Role.PresentationProtected)return false;

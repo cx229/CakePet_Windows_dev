@@ -18,8 +18,8 @@ internal static class IdleTests
         drowsy.Configure(schedule);drowsy.Initialize();drowsy.Advance(55000);
         drowsy.Dispatch("input.tap");
         Check(drowsy.Animation.Mode.Id=="摸摸头","ordinary pat before a nap");
-        for(int tick=0;tick<300&&pack.CatAt(drowsy.Animation.Current)?.Asleep!=true;tick++)drowsy.Advance(100);
-        Check(pack.CatAt(drowsy.Animation.Current)?.Asleep==true,"brief pat preserves time toward next nap");
+        for(int tick=0;tick<300&&!drowsy.Resting;tick++)drowsy.Advance(100);
+        Check(drowsy.Resting&&drowsy.Animation.StartMode is ("香箱睡" or "盘成一团" or "趴着睡"),"brief pat preserves time toward next nap");
         var role=new RoleRuntime(pack,new Random(73));
         role.Configure(restored);
         role.Initialize();
@@ -43,6 +43,7 @@ internal static class IdleTests
             if(current is "香箱睡" or "盘成一团" or "趴着睡")
             {
                 Check(i*100+4100>=70000,"no early sleep");
+                Check(role.Resting,"sleep starts with the selected rest clip");
                 rested=true;
                 break;
             }
@@ -53,7 +54,7 @@ internal static class IdleTests
         role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
         Check(Value("pat_count")==0,"Android trigger excluded on Windows");
         Pat();
-        Check(role.Animation.Mode.Id=="摸摸头"&&Value("pat_count")==1&&Value("mood")==1,"pat wakes and rewards");
+        Check(!role.Resting&&role.Animation.Mode.Id=="摸摸头"&&Value("pat_count")==1&&Value("mood")==1,"pat wakes and rewards");
         role.Advance(6000);
         Check(role.Animation.Mode.Id=="静坐","no forced anger chain");
         role.AdvanceFunctions(4000);

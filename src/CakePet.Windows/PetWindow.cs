@@ -475,7 +475,7 @@ internal sealed class PetWindow
             engine.SampleMouse(cursor,MouseCue.None,true);
             return;
         }
-        if(engine.PlacementRest>0||role.Package.CatAt(role.Animation.Current)?.Asleep==true){
+        if(engine.PlacementRest>0||role.Resting||displayedCat?.Asleep==true){
             engine.SampleMouse(null);return;
         }
         // Direct grabs always win. Passing behind a stationary cursor in transit

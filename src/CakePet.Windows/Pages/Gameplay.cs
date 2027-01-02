@@ -116,7 +116,7 @@ internal sealed partial class PackageEditorPage
                         group.Add(Ui.SettingsRow(def.Name,def.Note,combo));
                     }else{
                         var input=new TextBox{Text=values[key].ToString(),MinWidth=140,MaxWidth=250};
-                        input.LostKeyboardFocus+=(_,_)=>{if(input.IsLoaded)Set(input.Text);};
+                        input.LostKeyboardFocus+=(_,_)=>{if(input.IsLoaded)Set(input.Text??"");};
                         group.Add(Ui.SettingsRow(def.Name,def.Note,input));
                     }
                 }
@@ -174,6 +174,7 @@ internal sealed partial class PackageEditorPage
         var demo=demos[0];int index=0;long elapsed=0,start=0;
         AnimationCursor actor=new(model,demo.Clips[0],rng);AnimationCursor? guest=null;
         var actors=Enumerable.Range(0,3).Select(_=>new Image{Stretch=Stretch.Uniform,RenderTransformOrigin=new System.Windows.Point(.5,.5)}).ToArray();
+        var tracks=actors.Select(_=>new CatTransition()).ToArray();
         foreach(var image in actors)stage.Children.Add(image);
         void Paint(long dt){
             elapsed+=dt;actor.Advance(dt);guest?.Advance(dt);
@@ -187,7 +188,7 @@ internal sealed partial class PackageEditorPage
             for(int i=0;i<actors.Length;i++){
                 var img=actors[i];if(i>=count){img.Source=null;continue;}
                 var cursor=i==0?actor:guest!;
-                var pose=model.CatAt(cursor.Current)?.Timed(cursor.Mode.Id,cursor.ModeElapsed+110*i);
+                var pose=tracks[i].Sample(model,cursor,elapsed+110*i);
                 img.Source=pose==null?stills.Get(cursor.Current):DrawCat(pose,pose.FrameLook.ValueKind==System.Text.Json.JsonValueKind.Object?pose.FrameLook:model.Appearance,model,160);
                 img.Width=img.Height=count==1?124:stride*1.12;
                 var gap=demo.Travel=="meet"?1.85-progress:.96;
@@ -197,7 +198,7 @@ internal sealed partial class PackageEditorPage
             }
         }
         void Start(Sample next,bool animate){
-            timer.Stop();demo=next;index=0;elapsed=start=0;
+            timer.Stop();tracks=actors.Select(_=>new CatTransition()).ToArray();demo=next;index=0;elapsed=start=0;
             actor=new(model,demo.Clips[0],rng);guest=demo.Partner==""?null:new(model,demo.Partner,rng);
             badge.Text="动作预览  ·  "+demo.Title+(guest==null?"":"  ·  用当前形象模拟伙伴");
             foreach(Button b in chips.Children)b.Background=Ui.Brush(Equals(b.Tag,demo)?"Surface":"AccentSoft");

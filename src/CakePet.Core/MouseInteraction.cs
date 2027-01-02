@@ -43,7 +43,7 @@ public sealed partial class PetEngine
     public void ReactToMouse(MouseCue cue)
     {
         if(cue==MouseCue.None||!CanInteract||IsLuring||Foraging||Role.PresentationProtected||
-            Role.Package.CatAt(Role.Animation.Current)?.Asleep==true)return;
+            Resting)return;
         var signal=cue switch{
             MouseCue.Left=>"mouse.leftDown",MouseCue.Right=>"mouse.rightDown",
             MouseCue.WheelUp=>"mouse.wheelUp",MouseCue.WheelDown=>"mouse.wheelDown",_=>null};
