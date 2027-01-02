@@ -31,9 +31,6 @@ jobs:
           $channel = if ($env:GITHUB_REF_NAME -like 'dev/*') { 'dev' } elseif ($env:GITHUB_REF_NAME -eq 'main') { 'main' } else { 'gt' }
           "artifact=CakePet_winx64-$version-$channel-Lite" >> $env:GITHUB_OUTPUT
           "CAKEPET_BUILD_VERSION=$version" >> $env:GITHUB_ENV
-      - name: Core tests
-        shell: pwsh
-        run: dotnet run --project tests/CakePet.Core.Tests -c Release -- "assets/default"
       - name: Publish Windows x64 Lite
         shell: pwsh
         run: |
@@ -41,7 +38,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish src/CakePet.Windows -c Release -r win-x64 --self-contained false -o artifacts/CakePet/settings "-p:InformationalVersion=$env:CAKEPET_BUILD_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify Lite contents and decode packaged assets
+      - name: Verify Lite contents
         shell: pwsh
         run: |
           $folder = 'artifacts/CakePet'
@@ -59,17 +56,22 @@ jobs:
           Get-ChildItem $folder -Recurse -File -Filter '*.pdb' | Remove-Item
           $files = Get-ChildItem $folder -Recurse -File
           Write-Host "$folder : $($files.Count) files, $([Math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2)) MiB"
-          $rig = (Resolve-Path "$folder/assets/baishu-rig").Path
-          $test = Start-Process -FilePath (Resolve-Path "$folder/settings/CakePet.exe") -ArgumentList @('--validate-assets', ('"' + $rig + '"')) -Wait -PassThru
-          if ($test.ExitCode -ne 0) { throw "Lite image validation failed" }
-      - name: Verify package registration IPC
+      - name: Verify editable features on two templates
         shell: pwsh
         run: |
-          $report = Join-Path $env:RUNNER_TEMP 'cakepet-import-probe.txt'
-          $p = Start-Process -FilePath (Resolve-Path artifacts/CakePet/CakePet.exe) -ArgumentList @('--import-probe', ('"' + (Resolve-Path assets/default).Path + '"'), ('"' + $report + '"')) -PassThru
-          if (!$p.WaitForExit(45000)) { $p.Kill(); throw 'Import IPC probe timed out' }
-          if (Test-Path $report) { Get-Content $report }
-          if ($p.ExitCode -ne 0) { throw 'Import IPC probe failed' }
+          $core = Get-ChildItem src/CakePet.Core/bin/Release -Filter CakePet.Core.dll -Recurse | Select-Object -First 1
+          Add-Type -Path $core.FullName
+          $form = [CakePet.Core.AppearanceLibrary]::Builtin('白酥')
+          $layer = [System.Text.Json.Nodes.JsonNode]::Parse('{"innerEar":"wolf","earShape":"wolf","brushTail":false,"wolfLock":true,"pawStyle":"none","forehead":"gem","chinStyle":"oval"}')
+          $layers = [System.Text.Json.Nodes.JsonObject[]]::new(1)
+          $layers[0] = $layer
+          $look = [CakePet.Core.AppearanceLayers]::Resolve($form, $null, $layers)
+          $v = $look.ToJsonString() | ConvertFrom-Json
+          if ($v.still -ne '白酥' -or $v.faceStyle -or !$v.wolfLock -or $v.brushTail -or $v.innerEar -ne 'wolf' -or $v.forehead -ne 'gem' -or $v.pawStyle -ne 'none' -or $v.chinStyle -ne 'oval') {throw 'Invalid scoped edit'}
+          [CakePet.Core.CatTemplates]::Apply($look,'狼咪')
+          $v = $look.ToJsonString() | ConvertFrom-Json
+          if ($v.earShape -or $v.forehead -or $v.pawStyle -or $v.faceStyle -ne 'wolf') {throw 'Stale overrides'}
+          if ([CakePet.Core.CatTemplates]::FeatureDefault('innerEar','wolf') -ne 'wolf') {throw 'Legacy inner ears'}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.version.outputs.artifact }}

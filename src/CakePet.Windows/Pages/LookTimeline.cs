@@ -264,7 +264,7 @@ internal sealed partial class PackageEditorPage
     private static string Category(string field)=>field switch
     {
         "foodChoices" or "foodChoice" or "foodArt"=>"道具",
-        "eyeLineColor" or "eyeAccentColor" or "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthColor"=>"五官",
+        "eyeLineColor" or "eyeAccentColor" or "eyeFill" or "highlightColor" or "eyeRimColor" or "eyeStyle" or "eyeSize" or "eyeSpacing" or "irisColor" or "pupilColor" or "irisTop" or "gradientEyes" or "mouthStyle" or "outingMouth" or "mouthColor"=>"五官",
         "tailWidths" or "headSize" or "headWidth" or "earSize" or "pawSize" or "bodyWidth" or "tailLength" or "lineWidth"=>"比例",
         "lightEars" or "darkEars" or "jadeEars" or "jadeScales" or "cloudTail" or "glowTail" or "jadeTail"
             or "whiteTip" or "seafoamTail" or "lilacTail" or "wolfLock"

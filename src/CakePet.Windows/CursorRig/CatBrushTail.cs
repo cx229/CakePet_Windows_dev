@@ -42,7 +42,7 @@ internal sealed partial class CatSurface
             int i=Math.Max(0,section-begin);
             return Mix(a[i],b[i],t);
         }
-        if(look.Xiao||look.Wanderer)
+        if(look.TipStyle=="short")
         {
             // A short, rounded sock following the tail, including partial lap passes.
             patch.Add(Across(42,.75f));
@@ -55,7 +55,7 @@ internal sealed partial class CatSurface
         patch.Add(Across(50,.72f));
         patch.Add(Across(39,.53f));
         patch.Add(Across(48,.30f));
-        using var cream=new SolidBrush(look.March?look.Mark:Color.FromArgb(239,237,246));
+        using var cream=new SolidBrush(look.TipStyle=="angular"?look.Mark:Color.FromArgb(239,237,246));
         g.FillPolygon(cream,patch.ToArray());
     }
 }

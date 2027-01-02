@@ -920,7 +920,7 @@ internal sealed partial class CatSurface
         }
         Dot(c.Points[118],4.5f);Dot(c.Points[119],4.1f);
         Trace(c.Points,line,120,140);
-        if(!look.Wolf&&!look.Coffee&&!look.TintedPaws&&!look.Robin&&(pose.Fur<.9f||pose.Mode=="生气"))
+        if((look.InnerEar is "plain" or "trailblazer")&&(pose.Fur<.9f||pose.Mode=="生气"))
         {
             g.DrawBezier(fine,E(6,8,-25,1),E(6,13,-20,1),E(6,18,-9,1),E(6,20,1,1));
             g.DrawBezier(fine,E(7,-20,0,1),E(7,-18,-7,1),E(7,-17,-14,1),E(7,-11,-21,1));
@@ -967,7 +967,7 @@ internal sealed partial class CatSurface
         }
         for(int j=8;j<=9;j++)Eye(j);
         if(look.StarPatch)StarPatch(c.Points);
-        bool noRestingMouth=look.Trailblazer||look.Robin||look.Ranger||look.Caramel||look.March||look.Xiao||look.Wanderer||look.Klein;
+        bool noRestingMouth=look.MouthStyle=="hidden";
         if(pose.Yawn>.02f){YawningMouth();return;}
         if(pose.Cry>.025f&&!pose.Has("feed")&&!pose.Has("catch"))
         {
@@ -980,11 +980,11 @@ internal sealed partial class CatSurface
             g.DrawEllipse(fine,oval);
             return;
         }
-        if(pose.Has("outing")&&!look.Coffee&&!look.Yuan&&!noRestingMouth)
+        if(pose.Has("outing")&&look.OutingMouth!="auto")
         {
-            if(look.Nuomi)
+            if(look.OutingMouth=="angle")
                 g.DrawLines(fine,new[]{At(10,-12,0),At(10,0,-15),At(10,12,0)});
-            else if(look.Wolf)
+            else if(look.OutingMouth=="triangle")
             {
                 using var smile=new SolidBrush(look.Mouth);
                 var mouth=new[]{At(10,-22,-10),At(10,22,-10),At(10,0,21)};
@@ -1002,7 +1002,7 @@ internal sealed partial class CatSurface
             DrinkPotion(P(Mount("嘴巴").Translation),1,true);
             return;
         }
-        if(look.Mint&&pose.Mouth<=.01f&&!pose.Has("feed"))
+        if(look.MouthStyle=="smile"&&pose.Mouth<=.01f&&!pose.Has("feed"))
         {
             g.DrawBezier(thin,At(10,-22,-3),At(10,-19,6),At(10,-8,6),At(10,0,-2));
             g.DrawBezier(thin,At(10,0,-2),At(10,8,6),At(10,19,6),At(10,22,-3));
@@ -1019,7 +1019,7 @@ internal sealed partial class CatSurface
             if(pose.Has("feed"))return;
         }
         // Keep the bite anchor and chewing animation independent of the resting mouth.
-        if((look.Nuomi||look.Coffee||noRestingMouth)&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
+        if(noRestingMouth&&!pose.Has("feed")&&Math.Abs(pose.Chew)<.01f)return;
         if(pose.Mouth>.01f&&!pose.Has("catch"))
         {
             var m=pose.Mouth;
@@ -1125,7 +1125,7 @@ internal sealed partial class CatSurface
             {
                 float h=67*open;
                 using var ring=new GraphicsPath();
-                if(pose.Has("outing")&&!look.Nuomi)
+                if(pose.Has("outing")&&look.EyeStyle is not ("nuomi" or "yue"))
                 {
                     // The sloping lid travels with each eye in the diving pose.
                     int sign=j==8?1:-1;

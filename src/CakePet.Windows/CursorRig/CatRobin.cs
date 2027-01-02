@@ -15,7 +15,7 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var detail=Stroke(FeatherInk,5);
-        for(int j=6;j<=7;j++)
+        if(look.InnerEar=="robin")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var inner=new GraphicsPath();
@@ -28,6 +28,7 @@ internal sealed partial class CatSurface
             g.DrawLine(detail,E(5,-10),E(10,-4));
             g.DrawLine(detail,E(-6,-6),E(-2,-1));
         }
+        if(!look.CheekGems){g.Restore(state);return;}
         // The three stones stay on one cheek even when the lid is closed.
         using var gold=new SolidBrush(Color.FromArgb(247,185,102));
         using var pink=new SolidBrush(Color.FromArgb(255,207,217));

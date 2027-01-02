@@ -17,7 +17,7 @@ internal sealed partial class CatSurface
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
         using var lining=new SolidBrush(Color.FromArgb(202,80,96));
         using var shade=new SolidBrush(Color.FromArgb(158,156,175));
-        for(int j=6;j<=7;j++)
+        if(look.InnerEar=="ranger")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             g.FillPolygon(frost,new[]{E(-53,-92),E(17,-100),E(34,-17),E(-51,-15)});
@@ -31,6 +31,7 @@ internal sealed partial class CatSurface
             ear.CloseFigure();
             g.FillPath(j==7?lining:shade,ear);
         }
+        if(look.Forehead!="brows"){g.Restore(state);return;}
         // Paint the brow marks in head space, independent of blink and eye size.
         // The eyes rise 42 units when tracking a meal. Let the brow follow
         // only partway so it clears the tilted brim.

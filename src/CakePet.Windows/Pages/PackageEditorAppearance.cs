@@ -390,7 +390,7 @@ internal sealed partial class PackageEditorPage
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,RefreshForm,pack,tabs.SelectedIndex==1,BindProperties,ResetField);
+                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),pack,tabs.SelectedIndex==1,BindProperties,ResetField);
                 if(tabs.SelectedIndex!=1)return;
             }
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));

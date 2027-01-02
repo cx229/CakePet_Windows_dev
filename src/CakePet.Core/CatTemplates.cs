@@ -17,11 +17,26 @@ public static class CatTemplates
     {
         "faceContour"=>face=="coffee"?"round":"normal",
         "cheekFur"=>face is "wolf" or "trailblazer" or "robin" or "ranger" or "mint"?face:"smooth",
-        "whiskers"=>face is "wolf" or "coffee" or "caramel"?face:"none",
+        "whiskers"=>face is "wolf" or "coffee" or "caramel" or "xiao" or "wanderer"?face:"none",
         "chinStyle"=>face switch {
             "wolf"=>"oval","mint" or "firefly"=>"arc","caramel" or "march"=>"wide",
             "ranger"=>"point","robin"=>"wave",_=>"none"},
         "earShape"=>"cat",
+        "innerEar"=>face switch{
+            "wolf" or "coffee" or "firefly" or "mint" or "robin" or "ranger" or "trailblazer" or "xiao" or "wanderer"=>face,
+            "caramel" or "march"=>"pink",_=>"plain"},
+        "forehead"=>face switch{"xiao"=>"gem","wanderer"=>"zigzag","ranger"=>"brows",_=>"none"},
+        "chestStyle"=>face is "firefly" or "mint" or "ranger" or "robin" or "caramel" or "march"?"oval":"none",
+        "pawStyle"=>face switch{
+            "firefly" or "mint" or "ranger" or "caramel" or "march" or "xiao" or "wanderer"=>"tint",
+            "wolf"=>"sock",_=>"none"},
+        "detailStyle"=>face=="snow"?"gray":"auto",
+        "tipStyle"=>face switch{"xiao" or "wanderer"=>"short","march"=>"angular",_=>"pale"},
+        "mouthStyle"=>face switch{
+            "mint"=>"smile","" or "yuan" or "wolf" or "snow" or "firefly"=>"auto",_=>"hidden"},
+        "outingMouth"=>face switch{
+            "nuomi" or "yue" or "teng"=>"angle","wolf"=>"triangle",
+            "" or "snow" or "firefly" or "mint"=>"smile",_=>"auto"},
         _=>""
     };
     public static string[] Names=>Palettes.Select(p=>p.Key).ToArray();
@@ -67,7 +82,8 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(string field in new[]{"faceContour","cheekFur","whiskers","chinStyle","chinColor","earShape",
-            "wolfLock","jadeCurl","blush","mole"})form.Remove(field);
+            "wolfLock","jadeCurl","blush","mole","innerEar","forehead","cheekGems","noseLines",
+            "chestStyle","chestColor","pawStyle","pawColor","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",
             "crownHorns","cloudEarring","tasselCollar","goldGuard","darkEars","cloudTail",

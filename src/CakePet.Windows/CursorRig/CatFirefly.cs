@@ -18,7 +18,7 @@ internal sealed partial class CatSurface
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var tint=new LinearGradientBrush(E(0,-58),E(0,25),
-                Color.FromArgb(218,247,224),look.Mint?Color.FromArgb(171,219,202):Color.FromArgb(72,149,159));
+                Color.FromArgb(218,247,224),look.InnerEar=="mint"?Color.FromArgb(171,219,202):Color.FromArgb(72,149,159));
             using var ear=new GraphicsPath();
             ear.AddBezier(E(-33,20),E(-30,-13),E(-18,-53),E(-6,-49));
             ear.AddBezier(E(-6,-49),E(5,-44),E(22,-21),E(30,-4));
@@ -128,7 +128,7 @@ internal sealed partial class CatSurface
     {
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        using var mint=new SolidBrush(Fade(look.Mark,opacity));
+        using var mint=new SolidBrush(Fade(look.PawColor,opacity));
         g.FillEllipse(mint,Box(center,49*paw,48*paw));
         g.Restore(saved);
     }
@@ -138,10 +138,10 @@ internal sealed partial class CatSurface
         if(pose.Has("outing")||pose.Peek>.1f||pose.Dizzy>.1f)return;
         var saved=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        if(!look.Xiao&&!look.Wanderer&&!BackVisible&&pose.Flat<.1f&&pose.Side<.4f)
+        if(look.ChestPatch&&!BackVisible&&pose.Flat<.1f&&pose.Side<.4f)
         {
             var chest=Mix(At(2),At(3),.38f);
-            using var cream=new SolidBrush(look.Mint?Color.FromArgb(250,251,243):Color.White);
+            using var cream=new SolidBrush(look.ChestColor);
             g.FillEllipse(cream,Box(chest,64,97));
         }
         // Only paint toes that are part of this silhouette. The far hock

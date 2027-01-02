@@ -60,7 +60,19 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool NightFlower {get;init;}
     public bool MoonHook {get;init;}
     public bool PetalCollar {get;init;}
-    public bool TintedPaws=>Firefly||Mint||Ranger||Caramel||March||Xiao||Wanderer;
+    public string InnerEar {get;init;}
+    public string Forehead {get;init;}
+    public bool CheekGems {get;init;}
+    public bool NoseLines {get;init;}
+    public bool ChestPatch {get;init;}
+    public Color ChestColor {get;init;}
+    public string PawStyle {get;init;}
+    public Color PawColor {get;init;}
+    public bool TintedPaws=>PawStyle=="tint";
+    public bool Socks=>PawStyle is "sock" or "striped";
+    public string TipStyle {get;init;}
+    public string MouthStyle {get;init;}
+    public string OutingMouth {get;init;}
     public bool StarPatch {get;init;}
     public bool RubyDrop {get;init;}
     public bool StarCollar {get;init;}
@@ -109,6 +121,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             v.ValueKind is JsonValueKind.True or JsonValueKind.False?v.GetBoolean():fallback;
         string Trait(string key)=>Text(key,CatTemplates.FeatureDefault(key,face));
         string chin=Trait("chinStyle");
+        bool fine=Text("pattern","")=="tabby"&&Text("stripeStyle",face=="wolf"?"fine":"wide")=="fine";
+        string paws=Text("pawStyle",fine?"striped":CatTemplates.FeatureDefault("pawStyle",face));
         string eye=Text("eyeStyle",Text("faceStyle",""));
         string effect=Text("eyeFill",Flag("gradientEyes")?(Text("still","")=="芝麻酥"?"split":"gradient"):"solid");
         bool legacyBlack=preset=="黑酥"&&Text("eyeLineColor","")==""&&Text("furColor","")=="000000"
@@ -119,9 +133,16 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             effect=="gradient",Flag("wrapPaw"),Flag("wrapTail"),Flag("pads"),
             Text("still","白酥") switch {"芝麻酥"=>"芝麻酥","元咪"=>"元咪","糯米团"=>"糯米团","雪花酥"=>"雪花酥","狼咪"=>"狼咪","咖啡喵"=>"咖啡喵","萤绒绒"=>"萤绒绒","月咪"=>"月咪","腾咪"=>"腾咪","薄荷猫"=>"薄荷猫","谐乐小喵"=>"谐乐小喵","不死途"=>"不死途","焦糖糕"=>"焦糖糕","冰糕"=>"冰糕","魈"=>"魈","流浪者"=>"流浪者","童话猫"=>"童话猫","星"=>"星","穹"=>"穹","克猫猫"=>"克猫猫",_=>"白酥"},Paint("mouthColor"),
             food,Text("faceStyle","")=="yuan",Text("faceStyle","") is "nuomi" or "yue" or "teng",Flag("bow"),
-            Text("faceStyle","")=="snow",Flag("earTag"),Paint("wrapColor"),
+            Trait("detailStyle")=="gray",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
+            InnerEar=Trait("innerEar"),Forehead=Trait("forehead"),
+            CheekGems=Optional("cheekGems",face=="robin"),NoseLines=Optional("noseLines",face=="caramel"),
+            ChestPatch=Trait("chestStyle")=="oval",
+            ChestColor=Text("chestColor","")!=""?Paint("chestColor"):face=="mint"?Color.FromArgb(250,251,243):Color.White,
+            PawStyle=paws,PawColor=Text("pawColor","")!=""?Paint("pawColor"):paws switch{
+                "tint"=>Paint("markColor"),"striped"=>Paint("stripeTipColor"),_=>Color.FromArgb(242,234,249)},
+            TipStyle=Trait("tipStyle"),MouthStyle=Trait("mouthStyle"),OutingMouth=Trait("outingMouth"),
             WolfLock=Optional("wolfLock",face=="wolf"),WolfEars=Trait("earShape")=="wolf",
             RoundFace=Trait("faceContour")=="round",CheekFur=Trait("cheekFur"),Whiskers=Trait("whiskers"),
             JadeCurl=Optional("jadeCurl",face=="xiao"),Blush=Optional("blush",face=="yuan"),Mole=Optional("mole",face=="yuan"),
@@ -152,7 +173,7 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             EyeAccentColor=Text("eyeAccentColor","")!=""?Paint("eyeAccentColor"):Paint("markColor"),
             LightEars=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("lightEars",out _)?Flag("lightEars"):Text("faceStyle","")=="nuomi",
             GlowTail=form.ValueKind==JsonValueKind.Object&&form.TryGetProperty("glowTail",out _)?Flag("glowTail"):Text("faceStyle","")=="firefly",
-            FineStripes=Text("pattern","")=="tabby"&&Text("stripeStyle",Text("faceStyle","")=="wolf"?"fine":"wide")=="fine",
+            FineStripes=fine,
             SplitIris=effect=="split",
             StripeTip=Paint("stripeTipColor"),
             EyeRim=Text("eyeRimColor","")!=""?Paint("eyeRimColor"):Color.FromArgb(143,128,163),
@@ -165,6 +186,23 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
 
 internal sealed partial class CatSurface
 {
+    private void PaintFaceDetails(GraphicsPath skin)
+    {
+        PaintChin(skin);
+        switch(look.InnerEar)
+        {
+            case "trailblazer": TrailEars(skin);break;
+            case "coffee": CoffeeEars(skin);break;
+            case "wolf": WolfHeadColors(skin);break;
+            case "mint": case "firefly": TintedFace(skin);break;
+        }
+        if(look.InnerEar=="robin"||look.CheekGems)RobinFace(skin);
+        if(look.InnerEar=="ranger"||look.Forehead=="brows")RangerFace(skin);
+        if(look.InnerEar=="pink"||look.NoseLines)CaramelFace(skin);
+        if(look.InnerEar is "xiao" or "wanderer"||look.Forehead is "gem" or "zigzag"||
+           look.Whiskers is "xiao" or "wanderer")TravelerFace(skin);
+    }
+
     private void PaintChin(GraphicsPath skin)
     {
         if(look.ChinStyle=="none")return;
@@ -240,10 +278,7 @@ internal sealed partial class CatSurface
             cheek.AddLine(At(5,-215,121),At(5,-215,-110));
             cheek.CloseFigure();
             g.SetClip(cheek,CombineMode.Intersect);
-            PaintChin(skin);
-            if(look.Robin)RobinFace(skin);
-            else if(look.Ranger)RangerFace(skin);
-            else if(look.TintedPaws&&!look.Xiao&&!look.Wanderer)TintedFace(skin);
+            PaintFaceDetails(skin);
             g.SetClip(skin,CombineMode.Intersect);
             using var mark=new SolidBrush(look.Mark);
             if(look.Pattern=="mask")g.FillEllipse(mark,Box(At(9),82,48));
@@ -256,21 +291,16 @@ internal sealed partial class CatSurface
             g.Restore(saved);
             return;
         }
-        if(joint==5)PaintChin(skin);
-        if(look.Trailblazer&&joint==5)TrailEars(skin);
-        if(look.Robin&&joint==5)RobinFace(skin);
-        if(look.TintedPaws||look.Robin&&joint==2)
+        if(joint==5)
         {
-            if(joint==5&&(look.Xiao||look.Wanderer))TravelerFace(skin);
-            else if(joint==5&&(look.Caramel||look.March))CaramelFace(skin);
-            else if(joint==5&&look.Ranger)RangerFace(skin);
-            else if(joint==5)TintedFace(skin);
-            else if(joint==2)TintedBody(skin);
+            PaintFaceDetails(skin);
+            if(look.JadeEars)JadeEars(skin);
         }
-        if(look.JadeEars&&joint==5)JadeEars(skin);
-        if(look.JadeScales&&joint==2)JadeScales(skin);
-        if(look.Coffee&&joint==5)CoffeeEars(skin);
-        if(look.Wolf&&joint==5)WolfHeadColors(skin);
+        if(joint==2)
+        {
+            if(look.TintedPaws||look.ChestPatch)TintedBody(skin);
+            if(look.JadeScales)JadeScales(skin);
+        }
         if(look.FineStripes){FineStripes(skin,joint);return;}
         if(look.Pattern=="mask"&&joint==5)
         {

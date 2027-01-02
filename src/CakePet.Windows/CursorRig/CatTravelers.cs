@@ -11,8 +11,8 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var mark=new SolidBrush(look.Mark);
-        using var earInk=Stroke(look.Xiao?look.Line:Color.FromArgb(219,157,163),4);
-        for(int j=6;j<=7;j++)
+        using var earInk=Stroke(look.InnerEar=="xiao"?look.Line:Color.FromArgb(219,157,163),4);
+        if(look.InnerEar is "xiao" or "wanderer")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var inner=new GraphicsPath();
@@ -22,14 +22,17 @@ internal sealed partial class CatSurface
             inner.AddLine(E(6,-9),E(10,1));
             inner.CloseFigure();
             g.FillPath(mark,inner);
-            if(look.Wanderer)g.DrawBezier(earInk,E(-29,-25),E(-16,-24),E(-6,-17),E(2,-10));
+            if(look.InnerEar=="wanderer")g.DrawBezier(earInk,E(-29,-25),E(-16,-24),E(-6,-17),E(2,-10));
         }
         var bridge=(bones[8].Translation+bones[9].Translation)*.5f;
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        if(look.Xiao)
+        if(look.Forehead=="gem")
         {
             using var gem=new SolidBrush(Color.FromArgb(201,181,248));
             g.FillPolygon(gem,new[]{M(0,-115),M(15,-87),M(0,-58),M(-15,-87)});
+        }
+        if(look.Whiskers=="xiao")
+        {
             using var gleam=Stroke(look.Mark,5);
             for(int s=-1;s<=1;s+=2)
             {
@@ -37,12 +40,15 @@ internal sealed partial class CatSurface
                 g.DrawLine(gleam,M(141*s,78),M(170*s,78));
             }
         }
-        else
+        else if(look.Whiskers=="wanderer")
         {
             using var whisker=Stroke(look.Mark,4);
             for(int side=-1;side<=1;side+=2)
                 for(int k=-1;k<=1;k++)
                     g.DrawLine(whisker,M(135*side,60+9*k),M(171*side,57+13*k));
+        }
+        if(look.Forehead=="zigzag")
+        {
             using var edge=Stroke(look.Line,6);
             g.DrawLines(edge,new[]{M(-40,-117),M(-50,-61),M(0,-94),M(50,-61),M(40,-117)});
         }

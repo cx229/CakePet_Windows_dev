@@ -14,7 +14,7 @@ internal sealed partial class CatSurface
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
         using var pink=new SolidBrush(Color.FromArgb(241,141,175));
         using var rose=Stroke(Color.FromArgb(196,93,136),4);
-        for(int j=6;j<=7;j++)
+        if(look.InnerEar=="pink")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var ear=new GraphicsPath();
@@ -25,7 +25,7 @@ internal sealed partial class CatSurface
             g.DrawLine(rose,E(-15,-20),E(-10,-7));
             g.DrawLine(rose,E(-4,-25),E(3,-11));
         }
-        if(!look.March)for(int s=-1;s<=1;s+=2)g.DrawLine(rose,M(7*s,-43),M(5*s,-31));
+        if(look.NoseLines)for(int s=-1;s<=1;s+=2)g.DrawLine(rose,M(7*s,-43),M(5*s,-31));
         g.Restore(state);
     }
 

@@ -6,7 +6,6 @@ namespace CakePet.Windows.CursorRig;
 
 internal sealed partial class CatSurface
 {
-    private static readonly Color WolfCream=Color.FromArgb(242,234,249);
 
     // Sculpt the actual cheek edge, keeping the ink and fill on the same rim.
     private void ShapedCheeks(List<PointF> rim,ReadOnlySpan<float> profile)
@@ -183,10 +182,10 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.SetClip(pawShape,CombineMode.Intersect);
-        using var tip=new SolidBrush(Fade(look.FineStripes?look.StripeTip:WolfCream,amount));
+        using var tip=new SolidBrush(Fade(look.PawColor,amount));
         float top=seated?-75:-8;
         g.FillPolygon(tip,new[]{q(-70,top),q(70,top),q(70,70),q(-70,70)});
-        if(look.FineStripes)
+        if(look.PawStyle=="striped")
         {
             using var band=Stroke(Fade(look.Mark,amount),13);
             for(int i=0;i<2;i++)g.DrawLine(band,q(-22,top-20-i*24),q(20,top-16-i*24));

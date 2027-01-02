@@ -11,7 +11,7 @@ internal sealed partial class PackageEditorPage
 {
     private static readonly string[] FoodArtIds=["","白酥","芝麻酥","milk","糯米团","雪花酥","狼咪","咖啡喵","萤绒绒","薄荷猫","谐乐小喵","不死途","焦糖糕","冰糕"];
     private static readonly string[] FoodArtLabels=FoodArtIds.Select(CatProfiles.Prop).ToArray();
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string[]> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
+    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
@@ -20,7 +20,13 @@ internal sealed partial class PackageEditorPage
         string Read(string key,string fallback="")=>form[key]?.ToString()??fallback;
         string faceId=Read("faceStyle");
         string Feature(string key)=>Read(key,CatTemplates.FeatureDefault(key,faceId));
+        string PawStyle()=>Read("pawStyle",Read("pattern")=="tabby"&&Read("stripeStyle",faceId=="wolf"?"fine":"wide")=="fine"
+            ?"striped":CatTemplates.FeatureDefault("pawStyle",faceId));
         string Fallback(string key)=>key switch{
+            "pawColor"=>PawStyle() switch{
+                "tint"=>Read("markColor","C6CCD6").TrimStart('#'),
+                "striped"=>Read("stripeTipColor","F2EAF9").TrimStart('#'),_=>"F2EAF9"},
+            "chestColor"=>faceId=="mint"?"FAFBF3":"FFFFFF",
             "chinColor"=>Feature("chinStyle") switch{
                 "oval"=>"F2EAF9","wide" or "point"=>Read("markColor","C6CCD6").TrimStart('#'),
                 "arc" when faceId=="mint"=>"FAFBF3",_=>"FFFFFF"},
@@ -32,9 +38,7 @@ internal sealed partial class PackageEditorPage
             _=>CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null)};
         void Set(string key,JsonNode value)
         {
-            bool keepEyes=key=="faceStyle"&&form["eyeStyle"]==null;
-            if(keepEyes)form["eyeStyle"]=faceId;
-            form[key]=value;update(keepEyes?["eyeStyle",key]:[key]);rebuild();
+            form[key]=value;update(key);rebuild();
         }
         void Row(string key,string label,FrameworkElement control)
         {
@@ -89,52 +93,52 @@ internal sealed partial class PackageEditorPage
                     .Select(x=>uint.TryParse(x.Value?.ToString()?.TrimStart('#'),NumberStyles.HexNumber,null,out var n)?n:0u);
                 if(!NativeColorDialog.TryChoose(Window.GetWindow(buttonOwner),0xff000000u|Convert.ToUInt32(value,16),out var argb,colors))return;
                 form[key]=value=(argb&0xffffff).ToString("X6");
-                Display();update([key]);
+                Display();update(key);
+                if(key is "markColor" or "stripeTipColor")rebuild();
             });
             button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={sample,code}};
             Row(key,label,button);
         }
         if(!facial)
         {
-            var names=CatTemplates.Names;
-            var copy=new ComboBox{ItemsSource=new[]{"套用预装外观…"}.Concat(names.Select(CatProfiles.Display)).ToArray(),
-                SelectedIndex=0,FontSize=12,MinHeight=26,Padding=new Thickness(5,2,5,2),Margin=new Thickness(0,1,0,4),
-                ToolTip="复制外观、五官、比例和预装装扮，保留当前角色、食物及自定义装扮"};
-            copy.SelectionChanged+=(_,_)=>{
-                if(copy.SelectedIndex<1)return;
-                var fields=AppearanceLibrary.CopyVisuals(form,names[copy.SelectedIndex-1]);
-                update(fields);rebuild();
-            };
-            root.Children.Add(copy);
             Group("脸型与细节");
-            Options("faceStyle","基础样式",
-                ["","yuan","nuomi","snow","wolf","coffee","firefly","yue","teng","mint","robin","ranger","caramel","march","xiao","wanderer","klein","trailblazer"],
-                ["基础","元咪","糯米团","雪花酥","游戏糕手","墨镜猫咪","萤绒绒","饮月咪","腾荒咪","薄荷猫","谐乐小喵","不死喵","焦糖糕","冰糕","魈","流浪者、童话猫","克猫猫","开拓者"],"");
             Options("faceContour","脸型",["normal","round"],["标准","圆脸"],Feature("faceContour"));
             Options("cheekFur","脸颊毛",["smooth","wolf","trailblazer","robin","ranger","mint"],
                 ["平滑","银狼","开拓者","谐乐小喵","不死喵","薄荷猫"],Feature("cheekFur"));
-            Options("whiskers","胡须",["none","wolf","coffee","caramel"],["无","银狼","墨镜猫咪","焦糖糕"],Feature("whiskers"));
+            Options("whiskers","胡须",["none","wolf","coffee","caramel","xiao","wanderer"],["无","外弯","上挑","短须","双线","三线"],Feature("whiskers"));
             Options("chinStyle","下巴花纹",["none","oval","arc","wide","point","wave"],
                 ["无","椭圆","圆弧","宽弧","尖角","波浪"],Feature("chinStyle"));
             if(Feature("chinStyle")!="none")Paint("chinColor","下巴颜色");
+            Options("forehead","额纹",["none","gem","zigzag","brows"],["无","菱形印记","折线","双眉斑"],Feature("forehead"));
+            Flag("cheekGems","颊侧宝石",faceId=="robin");
+            Flag("noseLines","鼻梁短纹",faceId=="caramel");
             Flag("jadeCurl","额前翘毛",faceId=="xiao");
             Flag("blush","腮红",faceId=="yuan");
             Flag("mole","眼下痣",faceId=="yuan");
             Group("耳朵与尾巴");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
+            Options("innerEar","内耳样式",
+                ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer"],
+                ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边"],Feature("innerEar"));
             var tail=new ComboBox{ItemsSource=new[]{"猫尾","蓬松狼尾"},SelectedIndex=Read("brushTail")=="true"?1:0};
             tail.SelectionChanged+=(_,_)=>{if(tail.SelectedIndex>=0)Set("brushTail",tail.SelectedIndex==1);};
             Row("brushTail","尾型",tail);
+            if(Read("whiteTip")=="true")Options("tipStyle","浅色尾尖样式",["pale","angular","short"],["浅色斜纹","花纹色斜纹","花纹色短尾尖"],Feature("tipStyle"));
             Group("毛色与花纹");
             Paint("furColor","毛色");Paint("outlineColor","描边颜色");
             Options("pattern","花纹",["plain","tabby","spots","mask"],["纯色","条纹","斑点","面罩"],"plain");
             string pattern=Read("pattern","plain");
             string kind=Read("stripeStyle",faceId=="wolf"?"fine":"wide");
             if(pattern=="tabby")Options("stripeStyle","条纹类型",["wide","fine"],["宽条纹","细条纹"],kind);
-            Paint("markColor",faceId=="trailblazer"&&pattern=="plain"?"内耳颜色":"花纹颜色");
-            if(pattern=="tabby"&&kind=="fine")Paint("stripeTipColor","尾尖与爪尖颜色");
+            Paint("markColor","花纹颜色");
+            Options("detailStyle","细节线条",["auto","gray"],["自动","浅灰"],Feature("detailStyle"));
+            if(pattern=="tabby"&&kind=="fine")Paint("stripeTipColor","尾尖颜色");
             else if(Read("indigoTail")=="true")Paint("stripeTipColor","渐变尾尖颜色");
-            Group("肉垫");
+            Group("胸前与四肢");
+            Options("chestStyle","胸前花纹",["none","oval"],["无","椭圆"],Feature("chestStyle"));
+            if(Feature("chestStyle")=="oval")Paint("chestColor","胸前颜色");
+            Options("pawStyle","爪部花纹",["none","tint","sock","striped"],["无","爪尖","短袜","条纹短袜"],PawStyle());
+            if(PawStyle()!="none")Paint("pawColor","爪部颜色");
             var pads=Ui.Switch(Read("pads")=="true");
             pads.Click+=(_,_)=>Set("pads",pads.IsChecked==true);
             Row("pads","露出肉垫",pads);
@@ -184,7 +188,10 @@ internal sealed partial class PackageEditorPage
             if(eye is "nuomi" or "yue" or "amber" or "indigo" or "storybook")Paint("eyeAccentColor",eye is "nuomi" or "yue"?"眼下缘颜色":"眼角颜色");
         }
         if(eye is not ("" or "yuan" or "ring" or "indigo" or "storybook"))Paint("highlightColor","高光颜色");
-        Group("嘴巴");Paint("mouthColor","嘴内颜色");
+        Group("嘴巴");
+        Options("mouthStyle","日常嘴型",["auto","hidden","smile"],["随动作","隐藏","微笑"],Feature("mouthStyle"));
+        Options("outingMouth","外出嘴型",["auto","smile","angle","triangle"],["随动作","微笑","折线","三角"],Feature("outingMouth"));
+        Paint("mouthColor","嘴内颜色");
         return eyePanel;
     }
 

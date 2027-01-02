@@ -9,7 +9,7 @@ internal sealed partial class CatSurface
     {
         // The breast faces the ground during a stretch and is hidden by
         // the arms or chin in folded rests. Keep the chin patch on the head.
-        if(look.TintedPaws||look.Robin||pose.LongStretch&&tips.Length==1)
+        if(look.TintedPaws||look.ChestPatch||pose.LongStretch&&tips.Length==1)
         {
             using var mask=new GraphicsPath();
             mask.AddPolygon(edge.Points.ToArray());
@@ -70,7 +70,7 @@ internal sealed partial class CatSurface
         PointF Cuff(float x,float y)=>F(-y,cover?x+.46f*y:x-.32f*y);
         if(look.GoldGuard)GoldGuard(arm,Cuff,1,46);
         else if(look.WrapPaw)Wrap(arm,(x,y)=>Cuff(x,y+46),1);
-        else if(look.FineStripes||look.Wolf)WolfSock(arm,Cuff,1,true);
+        else if(look.Socks)WolfSock(arm,Cuff,1,true);
         using var ink=Stroke(Detail,9);
         g.DrawPath(ink,arm);
     }
@@ -108,6 +108,6 @@ internal sealed partial class CatSurface
         PointF Band(float x,float y)=>B(13,y-42,x);
         if(look.GoldGuard)GoldGuard(pawShape,Band,1,0);
         else if(look.WrapPaw)Wrap(pawShape,Band,1);
-        else if(look.Wolf||look.FineStripes)WolfSock(pawShape,Band,1,true);
+        else if(look.Socks)WolfSock(pawShape,Band,1,true);
     }
 }

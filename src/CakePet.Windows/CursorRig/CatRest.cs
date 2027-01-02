@@ -77,7 +77,7 @@ internal sealed partial class CatSurface
         using var pen=Stroke(Fade(Detail,opacity),9);
         if(filled)g.FillPath(body,path);
         if(look.TintedPaws)MintTip(path,Q(0,-12),opacity);
-        else if(look.Wolf||look.FineStripes)WolfSock(path,Q,opacity,true);
+        else if(look.Socks)WolfSock(path,Q,opacity,true);
         if(joint==13)
         {
             if(look.GoldGuard)GoldGuard(path,Q,opacity,-Math.Min(54,extent*.43f));
