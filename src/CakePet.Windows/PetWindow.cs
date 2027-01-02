@@ -193,7 +193,7 @@ internal sealed class PetWindow
         engine.ForageLandingRange=settings.ForageLandingRange;engine.ForageLandingLimit=settings.ForageLandingLimit;
         engine.ForageLeapInterval=settings.ForageLeapInterval;
         engine.ForageLeapEnabled=settings.ForageLeap;engine.ForageLeapProbability=settings.ForageLeapProbability;engine.LeapProbability=settings.LeapProbability;engine.LeapSpeed=settings.LeapSpeed;engine.ForageMultiplier=settings.ForageMultiplier;engine.FeedGrowth=role.Package.AnchorRes*settings.FeedGrowth;engine.MaxDisplaySize=role.Package.AnchorRes*settings.MaxScale;
-        engine.BaseScale=settings.Scale;
+        engine.DefaultScale=SettingLimits.ResetValue(settings,"Scale");
         if(old.Scale!=settings.Scale||!configured)engine.Resize(role.Package.AnchorRes*settings.Scale);
         else if(old.MaxScale!=settings.MaxScale&&CurrentScale>settings.MaxScale)engine.Resize(role.Package.AnchorRes*settings.MaxScale);
         configured=true;opacity=settings.Opacity;fullScreen=settings.FullScreen;ClickThrough=settings.ClickThrough;pixelHit=settings.PixelHit;thinkingEnabled=settings.Thinking&&globalThinking;role.Thoughts.Enabled=thinkingEnabled;role.Thoughts.RestDuration=new Interval(settings.ThoughtRestMin*1000,settings.ThoughtRestMax*1000);

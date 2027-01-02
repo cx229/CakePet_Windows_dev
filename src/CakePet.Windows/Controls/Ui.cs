@@ -4,7 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Globalization;
 namespace CakePet.Windows;
-internal static class Ui
+internal static partial class Ui
 {
     private static bool themeLoaded;
     private const string ThemeKey=@"HKEY_CURRENT_USER\Software\CakePet";
@@ -254,32 +254,21 @@ internal static class Ui
     }
     public static TextBox NumericBox(double value,double width=68)=>new(){Text=value.ToString("0.###",CultureInfo.InvariantCulture),Width=width,Padding=new Thickness(5,4,5,4),MinHeight=26,HorizontalContentAlignment=HorizontalAlignment.Right,VerticalContentAlignment=VerticalAlignment.Center};
     public static CheckBox Switch(bool value,bool enabled=true)=>new(){IsChecked=value,IsEnabled=enabled,Width=44,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-    internal static FrameworkElement ResetSlider(Slider slider,double value)
-    {
-        var initial=Math.Clamp(value,slider.Minimum,slider.Maximum);
-        var dock=new DockPanel();
-        var reset=Light("↺",()=>slider.Value=initial);
-        reset.ToolTip="恢复默认值 "+initial.ToString("0.###",CultureInfo.InvariantCulture);
-        reset.Margin=new Thickness(3,0,0,0);reset.Padding=new Thickness(5,2,5,2);reset.MinWidth=26;
-        DockPanel.SetDock(reset,Dock.Right);dock.Children.Add(reset);
-        var marker=new Border{Width=3,Height=7,CornerRadius=new CornerRadius(1.5),Background=Brush("Accent"),
-            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
-        void Place()
-        {
-            double ratio=(initial-slider.Minimum)/Math.Max(1e-9,slider.Maximum-slider.Minimum);
-            marker.Margin=new Thickness(slider.Margin.Left+8+ratio*Math.Max(0,slider.ActualWidth-19),0,0,0);
-        }
-        slider.SizeChanged+=(_,_)=>Place();
-        dock.Children.Add(new Grid{Children={slider,marker}});
-        return dock;
-    }
-    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false,Action<double>? showGuide=null,Action? hideGuide=null,double? defaultValue=null)
+    public static FrameworkElement NumberRow(string title,string note,double value,double min,double max,double step,string unit,Action<double> changed,Func<double>? liveValue=null,Action<Action>? registerRefresh=null,bool androidLayout=false,Action<double>? showGuide=null,Action? hideGuide=null,double? defaultValue=null,RangeEdit? range=null)
     {
         var right=new Grid();right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(68)});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var box=NumericBox(value,68);box.HorizontalAlignment=HorizontalAlignment.Stretch;
         var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=step,SmallChange=step,LargeChange=step*5,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Margin=new Thickness(0,0,12,0),Value=Math.Clamp(value,min,max)};
         right.Children.Add(slider);Grid.SetColumn(box,1);right.Children.Add(box);if(unit.Length>0){var u=Text(unit,11,true);u.Margin=new Thickness(6,0,0,0);u.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(u,2);right.Children.Add(u);}
         bool syncing=false;double last=slider.Value;
+        void ApplyRange(double low,double high,bool preview){
+            syncing=true;
+            slider.Maximum=Math.Max(slider.Maximum,high);slider.Minimum=min=low;slider.Maximum=max=high;
+            slider.Value=Math.Clamp(last,min,max);
+            box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);
+            if(!preview)last=slider.Value;
+            syncing=false;
+        }
         void Publish(){if(last==slider.Value)return;last=slider.Value;changed(last);}
         slider.ValueChanged+=(_,_)=>{if(syncing)return;syncing=true;box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();};
         void Commit(){if(syncing)return;syncing=true;if(double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v))slider.Value=Math.Clamp(v,min,max);box.Text=slider.Value.ToString("0.###",CultureInfo.InvariantCulture);syncing=false;Publish();}
@@ -289,9 +278,9 @@ internal static class Ui
         {
             right.Children.Remove(slider);right.ColumnDefinitions.Clear();right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});right.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             Grid.SetColumn(box,0);if(right.Children.Count>1)Grid.SetColumn(right.Children[1],1);box.Width=72;box.FontSize=16;box.HorizontalContentAlignment=HorizontalAlignment.Center;slider.Margin=new Thickness(0,2,0,0);slider.Height=24;
-            var vertical=new StackPanel();vertical.Children.Add(Pair(Caption(title,note),right));vertical.Children.Add(ResetSlider(slider,defaultValue??value));row=vertical;
+            var vertical=new StackPanel();vertical.Children.Add(Pair(Caption(title,note),right));vertical.Children.Add(ResetSlider(slider,defaultValue??value,unit,range,ApplyRange));row=vertical;
         }
-        else {right.Children.Remove(slider);right.Children.Add(ResetSlider(slider,defaultValue??value));row=SettingsRow(title,note,right,360,300);}
+        else {right.Children.Remove(slider);right.Children.Add(ResetSlider(slider,defaultValue??value,unit,range,ApplyRange));row=SettingsRow(title,note,right,360,300);}
         if(liveValue!=null&&registerRefresh!=null)registerRefresh(()=>{
             if(box.IsKeyboardFocusWithin||slider.IsMouseCaptureWithin||slider.IsKeyboardFocusWithin)return;
             double actual=liveValue();if(!double.IsFinite(actual))return;

@@ -333,7 +333,7 @@ internal sealed partial class PackageEditorPage
         new("movement.drag","拖动","role","movement","","设置角色的拖动状态。",new PickerParameter[]{new("enabled","boolean",true,null)}),
         new("size.subtract","缩小角色","role","size","","从当前大小倍率中减去指定数值，受大小下限限制。",new PickerParameter[]{new("value","number",true,null)}),
         new("size.set","设置角色大小","role","size","","将角色大小调整为指定倍率，受大小阈值限制。",new PickerParameter[]{new("value","number",true,null)}),
-        new("size.reset","恢复角色大小","role","size","","将角色恢复为软件设定的初始大小倍率。",new PickerParameter[]{}),
+        new("size.reset","恢复角色大小","role","size","","将当前实例恢复为大小滑条标记的默认倍率。",new PickerParameter[]{}),
         new("facing.reverse","反转朝向","role","facing","","反转角色当前朝向。",new PickerParameter[]{}),
         new("size.add","增加大小","role","size","","在当前大小倍率上增加指定数值，受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),
         new("size.multiply","按倍率缩放","role","size","","将当前大小乘以指定倍率，结果受角色大小设置约束。",new PickerParameter[]{new("value","number",true,null)}),

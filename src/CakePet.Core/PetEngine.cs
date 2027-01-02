@@ -498,8 +498,8 @@ public sealed partial class PetEngine : IDisposable
         if(!double.IsFinite(amount)||amount<=0)return;
         Resize(Math.Min(Math.Max(DisplaySize,MaxDisplaySize),DisplaySize+amount));
     }
-    public double? BaseScale {get;set;}
-    public void RestoreSize()=>Resize(Math.Clamp(Role.Package.AnchorRes*(BaseScale??Role.AppliedSettings.Scale),1,Math.Max(1,MaxDisplaySize)));
+    public double? DefaultScale {get;set;}
+    public void RestoreSize()=>Resize(Math.Clamp(Role.Package.AnchorRes*(DefaultScale??SettingLimits.ResetValue(Role.AppliedSettings,"Scale")),1,Math.Max(1,MaxDisplaySize)));
     public void Resize(double size)
     {
         if(!double.IsFinite(size)||size<=0||size==DisplaySize)return;

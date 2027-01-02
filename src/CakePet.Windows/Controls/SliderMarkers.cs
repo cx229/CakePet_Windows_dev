@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CakePet.Windows;
+
+internal static partial class Ui
+{
+    internal sealed record RangeEdit(double Floor,double Ceiling,double Factory,Action<double,double,double> Commit);
+    internal static FrameworkElement ResetSlider(Slider slider,double value,string unit="",RangeEdit? range=null,
+        Action<double,double,bool>? display=null)
+    {
+        double low=slider.Minimum,high=slider.Maximum,normal=Math.Clamp(value,low,high);
+        var dock=new DockPanel();
+        var reset=Light("↺",()=>slider.Value=normal);
+        reset.Margin=new Thickness(3,0,0,0);reset.Padding=new Thickness(5,2,5,2);reset.MinWidth=26;
+        DockPanel.SetDock(reset,Dock.Right);dock.Children.Add(reset);
+        var group=new StackPanel();
+        var lane=new Canvas{Height=range==null?8:18,Margin=new Thickness(slider.Margin.Left,-2,slider.Margin.Right,0)};
+        group.Children.Add(slider);group.Children.Add(lane);dock.Children.Add(group);
+        string Format(double n)=>n.ToString("0.###",CultureInfo.InvariantCulture)+unit;
+        var marks=new FrameworkElement[3];
+        string[] names=["下界","默认值","上界"];
+        double Read(int i)=>i==0?low:i==1?normal:high;
+        double Travel()=>Math.Max(1,lane.ActualWidth-18);
+        void Place(){
+            reset.ToolTip="恢复默认值 "+Format(normal);
+            for(int i=0;i<3;i++){
+                if(marks[i] is not {} m)continue;
+                double left=Travel()*(Read(i)-low)/Math.Max(high-low,1e-9);
+                if(i==1&&range!=null&&Travel()>36)left=Math.Clamp(left,18,Travel()-18);
+                Canvas.SetLeft(m,left);
+                if(range!=null){
+                    m.ToolTip=names[i]+"  "+Format(Read(i))+" · 左右拖动或双击输入";
+                    System.Windows.Automation.AutomationProperties.SetName(m,names[i]+" "+Format(Read(i)));
+                }
+            }
+        }
+        lane.SizeChanged+=(_,_)=>Place();
+        if(range==null){
+            marks[1]=new TextBlock{Text="◆",Width=18,FontSize=8,TextAlignment=TextAlignment.Center,Foreground=Brush("Accent"),IsHitTestVisible=false};
+            lane.Children.Add(marks[1]);Place();return dock;
+        }
+        double step=slider.TickFrequency;
+        var bubble=Text("",12);bubble.Foreground=Brush("Ink");
+        var tip=new Popup{PlacementTarget=lane,Placement=PlacementMode.Relative,AllowsTransparency=true,IsHitTestVisible=false,
+            Child=new Border{Background=Brush("Surface"),BorderBrush=Brush("Accent"),BorderThickness=new Thickness(1),
+                CornerRadius=new CornerRadius(6),Padding=new Thickness(9,4,9,4),Child=bubble}};
+        (double Lo,double Hi,double Def) saved=(low,high,normal);
+        void Save(){
+            Place();
+            if(saved!=(low,high,normal)){
+                display?.Invoke(low,high,false);
+                range.Commit(low,high,normal);
+            }
+            saved=(low,high,normal);
+        }
+        void Restore(){
+            (low,high,normal)=saved;display?.Invoke(low,high,true);Place();
+        }
+        void Change(int i,double x){
+            (low,high,normal)=saved;
+            x=Math.Round(x,8);
+            if(i==0)low=Math.Clamp(x,range.Floor,Math.Max(range.Floor,high-step));
+            if(i==2)high=Math.Clamp(x,Math.Min(range.Ceiling,low+step),range.Ceiling);
+            normal=Math.Clamp(i==1?x:normal,low,high);
+            display?.Invoke(low,high,true);Place();
+        }
+        void Edit(int i,FrameworkElement button){
+            var box=NumericBox(Read(i),84);
+            var label=Text(names[i],12);label.VerticalAlignment=VerticalAlignment.Center;
+            var popup=new Popup{PlacementTarget=button,Placement=PlacementMode.Bottom,AllowsTransparency=true,StaysOpen=false,
+                Child=new Border{Padding=new Thickness(8),CornerRadius=new CornerRadius(7),Background=Brush("Surface"),
+                    BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),
+                    Child=new StackPanel{Orientation=Orientation.Horizontal,Children={label,box}}}};
+            bool cancel=false;
+            popup.Opened+=(_,_)=>{box.Focus();box.SelectAll();};
+            popup.Closed+=(_,_)=>{
+                if(!cancel&&double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var v)&&double.IsFinite(v)){
+                    Change(i,range.Floor+Math.Round((v-range.Floor)/step)*step);Save();
+                }
+            };
+            box.KeyDown+=(_,e)=>{if(e.Key is Key.Enter or Key.Escape){cancel=e.Key==Key.Escape;e.Handled=true;popup.IsOpen=false;}};
+            popup.IsOpen=true;
+        }
+        void Add(int i){
+            var mark=new Border{Background=Brushes.Transparent,Width=18,Height=18,Focusable=true,Cursor=Cursors.SizeWE,
+                Child=new System.Windows.Shapes.Path{Data=Geometry.Parse(i switch{
+                    0=>"M10,0 L1,5 L10,10 Z",1=>"M5,0 L10,5 L5,10 L0,5 Z",_=>"M0,0 L9,5 L0,10 Z"}),
+                    Fill=Brush(i==1?"Accent":"Muted"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+            marks[i]=mark;lane.Children.Add(mark);
+            ToolTipService.SetInitialShowDelay(mark,180);
+            double start=0,origin=0;
+            void End(bool cancel){
+                tip.IsOpen=false;
+                ToolTipService.SetIsEnabled(mark,true);mark.ReleaseMouseCapture();
+                if(cancel)Restore();else Save();
+            }
+            mark.MouseLeftButtonDown+=(_,e)=>{
+                e.Handled=true;mark.Focus();
+                if(e.ClickCount==2){Edit(i,mark);return;}
+                if(!mark.CaptureMouse())return;
+                start=e.GetPosition(lane).X;origin=Read(i);ToolTipService.SetIsEnabled(mark,false);
+            };
+            mark.MouseMove+=(_,e)=>{
+                if(!mark.IsMouseCaptured)return;
+                double x=e.GetPosition(lane).X,dx=x-start;
+                bool slow=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+                double delta=i==1?dx*(saved.Hi-saved.Lo)/Travel():
+                    dx*Math.Max(step/4,(saved.Hi-saved.Lo)/Travel());
+                if(!slow&&i!=1)delta*=1+Math.Max(0,Math.Abs(dx)-90)/90;
+                Change(i,origin+Math.Round(delta/(slow?5:1)/step)*step);
+                bubble.Text=names[i]+"  "+Format(Read(i));tip.HorizontalOffset=x+8;tip.VerticalOffset=-52;tip.IsOpen=true;
+            };
+            mark.MouseLeftButtonUp+=(_,e)=>{if(mark.IsMouseCaptured){e.Handled=true;End(false);}};
+            mark.LostMouseCapture+=(_,_)=>{if(!ToolTipService.GetIsEnabled(mark)){tip.IsOpen=false;Restore();ToolTipService.SetIsEnabled(mark,true);}};
+            mark.KeyDown+=(_,e)=>{
+                if(mark.IsMouseCaptured){if(e.Key==Key.Escape)End(true);return;}
+                if(e.Key==Key.Enter)Edit(i,mark);
+                else if(e.Key is Key.Left or Key.Right){Change(i,Read(i)+(e.Key==Key.Left?-step:step));Save();}
+                else return;
+                e.Handled=true;
+            };
+            mark.MouseWheel+=(_,e)=>{if(!mark.IsMouseCaptured&&mark.IsKeyboardFocused){e.Handled=true;Change(i,Read(i)+Math.Sign(e.Delta)*step);Save();}};
+            var factory=new MenuItem{Header="恢复初始范围和默认值"};
+            factory.Click+=(_,_)=>{low=range.Floor;high=range.Ceiling;normal=Math.Clamp(range.Factory,low,high);Save();};
+            mark.ContextMenu=new ContextMenu{Items={factory}};
+        }
+        Add(0);Add(1);Add(2);Place();
+        slider.AutoToolTipPlacement=AutoToolTipPlacement.TopLeft;
+        slider.AutoToolTipPrecision=step>=1?0:step>=.1?1:2;
+        return dock;
+    }
+}

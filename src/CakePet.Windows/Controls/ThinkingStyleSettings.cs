@@ -6,7 +6,7 @@ namespace CakePet.Windows;
 internal static class ThinkingStyleSettings
 {
     public static Color ColorOf(uint v, double alpha=1)=>Color.FromArgb((byte)Math.Round(Math.Clamp(alpha,0,1)*255),(byte)(v>>16),(byte)(v>>8),(byte)v);
-    public static void Add(StackPanel page,Func<ThinkingStyle> current,Action<Func<ThinkingStyle,ThinkingStyle>> change,string sample,Func<bool> available,List<Action> dependencies,Func<RoleSettings>? settings=null,Action<string>? applyItem=null,bool androidLayout=false,FrameworkElement? frequency=null)
+    public static void Add(StackPanel page,Func<ThinkingStyle> current,Action<Func<ThinkingStyle,ThinkingStyle>> change,string sample,Func<bool> available,List<Action> dependencies,Func<RoleSettings>? settings=null,Action<string>? applyItem=null,bool androidLayout=false,FrameworkElement? frequency=null,Func<string,double,Ui.RangeEdit?>? rangeFor=null)
     {
         var previewText=new TextBlock{Text=sample,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center};
         var preview=new Border{CornerRadius=new CornerRadius(7),Padding=new Thickness(10,5,10,5),Child=previewText,HorizontalAlignment=HorizontalAlignment.Center};
@@ -16,7 +16,7 @@ internal static class ThinkingStyleSettings
         SettingCard Card(string title,string note,bool? on=null,Action<bool>? toggle=null,Func<bool>? extra=null)
         {var c=new SettingCard(title,note,on,toggle,collapsible:!androidLayout||on.HasValue,androidLayout:androidLayout,headerless:androidLayout&&!on.HasValue);if(androidLayout){var label=Ui.Text(title=="气泡背景"?"背景":title,14,true);label.Margin=new Thickness(4,18,0,6);page.Children.Add(label);}page.Children.Add(c);void Update(){c.Visibility=androidLayout||available()?Visibility.Visible:Visibility.Collapsed;c.SetAvailable(extra?.Invoke()??true);if(androidLayout)c.Opacity=available()?1:0.48;}dependencies.Add(Update);Update();return c;}
         void Number(SettingCard c,string title,string note,double val,double min,double max,double step,string unit,Func<ThinkingStyle,double,ThinkingStyle> patch,string key,double factor=1)
-        {if(settings!=null&&SettingLimits.Specs.FirstOrDefault(s=>s.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(settings(),spec);min=limit.Min*factor;max=limit.Max*factor;}var row=Ui.NumberRow(title,note,val,min,max,step,unit,v=>Set(s=>patch(s,v)),androidLayout:androidLayout,defaultValue:SettingLimits.ResetValue(settings?.Invoke()??new RoleSettings(),key)*factor);c.Add(applyItem!=null?Ui.Pair(row,Ui.Light("应用本项",()=>applyItem(key))):row);}
+        {if(settings!=null&&SettingLimits.Specs.FirstOrDefault(s=>s.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(settings(),spec);min=limit.Min*factor;max=limit.Max*factor;}var row=Ui.NumberRow(title,note,val,min,max,step,unit,v=>Set(s=>patch(s,v)),androidLayout:androidLayout,defaultValue:SettingLimits.ResetValue(settings?.Invoke()??new RoleSettings(),key)*factor,range:rangeFor?.Invoke(key,factor));c.Add(applyItem!=null?Ui.Pair(row,Ui.Light("应用本项",()=>applyItem(key))):row);}
         void Flag(SettingCard c,string title,string note,bool val,Func<ThinkingStyle,bool,ThinkingStyle> patch){var sw=Ui.Switch(val);sw.Click+=(_,_)=>Set(s=>patch(s,sw.IsChecked==true));c.Add(Ui.Pair(Ui.Caption(title,note),sw));}
         void ColorRow(SettingCard c,string title,string note,uint value,Func<ThinkingStyle,uint,ThinkingStyle> patch)
         {

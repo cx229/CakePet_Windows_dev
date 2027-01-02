@@ -22,11 +22,16 @@ internal static class IdleTests
         Check(drowsy.Resting&&drowsy.Animation.StartMode is ("香箱睡" or "盘成一团" or "趴着睡"),"brief pat preserves time toward next nap");
         var clicks=new RoleRuntime(pack,new Random(4));
         clicks.Configure(life);clicks.Initialize();
-        var sized=new RoleRuntime(pack,new Random(4));sized.Configure(life);
+        var sized=new RoleRuntime(pack,new Random(4));var custom=life with{Limits=new(){["Scale"]=new(.6,2.8,.8)}};
+        sized.Configure(custom);
         using(var pet=new PetEngine(sized,new Bounds(0,0,3840,2160),120,new Point(200,200))){
             sized.Initialize();pet.MaxDisplaySize=3*pack.AnchorRes;
             pet.Resize(2.3*pack.AnchorRes);sized.CompleteClicks(4);
-            Check(Math.Abs(pet.DisplaySize-1.7*pack.AnchorRes)<.01,"quadruple click restores configured instance size");
+            Check(Math.Abs(pet.DisplaySize-.8*pack.AnchorRes)<.01&&custom.Scale==1.7,"four clicks use marker, not configured or live scale");
+            pet.DefaultScale=1.15;pet.Resize(custom.Scale*pack.AnchorRes);sized.CompleteClicks(4);
+            Check(Math.Abs(pet.DisplaySize-1.15*pack.AnchorRes)<.01,"updated marker works without feeding");
+            pet.DefaultScale=null;sized.Configure(life);pet.RestoreSize();
+            Check(Math.Abs(pet.DisplaySize-SettingLimits.FactoryValue("Scale")*pack.AnchorRes)<.01,"factory fallback");
         }
         var actions=new List<string>();
         clicks.PlatformAction=a=>{actions.Add(a.GetProperty("type").GetString()!);return true;};

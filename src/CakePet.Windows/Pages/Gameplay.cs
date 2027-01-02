@@ -108,8 +108,24 @@ internal sealed partial class PackageEditorPage
                     }else if(values[key] is double number){
                         var percent=def.Min==0&&def.Max<=1;double scale=percent?100:1;
                         if(def.Min==def.Max){group.Add(Ui.Caption(def.Name,number.ToString()));continue;}
-                        group.Add(Ui.NumberRow(def.Name,def.Note,number*scale,def.Min*scale,def.Max*scale,
-                            !percent&&def.Max-def.Min<=1?.01:1,percent?"%":"",v=>Set(v/scale),androidLayout:true,defaultValue:(double)defaults[key]*scale));
+                        double floor=def.Min*scale,ceiling=def.Max*scale,standard=(double)defaults[key]*scale;
+                        double step=Math.Min(ceiling-floor,!percent&&def.Max-def.Min<=1?.01:1);
+                        var rangeId="play/"+plan.Active(state)?.Id+"/"+key;
+                        double low=floor,high=ceiling,normal=standard;
+                        if(state.Limits?.TryGetValue(rangeId,out var limit)==true&&limit!=null&&limit.Min>=def.Min&&limit.Max<=def.Max&&
+                            (limit.Max-limit.Min)*scale>=step-1e-8){
+                            low=limit.Min*scale;high=limit.Max*scale;
+                            normal=Math.Clamp(limit.Default is double d&&double.IsFinite(d)?d*scale:standard,low,high);
+                        }
+                        var rangeEdit=new Ui.RangeEdit(floor,ceiling,standard,(a,b,d)=>{
+                            var latest=role.Current().Settings;
+                            var map=new Dictionary<string,SettingLimit>(latest.Limits??new()){[rangeId]=new(a/scale,b/scale,d/scale)};
+                            var active=(double)plan.Values(latest)[key];
+                            latest=latest with{Limits=map};
+                            Apply(active<a/scale||active>b/scale?plan.Write(latest,key,Math.Clamp(active,a/scale,b/scale)):latest);
+                        });
+                        group.Add(Ui.NumberRow(def.Name,def.Note,number*scale,low,high,step,percent?"%":"",v=>Set(v/scale),
+                            androidLayout:true,defaultValue:normal,range:rangeEdit));
                     }else if(def.Options.Length>0){
                         var combo=new ComboBox{ItemsSource=def.Options,SelectedItem=values[key],MinWidth=110};
                         combo.SelectionChanged+=(_,_)=>{if(combo.SelectedItem is string value)Set(value);};

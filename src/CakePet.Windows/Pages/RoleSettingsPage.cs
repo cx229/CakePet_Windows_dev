@@ -115,12 +115,25 @@ internal sealed partial class RoleSettingsPage:UserControl
         Loaded+=(_,_)=>{guideOwner=Window.GetWindow(this);if(guideOwner!=null)guideOwner.Deactivated+=GuideDeactivated;};
         Unloaded+=(_,_)=>{HideDesktopGuide();if(guideOwner!=null)guideOwner.Deactivated-=GuideDeactivated;guideOwner=null;};
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)HideDesktopGuide();};
+        var thresholdRefresh=new Dictionary<string,Action>();
+        Ui.RangeEdit? RangeFor(string? key,double factor)
+        {
+            if(key==null||SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is not {} spec)return null;
+            return new(spec.Min*factor,spec.Max*factor,SettingLimits.FactoryValue(key)*factor,(low,high,normal)=>{
+                Set(r=>{
+                    var map=new Dictionary<string,SettingLimit>(r.Limits??new());
+                    map[key]=new(low/factor,high/factor,normal/factor);
+                    return SettingLimits.Clamp(r with{Limits=map});
+                });
+                if(thresholdRefresh.TryGetValue(key,out var refresh))refresh();
+            });
+        }
         void Number(SettingCard c,string name,string note,double value,double min,double max,double step,string unit,Func<RoleSettings,double,RoleSettings> setter,string? key=null,double factor=1)
         {
             double? reset=null;
             if(key!=null&&SettingLimits.Specs.FirstOrDefault(x=>x.Key==key) is NumericSetting spec){var limit=SettingLimits.Get(current().Settings,spec);min=limit.Min*factor;max=limit.Max*factor;step=spec.Step*factor;reset=SettingLimits.ResetValue(current().Settings,key)*factor;}
             bool guided=key is "SnapDistance" or "OffsetLeft" or "OffsetRight" or "OffsetTop" or "OffsetBottom";
-            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null,defaultValue:reset);if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
+            var control=Ui.NumberRow(name,note,value,min,max,step,unit,v=>Set(r=>setter(r,v)),androidLayout:true,showGuide:guided?v=>ShowDesktopGuide(key!,v):null,hideGuide:guided?HideDesktopGuide:null,defaultValue:reset,range:RangeFor(key,factor));if(defaults&&applyHabits!=null&&key!=null){var block=new DockPanel();var apply=Ui.Light("应用本项",()=>applyHabits("item:"+key));apply.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(apply,Dock.Top);block.Children.Add(apply);block.Children.Add(control);c.Add(block);}else c.Add(control);
         }
         void Flag(SettingCard c,string name,string note,bool value,Func<RoleSettings,bool,RoleSettings> setter){var sw=Ui.Switch(value);sw.Click+=(_,_)=>Set(r=>setter(r,sw.IsChecked==true));c.Add(Ui.Pair(Ui.Caption(name,note),sw));}
         void Directions(SettingCard c,string name,string note,Edge value,Func<RoleSettings,Edge,RoleSettings> setter,bool exclusive=false)
@@ -142,7 +155,7 @@ internal sealed partial class RoleSettingsPage:UserControl
             bool expanded=false;bool? drawnSizeFold=null;
             var fold=Ui.Fold(()=>{expanded=!expanded;instancePanel.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;});
             fold.Width=18;fold.Padding=new Thickness(0);fold.Margin=new Thickness(-18,0,0,0);fold.HorizontalAlignment=HorizontalAlignment.Left;fold.VerticalAlignment=VerticalAlignment.Top;fold.Height=36;fold.Background=System.Windows.Media.Brushes.Transparent;
-            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.01,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
+            var mainSize=Ui.NumberRow("大小","「"+petName+"」可大可大可大",s.Scale,scaleLimit.Min,scaleLimit.Max,.01,"倍",v=>Set(r=>r with{Scale=v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"),range:RangeFor("Scale",1));
             sizeHeader.Children.Add(mainSize);sizeHeader.Children.Add(fold);sizePanel.Children.Add(sizeHeader);sizePanel.Children.Add(instancePanel);appearance.Add(sizePanel);
             var refreshRows=new List<Action>();Guid[] previous=Array.Empty<Guid>();double previousMax=-1;
             void RefreshInstances()
@@ -151,13 +164,16 @@ internal sealed partial class RoleSettingsPage:UserControl
                 fold.Visibility=multi?Visibility.Visible:Visibility.Collapsed;
                 if(drawnSizeFold!=expanded){drawnSizeFold=expanded;fold.Content=Ui.Glyph(expanded?"M4,7 L10,13 L16,7":"M7,4 L13,10 L7,16",11);}instancePanel.Visibility=multi&&expanded?Visibility.Visible:Visibility.Collapsed;
                 var ids=live.Select(x=>x.InstanceId).ToArray();
-                double maximum=Math.Max(scaleLimit.Min,current().Settings.MaxScale);
+                var latest=current().Settings;
+                var bounds=SettingLimits.Get(latest,SettingLimits.Specs.First(x=>x.Key=="Scale"));
+                if(bounds!=scaleLimit){scaleLimit=bounds;previousMax=-1;}
+                double maximum=Math.Max(scaleLimit.Min,latest.MaxScale);
                 if(!previous.SequenceEqual(ids)||previousMax!=maximum)
                 {
                     previous=ids;previousMax=maximum;instancePanel.Children.Clear();refreshRows.Clear();
                     foreach(var pet in live)
                     {
-                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.01,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"Scale"));
+                        var row=Ui.NumberRow("实例 "+pet.InstanceNumber,"",pet.CurrentScale,scaleLimit.Min,maximum,.01,"倍",pet.SetInstanceScale,()=>pet.CurrentScale,refreshRows.Add,androidLayout:true,defaultValue:SettingLimits.ResetValue(latest,"Scale"));
                         instancePanel.Children.Add(row);
                     }
                 }
@@ -262,7 +278,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         auto.Add(new RangeSlider(1,Math.Max(300,s.FoodMaxSeconds),s.FoodMinSeconds,s.FoodMaxSeconds,(lo,hi)=>Set(r=>r with{FoodMinSeconds=(int)lo,FoodMaxSeconds=(int)hi})).SettingsRow("频率","「"+foodName+"」的刷新间隔（秒）"));
         Group(feedDetails,"自动过期");var expiry=Card(feedDetails,"自动过期","一段时间后「"+foodName+"」会消失",s.FoodExpires,(r,v)=>r.WithFoodExpiry(v),expanded:false);
         var expiryRange=SettingLimits.Get(s,SettingLimits.Specs.First(x=>x.Key=="FoodLifetimeSeconds"));var expiryMin=Math.Max(1,expiryRange.Min);var expiryMax=Math.Max(expiryMin,expiryRange.Max);
-        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"FoodLifetimeSeconds"));
+        var expiryRow=Ui.NumberRow("过期时间","「"+foodName+"」消失的时间（秒）",s.FoodLifetimeSeconds>0?s.FoodLifetimeSeconds:Math.Clamp(60,expiryMin,expiryMax),expiryMin,expiryMax,1,"秒",v=>Set(r=>r with{FoodAutoExpire=r.FoodExpires,FoodLifetimeSeconds=(int)v}),androidLayout:true,defaultValue:SettingLimits.ResetValue(s,"FoodLifetimeSeconds"),range:RangeFor("FoodLifetimeSeconds",1));
         expiry.Add(expiryRow);void RefreshExpiry(){expiryRow.IsEnabled=current().Settings.FoodExpires;}dependencies.Add(RefreshExpiry);RefreshExpiry();
         var thinking=Section("碎碎念","「"+petName+"」的碎碎念");Summary(()=>!globalThinking?"强制关闭":current().Settings.Thinking?"已开启":"已关闭");Group(thinking,"碎碎念");
         var thinkingSwitch=Card(thinking,"碎碎念","显示「"+petName+"」的碎碎念",globalThinking&&s.Thinking,(r,v)=>r with{Thinking=v},available:globalThinking);if(!globalThinking)thinkingSwitch.SetWarning("全局设置 > 碎碎念已关闭");
@@ -271,7 +287,7 @@ internal sealed partial class RoleSettingsPage:UserControl
         positionChoice.SelectionChanged+=(_,_)=>{if(positionChoice.SelectedIndex>=0)Set(r=>r with{ThoughtLocation=(ThinkingLocation)positionChoice.SelectedIndex});};
         thinkingSwitch.Add(Ui.Pair(Ui.Caption("显示位置"),positionChoice));
         var frequency=new RangeSlider(1,Math.Max(60,s.ThoughtRestMax),s.ThoughtRestMin,s.ThoughtRestMax,(lo,hi)=>Set(r=>r with{ThoughtRestMin=(int)lo,ThoughtRestMax=(int)hi}),defaultLow:2,defaultHigh:15).SettingsRow("频率","碎碎念的更新时间间隔（秒）");
-        ThinkingStyleSettings.Add(thinkingDetails,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null,androidLayout:true,frequency:frequency);
+        ThinkingStyleSettings.Add(thinkingDetails,()=>current().Settings.ThoughtStyle,patch=>Set(r=>r with{ThoughtStyle=patch(r.ThoughtStyle)}),pack?.Texts.Values.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x))??"碎碎念预览",()=>globalThinking&&current().Settings.Thinking,dependencies,()=>current().Settings,defaults&&applyHabits!=null?key=>applyHabits("item:"+key):null,androidLayout:true,frequency:frequency,rangeFor:RangeFor);
         var area=Section("显示-适应","显示器、多屏幕策略");
         Group(area,"显示器");var display=Card(area,"","",details:false,plain:true);var options=new[]{new Option("","自动 / 主显示器")}.Concat(DesktopPlatform.Screens.Select(x=>new Option(x.Id,x.Id+(x.Primary?"（主显示器）":"")))).ToList();if(!options.Any(x=>x.Id==s.MonitorId))options.Add(new Option(s.MonitorId,s.MonitorId+"（未连接）"));
         var monitor=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedValuePath="Id",SelectedValue=s.MonitorId,Width=190};monitor.SelectionChanged+=(_,_)=>Set(r=>r with{MonitorId=monitor.SelectedValue as string??""});display.Add(Ui.Pair(Ui.Caption("首选显示器","召唤时优先使用。"),monitor));
@@ -293,6 +309,11 @@ internal sealed partial class RoleSettingsPage:UserControl
             foreach(var spec in group)
             {
                 var threshold=SettingLimits.Get(current().Settings,spec);var values=new WrapPanel();double factor=spec.Key is "Opacity" or "FoodOpacity" or "FeedGrowth" or "LeapProbability" or "ForageLeapProbability" or "ThoughtStyle.Alpha" or "ThoughtStyle.BackgroundAlpha"?100:1;var lo=Ui.NumericBox(threshold.Min*factor);var hi=Ui.NumericBox(threshold.Max*factor);var def=Ui.NumericBox(SettingLimits.ResetValue(current().Settings,spec.Key)*factor);
+                thresholdRefresh[spec.Key]=()=>{
+                    var now=current().Settings;var limit=SettingLimits.Get(now,spec);
+                    string Format(double v)=>(v*factor).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture);
+                    lo.Text=Format(limit.Min);hi.Text=Format(limit.Max);def.Text=Format(SettingLimits.ResetValue(now,spec.Key));
+                };
                 foreach(var (caption,box) in new[]{("最小",lo),("最大",hi),("默认",def)})
                 {
                     box.Width=68;box.ToolTip=caption;var field=new StackPanel{Margin=new Thickness(3)};
