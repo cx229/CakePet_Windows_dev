@@ -99,7 +99,7 @@ public sealed class FunctionRuntime
             values[key]=value==null?null:Identity(value);return true;
         }
         if(value==null||kind=="number"&&!TryNumber(value,out _)||kind=="boolean"&&value is not bool||kind=="string"&&value is not string)return false;
-        if(key=="mood"&&TryNumber(value,out var mood)&&Field(definition,"min") is {ValueKind:JsonValueKind.Number} lower&&
+        if(kind=="number"&&TryNumber(value,out var mood)&&Field(definition,"min") is {ValueKind:JsonValueKind.Number} lower&&
             Field(definition,"max") is {ValueKind:JsonValueKind.Number} upper&&lower.TryGetDouble(out var lo)&&upper.TryGetDouble(out var hi)&&lo<=hi)
             value=Math.Clamp(mood,lo,hi);
         values[key]=value;return true;

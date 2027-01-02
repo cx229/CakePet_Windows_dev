@@ -41,7 +41,7 @@ internal static class IdleTests
             }
         }
         Check(rested,"forced probability after quiet interval");
-        void Pat()=>role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",1d}});
+        void Pat()=>role.Dispatch("input.tap");
         double Value(string key)=>Convert.ToDouble(role.Functions!.Values[key]);
         role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2d}});
         Check(Value("pat_count")==0,"Android trigger excluded on Windows");

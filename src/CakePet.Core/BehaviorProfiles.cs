@@ -12,7 +12,7 @@ public sealed class BehaviorProfiles
         public override string ToString()=>Name;
     }
     public sealed record Parameter(string Id,string Name,string Note,string Type,object Initial,double Min,double Max,string[] Options);
-    public sealed record Page(string Name,string Note,string[] Keys);
+    public sealed record Page(string Name,string Note,string[] Keys,string[] Modules);
     public IReadOnlyList<Choice> Choices {get;}
     public IReadOnlyDictionary<string,Parameter> Parameters {get;}
     public IReadOnlyList<Page> Pages {get;}
@@ -51,7 +51,7 @@ public sealed class BehaviorProfiles
         }
         Parameters=pars;
         Pages=Items(Field(schema,"pages")).Where(OnWindows)
-            .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"))).ToArray();
+            .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"),Strings(n,"modules"))).ToArray();
         Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&OnWindows(p.Value))
             .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value.Clone())).ToArray();
         DefaultId=Find(Text(Field(schema,"default")))?.Id??Choices.FirstOrDefault()?.Id??"";
@@ -62,6 +62,15 @@ public sealed class BehaviorProfiles
     public Choice? Find(string? id)=>Choices.FirstOrDefault(c=>c.Id==id);
     public Choice? Active(RoleSettings s)=>Find(s.ProfileId)??Find(DefaultId);
     public bool Shows(RoleSettings s,string key)=>Active(s) is not {} c||!Strings(c.Data,"hide").Contains(key);
+    public bool ShowsPage(RoleSettings s,Page page,FunctionProgram? program)
+    {
+        if(page.Modules.Length==0)return true;
+        if(program==null)return false;
+        var active=Active(s);
+        var allowed=active==null||Field(active.Data,"modules").ValueKind!=JsonValueKind.Array?null:Strings(active.Data,"modules");
+        return page.Modules.Any(key=>(allowed==null||allowed.Contains(key))&&modules.TryGetValue(key,out var ids)&&
+            ids.Any(id=>program.Functions.TryGetValue(id,out var f)&&program.Enabled(f)));
+    }
     public HashSet<string> Disabled(RoleSettings s)
     {
         var result=new HashSet<string>();

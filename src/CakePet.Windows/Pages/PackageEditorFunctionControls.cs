@@ -461,6 +461,7 @@ internal sealed partial class PackageEditorPage
             if(type=="object")foreach(var p in PickerObjectProperties)yield return new("自定义变量",p.Label,"读取对象属性",Comparison(id+"."+p.Id,p.Type),name);
         }
         yield return new("自定义变量","＋ 新建变量","创建供功能引用的变量。",new JsonObject{["newUserVariable"]=true});
+        if(scope=="role")yield return new("玩家交互","按下并松开","Windows 即时响应单击，不等待连击结束。",new JsonObject{["event"]="input.tap"},Immediate:true);
         var excluded=new[]{"role.nearEntered","role.nearLeft","input.doubleTap","config.movementChanged","state.scan","physics.edgeEntered","physics.edgeLeft"};
         foreach(var d in AndroidEvents.Where(x=>x.Applies(scope)&&!excluded.Contains(x.Id)))
         {
@@ -469,7 +470,7 @@ internal sealed partial class PackageEditorPage
                 for(int count=1;count<=4;count++){var node=SignalNode(d.Id);node["signal"]!["filters"]=new JsonArray(SignalFilter("count",JsonValue.Create(count)));yield return new(EventGroup(d),new[]{"单击角色","双击角色","三击角色","四击角色"}[count-1],d.Help,node,"点击角色",true);}
                 yield return new(EventGroup(d),"自定义点击次数",d.Help,SignalNode(d.Id),"点击角色");continue;
             }
-            var detail=d.Parameters.Length>0;
+            var detail=d.Parameters.Length>0||d.Id=="role.observed";
             yield return new(EventGroup(d),d.Name,d.Help,detail?SignalNode(d.Id):new JsonObject{["event"]=d.Id},ConditionTopic(d.Id),!detail);
         }
         foreach(var d in AndroidVariables.Where(x=>x.Applies(scope)&&!HiddenPickerVariables.Contains(x.Id)&&!x.Id.StartsWith("self.edge")))

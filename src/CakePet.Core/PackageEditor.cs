@@ -132,6 +132,8 @@ public sealed partial class PackageEditor
     }
     public RolePackage Save(Func<string,bool>? imageReady=null)
     {
+        if(Version.TryParse(Document["version"]?.ToString(),out var schema)&&schema>Version.Parse(RolePackage.ContractVersion))
+            throw new InvalidDataException("这个素材包由较新版本制作，请升级 CakePet 后再保存。");
         var path=Path.Combine(Root,"modes.jsonc");var old=File.ReadAllText(path);Document["version"]=IsAuthored?RolePackage.ContractVersion:(Document["version"]?.ToString()??"1.12");
         ArchiveIO.Write(path,Document.ToJsonString(ArchiveIO.Options));
         try{return RolePackage.Load(Root,imageReady);}catch{ArchiveIO.Write(path,old);throw;}

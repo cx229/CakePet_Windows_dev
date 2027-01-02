@@ -173,7 +173,21 @@ internal sealed partial class PackageEditorPage
             var enabled=Ui.Light(node["enabled"]?.ToString()=="false"?"禁用 ▾":"启用 ▾",()=>{});
             var statusMenu=new ContextMenu();foreach(var state in new[]{true,false}){var item=new MenuItem{Header=state?"启用":"禁用",IsCheckable=true,IsChecked=(node["enabled"]?.ToString()!="false")==state};item.Click+=(_,_)=>{node["enabled"]=state;Changed();Render();};statusMenu.Items.Add(item);}enabled.ContextMenu=statusMenu;enabled.Click+=(_,_)=>{statusMenu.PlacementTarget=enabled;statusMenu.IsOpen=true;};
 
-            settings.Children.Add(Ui.More(("删除功能",()=>{if(Notice.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
+            settings.Children.Add(Ui.More(("触发概率",()=>{
+                var d=EditorDialog("触发概率",460,280);
+                var options=new StackPanel();
+                options.Children.Add(Ui.Caption("每次满足条件时","填 0 到 1 的数值，或选择玩家能调整的方案参数。"));
+                var read=TypedValue(options,"概率","number",node["probability"]??JsonValue.Create(1));
+                DialogBody(d,options,()=>{
+                    var value=read();
+                    if(value==null)return;
+                    if(!value.ToString().StartsWith("[")&&(!double.TryParse(value.ToString(),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var chance)||!double.IsFinite(chance)||chance<0||chance>1)){
+                        Notice.Show("概率需要在 0 和 1 之间。");return;
+                    }
+                    node["probability"]=value.DeepClone();Changed();d.DialogResult=true;
+                });
+                d.ShowDialog();
+            }),("删除功能",()=>{if(Notice.Show("删除这个功能？","删除",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;editor.Functions.Remove(id);Changed();if(!Accept())Cancel();})));
             var titleTools=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleTools.Children.Add(scopeBox);
             var groupButton=Ui.Light("",()=>{if(EditFunctionMembership(node)){Changed();Render();}});var groupLabel=memberships.Length==0?"未分组":string.Join(" · ",memberships);var groupText=Ui.Text(groupLabel,12);groupText.MaxWidth=100;groupText.TextWrapping=TextWrapping.NoWrap;groupText.TextTrimming=TextTrimming.CharacterEllipsis;groupButton.Content=groupText;groupButton.ToolTip="所属分组："+groupLabel;groupButton.Margin=new Thickness(4,0,0,0);titleTools.Children.Add(groupButton);titleTools.Children.Add(settings);top.Children.Add(Ui.Pair(name,titleTools));
             var platformBox=new ComboBox{ItemsSource=FunctionPlatformNames,SelectedIndex=FunctionPlatformIndex(node),

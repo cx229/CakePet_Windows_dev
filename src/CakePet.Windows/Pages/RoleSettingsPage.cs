@@ -63,11 +63,11 @@ internal sealed partial class RoleSettingsPage:UserControl
         var topBar=new DockPanel{Margin=new Thickness(0,0,0,12)};var backButton=Ui.BackButton(back);DockPanel.SetDock(backButton,Dock.Left);if(!embedded)topBar.Children.Add(backButton);
         var more=Ui.More(menuActions.ToArray());DockPanel.SetDock(more,Dock.Right);topBar.Children.Add(more);foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString() is "删除角色" or "重置角色" or "恢复初始用户习惯"))item.Foreground=Ui.Brush("Berry");
         var mainTitle=Ui.Caption(defaults?"用户习惯":"主设置",defaults?"":entry.Name,true);((TextBlock)mainTitle.Children[0]).FontSize=20;mainTitle.Margin=new Thickness(8,0,0,0);if(embedded){topBar.Children.Remove(more);nav.Children.Add(Ui.Pair(Ui.Caption(defaults?"新角色的初始设置":"角色设置"),more));}else{topBar.Children.Add(mainTitle);DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);}root.Children.Add(columns);
-        StackPanel Section(string name,string note)
+        StackPanel Section(string name,string note,bool custom=false)
         {
             int index=sections.Count;var panel=new StackPanel{MaxWidth=820,Margin=new Thickness(16,4,16,12)};var layout=new DockPanel();
             var heading=Ui.Text(name,20);heading.FontWeight=FontWeights.SemiBold;var actions=new StackPanel{Orientation=Orientation.Horizontal};
-            if(index!=8&&name!="调试")
+            if(!custom&&index!=8&&name!="调试")
             {
                 var items=new List<(string,Action)>{("数值范围",()=>OpenThreshold(index))};
                 if(defaults&&applyHabits!=null)items.Add(("应用本页到已有角色",()=>applyHabits(name)));
@@ -357,10 +357,11 @@ internal sealed partial class RoleSettingsPage:UserControl
         var parameterValues=profiles.Values(s);
         var entries=new List<(int,string,string)>();
         foreach(var page in profiles.Pages){
+            if(!profiles.ShowsPage(s,page,pack?.Authored))continue;
             var keys=page.Keys.Distinct().Where(k=>profiles.Parameters.ContainsKey(k)&&profiles.Shows(s,k)).ToArray();
             if(keys.Length==0)continue;
             entries.Add((sections.Count,page.Name,page.Note));
-            var panel=Section(page.Name,page.Note);
+            var panel=Section(page.Name,page.Note,custom:true);
             foreach(var key in keys){
                 var def=profiles.Parameters[key];var value=parameterValues[key];
                 RoleSettings Write(RoleSettings old,object v)=>profiles.Write(old,key,v);

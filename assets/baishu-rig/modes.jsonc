@@ -1190,18 +1190,7 @@
                     ]
                   },
                   {
-                    "signal": {
-                      "event": "input.clicks",
-                      "filters": [
-                        {
-                          "compare": [
-                            "[event.count]",
-                            "==",
-                            1
-                          ]
-                        }
-                      ]
-                    }
+                    "event": "input.tap"
                   }
                 ]
               },
@@ -5775,9 +5764,6 @@
     "model": "baisu/2"
   },
   "mousePresetVersion": 1,
-  "gestures": {
-    "windowsPatClicks": 1
-  },
   "behavior": {
     "default": "life",
     "modules": {
@@ -5872,6 +5858,9 @@
         "note": "只关注附近的小伙伴",
         "keys": [
           "attention"
+        ],
+        "modules": [
+          "watch"
         ]
       }
     ],
@@ -5894,7 +5883,6 @@
         "hide": [
           "feed",
           "forage",
-          "attention",
           "sleep",
           "again"
         ]
@@ -5916,9 +5904,7 @@
           "sleep": 0.2,
           "again": 0.15
         },
-        "hide": [
-          "attention"
-        ]
+        "hide": []
       },
       "life": {
         "name": "自然生活",

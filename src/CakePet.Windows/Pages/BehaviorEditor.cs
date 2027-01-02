@@ -50,7 +50,10 @@ internal sealed partial class PackageEditorPage
             }
             var isDefault=new CheckBox{Content="创建角色时默认选用",IsChecked=id!=null&&id==draft["default"]?.ToString()||profiles.Count==0};
             if(table==modules)Choose("functions","包含的功能",editor.FunctionPaths(),key=>Name(editor.Functions,key));
-            if(table==null)Choose("keys","显示的参数",parameters.Select(p=>p.Key),key=>Name(parameters,key));
+            if(table==null){
+                Choose("keys","显示的参数",parameters.Select(p=>p.Key),key=>Name(parameters,key));
+                Choose("modules","任一模块可用时显示（不选则始终显示）",modules.Select(p=>p.Key),key=>Name(modules,key));
+            }
             if(table==parameters){
                 var type=LabeledChoice(new[]{"number","boolean","string"},k=>k switch{"number"=>"数值","boolean"=>"开关","string"=>"文字或选项",_=>k},item["type"]?.ToString()??"number");
                 FieldRow(fields,"类型",type);
@@ -146,8 +149,8 @@ internal sealed partial class PackageEditorPage
                     actions.Children.Add(Ui.Light("删除",()=>{
                         if(table!=null&&id!=null){
                             bool Uses(IEnumerable<JsonNode?> items,string key)=>items.OfType<JsonObject>().Any(x=>(x[key] as JsonArray)?.Any(k=>k?.ToString()==id)==true);
-                            if(table==modules&&Uses(profiles.Select(x=>x.Value),"modules")||
-                               table==parameters&&(Uses(pages,"keys")||editor.Document.ToJsonString().Contains("[self.params."+id+"]"))){
+                            if(table==modules&&(Uses(profiles.Select(x=>x.Value),"modules")||Uses(pages,"modules"))||
+                               table==parameters&&(Uses(pages,"keys")||editor.Document.ToJsonString().Contains("[self.params."+id+"]")||editor.Document["variables"]?.ToJsonString().Contains("\""+id+"\"")==true)){
                                 Notice.Show("此项仍被引用，请先解除关联。");return;
                             }
                         }

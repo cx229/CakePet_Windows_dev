@@ -301,15 +301,20 @@ internal sealed class PetWindow
         {
             var elapsed=(clock.ElapsedMilliseconds-pressedSince)/1000d;
             if(releaseThreshold is double minimum&&elapsed>=minimum){clickCount=0;role.Dispatch("input.holdReleased",new Dictionary<string,object?>{{"seconds",elapsed}});}
-            else if(!HoldConsumed&&role.Package.Authored?.PatClicks==1){clickCount=1;FlushClicks();}
-            else if(!HoldConsumed){var now=clock.ElapsedMilliseconds;if(clickCount>0&&now-lastClick>300)FlushClicks();clickCount++;lastClick=now;}
+            else if(!HoldConsumed){
+                var now=clock.ElapsedMilliseconds;
+                if(clickCount>0&&now-lastClick>300)FlushClicks();
+                clickCount++;lastClick=now;
+                // Authored taps are immediate. Counted gestures remain a separate event.
+                if(role.Package.Version==RolePackage.ContractVersion)role.Dispatch("input.tap");
+            }
         }
         Render();
     }
     private void FlushClicks()
     {
         if(clickCount==0)return;int count=clickCount;clickCount=0;if(!engine.CanInteract)return;
-        if(count==1)role.Dispatch("input.tap");
+        if(count==1&&role.Package.Version!=RolePackage.ContractVersion)role.Dispatch("input.tap");
         role.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",(double)count}});
     }
     private void FinishDrag()

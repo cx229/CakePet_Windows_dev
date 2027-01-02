@@ -70,7 +70,7 @@ internal static class RoleMenus
             quick.Add(new(label,()=>change(s=>feature.Set(s,!on)),supported&&allowed&&parentAllowed,on));
         }
         if(pack?.Profiles.Shows(settings,"forage")!=false)quick.Add(new("自动觅食",()=>change(s=>s with{Forage=!s.Forage}),limits.Move,settings.Forage));
-        quick.Add(new(thinkingAllowed?"碎碎念":"碎碎念（全局限制）",()=>change(s=>s with{Thinking=!s.Thinking}),thinkingAllowed,settings.Thinking));
+        if(pack?.Profiles.Shows(settings,"thinking")!=false)quick.Add(new(thinkingAllowed?"碎碎念":"碎碎念（全局限制）",()=>change(s=>s with{Thinking=!s.Thinking}),thinkingAllowed,settings.Thinking));
         items.Add(new("快捷开关",Children:quick,Icon:Symbol.Switch));
         if(active)
         {

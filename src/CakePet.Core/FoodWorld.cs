@@ -121,6 +121,9 @@ public sealed class FoodWorld
             Nodes(Field(pair.Value,"actions")).Any(n=>Text(Field(n,"type"))=="animation.set"&&Items(Field(n,"modes")).Select(Text).Any(p.Role.Package.IsPlayable)));
     // Only direct events are observable. Reactions are never broadcast as new input.
     private bool observing;
+    // Computed once per pet. Only skip a dispatch if every declared observer has a
+    // numeric upper bound. Compound conditions and dynamic bounds still run normally.
+    private readonly Dictionary<PetEngine,double> observeRange=new();
     private void Observe(PetEngine source,string action)
     {
         if(observing||pets.Count<2)return;
@@ -131,6 +134,8 @@ public sealed class FoodWorld
                     other.Role.PresentationProtected||other.Role.ReadDebugValue("self.targetMoving") is true||
                     other.Role.Package.CatAt(other.Role.Animation.Current)?.Asleep==true||
                     clockMs<petReady.GetValueOrDefault(other)||other.Role.Functions==null)continue;
+                if(!observeRange.TryGetValue(other,out var range)||
+                    Gap(other,source.Center,source.DisplaySize,source.DisplaySize)>range*Math.Max(1,other.DisplaySize))continue;
                 var data=RoleData(other,source);
                 data["action"]=action;
                 other.Role.Dispatch("role.observed",data);
@@ -198,6 +203,15 @@ public sealed class FoodWorld
         var ranges=new HashSet<ProximityRange>();var thresholds=new HashSet<double>();
         foreach(var node in AuthoredNodes(pet))
         {
+            if(Text(Field(node,"event"))=="role.observed"){
+                var upper=double.PositiveInfinity;
+                foreach(var filter in Items(Field(node,"filters"))){
+                    var cmp=Items(Field(filter,"compare")).ToArray();
+                    if(cmp.Length==3&&Text(cmp[0])=="[event.role.distance]"&&Text(cmp[1]) is "<" or "<="&&TryNumber(Literal(cmp[2]),out var nMax))
+                        upper=Math.Min(upper,nMax);
+                }
+                observeRange[pet]=Math.Max(observeRange.GetValueOrDefault(pet),upper);
+            }
             var p=Field(node,"proximity");var mode=Text(Field(p,"mode"));
             if(mode is "enter" or "leave"&&TryNumber(Literal(Field(p,"distance")),out var distance)&&distance>=0)
             {
@@ -290,7 +304,7 @@ public sealed class FoodWorld
         foreach(var key in pairReady.Keys.Where(x=>x.A==pet||x.B==pet).ToArray())pairReady.Remove(key);
         petReady.Remove(pet);flightMeals.Remove(pet);
         foreach(var pair in nearby.Where(x=>x.Self==pet||x.Other==pet).ToArray()){nearby.Remove(pair);if(pair.Self!=pet)EmitProximity(pair.Self,pet,pair.Range,false);}
-        proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
+        observeRange.Remove(pet);proximityRanges.Remove(pet);unreachableThresholds.Remove(pet);unreachable.Remove(pet);
         foreach(var key in ignored.Keys.Where(x=>x.Pet==pet).ToArray())ignored.Remove(key);
         pet.QueryObjects=null;pet.ResolveObject=null;pet.AbandonForage=null;pet.ForageAvailable=null;pet.HeldTarget=null;if(pet.Role.Functions!=null)pet.Role.Functions.LiveObject=null;
         schedules.Remove(pet);owners.Remove(pet);foreach(var set in contacts.Values)set.Remove(pet);pet.ChooseForage=null;lures.Remove(pet);forage.Remove(pet);pet.EndLure(false);pet.StopForage();

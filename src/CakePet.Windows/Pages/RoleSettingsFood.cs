@@ -25,7 +25,8 @@ internal sealed partial class RoleSettingsPage
         {
             var legacy=Ui.Nav("",()=>edit?.Invoke("edit",null));legacy.Content=Ui.Caption("食物","旧版素材包，可在编辑器中升级功能配置。");legacy.HorizontalContentAlignment=HorizontalAlignment.Stretch;legacy.IsEnabled=edit!=null;AddRow(legacy);return;
         }
-        var foods=program.Functions.Where(f=>FunctionProgram.Scope(f.Value)=="food").ToArray();
+        var excluded=pack.Profiles.Disabled(read());
+        var foods=program.Functions.Where(f=>!excluded.Contains(f.Key)&&FunctionProgram.Scope(f.Value)=="food").ToArray();
         if(foods.Length==0){var empty=Ui.Text("暂无食物",12,true);empty.Margin=new Thickness(16,8,16,8);AddRow(empty);return;}
         bool lifecycleMode=foods.Any(f=>FunctionProgram.Field(f.Value,"foodLifecycle").ValueKind==JsonValueKind.True);
         bool linked=false;

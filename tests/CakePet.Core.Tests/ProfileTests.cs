@@ -29,6 +29,28 @@ internal static class ProfileTests
         var quiet=profiles.Switch(new RoleSettings(),"quiet");
         var lively=profiles.Write(profiles.Switch(quiet,"life"),"attention",1d);
         Check(pack.HasFood(lively)&&!pack.HasFood(quiet),"food definitions follow module selection");
+        var watch=profiles.Pages.Single(p=>p.Keys.Contains("attention"));
+        Check(profiles.ShowsPage(lively,watch,pack.Authored)&&!profiles.ShowsPage(quiet,watch,pack.Authored),"settings page follows active modules");
+        var folder=Directory.CreateTempSubdirectory("CakePet-empty-");
+        try{
+            var manifest=Path.Combine(folder.FullName,"modes.jsonc");
+            File.WriteAllText(manifest,"""{"version":"1.30","draft":true,"modes":{},"functions":{}}""");
+            var editor=new PackageEditor(folder.FullName);
+            Check(editor.Save().PlayableModes.Count==0,"empty editable material");
+            File.WriteAllText(Path.Combine(folder.FullName,"custom.png"),"fixture");
+            editor.AddMode("自定义动作","custom.png");
+            editor.Document["behavior"]=System.Text.Json.Nodes.JsonNode.Parse(custom)!["behavior"]!.DeepClone();
+            editor.Functions["win"]=System.Text.Json.Nodes.JsonNode.Parse("""
+              {"name":"自定义行为","conditions":{"all":[{"event":"input.tap"},{"compare":["[self.params.on]","==",true]}]},
+               "actions":[{"type":"animation.set","modes":["自定义动作"],"interrupt":true}]}
+              """);
+            var authored=editor.Save();
+            var created=new RoleRuntime(authored);
+            created.Configure(back);created.Initialize();created.Dispatch("input.tap");
+            Check(created.FunctionPath=="win","blank material to authored reaction");
+            created.Configure(second);created.Dispatch("input.tap");
+            Check(!created.Functions!.Allows("win"),"switch off custom reaction");
+        }finally{folder.Delete(true);}
         var world=new FoodWorld(new Random(7));
         PetEngine Create(double x,RoleSettings settings){
             var role=new RoleRuntime(pack,new Random(3));role.Configure(settings);
