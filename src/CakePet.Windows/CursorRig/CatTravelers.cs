@@ -11,7 +11,8 @@ internal sealed partial class CatSurface
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
         using var mark=new SolidBrush(look.Mark);
-        using var earInk=Stroke(look.InnerEar=="xiao"?look.Line:Color.FromArgb(219,157,163),4);
+        using var earFill=new SolidBrush(look.EarMain);
+        using var earInk=Stroke(look.EarSecond,4);
         if(look.InnerEar is "xiao" or "wanderer")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
@@ -21,7 +22,7 @@ internal sealed partial class CatSurface
             inner.AddLine(E(31,-8),E(6,-9));
             inner.AddLine(E(6,-9),E(10,1));
             inner.CloseFigure();
-            g.FillPath(mark,inner);
+            g.FillPath(earFill,inner);
             if(look.InnerEar=="wanderer")g.DrawBezier(earInk,E(-29,-25),E(-16,-24),E(-6,-17),E(2,-10));
         }
         var bridge=(bones[8].Translation+bones[9].Translation)*.5f;

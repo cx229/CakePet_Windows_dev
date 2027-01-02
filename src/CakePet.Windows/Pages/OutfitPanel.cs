@@ -29,8 +29,6 @@ internal sealed partial class PackageEditorPage
         // Only mutually exclusive variants replace each other. Tail rings and earrings are separate layers.
         static string Variant(string key)=>key switch
         {
-            "lightEars" or "jadeEars" or "darkEars"=>"earTint",
-            "jadeStreak" or "indigoTail" or "whiteTip" or "cloudTail" or "glowTail" or "jadeTail" or "seafoamTail" or "lilacTail" or "stars" or "wrapTail"=>"tailMark",
             "rangerHat" or "silkHat"=>"hat",
             "trailScarf" or "scarf"=>"scarf",
             "visor" or "shades" or "starPatch"=>"glasses",
@@ -113,10 +111,11 @@ internal sealed partial class PackageEditorPage
             var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
             panel.Children.Clear();
             var wearing=new WrapPanel();
-            void Quick(Button source,string name){
+            void Quick(Button source,string name,Action<JsonObject> action){
                 if(source.Content is not StackPanel content||content.Children[0] is not Image preview)return;
                 var tile=Ui.PreviewTile(new Image{Height=33,Source=preview.Source},name+" ×",78,
                     ()=>source.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+                player.Preview(tile,"摘下 · "+name,action);
                 tile.ToolTip="摘下"+name;tile.Margin=new Thickness(1);tile.MinWidth=0;tile.Padding=new Thickness(1);
                 tile.Background=Ui.Brush("AccentSoft");wearing.Children.Add(tile);
             }
@@ -135,8 +134,8 @@ internal sealed partial class PackageEditorPage
                 var cards=new WrapPanel();body.Children.Add(cards);
                 Button Tile(JsonObject trial,string title,bool active,Action click)
                 {
-                    var image=new Image{Height=44};
-                    if(pose!=null)image.Source=DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(trial),pack,140);
+                    var image=new Image{Height=63};
+                    if(pose!=null)image.Source=Tight(DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(trial),pack,192));
                     var button=Ui.PreviewTile(image,title,79,click);button.Margin=new Thickness(2);button.Padding=new Thickness(2);button.MinWidth=0;Ui.SelectTile(button,active);return button;
                 }
                 foreach(var item in builtins)
@@ -158,7 +157,13 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
                     card.IsEnabled=item.Key!="bell"||Worn("bell")||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
-                    if(Worn(item.Key))Quick(card,item.Name);
+                    bool remove=Worn(item.Key);
+                    void TryOn(JsonObject look){
+                        if(!remove)foreach(var x in siblings)look[x.Key]=false;
+                        look[item.Key]=!remove;
+                    }
+                    player.Preview(card,(remove?"摘下 · ":"")+item.Name,TryOn);
+                    if(remove)Quick(card,item.Name,TryOn);
                     cards.Children.Add(card);
                 }
                 foreach(var item in custom)
@@ -173,7 +178,15 @@ internal sealed partial class PackageEditorPage
                         if(worn==null&&equipped.Count>=24){Notice.Toast("最多同时佩戴 24 件装扮");return;}
                         Switch(item,worn==null);
                     });
-                    if(worn!=null)Quick(card,TitleOf(item));
+                    void TryCustom(JsonObject look){
+                        var list=Items(look,"attachments");
+                        var found=id==null?list.OfType<JsonObject>().FirstOrDefault(x=>JsonNode.DeepEquals(x,item)):ById(list,id);
+                        if(worn!=null){if(found!=null)list.Remove(found);}
+                        else if(found!=null)found.Remove("hidden");
+                        else list.Add(item.DeepClone());
+                    }
+                    player.Preview(card,(worn!=null?"摘下 · ":"")+TitleOf(item),TryCustom);
+                    if(worn!=null)Quick(card,TitleOf(item),TryCustom);
                     card.ToolTip=TitleOf(item)+(worn!=null?" · 摘下":" · 佩戴");
                     var menu=Ui.More(("编辑装扮",()=>Open(group,item)),("删除装扮",()=>Delete(item)));
                     menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Top;

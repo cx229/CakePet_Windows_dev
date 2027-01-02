@@ -61,6 +61,16 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
     public bool MoonHook {get;init;}
     public bool PetalCollar {get;init;}
     public string InnerEar {get;init;}
+    public Color EarMain {get;init;}
+    public Color EarSecond {get;init;}
+    public bool CustomEar {get;init;}
+    public static (string Main,string Second) EarPalette(string style,string mark,string fur,string line)=>style switch{
+        "wolf"=>("A18FB9","758AC1"),"coffee"=>(mark,fur),
+        "mint"=>("DAF7E0","ABDBCA"),"firefly"=>("DAF7E0","48959F"),
+        "robin"=>("FFFFFF","F9D3E5"),"ranger"=>("9E9CAF","CA5060"),
+        "pink"=>("F18DAF","C45D88"),"wanderer"=>(mark,"DB9DA3"),
+        "xiao" or "trailblazer"=>(mark,line),_=>(fur,line)
+    };
     public string Forehead {get;init;}
     public bool CheekGems {get;init;}
     public bool NoseLines {get;init;}
@@ -120,6 +130,13 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
         bool Optional(string key,bool fallback)=>form.ValueKind==JsonValueKind.Object&&form.TryGetProperty(key,out var v)&&
             v.ValueKind is JsonValueKind.True or JsonValueKind.False?v.GetBoolean():fallback;
         string Trait(string key)=>Text(key,CatTemplates.FeatureDefault(key,face));
+        var ear=EarPalette(Trait("innerEar"),Paint("markColor").Name[^6..],Paint("furColor").Name[^6..],Paint("outlineColor").Name[^6..]);
+        Color Ear(string key,string fallback){
+            string hex=Text(key,"").TrimStart('#');
+            if(hex.Length!=6||!int.TryParse(hex,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out int n))
+                n=Convert.ToInt32(fallback,16);
+            return Color.FromArgb(n>>16,(n>>8)&255,n&255);
+        }
         string chin=Trait("chinStyle");
         bool fine=Text("pattern","")=="tabby"&&Text("stripeStyle",face=="wolf"?"fine":"wide")=="fine";
         string paws=Text("pawStyle",fine?"striped":CatTemplates.FeatureDefault("pawStyle",face));
@@ -136,7 +153,8 @@ internal readonly record struct CatLook(Color Fur,Color Line,Color Iris,Color Pu
             Trait("detailStyle")=="gray",Flag("earTag"),Paint("wrapColor"),
             Text("faceStyle","")=="wolf",Flag("visor"),
             Text("faceStyle","")=="coffee",Flag("shades"),Flag("scarf")){
-            InnerEar=Trait("innerEar"),Forehead=Trait("forehead"),
+            EarMain=Ear("innerEarColor",ear.Main),EarSecond=Ear("innerEarAccentColor",ear.Second),
+            CustomEar=Text("innerEarColor","").Length>0,InnerEar=Trait("innerEar"),Forehead=Trait("forehead"),
             CheekGems=Optional("cheekGems",face=="robin"),NoseLines=Optional("noseLines",face=="caramel"),
             ChestPatch=Trait("chestStyle")=="oval",
             ChestColor=Text("chestColor","")!=""?Paint("chestColor"):face=="mint"?Color.FromArgb(250,251,243):Color.White,
@@ -191,6 +209,7 @@ internal sealed partial class CatSurface
         PaintChin(skin);
         switch(look.InnerEar)
         {
+            case "plain" when look.CustomEar:
             case "trailblazer": TrailEars(skin);break;
             case "coffee": CoffeeEars(skin);break;
             case "wolf": WolfHeadColors(skin);break;

@@ -91,15 +91,23 @@ internal sealed partial class PackageEditorPage
                         for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
                             foreach(var child in Visit(VisualTreeHelper.GetChild(node,i)))yield return child;
                     }
+                    if(Category("jadeEars")!="外观"||Category("stars")!="外观"||Category("wrapTail")!="装扮"||Category("earTag")!="装扮")
+                        throw new InvalidOperationException("Part categories disagree");
                     var tabs=Visit(page).OfType<TabControl>().FirstOrDefault(t=>t.Items.OfType<TabItem>().Any(x=>Equals(x.Header,"五官")));
                     if(tabs!=null){
                         foreach(var title in new[]{"五官","表情","装扮","比例","外观"}){
                             tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(x=>Equals(x.Header,title));
                             window.UpdateLayout();
                         }
+                        foreach(string group in new[]{"内耳样式","耳尖","尾纹"}){
+                            var selector=Visit(tabs).OfType<Button>().FirstOrDefault(b=>Equals(b.Content,group));
+                            selector?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+                        }
                         var tail=Visit(tabs).OfType<Button>().FirstOrDefault(b=>Equals(b.Content,"尾型"));
                         if(tail!=null){
-                            tail.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+                            if(!Visit(tabs).OfType<Button>().Any(b=>Equals(b.ToolTip,"蓬松狼尾"))){
+                                tail.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+                            }
                             if(!Visit(tabs).OfType<Button>().Any(b=>Equals(b.ToolTip,"蓬松狼尾")&&Visit(b).OfType<Image>().Any(i=>i.Source!=null)))
                                 throw new InvalidOperationException("Missing tail thumbnail");
                         }

@@ -392,11 +392,14 @@ internal sealed partial class PackageEditorPage
             }
             Button ResetField(string field,string label)=>LookReset(player,label,()=>{
                 ChangedLook();player.RefreshForm();BindProperties();
-            },field);
+            },field switch{
+                "earTipChoice"=>AppearanceCatalog.EarTips,
+                "tailPatternChoice"=>AppearanceCatalog.TailPatterns,
+                _=>new[]{field}});
             StackPanel? eyePanel=null;
             if(tabs.SelectedIndex!=4)
             {
-                eyePanel=CatPalette(palette,face,view,field=>RefreshForm(field),(source,part)=>{
+                eyePanel=CatPalette(player,palette,face,view,fields=>RefreshForm(fields),(source,part)=>{
                     if(source!=editor)PackageAssets.Credit(data,source.Document,part.Kind,part.Id);
                     var fields=PresetFields(part.Kind);
                     foreach(var field in fields){

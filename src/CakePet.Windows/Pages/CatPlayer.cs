@@ -139,7 +139,7 @@ internal sealed partial class PackageEditorPage
                 if(old!=Index||track.Moving||CatTemplates.NeedsClock(LookAt(Index),Id))Render();
                 else UpdateProgress();
             };
-            Loaded+=(_,_)=>{Render();Sync();};Unloaded+=(_,_)=>timer.Stop();
+            Loaded+=(_,_)=>{Render();Sync();};Unloaded+=(_,_)=>{timer.Stop();HideLarge();};
             IsVisibleChanged+=(_,_)=>Sync();IsEnabledChanged+=(_,_)=>Sync();
             Sync();
         }
@@ -218,6 +218,7 @@ internal sealed partial class PackageEditorPage
         private void Render()
         {
             if(Id=="")return;
+            displayedPose=null;
             UpdateProgress();
             counter.Text=$"{Index+1} / {Time.Count}";
             try
@@ -239,6 +240,7 @@ internal sealed partial class PackageEditorPage
                     {
                         if(Paused)sample=sample.WithEyes(sample.Eyes);
                         if(sample.Mode!=Id||sample.Elapsed!=Time.Position)sample=sample.Timed(Id,Time.Position);
+                        displayedPose=sample;
                         pixels=CatSurface.Draw(sample,LookAt(Index),400,Mirror?-1:1,Bones,Pack,geometry:TrackGeometry,useTrack:FrameForm==null);
                     }
                     else
@@ -252,6 +254,7 @@ internal sealed partial class PackageEditorPage
                 DrawSelection();error.Text="";
             }
             catch(Exception e){System.Diagnostics.Trace.TraceError(e.ToString());timer.Stop();error.Text="当前帧无法预览";}
+            paintLarge?.Invoke();
             PositionChanged?.Invoke();
         }
     }

@@ -82,7 +82,7 @@ public static class CatTemplates
         form["preset"]=name;
         form.Remove("faceStyle");
         foreach(string field in new[]{"faceContour","cheekFur","whiskers","chinStyle","chinColor","earShape",
-            "wolfLock","jadeCurl","blush","mole","innerEar","forehead","cheekGems","noseLines",
+            "wolfLock","jadeCurl","blush","mole","innerEar","forehead","cheekGems","noseLines","innerEarColor","innerEarAccentColor",
             "chestStyle","chestColor","pawStyle","pawColor","detailStyle","tipStyle","mouthStyle","outingMouth"})form.Remove(field);
         foreach(var key in new[]{"stripeStyle","stripeTipColor","highlightColor","eyeFill","eyeRimColor","eyeLineColor","eyeAccentColor","lightEars","glowTail"})form.Remove(key);
         foreach(string field in new[]{"eyeStyle","bell","stars","skinName","brushTail","whiteTip","dragonHorns","jadeScales","jadeEars","jadeTail",

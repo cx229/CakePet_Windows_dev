@@ -22,7 +22,7 @@ internal sealed partial class CatSurface
             inner.AddBezier(E(-35,15),E(-30,-12),E(-20,-59),E(-7,-50));
             inner.AddBezier(E(-7,-50),E(5,-42),E(21,-18),E(28,-2));
             inner.AddBezier(E(28,-2),E(3,-6),E(-11,2),E(-35,15));
-            using var blush=new LinearGradientBrush(E(0,-55),E(0,19),Color.White,Color.FromArgb(249,211,229));
+            using var blush=new LinearGradientBrush(E(0,-55),E(0,19),look.EarMain,look.EarSecond);
             g.FillPath(blush,inner);
             g.DrawBezier(detail,E(-7,-48),E(0,-42),E(16,-22),E(26,-5));
             g.DrawLine(detail,E(5,-10),E(10,-4));

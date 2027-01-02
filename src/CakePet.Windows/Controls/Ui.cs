@@ -146,6 +146,7 @@ internal static partial class Ui
         button.Background=Brush(selected?"AccentSoft":"Tile");
         button.BorderBrush=selected?Brush("Accent"):Brushes.Transparent;
         button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+        if(button.Tag is Action<bool> mark)mark(selected);
     }
     public static Button PreviewTile(Image preview,string title,double width,Action select,string? detail=null)
     {

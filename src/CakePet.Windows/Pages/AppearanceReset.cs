@@ -13,7 +13,7 @@ internal sealed partial class PackageEditorPage
         string section,JsonObject basis,Action completed)
     {
         bool expression=section=="表情";
-        bool InSection(string key)=>Category(key)==section||section=="外观"&&key=="wrapColor";
+        bool InSection(string key)=>Category(key)==section;
         void Option(string label,Action run)
         {
             var item=new MenuItem{Header=label};

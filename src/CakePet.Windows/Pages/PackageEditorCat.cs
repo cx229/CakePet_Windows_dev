@@ -34,14 +34,14 @@ internal sealed partial class PackageEditorPage
         Panel.SetZIndex(undo,1);
         return grid;
     }
-    private StackPanel CatPalette(StackPanel panel,StackPanel face,JsonObject form,Action<string> update,Action<PackageEditor,AppearanceCatalog.Part> borrow,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
+    private StackPanel CatPalette(CatPlayer player,StackPanel panel,StackPanel face,JsonObject form,Action<string[]> update,Action<PackageEditor,AppearanceCatalog.Part> borrow,RolePackage pack,bool facial,Action rebuild,Func<string,string,Button> reset)
     {
         panel.Children.Clear();
         var root=facial?face:panel;
-        Presets(root,facial?"face":"coat",form,pack,borrow,rebuild);
+        Presets(player,root,facial?"face":"coat",form,pack,borrow,rebuild);
         var idle=pack.Modes.Values.OrderByDescending(x=>x.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         if(Read("pattern","plain")!="tabby"&&partTabs.GetValueOrDefault("毛色与花纹")=="stripeStyle")partTabs.Remove("毛色与花纹");
-        if(Read("whiteTip")!="true"&&partTabs.GetValueOrDefault("耳朵与尾巴")=="tipStyle")partTabs.Remove("耳朵与尾巴");
+        if(Read("whiteTip")!="true"&&partTabs.GetValueOrDefault("尾巴")=="tipStyle")partTabs.Remove("尾巴");
         var walk=pack.Modes.Values.Where(m=>m.Id=="走路").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
         WrapPanel? colors=null,choices=null,flags=null;
         string section="";
@@ -65,22 +65,39 @@ internal sealed partial class PackageEditorPage
             "highlightColor" when Read("eyeStyle",Read("faceStyle"))=="crimson"=>"FFF2E6",
             "highlightColor" when Read("eyeStyle",Read("faceStyle"))=="wolf"=>"72C7E1",
             _=>CatTemplates.Default(key,key=="mouthColor"?(form["preset"]??form["still"])?.ToString():null)};
+        string[] Fields(string key)=>key switch{
+            "earTipChoice"=>AppearanceCatalog.EarTips,"tailPatternChoice"=>AppearanceCatalog.TailPatterns,_=>[key]};
+        void Patch(JsonObject look,string key,JsonNode value){
+            if(key is "earTipChoice" or "tailPatternChoice"){
+                foreach(string field in Fields(key))look[field]=field==value.ToString();
+            }else look[key]=value;
+        }
+        void PatternChoice(string key,string label){
+            var fields=Fields(key);
+            var ids=fields.Prepend("none").ToArray();
+            var titles=fields.Select(k=>AppearanceCatalog.Details.First(d=>d.Key==k).Name).Prepend("无").ToArray();
+            string selected=fields.FirstOrDefault(k=>Read(k,(k=="lightEars"&&faceId=="nuomi"||k=="glowTail"&&faceId=="firefly")?"true":"false")=="true")??"none";
+            Options(key,label,ids,titles,selected);
+        }
         void Set(string key,JsonNode value)
         {
-            form[key]=value;update(key);rebuild();
+            Patch(form,key,value);update(Fields(key));rebuild();
         }
         Image Part(string key,JsonNode value)
         {
-            var image=new Image{Height=42};
-            bool tail=key is "brushTail" or "tipStyle" or "stripeStyle";
+            var image=new Image{Height=55};
+            bool tail=key is "brushTail" or "tipStyle" or "stripeStyle" or "tailPatternChoice" or "stars";
             var pose=tail?walk??idle:idle;
             if(pose==null)return image;
             var trial=form.DeepClone().AsObject();trial.Remove("attachments");
-            trial[key]=value;
+            Patch(trial,key,value);
+            if(tail)trial["wrapTail"]=false;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;
-            var source=DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(trial),pack,240);
+            var source=DrawCat(pose.Timed(tail&&walk!=null?"走路":"静坐",0),AppearanceLayers.Freeze(trial),pack,240);
+            if(key is "pattern" or "jadeScales" or "detailStyle"){image.Source=Tight(source);return image;}
             var rect=key switch{
-                "earShape" or "innerEar"=>new Int32Rect(66,78,66,66),
+                "earShape" or "earTipChoice"=>new Int32Rect(56,56,150,83),
+                "innerEar"=>new Int32Rect(68,62,61,76),
                 "forehead" or "jadeCurl"=>new Int32Rect(83,73,96,72),
                 "chinStyle" or "whiskers"=>new Int32Rect(57,139,149,61),
                 "noseLines" or "mole" or "blush" or "cheekGems"=>new Int32Rect(73,120,117,65),
@@ -98,6 +115,7 @@ internal sealed partial class PackageEditorPage
             var tile=Ui.PreviewTile(Part(key,true),label,76,()=>Set(key,!on));
             tile.Margin=new Thickness(2);tile.MinWidth=0;tile.Padding=new Thickness(2);
             tile.ToolTip=label+(on?" · 点击移除":" · 点击添加");
+            ChoiceMark(tile,true);player.Preview(tile,label,look=>look[key]=!on);
             Ui.SelectTile(tile,on);flags.Children.Add(WithRestore(tile,reset(key,label)));
         }
         void Options(string key,string label,string[] ids,string[] titles,string initial)
@@ -128,16 +146,17 @@ internal sealed partial class PackageEditorPage
                 JsonNode Value()=>key=="brushTail"?JsonValue.Create(id=="true")!:JsonValue.Create(id)!;
                 var tile=Ui.PreviewTile(Part(key,Value()),titles[i],80,()=>Set(key,Value()));
                 tile.MinWidth=0;tile.Margin=new Thickness(2);tile.Padding=new Thickness(2);
+                ChoiceMark(tile);player.Preview(tile,titles[i],look=>Patch(look,key,Value()));
                 Ui.SelectTile(tile,i==selected);
                 if(i==selected)tray.Children.Add(WithRestore(tile,reset(key,label)));
                 else tray.Children.Add(tile);
             }
         }
-        void Paint(string key,string label)
+        void Paint(string key,string label,string? fallback=null)
         {
             var value=form[key]?.ToString()?.TrimStart('#')??"";
             if(value.Length!=6||!uint.TryParse(value,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out _))
-                value=Fallback(key);
+                value=fallback??Fallback(key);
             if(colors==null){colors=new WrapPanel{Margin=new Thickness(0,4,0,3)};panel.Children.Add(colors);}
             var buttonOwner=panel;
             var button=ColorChip(label,value,()=>{
@@ -156,7 +175,8 @@ internal sealed partial class PackageEditorPage
             string pattern=Read("pattern","plain");
             string kind=Read("stripeStyle",faceId=="wolf"?"fine":"wide");
             if(pattern=="tabby")Options("stripeStyle","条纹类型",["wide","fine"],["宽条纹","细条纹"],kind);
-            Paint("markColor","花纹色");
+            if(pattern!="plain")Paint("markColor",pattern switch{"tabby"=>"条纹色","mask"=>"面罩色","spots"=>"斑点色",_=>"花纹色"});
+            Flag("jadeScales","龙鳞",false);
             Options("detailStyle","细节线条",["auto","gray"],["自动","浅灰"],Feature("detailStyle"));
             if(pattern=="tabby"&&kind=="fine"||Read("indigoTail")=="true")Paint("stripeTipColor","尾尖色");
             Group("脸型与细节");
@@ -168,18 +188,30 @@ internal sealed partial class PackageEditorPage
                 ["无","椭圆","圆弧","宽弧","尖角","波浪"],Feature("chinStyle"));
             if(Feature("chinStyle")!="none")Paint("chinColor","下巴颜色");
             Options("forehead","额纹",["none","gem","zigzag","brows"],["无","菱形印记","折线","双眉斑"],Feature("forehead"));
-            panel.Children.Add(Ui.Text("面部点缀 · 可多选",12,true));
+            panel.Children.Add(Ui.Text("面部点缀",12,true));
             Flag("cheekGems","颊侧宝石",faceId=="robin");
             Flag("noseLines","鼻梁短纹",faceId=="caramel");
             Flag("jadeCurl","额前翘毛",faceId=="xiao");
             Flag("blush","腮红",faceId=="yuan");
             Flag("mole","眼下痣",faceId=="yuan");
-            Group("耳朵与尾巴");
+            Group("耳朵");
             Options("earShape","耳型",["cat","wolf"],["猫耳","狼耳"],Feature("earShape"));
             Options("innerEar","内耳样式",
                 ["plain","wolf","coffee","firefly","mint","robin","ranger","pink","xiao","wanderer","trailblazer"],
                 ["基础","蓝紫双色","深色渐变","青绿渐变","薄荷渐变","粉白渐变","灰红双色","粉色双线","尖角","尖角折线","描边"],Feature("innerEar"));
+            PatternChoice("earTipChoice","耳尖");
+            var inner=Feature("innerEar");
+            var palette=CursorRig.CatLook.EarPalette(inner,Read("markColor",Fallback("markColor")).TrimStart('#'),
+                Read("furColor",Fallback("furColor")).TrimStart('#'),Read("outlineColor",Fallback("outlineColor")).TrimStart('#'));
+            bool pair=inner is "ranger" or "wolf",gradient=inner is "coffee" or "mint" or "firefly" or "robin";
+            if(partTabs.GetValueOrDefault("耳朵")=="innerEar"){
+                Paint("innerEarColor",pair?"左耳":gradient?"上部":"内耳",palette.Main);
+                if(inner is not ("plain" or "xiao"))Paint("innerEarAccentColor",pair?"右耳":gradient?"下部":"线条",palette.Second);
+            }
+            Group("尾巴");
             Options("brushTail","尾型",["false","true"],["猫尾","蓬松狼尾"],"false");
+            PatternChoice("tailPatternChoice","尾纹");
+            Flag("stars","尾巴星座",faceId=="nuomi");
             if(Read("whiteTip")=="true")Options("tipStyle","尾尖",["pale","angular","short"],["浅色斜纹","花纹色斜纹","花纹色短尾尖"],Feature("tipStyle"));
             Group("胸前与四肢");
             Options("chestStyle","胸前花纹",["none","oval"],["无","椭圆"],Feature("chestStyle"));
@@ -188,14 +220,13 @@ internal sealed partial class PackageEditorPage
             if(PawStyle()!="none")Paint("pawColor","爪部颜色");
             Flag("pads","露出肉垫",false);
             if(Read("pads")=="true")Paint("padColor","肉垫颜色");
-            if(Read("wrapPaw")=="true"||Read("wrapTail")=="true"){Group("绷带");Paint("wrapColor","绷带颜色");}
             return panel;
         }
         Group("眼睛");
         var eyePanel=panel;
         panel.Children.Add(Beside(Ui.Text("基础眼型",12),reset("eyeStyle","基础眼型")));
         var eyes=new WrapPanel();
-        Presets(panel,"eyes",form,pack,borrow,rebuild,eyes);
+        Presets(player,panel,"eyes",form,pack,borrow,rebuild,eyes);
         var styles=new Dictionary<string,Button>();
         void SelectEyes()
         {
@@ -207,9 +238,10 @@ internal sealed partial class PackageEditorPage
         {
             var trial=AppearanceLibrary.Snapshot(form);trial["eyeStyle"]=style;
             trial["visor"]=false;trial["shades"]=false;trial["starPatch"]=false;trial.Remove("attachments");
-            var image=new Image{Height=32,Source=EyeCloseup(idle.WithEyes(null),System.Text.Json.JsonSerializer.SerializeToElement(trial),pack)};
+            var image=new Image{Height=42,Source=EyeCloseup(idle.WithEyes(null),System.Text.Json.JsonSerializer.SerializeToElement(trial),pack)};
             var tile=Ui.PreviewTile(image,title,72,()=>Set("eyeStyle",style));
             tile.MinWidth=0;tile.Margin=new Thickness(1);tile.Padding=new Thickness(2);
+            ChoiceMark(tile);player.Preview(tile,title,trialLook=>trialLook["eyeStyle"]=style);
             styles[style]=tile;eyes.Children.Add(tile);
         }
         SelectEyes();

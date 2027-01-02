@@ -225,6 +225,12 @@ internal sealed partial class PackageEditorPage
                     tile.Margin=new Thickness(1);tile.Padding=new Thickness(1,2,1,2);
                     ((StackPanel)tile.Content).Width=double.NaN;
                     if(side!=null)tile.ToolTip=(side=="left"?"左眼 · ":"右眼 · ")+titleText;
+                    ChoiceMark(tile);
+                    player.Preview(tile,tile.ToolTip?.ToString()??titleText,_=>{},pose=>{
+                        var eyes=Effective(player.Index);
+                        AppearanceLayers.SetEye(eyes,side!="right",side!="left","type",type);
+                        return pose.WithEyes(EyeExpression.Read(AppearanceLayers.Freeze(eyes)));
+                    });
                     buttons[type]=tile;grid.Children.Add(tile);
                 }
             }

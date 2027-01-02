@@ -10,8 +10,8 @@ internal sealed partial class CatSurface
     {
         var state=g.Save();
         g.SetClip(skin,CombineMode.Intersect);
-        using var inside=new SolidBrush(look.Mark);
-        using var edge=Stroke(look.Line,5);
+        using var inside=new SolidBrush(look.EarMain);
+        using var edge=Stroke(look.EarSecond,5);
         for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);

@@ -26,7 +26,7 @@ internal sealed partial class CatSurface
         for(int ear=6;ear<=7;ear++)
         {
             PointF E(float x,float y)=>At(ear,ear==6?-x:x,y);
-            using var shade=new SolidBrush(ear==6?Color.FromArgb(161,143,185):Color.FromArgb(117,138,193));
+            using var shade=new SolidBrush(ear==6?look.EarMain:look.EarSecond);
             g.FillPolygon(shade,new[]{E(2,-75),E(59,30),E(6,3)});
         }
         g.Restore(state);

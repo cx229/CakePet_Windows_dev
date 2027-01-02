@@ -18,7 +18,7 @@ internal sealed partial class CatSurface
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);
             using var tint=new LinearGradientBrush(E(0,-58),E(0,25),
-                Color.FromArgb(218,247,224),look.InnerEar=="mint"?Color.FromArgb(171,219,202):Color.FromArgb(72,149,159));
+                look.EarMain,look.EarSecond);
             using var ear=new GraphicsPath();
             ear.AddBezier(E(-33,20),E(-30,-13),E(-18,-53),E(-6,-49));
             ear.AddBezier(E(-6,-49),E(5,-44),E(22,-21),E(30,-4));

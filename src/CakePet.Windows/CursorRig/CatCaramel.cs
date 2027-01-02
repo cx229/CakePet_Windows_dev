@@ -12,7 +12,8 @@ internal sealed partial class CatSurface
         g.SetClip(skin,CombineMode.Intersect);
         var bridge=(bones[8].Translation+bones[9].Translation)*.5f;
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        using var pink=new SolidBrush(Color.FromArgb(241,141,175));
+        using var pink=new SolidBrush(look.EarMain);
+        using var earLine=Stroke(look.EarSecond,4);
         using var rose=Stroke(Color.FromArgb(196,93,136),4);
         if(look.InnerEar=="pink")for(int j=6;j<=7;j++)
         {
@@ -22,8 +23,8 @@ internal sealed partial class CatSurface
             ear.AddBezier(E(-5,-53),E(6,-46),E(24,-15),E(30,-4));
             ear.AddBezier(E(30,-4),E(8,-6),E(-17,1),E(-34,12));
             g.FillPath(pink,ear);
-            g.DrawLine(rose,E(-15,-20),E(-10,-7));
-            g.DrawLine(rose,E(-4,-25),E(3,-11));
+            g.DrawLine(earLine,E(-15,-20),E(-10,-7));
+            g.DrawLine(earLine,E(-4,-25),E(3,-11));
         }
         if(look.NoseLines)for(int s=-1;s<=1;s+=2)g.DrawLine(rose,M(7*s,-43),M(5*s,-31));
         g.Restore(state);

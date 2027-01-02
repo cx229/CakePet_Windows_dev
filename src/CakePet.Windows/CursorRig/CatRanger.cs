@@ -15,8 +15,8 @@ internal sealed partial class CatSurface
         // edges keep their pitch as the mouth opens and closes.
         var bridge=(bones[8].Translation+bones[9].Translation)*.5f;
         PointF M(float x,float y)=>P(bridge+Vector2.TransformNormal(new Vector2(x,y),bones[5]));
-        using var lining=new SolidBrush(Color.FromArgb(202,80,96));
-        using var shade=new SolidBrush(Color.FromArgb(158,156,175));
+        using var lining=new SolidBrush(look.EarSecond);
+        using var shade=new SolidBrush(look.EarMain);
         if(look.InnerEar=="ranger")for(int j=6;j<=7;j++)
         {
             PointF E(float x,float y)=>At(j,j==6?x:-x,y);

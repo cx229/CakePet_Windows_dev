@@ -90,10 +90,10 @@ internal sealed partial class PackageEditorPage
     private static string[] PresetFields(string kind)=>kind switch{
         "eyes"=>AppearanceCatalog.EyeFields,
         "face"=>AppearanceCatalog.EyeFields.Concat(AppearanceLibrary.Parts[4].Keys.Split(' ')).Concat(new[]{"eyeSize","eyeSpacing"}).ToArray(),
-        _=>new[]{0,1,8}.SelectMany(i=>AppearanceLibrary.Parts[i].Keys.Split(' ')).Concat(new[]{"earShape","innerEar","lightEars","darkEars","brushTail","tipStyle","whiteTip","glowTail","cloudTail","seafoamTail","lilacTail","indigoTail"}).ToArray()
+        _=>new[]{0,1,5,6,8}.SelectMany(i=>AppearanceLibrary.Parts[i].Keys.Split(' ')).Where(k=>Category(k)=="外观").ToArray()
     };
     private readonly HashSet<string> customTabs=new();
-    private void Presets(StackPanel panel,string kind,JsonObject form,RolePackage pack,Action<PackageEditor,AppearanceCatalog.Part> apply,Action rebuild,WrapPanel? stock=null)
+    private void Presets(CatPlayer player,StackPanel panel,string kind,JsonObject form,RolePackage pack,Action<PackageEditor,AppearanceCatalog.Part> apply,Action rebuild,WrapPanel? stock=null)
     {
         string key=kind=="eyes"?"eyePresets":kind+"Presets";
         string label=kind switch{"eyes"=>"眼型","face"=>"五官",_=>"外观"};
@@ -153,11 +153,16 @@ internal sealed partial class PackageEditorPage
             if(pose!=null){
                 if(kind=="eyes"){preview["visor"]=false;preview["shades"]=false;preview["starPatch"]=false;}
                 image.Source=kind=="eyes"?EyeCloseup(pose.WithEyes(null),AppearanceLayers.Freeze(preview),pack):
-                    DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(preview),pack,132);
+                    Tight(DrawCat(pose.Timed("静坐",0),AppearanceLayers.Freeze(preview),pack,176));
             }
             var tile=Ui.PreviewTile(image,name,90,()=>apply(editor,new(kind,item["id"]?.ToString()??"",name,look)));
             tile.ToolTip=name+" · 右键管理";tile.Margin=new Thickness(2);tile.MinWidth=0;
-            Ui.SelectTile(tile,JsonNode.DeepEquals(current,look));
+            ChoiceMark(tile);Ui.SelectTile(tile,JsonNode.DeepEquals(current,look));
+            player.Preview(tile,name,trial=>{
+                foreach(var field in fields){
+                    if(look[field]!=null)trial[field]=look[field]!.DeepClone();else trial.Remove(field);
+                }
+            });
             var remove=new MenuItem{Header="移除收藏"};
             remove.Click+=(_,_)=>{if(Notice.Show("移除「"+name+"」？当前形象会保留。","移除收藏",MessageBoxButton.YesNo)==MessageBoxResult.Yes){list!.Remove(item);Changed();rebuild();}};
             tile.ContextMenu=new ContextMenu{Items={remove}};row.Children.Add(tile);

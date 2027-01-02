@@ -42,7 +42,7 @@ internal sealed partial class CatSurface
             // Keep the gradient bounds non-degenerate even for a nearly
             // vertical, mirrored ear. Rotate the brush with the ear bone.
             using var shade=new LinearGradientBrush(new RectangleF(-90,-98,180,119),
-                look.Mark,look.Fur,LinearGradientMode.Vertical);
+                look.EarMain,look.EarSecond,LinearGradientMode.Vertical);
             var ear=bones[j];
             using var basis=new Matrix(ear.M11,ear.M12,ear.M21,ear.M22,ear.M31,ear.M32);
             shade.Transform=basis;
