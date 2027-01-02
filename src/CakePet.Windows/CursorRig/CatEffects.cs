@@ -222,6 +222,23 @@ internal sealed partial class CatSurface
         g.DrawPath(edge,cone);
     }
 
+    private void FeedSproutCone(PointF mouth,float phase)
+    {
+        // Travel outside the cheek first, then pivot the cone under the eye.
+        // Anchor the tip explicitly so the longer ledge approach ends on the same lip.
+        float t=Math.Clamp(phase,0,1),remaining=1-t;
+        float turn=1-remaining*remaining;
+        float angle=146+49*turn;
+        float rad=angle*MathF.PI/180;
+        float size=.68f-.40f*turn;
+        float bite=Math.Clamp((t-.54f)/.46f,0,1);
+        bite*=bite*(3-2*bite);
+        float room=984-mouth.X-(398+72*turn)*size;
+        float x=Math.Min(170,room)*(1-bite)-9*bite;
+        float y=(-316-168*pose.Peek)*MathF.Pow(remaining,4)+6*turn;
+        DrawSolidFood(Offset(mouth,x-242*size*MathF.Cos(rad),y-242*size*MathF.Sin(rad)),angle,size);
+    }
+
     private void DrawSolidFood(PointF point,float degrees,float scale)
     {
         var state=g.Save();
@@ -473,10 +490,11 @@ internal sealed partial class CatSurface
                 bite*=bite*(3-2*bite);
                 float initial=look.FishArt!=null?.8f:.74f;
                 float scale=initial+(.34f-initial)*bite;
-                float angleIn=look.Food=="蜂蜜猫"?146:126;
+                const float angleIn=126;
                 float rad=angleIn*MathF.PI/180;
                 float reach=240*scale-8;
-                DrawSolidFood(Offset(head,startX*(1-t)-reach*MathF.Cos(rad)*t,
+                if(look.Food=="蜂蜜猫")FeedSproutCone(head,t);
+                else DrawSolidFood(Offset(head,startX*(1-t)-reach*MathF.Cos(rad)*t,
                     (-320-193*pose.Peek)*(1-t)-reach*MathF.Sin(rad)*t),angleIn,scale);
                 if(pose.Mouth>=.2f&&bite>0)
                 {
