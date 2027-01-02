@@ -254,7 +254,9 @@ internal sealed partial class CatSurface
         else if(look.ChinStyle=="bib")
         {
             using var patch=new GraphicsPath();
-            patch.AddBezier(M(-82,134),M(-64,1),M(63,1),M(82,134));
+            patch.AddBezier(M(-76,133),M(-62,2),M(62,2),M(76,133));
+            patch.AddLine(M(76,133),M(76,230));
+            patch.AddLine(M(76,230),M(-76,230));
             patch.CloseFigure();
             g.FillPath(fill,patch);
         }

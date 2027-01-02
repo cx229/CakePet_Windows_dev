@@ -41,12 +41,12 @@ internal sealed partial class CatSurface
         {
             PointF E(float x,float y)=>At(j,j==6?-x:x,y);
             using var tip=new GraphicsPath();
-            tip.AddBezier(E(-42,-80),E(-41,-24),E(9,3),E(65,6));
-            tip.AddLine(E(65,6),E(87,-114));
+            tip.AddBezier(E(-10,-93),E(-6,-26),E(32,-4),E(81,1));
+            tip.AddLine(E(81,1),E(95,-114));
             tip.CloseFigure();
             g.FillPath(patch,tip);
-            g.DrawBezier(edge,E(-24,8),E(-16,-12),E(-2,-27),E(13,-38));
-            if(j==7)g.FillPolygon(detail,new[]{E(29,-4),E(38,-18),E(42,1),E(32,11)});
+            g.DrawBezier(edge,E(-12,9),E(-6,-15),E(18,-35),E(35,-44));
+            if(j==7)g.FillPolygon(detail,new[]{E(31,5),E(42,-11),E(47,8),E(36,19)});
         }
         g.Restore(state);
     }
@@ -59,8 +59,8 @@ internal sealed partial class CatSurface
         float bend=Math.Clamp(pose.CollarSwing,-20,20)*.35f;
         using var ink=Stroke(look.Line,7.5f);
         using var locks=new GraphicsPath();
-        locks.AddBezier(H(20,1),H(-17,-3),H(-52,-15),H(-63+bend,-58));
-        locks.AddBezier(H(-63+bend,-58),H(-72,-40),H(-66,-6),H(-40,4));
+        locks.AddBezier(H(20,1),H(-17,-3),H(-52,-15),H(-63+bend,-65));
+        locks.AddBezier(H(-63+bend,-65),H(-72,-40),H(-66,-6),H(-40,4));
         locks.AddBezier(H(-40,4),H(-66,0),H(-89,-7),H(-100+bend*.5f,-18));
         locks.AddBezier(H(-100+bend*.5f,-18),H(-98,1),H(-85,14),H(-69,20));
         g.FillPath(fur,locks);
@@ -119,8 +119,8 @@ internal sealed partial class CatSurface
         if(scale>.12f)
         {
             using var ends=new GraphicsPath();
-            ends.AddBezier(D(-8,4),D(-14,29),D(-31,51),D(-43,66));
-            ends.AddBezier(D(-43,66),D(-39,72),D(-23,83),D(-12,85));
+            ends.AddBezier(D(-8,4),D(-14,29),D(-31,51),D(-39,61));
+            ends.AddBezier(D(-39,61),D(-39,72),D(-23,83),D(-12,85));
             ends.AddBezier(D(-12,85),D(-4,68),D(2,47),D(4,34));
             ends.AddLine(D(4,34),D(10,70));
             ends.AddLine(D(10,70),D(31,67));

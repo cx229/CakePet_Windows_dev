@@ -70,8 +70,8 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
-            if(i==5&&look.Honey&&pose.Procedural&&!outing&&!pose.Has("feed"))
-                v.Z-=5*pose.TailFront*(1-pose.Flat)*(1-pose.Peek);
+            if(i==5&&look.Honey&&pose.Procedural&&!outing)
+                v.Z-=5*pose.TailFront*(1-pose.Flat)*(1-pose.Peek)*(1-gaze);
             if(i is 8 or 9)
             {
                 // Space the eyes around the moving muzzle, not the skull origin.
@@ -83,6 +83,7 @@ internal sealed partial class CatSurface
                     float mid=(pose.Joint(8).Y+pose.Joint(9).Y)*.5f;
                     v.Y=mid+Math.Clamp(v.Y-(look.EyeStyle=="wolf"?12:0)-mid,-1f,1f)+(look.EyeStyle=="wolf"?12:0);
                 }
+                if(look.EyeStyle=="honey")v.Y+=12*(1-gaze);
                 v.Y-=42*gaze;
             }
             if(i==10)v.Y-=36*gaze;
@@ -533,6 +534,16 @@ internal sealed partial class CatSurface
             nodes[n]=center+new Vector2(-axis.Y,axis.X)*flex;
         }
         float seat=pose.Procedural?Math.Clamp((pose.TailFront-.7f)/.3f,0,1):0;
+        float lap=look.TipStyle=="honey"&&front&&!sweep&&!pose.FoldedRest?seat:0;
+        if(lap>0)
+        {
+            // Draw the seated tail across the near wrist, leaving the other toe exposed.
+            for(int n=0;n<=last;n++)
+            {
+                float t=n/(float)last;
+                nodes[n]+=new Vector2(-48*t,-12*MathF.Sin(t*MathF.PI))*lap;
+            }
+        }
         float stride=pose.Procedural?Math.Clamp(pose.Side*(1-pose.Hang),0,1):0;
         float prone=pose.Has("pull")||pose.Has("catch")?0:Math.Clamp(pose.Flat,0,1);
         float plush=Math.Clamp(stride+seat+prone+(pose.Procedural?pose.Hang:0),0,1);
@@ -574,6 +585,7 @@ internal sealed partial class CatSurface
             float free=TailRadius(FreeRadii,link,blend);
             float rounded=width*(free+(TailRadius(LapRadii,link,blend)-free)*seat);
             radius+=(rounded-radius)*plush;
+            if(lap>0)radius*=1+lap*(.14f*bloom-.54f*Math.Clamp((f-.78f)/.22f,0,1));
             if(look.BrushTail)
             {
                 // A brush swells behind the root. Compress its coat over the paws
@@ -610,7 +622,14 @@ internal sealed partial class CatSurface
         using var stroke=Stroke(Black,look.Stroke);
         using var ink=Stroke(Detail,7+3*seat);
         var cap=new Contour(edgeA[^1]);
-        if(look.BrushTail)BrushTip(cap,edgeB[^1],dir);
+        if(lap>.95f&&!look.BrushTail)
+        {
+            var a=V(edgeA[^1]);var b=V(edgeB[^1]);
+            var tip=(a+b)*.5f+dir*34+new Vector2(0,14);
+            cap.To(P(a+dir*17),P(tip-dir*18),P(tip),10);
+            cap.To(P(tip-dir*17),P(b+dir*11),P(b),10);
+        }
+        else if(look.BrushTail)BrushTip(cap,edgeB[^1],dir);
         else if(plush>0)
         {
             // Join two quarter arcs at the nose with a shared tangent.
@@ -702,7 +721,7 @@ internal sealed partial class CatSurface
             Trace(edgeA,stroke,0,edgeA.Count-1);
             Trace(edgeB,stroke,0,edgeB.Count-1);
         }
-        if(look.BrushTail){Trace(cap.Points,stroke,0,cap.Points.Count-1);return;}
+        if(look.BrushTail||look.TipStyle=="honey"){Trace(cap.Points,stroke,0,cap.Points.Count-1);return;}
         Trace(cap.Points,stroke,0,4);Dot(cap.Points[6],4.5f);
         Trace(cap.Points,stroke,8,12);Dot(cap.Points[14],4);Trace(cap.Points,stroke,16,20);
         Dot(cap.Points[7],4);
@@ -750,7 +769,13 @@ internal sealed partial class CatSurface
         c.To(H(-10,-132+10*pose.HeadPitch),H(10,-131+10*pose.HeadPitch),r);
         // Both ear profiles keep the same 20 samples and ear roots. The rest
         // of the head, expressions and attachment anchors keep their indices.
-        if(look.WolfEars)
+        if(look.InnerEar=="honey"&&!look.WolfEars)
+        {
+            var peak=E(7,63,-66,1);
+            c.To(E(7,-40,-47,1),E(7,43,-76,1),peak,10);
+            c.To(E(7,79,-58,1),E(7,65,4,1),edgeR,10);
+        }
+        else if(look.WolfEars)
         {
             var peak=E(7,25,-107,1);
             c.To(E(7,-48,-58,1),E(7,0,-99,1),peak,10);
@@ -761,7 +786,13 @@ internal sealed partial class CatSurface
         c.To(H(111,143+down*3),H(65,148),H(0,148));
         c.To(H(-63,148),H(-111,143-12*side),chinL);
         c.To(H(-229,76-20*side),H(-213,-3),edgeL);
-        if(look.WolfEars)
+        if(look.InnerEar=="honey"&&!look.WolfEars)
+        {
+            var peak=E(6,-63,-66,1);
+            c.To(E(6,-65,4,1),E(6,-79,-58,1),peak,10);
+            c.To(E(6,-43,-76,1),E(6,40,-47,1),l,10);
+        }
+        else if(look.WolfEars)
         {
             var peak=E(6,-25,-107,1);
             c.To(E(6,-58,-15,1),E(6,-38,-96,1),peak,10);
@@ -845,7 +876,7 @@ internal sealed partial class CatSurface
         }
         if(pose.Fur<=.25f)
         {
-            if(look.CheekFur=="honey")ShapedCheeks(c.Points,[0,1,3,6,10,14,7,3,1,0]);
+            if(look.CheekFur=="honey")ShapedCheeks(c.Points,[-3,-3,-2,0,3,7,4,2,1,0]);
             else if(look.CheekFur=="trailblazer")ShapedCheeks(c.Points,[0,1,5,25,13,1,16,9,4,1,0,0]);
             else if(look.CheekFur=="wolf")ShapedCheeks(c.Points,[0,4,20,15,1,4,16,11,0,6,4,0]);
             // Two low cheek corners, without the whisker strokes of the wolf face.
@@ -938,6 +969,7 @@ internal sealed partial class CatSurface
             g.DrawLine(thin,OffsetRoot(a,-6,0),OffsetRoot(a,4,-1));
         }
         }
+        if(look.HoneyScarf&&pose.Fur<=.25f&&Grip<=0&&pose.Peek<.1f)Trace(c.Points,fine,60,100);
         if(look.Forehead=="tuft")HoneyTuft(c.Points);
         if(look.HoneyLeaf)HoneyLeaf(edgeR);
         if(look.HoneyScarf&&pose.RestAmount<.62f)HoneyScarf(c.Points);

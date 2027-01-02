@@ -39,7 +39,7 @@ internal static class CatSheet
                         var sample=track.Sample(key,action,count*40,i*40,now)!;
                         if(!save)continue;
                         Save(sample,$"{name}-{n:D3}");
-                        if(n==0||n==4||n==14||n==21)Save(sample,$"rig-{name}-{n:D3}",true);
+                        if(n==0||n==4||n==14||n==21||n==23)Save(sample,$"rig-{name}-{n:D3}",true);
                         n++;
                     }
                 }
@@ -57,7 +57,14 @@ internal static class CatSheet
                 {
                     Key("静坐",0,10);
                     Key("吸引",0,9);
-                    for(int i=0;i<6;i++)Key("投食",i,2);
+                    for(int age=0;age<600;age+=40,now+=40)
+                    {
+                        var key=pack.CatAt(pack.Modes["投食"].Frames[age/100])!;
+                        var sample=track.Sample(key,"投食",100,age%100,now)!;
+                        Save(sample,$"eat-{n:D3}");
+                        if(n==21||n==23)Save(sample,$"rig-eat-{n:D3}",true);
+                        n++;
+                    }
                     Key("静坐",0,14);
                 }
             }
