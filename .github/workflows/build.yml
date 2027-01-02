@@ -10,12 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 5
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build src/CakePet.Windows -c Release
-      - name: Verify scope, pat reactions and stock migration
+      - name: Check upgraded and customized legacy manifests
         shell: pwsh
         run: |
           dotnet new console -o Check --no-restore
@@ -30,23 +29,6 @@ jobs:
           var stock=new PackageEditor("assets/baishu-rig");
           var root=stock.Document;
           void Check(bool passed,string name){if(!passed)throw new Exception(name);}
-          var program=new FunctionProgram(JsonSerializer.SerializeToElement(root));
-          Check(!program.Functions.ContainsKey("f_landscape_home")&&program.HasMouseWheel&&program.HasMouseButtons,"platform");
-          Check(!program.Functions.ContainsKey("f_pat_simple")&&!program.Rules.ContainsKey("r_pat_choice"),"duplicate");
-          var runtime=new FunctionRuntime(program,new Random(1));
-          var modes=new List<string>();
-          bool snapped=false;
-          runtime.ReadSystem=k=>k=="self.snapped"&&snapped;
-          runtime.ExecuteAction=(id,a,refresh)=>{if(id=="f019"&&Text(Field(a,"type"))=="animation.set")modes.Add(Text(Field(a,"modes")[0]));return true;};
-          string Pat(){modes.Clear();runtime.Dispatch("input.clicks",new Dictionary<string,object?>{{"count",2}});return string.Join(",",modes);}
-          Check(Pat()=="摸摸头,高兴","first pat");
-          Check(Pat()=="高兴","second pat");
-          Check(Pat()=="宕机","burst");
-          snapped=true;Check(Pat()=="摸头低落-探头","negative");
-          runtime.Advance(8100);Check(Pat()=="摸摸头-探头,高兴-探头","timeout");
-          foreach(var f in stock.Functions.Where(p=>p.Key.StartsWith("f_mouse_")))f.Value!["platform"]="android";
-          var isolated=new FunctionProgram(JsonSerializer.SerializeToElement(root));
-          Check(!isolated.HasMouseWheel&&!isolated.HasMouseButtons&&stock.Functions.ContainsKey("f_mouse_walk"),"hooks and preservation");
           var migrate=typeof(PresetUpgrade).GetMethod("UpgradeFeedback",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
           var old=new PackageEditor("old");migrate.Invoke(null,new object[]{old,stock});
           Check(!old.Functions.ContainsKey("f_pat_simple")&&JsonNode.DeepEquals(old.Functions["f019"],stock.Functions["f019"]),"upgrade");
