@@ -39,7 +39,7 @@ internal static class CatSheet
                         var sample=track.Sample(key,action,count*40,i*40,now)!;
                         if(!save)continue;
                         Save(sample,$"{name}-{n:D3}");
-                        if(n==0||n==4||n==14)Save(sample,$"rig-{name}-{n:D3}",true);
+                        if(n==0||n==4||n==14||n==21)Save(sample,$"rig-{name}-{n:D3}",true);
                         n++;
                     }
                 }

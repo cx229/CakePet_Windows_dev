@@ -70,7 +70,7 @@ internal sealed partial class CatSurface
                     case 26: v.Z+=3*sway; break;
                 }
             }
-            if(i==5&&look.Honey&&pose.Drive=="rest"&&!pose.Has("feed"))
+            if(i==5&&look.Honey&&pose.Procedural&&!outing&&!pose.Has("feed"))
                 v.Z-=5*pose.TailFront*(1-pose.Flat)*(1-pose.Peek);
             if(i is 8 or 9)
             {
