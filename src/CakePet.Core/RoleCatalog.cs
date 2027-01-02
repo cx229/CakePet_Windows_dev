@@ -130,6 +130,8 @@ public sealed record GlobalFeatureLimits
 }
 public sealed record RoleEntry(Guid Id,Guid PackId,string Name,RoleSettings Settings)
 {
+    public string Look {get;init;}="";
+    public Guid? LookAssets {get;init;}
     public string ShortName {get;init;}="";
 }
 public enum ThinkingLocation { PrimaryBottom, TrayLeft, TaskbarLeft, BelowPet }

@@ -55,6 +55,7 @@ internal sealed partial class PackageEditorPage
                 chooser.Content=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
                 chooser.ShowDialog();
                 if(selected==null)return;
+                if(role!=null){OpenPackage("功能",selected);return;}
                 if(!editor.IsAuthored){SelectTab("功能");return;}
                 EnsureFiles();
                 var dialog=EditorDialog("功能 · "+Title(selected),1120,720);

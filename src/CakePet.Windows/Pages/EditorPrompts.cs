@@ -48,6 +48,19 @@ internal sealed partial class PackageEditorPage
     internal bool ConfirmLeave(bool quit)
     {
         if(busy||OutfitPending()||editorLayers.Children.Count>1)return false;
+        if(role!=null){
+            var confirm=EditorDialog("是否保存当前角色形象？",460,230);
+            var panel=new StackPanel{Margin=new Thickness(16)};
+            panel.Children.Add(Ui.Text("仅保存到「"+role.Current().Name+"」。其他角色不受影响。",14));
+            var buttons=new WrapPanel{Margin=new Thickness(0,18,0,0),HorizontalAlignment=HorizontalAlignment.Right};
+            buttons.Children.Add(Ui.Light("继续编辑",()=>confirm.DialogResult=false));
+            buttons.Children.Add(Ui.Light("放弃修改",()=>confirm.DialogResult=true));
+            buttons.Children.Add(Ui.Button("保存",async ()=>{
+                if(confirm.Busy)return;
+                confirm.Busy=true;var ok=await SaveRoleLook();confirm.Busy=false;if(ok)confirm.DialogResult=true;
+            },true));
+            panel.Children.Add(buttons);confirm.Content=panel;return confirm.ShowDialog()==true;
+        }
         var d=EditorDialog(quit?"退出前是否更新素材包？":"是否将修改写入素材包？",510,332);d.Compact=true;
         var body=new StackPanel{Margin=new Thickness(16,0,16,16)};
         var chips=new WrapPanel();

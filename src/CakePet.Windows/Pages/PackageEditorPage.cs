@@ -22,12 +22,14 @@ internal sealed partial class PackageEditorPage:UserControl
     private readonly TextBlock status=Ui.Text("",12,true);
     private bool dirty;private long editorRevision;private string selectedFolder="";private readonly IReadOnlyList<(string Name,string Root)> otherPacks;private string? selectedText;
     private readonly string[] requiredPaths={"standby/pool","standby/static_pool","pat_head/pat_head","snap/snap_head","snap/pool","snap/pat_head/pat_head","snap/feed/lure","snap/feed/lure_fail","snap/feed/eat","feed/lure","feed/lure_fail","feed/food","feed/eat","touch/lift_up/slow","touch/lift_up/left_medium","touch/lift_up/left_fast","touch/lift_up/right_medium","touch/lift_up/right_fast","touch/roll","touch/jump_down","climb/leap/leap","climb/leap/landing","climb/forage/move","menu/pool","menu/preview","menu/summoned"};
-    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null,Func<string,string,Task<string>>? saveCopy=null)
+    public PackageEditorPage(string root,Action saved,Action back,IReadOnlyList<(string Name,string Root)>? otherPacks=null,string? linkedScope=null,string? linkedId=null,string? linkedCommand=null,RoleWorkspace? role=null,string? initialTab=null,int initialSection=0,Func<int>? packageUsage=null,Func<string,string,Task<string>>? saveCopy=null,string? jump=null,string? operation=null)
     {
         this.packageUsage=packageUsage;this.saveCopy=saveCopy;
         originalRoot=root;editor=new PackageEditor(root);this.saved=saved;this.back=back;this.otherPacks=otherPacks??Array.Empty<(string,string)>();
         var layout=new DockPanel{Margin=new Thickness(20,12,20,6)};Content=editorLayers;editorLayers.Children.Add(layout);
         this.role=role;section=initialSection;
+        jumpId=jump;jumpOperation=operation;
+        if(role!=null)LoadLook(role.Current().Look,role.Extras());
         if(Staged)CaptureSaved();
         if(linkedScope!=null&&editor.IsAuthored)
         {
@@ -42,7 +44,7 @@ internal sealed partial class PackageEditorPage:UserControl
     internal string? QuitBarrier=>editingOutfit?"请先保存或取消右侧的装扮编辑":
         busy?"素材包正在处理中，请稍后再退出":
         editorLayers.Children.Count>1?"请先完成当前编辑，再退出 CakePet":
-        HasUnsavedChanges?"素材包已修改，已取消退出":null;
+        HasUnsavedChanges?(role!=null?"形象尚未保存":"素材包已修改，已取消退出"):null;
     internal bool ConfirmDiscard()
     {
         if(OutfitPending()||busy||editorLayers.Children.Count>1)return false;
@@ -63,7 +65,7 @@ internal sealed partial class PackageEditorPage:UserControl
         catch(Exception e){Notice.Show(e.Message,"素材包编辑");}
     }
     private bool CommitChanges(bool notify=true){if(!dirty)return true;try{
-            if(Staged&&draft is {InMemory:true}){dirty=false;pending=true;RefreshUsage();return true;}
+            if(role!=null||Staged&&draft is {InMemory:true}){dirty=false;pending=true;RefreshUsage();return true;}
             var pack=editor.Save(WpfImageCache.IsReadable);dirty=false;if(Staged){pending=true;status.Text="";RefreshUsage();return true;}status.Text=pack.Warnings.Count==0?"已保存":$"已保存 · {pack.Warnings.Count} 项动画警告";saved();return true;}catch(Exception e){status.Text=e.Message;if(notify)Notice.Show(e.Message,"保存素材包");return false;}}
     private void Save(){if(Staged)Publish(false);else CommitChanges();}
     private HashSet<string> SnapshotImages()=>editor.Images().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -114,7 +116,14 @@ internal sealed partial class PackageEditorPage:UserControl
     private void Functions()
     {
         animationDetail=null;animationList=null;
-        if(editor.IsAuthored){AuthoredFunctions();return;}
+        if(editor.IsAuthored){
+            var id=jumpId;var op=jumpOperation;jumpId=jumpOperation=null;
+            if(op=="mouse"||op?.StartsWith("link:")==true)AuthoredFunctions(id,false,"role",op);
+            else if(op is "new" or "copy" or "edit" or "delete" or "toggle")AuthoredFunctions(id,op is "new" or "copy","food",op);
+            else AuthoredFunctions(id);
+            if(op=="plans")Dispatcher.BeginInvoke(new Action(()=>{if(IsLoaded&&EditBehavior())CommitChanges();}));
+            return;
+        }
         var layout=new DockPanel();var title=Ui.Caption("功能映射","选择一个功能，再为它绑定动画。",true);((TextBlock)title.Children[0]).FontSize=24;title.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
         var tree=new StackPanel{MaxWidth=900};layout.Children.Add(new ScrollViewer{Content=tree,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});host.Content=layout;
         var paths=requiredPaths.Concat(editor.FunctionPaths()).Distinct().ToArray();

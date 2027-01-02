@@ -74,7 +74,7 @@ internal sealed partial class RoleSettingsPage
             }
             if(edit!=null)
             {
-                var more=Ui.More(("编辑",()=>edit("edit",id)),("复制",()=>edit("copy",id)),("删除食物功能",()=>edit("delete",id)),(ownEnabled?"禁用食物功能":"启用食物功能",()=>edit("toggle",id)));
+                var more=Ui.More(("编辑素材包功能…",()=>edit("edit",id)),("在素材包中复制…",()=>edit("copy",id)));
                 foreach(var item in more.ContextMenu!.Items.OfType<MenuItem>().Where(x=>x.Header?.ToString()=="删除食物功能"))item.Foreground=Ui.Brush("Berry");
                 trailing.Children.Add(more);
             }

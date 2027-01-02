@@ -84,7 +84,7 @@ internal sealed partial class Launcher
         QueueSave();RefreshCards();
     }
     private void CreateRole(Guid? selected=null)=>Safe(()=>PickSource(false,selected));
-    private PackEntry? PickSource(bool creatingPack,Guid? selected=null)
+    private PackEntry? PickSource(bool creatingPack,Guid? selected=null,bool import=false)
     {
         var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,creatingPack?"新建素材包":"创建角色"){PreferredWidth=900};
         var body=new DockPanel{Margin=new Thickness(16,0,16,16)};
@@ -129,6 +129,7 @@ internal sealed partial class Launcher
         var name=new SuggestedField(creatingPack?"素材包名称":"角色名称",220);
         var shortName=new SuggestedField(creatingPack?"默认角色简称":"角色简称",135);
         footer.Children.Add(name);footer.Children.Add(shortName);
+        var recommended=new CheckBox{Content="使用作者推荐的玩法和设置",Margin=new Thickness(4,6,4,2),Visibility=Visibility.Collapsed};
         var profile=new ComboBox{Width=162,MinHeight=32};
         var note=Ui.Text("",12,true);note.TextWrapping=TextWrapping.Wrap;
         var selection=Ui.Pair(new StackPanel{Children={Ui.Text(creatingPack?"默认玩法方案":"玩法方案",14),note}},profile);
@@ -140,7 +141,7 @@ internal sealed partial class Launcher
         var cancel=Ui.Light("取消",()=>dialog.DialogResult=false);
         var confirm=Ui.Button(creatingPack?"创建素材包":"创建角色",Confirm,true);confirm.IsEnabled=false;
         foreach(var b in new[]{cancel,confirm}){b.MinWidth=80;b.MinHeight=34;b.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(b);}
-        DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);DockPanel.SetDock(selection,Dock.Bottom);body.Children.Add(selection);
+        DockPanel.SetDock(footer,Dock.Bottom);body.Children.Add(footer);DockPanel.SetDock(recommended,Dock.Bottom);body.Children.Add(recommended);DockPanel.SetDock(selection,Dock.Bottom);body.Children.Add(selection);
         body.Children.Add(new ScrollViewer{Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         dialog.Content=body;
         var imports=new List<DirectoryInfo>();
@@ -173,7 +174,12 @@ internal sealed partial class Launcher
                     role=catalog.AddRole(id,name.Value,shortName.Override);
                     var options=GetPack(id).Pack.Profiles;
                     var selectedProfile=(profile.SelectedItem as BehaviorProfiles.Choice)?.Id??options.DefaultId;
-                    role=role with{Settings=options.Switch(role.Settings,selectedProfile)};
+                    var initial=options.Switch(role.Settings,selectedProfile);
+                    if(recommended.IsChecked==true&&GetPack(id).Pack.RecommendedSettings is {} fields){
+                        initial=RoleLook.Recommend(initial,fields);
+                        if(options.Find(initial.ProfileId)==null)initial=options.Switch(initial,options.DefaultId);
+                    }
+                    role=role with{Settings=initial};
                     catalog.Update(role);QueueSave();
                 }
                 dialog.Busy=false;dialog.DialogResult=true;
@@ -196,13 +202,21 @@ internal sealed partial class Launcher
             content.Children.Add(caption);content.Children.Add(detail);b.Content=content;b.ToolTip=text;
             cards.Children.Add(b);return b;
         }
-        void Add(Source item,string tileNote,ImageSource? art,bool select,BehaviorProfiles options)
+        RoutedEventHandler? changeChoice=null;
+        void Add(Source item,string tileNote,ImageSource? art,bool select,BehaviorProfiles options,JsonObject? defaults=null)
         {
             Button? b=null;
             void Select()
             {
                 if(active!=null)Ui.SelectTile(active,false);
                 profile.ItemsSource=options.Choices;profile.SelectedItem=options.Find(options.DefaultId);
+                recommended.Visibility=!creatingPack&&defaults!=null?Visibility.Visible:Visibility.Collapsed;
+                recommended.IsChecked=!creatingPack&&defaults!=null;
+                void UpdateChoice(){
+                    profile.IsEnabled=recommended.IsChecked!=true;
+                    profile.SelectedItem=options.Find(recommended.IsChecked==true?defaults?["ProfileId"]?.ToString():null)??options.Find(options.DefaultId);
+                }
+                recommended.Click-=changeChoice;changeChoice=(_,_)=>UpdateChoice();recommended.Click+=changeChoice;UpdateChoice();
                 selection.Visibility=options.Choices.Count>0?Visibility.Visible:Visibility.Collapsed;
                 chosen=item;active=b!;Ui.SelectTile(active,true);
                 name.Suggest(item.Name);shortName.Suggest(item.ShortName);confirm.IsEnabled=true;
@@ -220,7 +234,7 @@ internal sealed partial class Launcher
             {
                 var (model,cache)=GetPack(pack.Id);
                 Add(new(model.Root,model.Name,model.ShortName,PackId:pack.Id),pack.Builtin!=null?"共享 · 预装":model.HasSkeletalAppearance&&model.SkeletonEnabled?"骨骼形象":"动画",
-                    TemplateArt.Preview(model,cache),select,model.Profiles);
+                    TemplateArt.Preview(model,cache),select,model.Profiles,model.RecommendedSettings);
             }
             catch(Exception e){var tile=Tile(pack.Name,"无法读取",null,()=>{});tile.IsEnabled=false;tile.ToolTip=e.Message;}
         }
@@ -228,7 +242,7 @@ internal sealed partial class Launcher
         {
             var model=RolePackage.Load(root,WpfImageCache.IsReadable);
             var cache=new WpfImageCache(model);
-            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true,model.Profiles);}
+            try{Add(new(root,model.Name,model.ShortName),"导入",TemplateArt.Preview(model,cache),true,model.Profiles,model.RecommendedSettings);}
             finally{cache.Clear();}
         }
         async void ImportZip()
@@ -265,11 +279,11 @@ internal sealed partial class Launcher
                     File.WriteAllText(Path.Combine(stage.FullName,"modes.jsonc"),doc.ToJsonString());
                     Add(new(stage.FullName,"新素材包",""),"空白 · 待编辑",null,true,BehaviorProfiles.Empty);
                 }),true);
-                var import=Tile("导入","ZIP 或目录",null,()=>{},true);
-                var menu=new ContextMenu{PlacementTarget=import};
+                var importTile=Tile("导入","ZIP 或目录",null,()=>{},true);
+                var menu=new ContextMenu{PlacementTarget=importTile};
                 AddMenu(menu,"导入 ZIP",ImportZip);
                 AddMenu(menu,"导入目录",()=>{var d=new OpenFolderDialog{Title="选择包含 modes.jsonc 的目录"};if(d.ShowDialog(window!)==true)Imported(d.FolderName);});
-                import.Click+=(_,_)=>menu.IsOpen=true;import.ContextMenu=menu;
+                importTile.Click+=(_,_)=>menu.IsOpen=true;importTile.ContextMenu=menu;
             }
             else
             {
@@ -287,6 +301,7 @@ internal sealed partial class Launcher
                     Add(new(rig.Root,CatProfiles.Display(key),CatProfiles.Short(key),key),
                         creatingPack?"骨骼形象":"预装 · 按需创建",TemplateArt.Cat(rig,key),chosen==null&&selected==null,rig.Profiles);
             }
+            if(import)dialog.Loaded+=(_,_)=>ImportZip();
             if(dialog.ShowDialog()!=true)return null;
         }
         finally

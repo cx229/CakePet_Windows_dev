@@ -484,7 +484,10 @@
           }
         }
       ],
-      "idleVariable": "mood"
+      "idleVariable": "mood",
+      "settingLinks": [
+        "snap"
+      ]
     },
     "f_mouse_walk": {
       "name": "追赶鼠标",
@@ -789,6 +792,9 @@
           "type": "vibration.play",
           "duration": 30
         }
+      ],
+      "settingLinks": [
+        "snap"
       ]
     },
     "f003": {
@@ -952,6 +958,9 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.drag"
       ]
     },
     "f008": {
@@ -1001,7 +1010,10 @@
           }
         }
       ],
-      "enabled": false
+      "enabled": false,
+      "settingLinks": [
+        "motion.roll"
+      ]
     },
     "f_roll_wind": {
       "name": "滚动-风滚草",
@@ -1050,7 +1062,10 @@
           }
         }
       ],
-      "enabled": false
+      "enabled": false,
+      "settingLinks": [
+        "motion.roll"
+      ]
     },
     "f_roll_speed": {
       "name": "滚动-速度",
@@ -1119,6 +1134,9 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.roll"
       ]
     },
     "f009": {
@@ -1171,6 +1189,9 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.roll"
       ]
     },
     "f019": {
@@ -1579,6 +1600,9 @@
           "timer": "连续摸头",
           "seconds": 3.5
         }
+      ],
+      "settingLinks": [
+        "snap"
       ]
     },
     "f_pat_window": {
@@ -1684,6 +1708,10 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "food.lure",
+        "snap"
       ]
     },
     "f021": {
@@ -1772,6 +1800,10 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "food.lure",
+        "snap"
       ]
     },
     "f023": {
@@ -1877,6 +1909,10 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "food.consumed",
+        "snap"
       ]
     },
     "f022": {
@@ -1982,6 +2018,10 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.leap",
+        "motion.forage"
       ]
     },
     "f017": {
@@ -2034,6 +2074,10 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.leap",
+        "motion.forage"
       ]
     },
     "f018": {
@@ -2089,6 +2133,9 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "motion.forage"
       ]
     },
     "f024": {
@@ -2561,6 +2608,9 @@
             }
           }
         }
+      ],
+      "settingLinks": [
+        "food.unreachable"
       ]
     },
     "f_landscape_home": {
@@ -5786,6 +5836,10 @@
           "f018",
           "f_food_unreachable",
           "f_food_create_three"
+        ],
+        "sections": [
+          "feed",
+          "forage"
         ]
       },
       "watch": {
@@ -5884,8 +5938,6 @@
           "again": 0
         },
         "hide": [
-          "feed",
-          "forage",
           "sleep",
           "again"
         ]

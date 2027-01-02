@@ -141,6 +141,17 @@ internal sealed partial class ResidentHost:IDisposable
         var root=storage.Resolve(catalog.Packs.Single(p=>p.Id==id));
         if(!packages.TryGetValue(root,out var pair)){var pack=RolePackage.Load(root,GdiImageCache.IsReadable);pair=(pack,new NativeSpriteCache(pack));packages[root]=pair;}return pair;
     }
+    private (RolePackage Pack,NativeSpriteCache Images) GetRolePack(RoleEntry entry)
+    {
+        if(string.IsNullOrEmpty(entry.Look))return GetPack(entry.PackId);
+        var root=storage.Resolve(catalog.Packs.Single(p=>p.Id==entry.PackId));
+        var key=root+"|"+entry.Id;
+        if(!packages.TryGetValue(key,out var pair)){
+            var pack=RoleLook.Load(root,entry,storage.Extras(entry),GdiImageCache.IsReadable);
+            packages[key]=pair=(pack,new NativeSpriteCache(pack));
+        }
+        return pair;
+    }
     private void ReleaseUnused(){foreach(var key in packages.Keys.ToArray())if(!pets.Any(p=>ReferenceEquals(p.NativeImages,packages[key].Images))){packages[key].Images.Dispose();packages.Remove(key);}}
     private void OnFoodSpawned(FoodInstance food)
     {
@@ -208,7 +219,7 @@ internal sealed partial class ResidentHost:IDisposable
     private void Recall(Guid? id){foreach(var pet in pets.Where(p=>id==null||p.RoleId==id).ToArray())pet.Close();ReleaseUnused();}
     private void Summon(RoleEntry entry)
     {
-        var pair=GetPack(entry.PackId);var settings=entry.Settings.Normalize();
+        var pair=GetRolePack(entry);var settings=entry.Settings.Normalize();
         var existing=pets.Where(p=>p.RoleId==entry.Id).ToList();var created=new List<PetWindow>();
         while(existing.Count>settings.Count){var last=existing[^1];existing.RemoveAt(existing.Count-1);last.Close();}
         while(existing.Count<settings.Count)
@@ -276,7 +287,7 @@ internal sealed partial class ResidentHost:IDisposable
             try{
             var next=catalog.Roles.FirstOrDefault(r=>r.Id==id);
             if(next==null){Recall(id);continue;}
-            bool changed=reloadAssets||!old.TryGetValue(id,out var before)||before.PackId!=next.PackId||!oldPacks.TryGetValue(next.PackId,out var oldPack)||oldPack!=catalog.Packs.Single(p=>p.Id==next.PackId);
+            bool changed=reloadAssets||!old.TryGetValue(id,out var before)||before.PackId!=next.PackId||before.Look!=next.Look||before.LookAssets!=next.LookAssets||!oldPacks.TryGetValue(next.PackId,out var oldPack)||oldPack!=catalog.Packs.Single(p=>p.Id==next.PackId);
             if(changed){Recall(id);Summon(next);}
             else if(pets.Count(p=>p.RoleId==id)!=next.Settings.Count)Summon(next);
             else if(oldLimits!=catalog.FeatureLimits||oldPolicy!=catalog.ThinkingPolicy||!old.TryGetValue(id,out var prior)||!SameRole(prior,next))ApplyRunning(next);

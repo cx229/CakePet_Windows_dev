@@ -740,7 +740,7 @@ internal sealed partial class Launcher : IDisposable
     private void ExportRole(RoleEntry role)=>Safe(()=>{var path=ChooseSave("CakePet-role-settings.json","JSON 文件|*.json");if(path!=null)storage.ExportRole(catalog.Roles.Single(x=>x.Id==role.Id),path);});
     private void ImportRole(RoleEntry role,Action? completed=null)=>Safe(()=>{var d=new OpenFileDialog{Filter="角色设置|*.json"};if(d.ShowDialog(window!)!=true)return;var next=storage.ImportRole(catalog.Roles.Single(x=>x.Id==role.Id),d.FileName);catalog.Update(next);QueueSave();StartSave();RefreshCards();completed?.Invoke();});
     private void EditPack(PackEntry p,Action? returnTo=null)=>Safe(()=>{navigationHost.Content=new PackageEditorPage(storage.Resolve(p),()=>{
-        if(packages.Remove(storage.Resolve(p),out var old))old.Images.Clear();
+        ForgetPackImages(storage.Resolve(p));
         materialMetadata.Remove(storage.Resolve(p));
         _=RunCommandAsync(new("reload-pack",Pack:p),RefreshCards);
     },returnTo??OpenMaterialPage,catalog.Packs.Where(x=>x.Id!=p.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),packageUsage:()=>catalog.Roles.Count(r=>r.PackId==p.Id),saveCopy:async (source,name)=>storage.Resolve(await RegisterAsync(source,name)));});
@@ -783,14 +783,18 @@ internal sealed partial class Launcher : IDisposable
             body.Unloaded+=(_,_)=>cache.Clear();
             return body;
         }
-        var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==pack.Id),
+        var workspace=new RoleWorkspace(entry.Name,()=>catalog.Roles.Count(x=>x.PackId==Current().PackId),
             ()=>pets.Count(x=>x.RoleId==entry.Id),
             active=>RunCommandAsync(new(active?"recall":"summon",entry.Id),RefreshCards),Settings,
-            async (source,name)=>storage.Resolve(await RegisterAsync(source,name,roleId:entry.Id)),Reopen,()=>RenameHomeRole(entry.Id,()=>page!.Rename(Current().Name)));
+            async (source,name)=>storage.Resolve(await RegisterAsync(source,name,roleId:entry.Id)),Reopen,Current,
+            ()=>storage.Resolve(FindPack(Current().PackId)!),()=>storage.Extras(Current()),
+            (edit,look)=>SaveRoleAppearance(entry.Id,edit,look),value=>{catalog.Update(Current() with{Settings=value});QueueSave();},
+            ()=>RenameHomeRole(entry.Id,()=>page!.Rename(Current().Name)));
         page=new PackageEditorPage(root,()=>{
-            if(packages.Remove(root,out var old))old.Images.Clear();
-            materialMetadata.Remove(root);
-            _=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);
+            var bound=FindPack(Current().PackId)!;var path=storage.Resolve(bound);
+            ForgetPackImages(path);
+            materialMetadata.Remove(path);
+            _=RunCommandAsync(new("reload-pack",Pack:bound),RefreshCards);
         },BackHome,catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),
             role:workspace,initialTab:tab,initialSection:section);
         navigationHost!.Content=page;
@@ -825,7 +829,7 @@ internal sealed partial class Launcher : IDisposable
         var root=storage.Resolve(pack);
         var dialog=new PackageEditorPage.InlineEditorDialog(launcherLayers,"首页预览 · "+pack.Name){PreferredWidth=1120};
         var child=new PackageEditorPage(root,()=>{
-            if(packages.Remove(root,out var old))old.Images.Clear();
+            ForgetPackImages(root);
             _=RunCommandAsync(new("reload-pack",Pack:pack),RefreshCards);
         },()=>dialog.DialogResult=true,
             catalog.Packs.Where(x=>x.Id!=pack.Id).Select(x=>(x.Name,storage.Resolve(x))).ToArray(),

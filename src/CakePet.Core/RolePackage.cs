@@ -75,11 +75,15 @@ public sealed partial class RolePackage
     }
     private readonly Dictionary<string, bool> playable = new(StringComparer.Ordinal);
 
-    private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true)
+    private readonly string? overrides;
+    public System.Text.Json.Nodes.JsonObject? RecommendedSettings {get;}
+    private RolePackage(string root, JsonElement doc, Func<string,bool> imageReady,bool requireStandby=true,string? overrides=null)
     {
         if (Prop(doc, "appearance") is { ValueKind: JsonValueKind.Object } appearance)
             Appearance = CatTemplates.Upgrade(appearance.Clone());
-        Root = root;
+        Root = root;this.overrides=overrides;
+        if(Prop(doc,"recommendedSettings") is {ValueKind:JsonValueKind.Object} rec)
+            RecommendedSettings=System.Text.Json.Nodes.JsonNode.Parse(rec.GetRawText())!.AsObject();
         Id = Str(doc, "id", "unknown"); Name = Str(doc, "name", Id); ShortName=Str(doc,"shortName","");FoodName=Str(doc,"foodName","食物");
         Version = Str(doc, "version", ""); AnchorRes = Math.Max(1, Int(doc, "anchorRes", 128)); SourceRes=Math.Max(1,Int(doc,"sourceRes",1000));
         DecodeTarget = Math.Max(0, Int(doc, "decodeTarget", 256));
@@ -244,13 +248,21 @@ public sealed partial class RolePackage
         var cache=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
         return new RolePackage(root,doc.RootElement,p=>{ if(!cache.TryGetValue(p,out var valid)) cache[p]=valid=check(p); return valid; });
     }
-    public static RolePackage FromDraft(string root,string json,Func<string,bool> imageReady)
+    public static RolePackage FromDraft(string root,string json,Func<string,bool> imageReady,string? overrides=null)
     {
         using var doc=JsonDocument.Parse(json);
         var cache=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
-        return new RolePackage(Path.GetFullPath(root),doc.RootElement,p=>{if(!cache.TryGetValue(p,out var valid))cache[p]=valid=imageReady(p);return valid;},false);
+        return new RolePackage(Path.GetFullPath(root),doc.RootElement,p=>{if(!cache.TryGetValue(p,out var valid))cache[p]=valid=imageReady(p);return valid;},false,overrides);
     }
     public string ResolveAsset(string resource)
+    {
+        if(overrides!=null){
+            var local=ResolveUnder(overrides,resource);
+            if(File.Exists(local))return local;
+        }
+        return ResolveUnder(Root,resource);
+    }
+    private static string ResolveUnder(string Root,string resource)
     {
         if(string.IsNullOrWhiteSpace(resource)||Path.IsPathRooted(resource)||resource.Contains(':')) throw new InvalidDataException("Invalid resource path.");
         var path=Path.GetFullPath(Path.Combine(Root,resource));

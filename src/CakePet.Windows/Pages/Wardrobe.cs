@@ -12,9 +12,10 @@ namespace CakePet.Windows;
 
 internal sealed partial class PackageEditorPage
 {
-    private readonly string originalRoot;
+    private string originalRoot;
     private static string LibraryRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CakePet","Looks");
-    private AppearanceLibrary Library()=>new(LibraryRoot,originalRoot);
+    private string LibraryKey=>role==null?originalRoot:Path.Combine(LibraryRoot,"roles",role.Current().Id.ToString("N"));
+    private AppearanceLibrary Library()=>new(LibraryRoot,LibraryKey);
     private int appearanceTab;
     private string? appearanceClip;
     private bool appearancePaused;

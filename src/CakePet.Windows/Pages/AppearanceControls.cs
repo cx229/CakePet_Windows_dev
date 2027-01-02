@@ -71,9 +71,10 @@ internal sealed partial class PackageEditorPage
         var title=Ui.Text(!pack.SkeletonEnabled?"骨骼形象已禁用":"尚未创建骨骼形象",20);
         title.FontWeight=FontWeights.SemiBold;title.TextAlignment=TextAlignment.Center;center.Children.Add(title);
         var line=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,8,0,12)};
-        var link=Ui.Light("动画",()=>SelectTab("动画"));link.Margin=new Thickness(4,0,4,0);
+        var link=Ui.Light("动画",()=>{if(role!=null)OpenPackage("动画");else SelectTab("动画");});link.Margin=new Thickness(4,0,4,0);
         link.MouseRightButtonUp+=(_,e)=>{
             e.Handled=true;
+            if(role!=null){OpenPackage("动画");return;}
             if(PickResources("动画",Array.Empty<string>(),false)?.FirstOrDefault() is {} selected)OpenAnimationDetails(selected);
         };
         link.ToolTip="右键查看动画详情";
@@ -96,6 +97,7 @@ internal sealed partial class PackageEditorPage
         {
             var add=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
             add.Children.Add(Ui.Button("创建猫形骨骼",()=>Safe(()=>{
+                if(role!=null){OpenPackage("形象");return;}
                 EnsureFiles();editor.AddCatAppearance(new PackageEditor(TemplateRoot),"白酥");Changed();AppearancePage();
             }),true));
 

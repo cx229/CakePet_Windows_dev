@@ -6,7 +6,8 @@ using CakePet.Core;
 namespace CakePet.Windows;
 
 internal sealed record RoleWorkspace(string Name,Func<int> Usage,Func<int> Instances,Func<bool,Task> ToggleSummon,
-    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task<string>> SaveAs,Action<string> Reopen,Action? Rename=null);
+    Func<RolePackage,int,bool,RoleSettingsPage> Settings,Func<string,string,Task<string>> SaveAs,Action<string> Reopen,Func<RoleEntry> Current,Func<string> Root,
+    Func<string?> Extras,Func<PackageEditor,string,Task> SaveLook,Action<RoleSettings> Update,Action? Rename=null);
 
 internal sealed partial class PackageEditorPage
 {
@@ -24,7 +25,7 @@ internal sealed partial class PackageEditorPage
     private int section;
     internal RoleSettingsPage? SettingsPage=>host.Content as RoleSettingsPage;
 
-    private Button? summonBadge,packLink;
+    private Button? summonBadge;
     private readonly ContentControl skeletonSlot=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,12,0)};
     private readonly TextBlock modified=Ui.Text("",11);
     private readonly HashSet<string> modifiedPages=new();
@@ -39,7 +40,7 @@ internal sealed partial class PackageEditorPage
         foreach(var (name,tab) in tabs)
             tab.Button.Content=name+(modifiedPages.Contains(name)?"  ●":"");
         modified.Visibility=HasUnsavedChanges?Visibility.Visible:Visibility.Hidden;
-        if(packLink!=null)packLink.Content="素材包 · "+editor.Document["name"]+(modifiedPages.Contains("素材包信息")?" ●":"")+"  ›";
+        UpdateLookSave();
     }
     internal void RefreshSummon()
     {
@@ -72,9 +73,9 @@ internal sealed partial class PackageEditorPage
         var caption=Ui.Text("‹  返回",17);caption.FontWeight=FontWeights.SemiBold;
         caption.TextAlignment=modified.TextAlignment=TextAlignment.Center;
         modified.Inlines.Clear();
-        modified.Inlines.Add(new System.Windows.Documents.Run("有过修改"){Foreground=Ui.Brush("ApricotInk"),FontWeight=FontWeights.SemiBold});
+        modified.Inlines.Add(new System.Windows.Documents.Run(role==null?"有过修改":"形象未保存"){Foreground=Ui.Brush("ApricotInk"),FontWeight=FontWeights.SemiBold});
         modified.Inlines.Add(new System.Windows.Documents.LineBreak());
-        modified.Inlines.Add(new System.Windows.Documents.Run("与素材包不同"){Foreground=Ui.Brush("Muted")});
+        if(role==null)modified.Inlines.Add(new System.Windows.Documents.Run("与素材包不同"){Foreground=Ui.Brush("Muted")});
         modified.Margin=new Thickness(0,2,0,0);
         backArea.Content=new StackPanel{Children={caption,modified}};
         DockPanel.SetDock(backArea,Dock.Left);top.Children.Add(backArea);RefreshMarks();
@@ -85,13 +86,13 @@ internal sealed partial class PackageEditorPage
         title.Cursor=System.Windows.Input.Cursors.Hand;title.ToolTip=role==null?"修改素材包名称和默认角色简称":"修改角色名称和简称";
         title.MouseLeftButtonUp+=(_,_)=>{if(role!=null)role.Rename?.Invoke();else PackageInfo();};
         var heading=new DockPanel();
-        if(Staged)
+        if(role!=null){
+            publishPanel.VerticalAlignment=VerticalAlignment.Center;
+            DockPanel.SetDock(publishPanel,Dock.Right);top.Children.Add(publishPanel);
+            DockPanel.SetDock(skeletonSlot,Dock.Right);top.Children.Add(skeletonSlot);
+        }
+        else if(Staged)
         {
-            if(role!=null)
-            {
-                packLink=Ui.Light("",PackageInfo);packLink.MaxWidth=246;packLink.Padding=new Thickness(7,2,7,2);
-                packLink.Margin=new Thickness(0,0,0,3);publishPanel.Children.Add(packLink);
-            }
             var commands=new StackPanel{Orientation=Orientation.Horizontal};
             var apply=Ui.Button("覆盖当前素材包",()=>Publish(false),true);
             var more=Ui.Button("▾",()=>{},true);
@@ -138,10 +139,12 @@ internal sealed partial class PackageEditorPage
             button.Margin=new Thickness(0,2,5,0);button.Padding=new Thickness(14,8,14,8);button.FontSize=15;button.MinHeight=38;
             tabs.Add(label,(button,open));strip.Children.Add(button);
         }
-        if(role!=null)Tab("设置",ShowSettings);else Tab("基本信息",Info);
-        Tab("形象",AppearancePage);Tab("功能",Functions);Tab("动画",Animations);
-        Tab("图片",Images);Tab("碎碎念",Thinking);
-        if(role!=null)Tab("高级",ShowSettings);
+        if(role!=null){
+            Tab("形象",AppearancePage);Tab("设置",ShowSettings);Tab("功能",RoleFunctions);Tab("高级",ShowSettings);
+        }else{
+            Tab("基本信息",Info);Tab("形象",AppearancePage);Tab("功能",Functions);Tab("动画",Animations);
+            Tab("图片",Images);Tab("碎碎念",Thinking);
+        }
         // Empty text still measures a line in WPF. Reserve space only for a real status.
         var statusStyle=new Style(typeof(TextBlock));
         var empty=new Trigger{Property=TextBlock.TextProperty,Value=string.Empty};
@@ -156,7 +159,7 @@ internal sealed partial class PackageEditorPage
     internal void RefreshUsage()
     {
         if(!Staged)return;
-        usage.Text=$"当前有 {role?.Usage()??packageUsage!()} 个角色使用此素材包";
+        if(role!=null)RoleHeader();else usage.Text=$"当前有 {packageUsage!()} 个角色使用此素材包";
         RefreshMarks();
         skeletonSlot.Visibility=activeTab=="形象"?Visibility.Visible:Visibility.Collapsed;
     }
@@ -193,9 +196,10 @@ internal sealed partial class PackageEditorPage
 
     private void EnsureFiles()
     {
+        if(role!=null&&draft==null)draft=new PackageDraft(originalRoot,lazy:true);
         if(!Staged||draft is not {InMemory:true})return;
         draft.Materialize();editor.UseDraft(draft);
-        if(pending||dirty)editor.Save(WpfImageCache.IsReadable);
+        if(role==null&&(pending||dirty))editor.Save(WpfImageCache.IsReadable);
     }
     internal string TipTopic=>string.IsNullOrEmpty(activeTab)?"素材包":activeTab;
     private async void SelectTab(string label)
@@ -207,8 +211,8 @@ internal sealed partial class PackageEditorPage
             {
                 if(activeTab!="高级")section=settings.SelectedSection;
             }
-            if(label is not ("设置" or "高级"))await PrepareDraft();
-            if(label is "图片" or "功能" or "动画" or "碎碎念")EnsureFiles();
+            if(label is not ("设置" or "高级")&&role==null)await PrepareDraft();
+            if(role==null&&label is "图片" or "功能" or "动画" or "碎碎念")EnsureFiles();
             if(Staged)Ui.SetArea(label is "设置" or "高级"?Ui.Area.Settings:Ui.Area.Material);
             if(activeTab=="形象"&&expressionScope.Kind==RangeKind.Whole)expressionScope.Kind=RangeKind.Action;
             activeTab=label;
@@ -226,6 +230,7 @@ internal sealed partial class PackageEditorPage
     private async void Publish(bool copy)=>await PublishAsync(copy,false);
     private async Task<bool> PublishAsync(bool copy,bool leaving)
     {
+        if(role!=null)return await SaveRoleLook();
         if(OutfitPending()||busy||(copy&&role==null&&saveCopy==null)||draft==null||!FinishFunctionEdit()||!CommitChanges())return false;
         if(!copy&&!pending){Notice.Toast("与素材包一致");return false;}
         var name=copy?AskName("另存为新素材包","素材包名称",editor.Document["name"]+" 副本"):null;
@@ -266,49 +271,15 @@ internal sealed partial class PackageEditorPage
         }
         catch(Exception ex){status.Text="修改尚未应用";Notice.Show(ex.Message,"素材包");return false;}
         finally {busy=false;IsEnabled=true;}
-        if(copy&&!leaving){if(role!=null)role.Reopen(activeTab);else back();}
+        if(copy&&!leaving)back();
         return true;
     }
 
-    internal async void EditFood(string command,string? id)
+    internal void EditFood(string command,string? id)
     {
-        if(busy)return;
-        try
-        {
-            await PrepareDraft();
-            if(!editor.IsAuthored){PackageInfo();return;}
-            bool related=command=="mouse"||command.StartsWith("link:",StringComparison.Ordinal);
-            if(!related)section=4;
-            if(command=="props"&&feedSettings!=null){feedSettings.DialogResult=true;return;}
-            if(command=="props"){appearanceTab=PropTab;SelectTab("形象");return;}
-            if(command is "delete" or "toggle")
-            {
-                if(id==null||editor.Functions[id]?["scope"]?.ToString()!="food")return;
-                if(command=="delete")
-                {
-                    if(Notice.Show("删除这个食物？","投食",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-                    editor.Functions.Remove(id);
-                }
-                else editor.Functions[id]!["enabled"]=editor.Functions[id]!["enabled"]?.ToString()=="false";
-                Changed();if(!CommitChanges())return;
-            }
-            else
-            {
-                EnsureFiles();
-                var dialog=EditorDialog(related?(command=="mouse"?"鼠标交互":command[5..])+" · 功能":"投食 · 功能",1120,720);
-                var child=new PackageEditorPage(editor.Root,()=>{pending=true;MarkPage("功能");},()=>dialog.DialogResult=true,otherPacks,related?"role":"food",command=="mouse"?null:id,command);
-                dialog.CanClose=child.ConfirmDiscard;
-                dialog.Content=child;dialog.ShowDialog();
-                editor=new PackageEditor(editor.Root);
-            }
-            if(pending)
-            {
-                MarkPage("功能");
-                if(feedSettings!=null){feedSettings.DialogResult=true;BaiSuAppearance();}
-                else if(!related)ShowSettings();
-            }
-            RefreshUsage();
-        }
-        catch(Exception ex){Notice.Show(ex.Message,command.StartsWith("link:")?command[5..]:command=="mouse"?"鼠标交互":"投食");}
+        if(busy||role==null)return;
+        if(command=="props"&&feedSettings!=null){feedSettings.DialogResult=true;return;}
+        if(command=="props"){appearanceTab=PropTab;SelectTab("形象");return;}
+        OpenPackage("功能",id,command);
     }
 }

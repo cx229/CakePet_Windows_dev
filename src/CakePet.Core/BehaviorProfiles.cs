@@ -12,6 +12,14 @@ public sealed class BehaviorProfiles
         public override string ToString()=>Name;
     }
     public sealed record Parameter(string Id,string Name,string Note,string Type,object Initial,double Min,double Max,string[] Options);
+    public sealed record Module(string Id,string Name,string[] Functions,string[] Sections);
+    public IReadOnlyList<Module> Modules=>moduleList;
+    private readonly List<Module> moduleList=new();
+    private readonly Dictionary<string,List<string>> refs=new();
+    public IReadOnlyList<string> FunctionsFor(string key)=>refs.TryGetValue(key,out var list)?list:Array.Empty<string>();
+    public string Links(string id)=>string.Join(" · ",Modules.Where(m=>m.Functions.Contains(id)).Select(m=>m.Name)
+        .Concat(Parameters.Values.Where(p=>FunctionsFor(p.Id).Contains(id)).Select(p=>p.Name))
+        .Concat(Pages.Where(p=>p.Keys.Any(k=>FunctionsFor(k).Contains(id))).Select(p=>p.Name)).Distinct());
     public sealed record Page(string Name,string Note,string[] Keys,string[] Modules);
     public IReadOnlyList<Choice> Choices {get;}
     public IReadOnlyDictionary<string,Parameter> Parameters {get;}
@@ -32,7 +40,10 @@ public sealed class BehaviorProfiles
         {
             var ids=Strings(p.Value,"functions");
             managed.UnionWith(ids);
-            if(OnWindows(p.Value))modules[p.Name]=ids;
+            if(OnWindows(p.Value)){
+                modules[p.Name]=ids;
+                moduleList.Add(new(p.Name,Label(p.Value,p.Name),ids,Strings(p.Value,"sections")));
+            }
         }
         var pars=new Dictionary<string,Parameter>();
         foreach(var p in Fields(Field(schema,"parameters")))
@@ -54,6 +65,35 @@ public sealed class BehaviorProfiles
             .Select(n=>new Page(Label(n,"玩法"),Text(Field(n,"note")),Strings(n,"keys"),Strings(n,"modules"))).ToArray();
         Choices=Fields(Field(schema,"profiles")).Where(p=>p.Value.ValueKind==JsonValueKind.Object&&OnWindows(p.Value))
             .Select(p=>new Choice(p.Name,Label(p.Value,p.Name),Text(Field(p.Value,"note")),p.Value.Clone())).ToArray();
+        void Link(string key,string id){
+            if(!refs.TryGetValue(key,out var list))refs[key]=list=new();
+            if(!list.Contains(id))list.Add(id);
+        }
+        foreach(var f in Fields(Field(root,"functions"))){
+            if(!OnWindows(f.Value))continue;
+            foreach(var key in Strings(f.Value,"settingLinks"))Link(key,f.Name);
+            var visited=new HashSet<string>();
+            void Visit(JsonElement node){
+                if(node.ValueKind==JsonValueKind.Object){
+                    var compound=Text(Field(node,"compound"));
+                    if(compound.Length>0&&visited.Add(compound))Visit(Field(Field(root,"compoundConditions"),compound));
+                    var variable=Text(Field(node,"idleVariable"));
+                    if(variable.Length>0)foreach(var field in Fields(Field(Field(Field(root,"variables"),variable),"idleRhythm")))
+                        if(field.Name.EndsWith("Parameter")&&Text(field.Value) is {Length:>0} param)Link(param,f.Name);
+                    if(Text(Field(node,"event")) is {Length:>0} evt){
+                        Link(evt,f.Name);
+                        if(evt.StartsWith("mouse."))Link("mouse",f.Name);
+                    }
+                    foreach(var field in Fields(node))Visit(field.Value);
+                }else if(node.ValueKind==JsonValueKind.Array)foreach(var child in Items(node))Visit(child);
+                else if(Text(node) is {Length:>0} val){
+                    var path=val.Trim('[',']');
+                    if(path.StartsWith("self.params."))Link(path[12..],f.Name);
+                    if(path.StartsWith("self.config."))Link(path[12..],f.Name);
+                }
+            }
+            Visit(f.Value);
+        }
         DefaultId=Find(Text(Field(schema,"default")))?.Id??Choices.FirstOrDefault()?.Id??"";
         foreach(var choice in Choices)
             foreach(var p in Fields(Field(choice.Data,"settings")))
@@ -61,22 +101,41 @@ public sealed class BehaviorProfiles
     }
     public Choice? Find(string? id)=>Choices.FirstOrDefault(c=>c.Id==id);
     public Choice? Active(RoleSettings s)=>Find(s.ProfileId)??Find(DefaultId);
-    public bool Shows(RoleSettings s,string key)=>Active(s) is not {} c||!Strings(c.Data,"hide").Contains(key);
+    private JsonObject? Saved(RoleSettings s)=>Read(s.ProfileData)[Active(s)?.Id??""] as JsonObject;
+    public bool ModuleOn(RoleSettings s,string key)=>IsOn(Active(s),Saved(s),key);
+    private static bool IsOn(Choice? active,JsonObject? saved,string key)
+    {
+        if(Scalar(saved?["module."+key]) is bool value)return value;
+        return active==null||Field(active.Data,"modules").ValueKind!=JsonValueKind.Array||Strings(active.Data,"modules").Contains(key);
+    }
+    private RoleSettings Flag(RoleSettings s,string key,bool value)
+    {
+        var store=Read(s.ProfileData);Bucket(store,Active(s)?.Id??"")[key]=value;
+        return s with{ProfileData=store.ToJsonString()};
+    }
+    public RoleSettings SetModule(RoleSettings s,string id,bool on)=>Flag(s,"module."+id,on);
+    public RoleSettings SetFunction(RoleSettings s,string id,bool on)=>Flag(s,"function."+id,on);
+    public bool Shows(RoleSettings s,string key)
+    {
+        if(Active(s) is {} c&&Strings(c.Data,"hide").Contains(key))return false;
+        var owners=Modules.Where(m=>m.Sections.Contains(key)).ToArray();
+        return owners.Length==0||owners.Any(m=>ModuleOn(s,m.Id));
+    }
     public bool ShowsPage(RoleSettings s,Page page,FunctionProgram? program)
     {
         if(page.Modules.Length==0)return true;
         if(program==null)return false;
-        var active=Active(s);
-        var allowed=active==null||Field(active.Data,"modules").ValueKind!=JsonValueKind.Array?null:Strings(active.Data,"modules");
-        return page.Modules.Any(key=>(allowed==null||allowed.Contains(key))&&modules.TryGetValue(key,out var ids)&&
-            ids.Any(id=>program.Functions.TryGetValue(id,out var f)&&program.Enabled(f)));
+        var blocked=Disabled(s);
+        return page.Modules.Any(key=>ModuleOn(s,key)&&modules.TryGetValue(key,out var ids)&&
+            ids.Any(id=>!blocked.Contains(id)&&program.Functions.TryGetValue(id,out var f)&&program.Enabled(f)));
     }
     public HashSet<string> Disabled(RoleSettings s)
     {
-        var result=new HashSet<string>();
-        if(Active(s) is not {} c||Field(c.Data,"modules").ValueKind!=JsonValueKind.Array)return result;
-        result.UnionWith(managed);
-        foreach(var key in Strings(c.Data,"modules"))if(modules.TryGetValue(key,out var ids))result.ExceptWith(ids);
+        var active=Active(s);var saved=Saved(s);
+        var result=new HashSet<string>(managed);
+        foreach(var (key,ids) in modules)if(IsOn(active,saved,key))result.ExceptWith(ids);
+        if(saved!=null)foreach(var pair in saved)
+            if(pair.Key.StartsWith("function.")&&Scalar(pair.Value) is false)result.Add(pair.Key[9..]);
         return result;
     }
     private static JsonObject Read(string? text)

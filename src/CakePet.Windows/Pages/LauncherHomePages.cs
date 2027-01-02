@@ -59,7 +59,7 @@ internal sealed partial class Launcher
         var manage=Ui.Button("素材管理  ›",OpenMaterialPage);
         create.MinWidth=132;manage.Background=Ui.Brush("Surface");
         create.Height=manage.Height=more.Height=40;
-        actions.Children.Add(create);actions.Children.Add(manage);actions.Children.Add(more);
+        actions.Children.Add(create);actions.Children.Add(Ui.Light("导入角色",()=>Safe(()=>PickSource(false,import:true))));actions.Children.Add(manage);actions.Children.Add(more);
         DockPanel.SetDock(actions,Dock.Right);bar.Children.Add(actions);
         var mark=CakeArt.Mark();mark.Margin=new Thickness(0,0,15,0);bar.Children.Add(mark);
         var branding=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
@@ -130,6 +130,9 @@ internal sealed partial class Launcher
         labels.Children.Add(activity);
         var top=new DockPanel();
         var grip=CakeArt.Grip();DockPanel.SetDock(grip,Dock.Right);top.Children.Add(grip);
+        var cardMenu=new ContextMenu();var share=Ui.Light("⋯",()=>{cardMenu.IsOpen=true;});
+        share.ToolTip="导出角色与更多操作";share.MinWidth=30;share.Padding=new Thickness(5,1,5,1);
+        share.VerticalAlignment=VerticalAlignment.Top;DockPanel.SetDock(share,Dock.Right);top.Children.Add(share);
         top.Children.Add(imageBox);top.Children.Add(labels);
         var settings=StretchButton("设置",()=>{if(FindRole(id) is {} role)EditAt(role,0,"设置");});
         settings.Margin=new Thickness(6,0,0,0);settings.MinWidth=0;settings.Padding=new Thickness(6,4,6,4);
@@ -146,8 +149,8 @@ internal sealed partial class Launcher
         var view=new LauncherCard{Card=card,Thumb=thumb,Name=name,Note=note,Summon=summon,Recall=recall,RoleActions=actions,Activity=activity};
         SetRoleActions(view,false);
         card.Cursor=Cursors.Hand;
-        var menu=new ContextMenu();
-        AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
+        var menu=cardMenu;menu.PlacementTarget=share;
+        AddMenu(menu,"重命名",()=>RenameHomeRole(id));AddMenu(menu,"导出角色…",()=>Safe(()=>ExportCharacter(id)));AddMenu(menu,"导出角色设置",()=>{if(FindRole(id) is {} r)ExportRole(r);});AddMenu(menu,"导入角色设置",()=>{if(FindRole(id) is {} r)ImportRole(r);});menu.Items.Add(new Separator());AddMenu(menu,"删除",()=>DeleteHomeRole(id));
         card.ContextMenu=menu;AttachCardDrag(card,id,false);
         return view;
     }
@@ -197,7 +200,7 @@ internal sealed partial class Launcher
             if(open&&FindRole(id) is {} role)
             {
                 e.Handled=true;
-                Safe(()=>EditAt(role,0,HomeTab(GetPack(role.PackId).Pack)));
+                Safe(()=>EditAt(role,0,HomeTab(GetRolePreview(role).Pack)));
             }
         };
         card.PreviewMouseMove+=(_,e)=>{
@@ -224,12 +227,12 @@ internal sealed partial class Launcher
     });
     private void DeleteHomeRole(Guid id)=>Safe(()=>{if(FindRole(id) is not {} role)return;if(Notice.Show("删除「"+role.Name+"」及其角色设置？素材包将保留。","删除角色",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;catalog.Roles.RemoveAll(r=>r.Id==id);QueueSave();RefreshCards();});
     private void DeleteMaterial(Guid id)=>Safe(()=>{if(FindPack(id) is not {} pack)return;var count=catalog.Roles.Count(r=>r.PackId==id);if(Notice.Show(count==0?"确定删除「"+pack.Name+"」？":"删除「"+pack.Name+"」及使用它的 "+count+" 个角色？"+Environment.NewLine+string.Join(Environment.NewLine,catalog.Roles.Where(r=>r.PackId==id).Select(r=>r.Name)),"删除素材包",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;_=RunDataOperationAsync(s=>{s.RemovePack(pack);return null;});});
-    private void EnsurePreview(LauncherCard view,PackEntry? pack,bool active)
+    private void EnsurePreview(LauncherCard view,PackEntry? pack,bool active,RoleEntry? role=null)
     {
         try
         {
             if(pack==null){view.Player=null;view.Cache=null;view.Pack=null;view.Thumb.Source=absentPreview;view.Author="";view.Active=active;return;}
-            var root=storage.Resolve(pack);var pair=GetPack(pack.Id);var authors=MaterialIdentity(pack).Authors;
+            var root=storage.Resolve(pack);var pair=role==null?GetPack(pack.Id):GetRolePreview(role);var authors=MaterialIdentity(pack).Authors;
             var style=catalog.PreviewSource=="blank"?"blank":active&&catalog.HomePreviewMode=="dynamic"?"summoned":catalog.PreviewSource;
             bool tap=view.RoleActions==null&&catalog.PreviewPat&&style!="blank"&&style!="summoned";
             view.Active=active;view.Author=authors;
@@ -280,7 +283,7 @@ internal sealed partial class Launcher
     private void RefreshHomeCards()
     {
         ReconcileCards(roleCards,homeViews,catalog.Roles,r=>r.Id,MakeHomeCard,(view,role)=>{
-            bool active=pets.Any(p=>p.RoleId==role.Id);EnsurePreview(view,FindPack(role.PackId),active);
+            bool active=pets.Any(p=>p.RoleId==role.Id);EnsurePreview(view,FindPack(role.PackId),active,role);
             view.Name.Text=role.Name;view.Name.ToolTip=role.Name;
             view.Note.Text=view.Author.Length==0?"未知作者":"by "+view.Author;view.Note.ToolTip=view.Note.Text;
             var badge=view.Activity!;var label=(TextBlock)badge.Child;

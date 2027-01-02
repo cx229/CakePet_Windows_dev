@@ -94,6 +94,8 @@ internal sealed partial class CatalogStorage
     internal bool AdoptIfChanged(string json){if(json==baseline)return false;Adopt(json);return true;}
     public void Adopt(string json){if(json==baseline&&System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog)==baseline)return;Catalog=RoleCatalog.Parse(json);baseline=System.Text.Json.JsonSerializer.Serialize(Catalog,CoreJson.Default.RoleCatalog);Revision++;}
     public void Reload()=>Adopt(remote?HostConnection.Call(new("snapshot")).Catalog??throw new IOException("Missing catalog"):File.ReadAllText(FilePath));
+    internal string LookFolder(Guid id)=>Path.Combine(root,"role-assets",id.ToString("N"));
+    internal string? Extras(RoleEntry r)=>r.LookAssets is Guid id?LookFolder(id):null;
     public string Resolve(PackEntry p){if(!Guid.TryParseExact(p.Directory,"N",out _))throw new InvalidDataException("Invalid package directory.");return Path.Combine(root,"packs",p.Directory);}
     public PackEntry Import(string source)=>Import(source,false);
     private PackEntry Import(string source,bool stock)
