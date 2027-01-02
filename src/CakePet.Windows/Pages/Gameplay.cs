@@ -94,7 +94,7 @@ internal sealed partial class PackageEditorPage
                 }
                 if(demos.Count>0)content.Children.Add(PlaySample(model,demos));
             }
-            var values=plan.Values(state);
+            var values=plan.Values(state);var defaults=plan.Values(state with{ProfileData=""});
             foreach(var page in item.Pages){
                 var keys=page.Keys.Distinct().Where(k=>values.ContainsKey(k)&&plan.Parameters.ContainsKey(k)&&plan.Shows(state,k)).ToArray();
                 if(keys.Length==0)continue;
@@ -109,7 +109,7 @@ internal sealed partial class PackageEditorPage
                         var percent=def.Min==0&&def.Max<=1;double scale=percent?100:1;
                         if(def.Min==def.Max){group.Add(Ui.Caption(def.Name,number.ToString()));continue;}
                         group.Add(Ui.NumberRow(def.Name,def.Note,number*scale,def.Min*scale,def.Max*scale,
-                            !percent&&def.Max-def.Min<=1?.01:1,percent?"%":"",v=>Set(v/scale),androidLayout:true));
+                            !percent&&def.Max-def.Min<=1?.01:1,percent?"%":"",v=>Set(v/scale),androidLayout:true,defaultValue:(double)defaults[key]*scale));
                     }else if(def.Options.Length>0){
                         var combo=new ComboBox{ItemsSource=def.Options,SelectedItem=values[key],MinWidth=110};
                         combo.SelectionChanged+=(_,_)=>{if(combo.SelectedItem is string value)Set(value);};

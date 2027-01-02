@@ -6,13 +6,14 @@ public sealed partial class PetEngine
 {
     private Edge previewEdge,blockedEdge;
     private double closestDistance,pullback;
+    private bool snapArmed;
     private long snapElapsed,previewAge;
     public DropPreview? Placement {get;private set;}
     public long PlacementRest {get;private set;}
     public void CancelPlacement()=>ResetPlacement();
     private void ResetPlacement()
     {
-        Placement=null;previewEdge=blockedEdge=Edge.None;
+        Placement=null;snapArmed=false;previewEdge=blockedEdge=Edge.None;
         snapElapsed=previewAge=PlacementRest=0;
     }
     // Preview only changes rendering. Capture, physics, and authored drag events remain intact.
@@ -23,17 +24,17 @@ public sealed partial class PetEngine
         double band=Math.Clamp(DisplaySize*.20,12,48);
         double max=Body.SnapEnabled?Math.Max(Body.SnapDistance,band):band;
         if(near is not BoundaryContact c||c.Distance>max+band*1.8){
-            Placement=null;previewEdge=blockedEdge=Edge.None;snapElapsed=previewAge=0;return;
+            Placement=null;snapArmed=false;previewEdge=blockedEdge=Edge.None;snapElapsed=previewAge=0;return;
         }
         var segment=Space.Edges[c.Segment];var side=segment.Side;
         if(side!=previewEdge){
-            previewEdge=side;Placement=null;closestDistance=c.Distance;snapElapsed=previewAge=0;
+            previewEdge=side;snapArmed=false;Placement=null;closestDistance=c.Distance;snapElapsed=previewAge=0;
             if(side!=blockedEdge)blockedEdge=Edge.None;
             pullback=c.Distance;
         }
         bool wasSnap=Placement?.Snap==true;
         closestDistance=Math.Min(closestDistance,c.Distance);
-        if(wasSnap&&c.Distance-closestDistance>=band){blockedEdge=side;pullback=c.Distance;snapElapsed=0;}
+        if(snapArmed&&c.Distance-closestDistance>=band){snapArmed=false;blockedEdge=side;pullback=c.Distance;snapElapsed=0;}
         if(blockedEdge==side){
             pullback=Math.Max(pullback,c.Distance);
             if(pullback-c.Distance>=band*.65){blockedEdge=Edge.None;closestDistance=c.Distance;snapElapsed=0;}
@@ -47,7 +48,7 @@ public sealed partial class PetEngine
         if(!snap&&(!gentle||!canLand||c.Distance>(blockedEdge==side?max+band:Math.Max(band,DisplaySize*.62)))){
             Placement=null;previewAge=0;return;
         }
-        if(snap&&!wasSnap)closestDistance=c.Distance;
+        if(snap&&!snapArmed){snapArmed=true;closestDistance=c.Distance;}
         previewAge=Placement!=null&&snap==wasSnap?previewAge+elapsed:0;
         Placement=new(side,segment.Closest(AnchorWorld),snap,previewAge);
     }

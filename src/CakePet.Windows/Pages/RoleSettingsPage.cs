@@ -309,10 +309,10 @@ internal sealed partial class RoleSettingsPage:UserControl
             }
             DescribeEyes();attention.SelectionChanged+=(_,_)=>{if(attention.SelectedIndex>=0){DescribeEyes();Set(r=>r with{GazeMode=modes[attention.SelectedIndex]});}};
             eyes.AddChild(timing);
-            var motion=new SettingCard("眼球运动","调整目光转动的速度和幅度。",initiallyExpanded:false,androidLayout:true);
-            Number(motion,"转动速度","",s.GazeSpeed,.3,3,.1,"倍",(r,v)=>r with{GazeSpeed=v},"GazeSpeed");
-            Number(motion,"转动幅度","",s.GazeRange,.25,1.3,.05,"倍",(r,v)=>r with{GazeRange=v},"GazeRange");
-            eyes.AddChild(motion);
+            var eyeMotion=new SettingCard("眼球运动","调整目光转动的速度和幅度。",initiallyExpanded:false,androidLayout:true);
+            Number(eyeMotion,"转动速度","",s.GazeSpeed,.3,3,.1,"倍",(r,v)=>r with{GazeSpeed=v},"GazeSpeed");
+            Number(eyeMotion,"转动幅度","",s.GazeRange,.25,1.3,.05,"倍",(r,v)=>r with{GazeRange=v},"GazeRange");
+            eyes.AddChild(eyeMotion);
         }
         bool desktop=pack?.Authored?.DesktopCues(s).Count>0;
         var cues=pack?.Authored?.ActiveMouseEvents(s)??new HashSet<string>();

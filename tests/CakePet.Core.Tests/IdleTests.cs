@@ -13,6 +13,13 @@ internal static class IdleTests
         Check(!quiet.Move&&!quiet.Feed&&quiet.Scale==1.7&&!profiles.Shows(quiet,"feed"),"quiet without changes to the body");
         var restored=profiles.Switch(quiet,"life");
         Check(restored.Move&&restored.Feed&&(double)profiles.Values(restored)["sleep"]==1,"per-profile restoration");
+        var drowsy=new RoleRuntime(pack,new Random(61));
+        var schedule=profiles.Write(profiles.Write(profiles.Write(restored,"activityGap",10d),"restAfter",60d),"activity",0d);
+        drowsy.Configure(schedule);drowsy.Initialize();drowsy.Advance(55000);
+        drowsy.Dispatch("input.tap");
+        Check(drowsy.Animation.Mode.Id=="摸摸头","ordinary pat before a nap");
+        for(int tick=0;tick<300&&pack.CatAt(drowsy.Animation.Current)?.Asleep!=true;tick++)drowsy.Advance(100);
+        Check(pack.CatAt(drowsy.Animation.Current)?.Asleep==true,"brief pat preserves time toward next nap");
         var role=new RoleRuntime(pack,new Random(73));
         role.Configure(restored);
         role.Initialize();

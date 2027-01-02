@@ -17,7 +17,9 @@ internal static class EdgeTests
             var point=new Point(400,790);
             pet.BeginPointerDrag(point,point);pet.UpdatePlacement(point,0,220);
             Check(pet.Placement?.Snap==true&&pet.Body.State==PhysicalState.Dragging,"preview keeps capture");
-            var lifted=new Point(400,756);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,20,32);
+            // Even a fast first mouse sample must remember that the player pulled away.
+            var mid=new Point(400,780);pet.DragPointerTo(mid,0);pet.UpdatePlacement(mid,1600,10);
+            var lifted=new Point(400,756);pet.DragPointerTo(lifted,0);pet.UpdatePlacement(lifted,20,320);
             Check(pet.Placement?.Snap==false,"pull back to place");
             pet.DragPointerTo(point,0);pet.UpdatePlacement(point,20,250);
             Check(pet.Placement?.Snap==true,"rearm snap");

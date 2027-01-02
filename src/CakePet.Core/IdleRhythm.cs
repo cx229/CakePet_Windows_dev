@@ -13,8 +13,9 @@ internal sealed class IdleRhythm
     private long quiet;
     private string[] pool=[];
     private bool climbing;
-    public void Interrupt(){phase=Phase.Entry;pool=[];}
-    public void Reset(){Interrupt();quiet=0;lastAccent=null;}
+    // A brief reaction interrupts the pose but preserves accumulated quiet time in the same pool.
+    public void Interrupt(){if(phase==Phase.Rest)quiet=0;phase=Phase.Entry;}
+    public void Reset(){Interrupt();pool=[];quiet=0;lastAccent=null;}
     public bool Same(string[] modes,bool wall)=>pool.SequenceEqual(modes)&&climbing==wall;
     public void Advance(long ms)=>quiet=Math.Min(86400000L,quiet+ms);
     private static string Mode(JsonElement plan,string name,string fallback)=>Text(Field(plan,name)) is {Length:>0} id?id:fallback;
