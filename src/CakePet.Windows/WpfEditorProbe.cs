@@ -51,6 +51,33 @@ internal sealed partial class PackageEditorPage
         }
         FindContinue(editorLayers)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
+    private static void CheckSliderMarkers(Window window)
+    {
+        double actual=1.8,normal=.8,low=.5,high=3;
+        var row=Ui.NumberRow("大小","",actual,low,high,.01,"倍",v=>actual=v,androidLayout:true,
+            defaultValue:normal,range:new Ui.RangeEdit(.5,3,1.4,(a,b,d)=>{low=a;high=b;normal=d;}));
+        window.Content=row;window.UpdateLayout();
+        static IEnumerable<DependencyObject> Nodes(DependencyObject node){
+            yield return node;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
+                foreach(var child in Nodes(VisualTreeHelper.GetChild(node,i)))yield return child;
+        }
+        var controls=Nodes(row).ToArray();
+        void Nudge(string label,System.Windows.Input.Key key){
+            var mark=controls.OfType<Border>().Single(x=>x.ToolTip is string text&&text.StartsWith(label+"  "));
+            var args=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(mark)!,0,key){RoutedEvent=System.Windows.Input.Keyboard.KeyDownEvent};
+            mark.RaiseEvent(args);
+        }
+        Nudge("下界",System.Windows.Input.Key.Right);Nudge("上界",System.Windows.Input.Key.Left);
+        Nudge("默认值",System.Windows.Input.Key.Right);
+        if(actual!=1.8||normal!=.81||low!=.51||high!=2.99)throw new InvalidOperationException("Slider values are not independent");
+        controls.OfType<Button>().Single(b=>Equals(b.Content,"↺")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(actual!=.81)throw new InvalidOperationException("Stale slider reset value");
+        Nudge("下界",System.Windows.Input.Key.Left);Nudge("上界",System.Windows.Input.Key.Right);
+        if(low!=.5||high!=3)throw new InvalidOperationException("Cannot widen slider bounds");
+        window.Content=null;
+    }
     internal static void ValidateRolePanels(string root)
     {
         using var timeout=new System.Threading.Timer(_=>Environment.Exit(1),null,TimeSpan.FromSeconds(40),System.Threading.Timeout.InfiniteTimeSpan);
@@ -59,6 +86,7 @@ internal sealed partial class PackageEditorPage
         var window=new Window{Width=980,Height=720,ShowInTaskbar=false,ShowActivated=false,Left=-6000,Top=-6000};
         try{
             window.Show();
+            CheckSliderMarkers(window);
             Launcher.CheckCreationPanel(root,window);
             var entry=new CakePet.Core.RoleEntry(Guid.NewGuid(),Guid.NewGuid(),"角色编辑验证",new CakePet.Core.RoleSettings());
             var binding=new RoleWorkspace(entry.Name,()=>1,()=>0,_=>Task.CompletedTask,

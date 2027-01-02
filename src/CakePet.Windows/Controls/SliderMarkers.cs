@@ -31,7 +31,14 @@ internal static partial class Ui
             for(int i=0;i<3;i++){
                 if(marks[i] is not {} m)continue;
                 double left=Travel()*(Read(i)-low)/Math.Max(high-low,1e-9);
-                if(i==1&&range!=null&&Travel()>36)left=Math.Clamp(left,18,Travel()-18);
+                // Keep the diamond exactly under its value, even at either endpoint.
+                if(i==1&&range!=null){
+                    bool stacked=left<18||Travel()-left<18;
+                    lane.Height=stacked?34:18;
+                    Canvas.SetTop(m,stacked?16:0);
+                    if(marks[0]!=null)marks[0].Height=stacked?16:18;
+                    if(marks[2]!=null)marks[2].Height=stacked?16:18;
+                }
                 Canvas.SetLeft(m,left);
                 if(range!=null){
                     m.ToolTip=names[i]+"  "+Format(Read(i))+" · 左右拖动或双击输入";
@@ -131,7 +138,8 @@ internal static partial class Ui
         }
         Add(0);Add(1);Add(2);Place();
         slider.AutoToolTipPlacement=AutoToolTipPlacement.TopLeft;
-        slider.AutoToolTipPrecision=step>=1?0:step>=.1?1:2;
+        slider.AutoToolTipPrecision=Math.Clamp(step.ToString("0.########",CultureInfo.InvariantCulture)
+            .Split('.').Skip(1).FirstOrDefault()?.Length??0,0,8);
         return dock;
     }
 }
