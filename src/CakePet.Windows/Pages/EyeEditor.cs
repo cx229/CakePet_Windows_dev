@@ -244,13 +244,33 @@ internal sealed partial class PackageEditorPage
             var buttons=new Dictionary<string,Button>();
             AddTiles(column,side,buttons);
             var advanced=new StackPanel();
-            column.Children.Add(new Expander{Header="高级设置",FontSize=12,Content=advanced,Margin=new Thickness(0,5,0,3)});
+            column.Children.Add(new Expander{Header="单眼微调",FontSize=12,Content=advanced,Margin=new Thickness(0,5,0,3)});
             columns[side]=(buttons,advanced);
         }
+        JsonObject ResolveTarget(JsonObject owner)=>AppearanceLayers.Eyes(BaseEyes(),
+            player.FrameEditing?Mode()["eyes"] as JsonObject:null,
+            point>0?Key(frame)["eyes"] as JsonObject:null,owner["eyes"] as JsonObject);
+        void Transfer(string? source)=>Write((owner,previous)=>{
+            var original=previous??ResolveTarget(owner);
+            if(!Different(original))return;
+            var eyes=AppearanceLayers.Ensure(owner,"eyes");
+            foreach(string side in new[]{"left","right"}){
+                if(side==source)continue;
+                string other=side=="left"?"right":"left";
+                AppearanceLayers.SetEye(eyes,side=="left",side=="right","type",original[other]??"auto");
+                foreach(var (key,control) in sliders){
+                    if(original["leftValues"]?[key]==null&&original["rightValues"]?[key]==null)continue;
+                    AppearanceLayers.SetEye(eyes,side=="left",side=="right",key,ReadInt(original[other+"Values"]?[key],control.Initial));
+                }
+            }
+        });
+        var swaps=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Children={
+            Small("左 → 右",()=>Transfer("left")),Small("交换双眼",()=>Transfer(null)),Small("右 → 左",()=>Transfer("right"))}};
+        list.Children.Insert(list.Children.IndexOf(split),swaps);
         void LayoutEyes()
         {
             shared.Visibility=separate?Visibility.Collapsed:Visibility.Visible;
-            split.Visibility=separate?Visibility.Visible:Visibility.Collapsed;
+            swaps.Visibility=split.Visibility=separate?Visibility.Visible:Visibility.Collapsed;
         }
         var extra=new StackPanel();
         void SliderRow(string key,string label,int min,int max,int initial)
@@ -275,7 +295,12 @@ internal sealed partial class PackageEditorPage
         SliderRow("tilt","倾角",-24,24,0);SliderRow("curve","闭眼弧度",-6,6,0);SliderRow("pupil","瞳孔",20,140,100);
         SliderRow("x","瞳孔水平",-32,32,0);SliderRow("y","瞳孔垂直",-36,36,0);SliderRow("shine","高光",0,150,100);
         SliderRow("tears","含泪程度",0,100,100);
-        shared.Children.Add(new Expander{Header="高级设置",FontSize=12,Content=extra,Margin=new Thickness(0,5,0,3)});
+        var quick=new StackPanel();
+        foreach(var key in new[]{"open","curve","tears"}){
+            var row=sharedRows[key];extra.Children.Remove(row);quick.Children.Add(row);
+        }
+        shared.Children.Insert(0,quick);
+        shared.Children.Add(new Expander{Header="眼型、瞳孔与高光",FontSize=12,Content=extra,Margin=new Thickness(0,5,0,3)});
         void Refresh(bool force=false)
         {
             if(writing||syncing||!root.IsVisible||player.Id=="")return;
@@ -375,15 +400,12 @@ internal sealed partial class PackageEditorPage
             separate=pair.SelectedIndex==1;
             LayoutEyes();
             if(separate)return;
-            JsonObject Resolve(JsonObject owner)=>AppearanceLayers.Eyes(BaseEyes(),
-                player.FrameEditing?Mode()["eyes"] as JsonObject:null,
-                point>0?Key(frame)["eyes"] as JsonObject:null,owner["eyes"] as JsonObject);
-            if(!Different(Effective(frame))&&!player.Targets().Any(t=>Different(Resolve(t))))return;
+            if(!Different(Effective(frame))&&!player.Targets().Any(t=>Different(ResolveTarget(t))))return;
             var result=Notice.Show("选择“是”以左眼为准，选择“否”以右眼为准。每个选中动作或帧分别同步。","统一左右眼",MessageBoxButton.YesNoCancel);
             if(result==MessageBoxResult.Cancel){pair.SelectedIndex=1;return;}
             string source=result==MessageBoxResult.Yes?"left":"right";
             Write((owner,previous)=>{
-                var current=previous??Resolve(owner);
+                var current=previous??ResolveTarget(owner);
                 if(!Different(current))return;
                 var eyes=AppearanceLayers.Ensure(owner,"eyes");
                 AppearanceLayers.SetEye(eyes,true,true,"type",current[source]!);

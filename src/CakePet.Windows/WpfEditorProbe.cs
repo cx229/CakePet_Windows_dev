@@ -85,6 +85,26 @@ internal sealed partial class PackageEditorPage
             foreach(var label in new[]{"玩法细节","形象","设置"}){
                 page.SelectTab(label);window.UpdateLayout();
                 if(page.activeTab!=label)throw new InvalidOperationException("Missing role tab "+label);
+                if(label=="形象"){
+                    static IEnumerable<DependencyObject> Visit(DependencyObject node){
+                        yield return node;
+                        for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
+                            foreach(var child in Visit(VisualTreeHelper.GetChild(node,i)))yield return child;
+                    }
+                    var tabs=Visit(page).OfType<TabControl>().FirstOrDefault(t=>t.Items.OfType<TabItem>().Any(x=>Equals(x.Header,"五官")));
+                    if(tabs!=null){
+                        foreach(var title in new[]{"五官","表情","装扮","比例","外观"}){
+                            tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(x=>Equals(x.Header,title));
+                            window.UpdateLayout();
+                        }
+                        var tail=Visit(tabs).OfType<Button>().FirstOrDefault(b=>Equals(b.Content,"尾型"));
+                        if(tail!=null){
+                            tail.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.UpdateLayout();
+                            if(!Visit(tabs).OfType<Button>().Any(b=>Equals(b.ToolTip,"蓬松狼尾")&&Visit(b).OfType<Image>().Any(i=>i.Source!=null)))
+                                throw new InvalidOperationException("Missing tail thumbnail");
+                        }
+                    }
+                }
                 if(label=="玩法细节"&&page.editor.Preview().Profiles.Modules.Any(m=>m.Id=="company")){
                     page.selectedPlay="module:company";page.RoleFunctions();window.UpdateLayout();
                     static IEnumerable<Button> Buttons(DependencyObject parent){

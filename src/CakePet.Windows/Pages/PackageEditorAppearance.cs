@@ -408,13 +408,17 @@ internal sealed partial class PackageEditorPage
             }
             var defaults=SessionLibrary().Original(AppearanceLibrary.Name(data));
             Panel group=sizes;
-            void Group(string label)=>group=InspectorCells(FoldGroup(sizes,label),210);
+            void Group(string label)=>group=InspectorCells(FoldGroup(sizes,label),275);
             void Control(string field,string label,double min,double max)
             {
                 var value=double.TryParse(view[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)?n:1;
                 var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=.01,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true};
                 double initial=double.TryParse(defaults[field]?.ToString(),NumberStyles.Float,CultureInfo.InvariantCulture,out var orig)?Math.Clamp(orig,min,max):1;
-                var row=new DockPanel{Margin=new Thickness(3,1,3,1)};
+                var row=new DockPanel{Margin=new Thickness(4,4,4,4),MinHeight=34};
+                slider.SmallChange=.01;slider.LargeChange=.05;
+                slider.VerticalAlignment=VerticalAlignment.Center;
+                slider.ToolTip="方向键微调 1% · 双击恢复原值";
+                System.Windows.Automation.AutomationProperties.SetName(slider,label);
                 var text=Ui.Text(label,12);text.Width=53;text.VerticalAlignment=VerticalAlignment.Center;
                 row.Children.Add(text);
                 var amount=new TextBox{Width=45,Padding=new Thickness(2),FontSize=12,TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,
@@ -437,22 +441,27 @@ internal sealed partial class PackageEditorPage
                     if(e.Key==System.Windows.Input.Key.Escape){ShowNumber();slider.Focus();e.Handled=true;}
                 };
                 var restore=ResetField(field,label);
+                slider.PreviewMouseDoubleClick+=(_,e)=>{
+                    e.Handled=true;
+                    if(restore.IsEnabled)restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                };
+                amount.GotKeyboardFocus+=(_,_)=>amount.SelectAll();
                 DockPanel.SetDock(restore,Dock.Right);row.Children.Add(restore);
                 DockPanel.SetDock(amount,Dock.Right);row.Children.Add(amount);
                 var lane=new Grid{Children={slider}};
-                var mark=new Border{Width=1,Height=5,Background=Ui.Brush("Muted"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
-                lane.SizeChanged+=(_,_)=>mark.Margin=new Thickness(10+Math.Max(0,lane.ActualWidth-20)*(1-min)/(max-min),0,0,0);
+                var mark=new Border{Width=2,Height=6,Background=Ui.Brush("Muted"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false};
+                lane.SizeChanged+=(_,_)=>mark.Margin=new Thickness(10+Math.Max(0,lane.ActualWidth-20)*(initial-min)/(max-min),0,0,0);
                 lane.Children.Add(mark);row.Children.Add(lane);group.Children.Add(row);
                 ShowNumber();
                 slider.ValueChanged+=(_,_)=>{
-                    if(slider.IsMouseCaptureWithin&&Math.Abs(slider.Value-1) is >.001 and <.012){slider.Value=1;return;}
+                    if(slider.IsMouseCaptureWithin&&Math.Abs(slider.Value-initial) is >.001 and <.009){slider.Value=initial;return;}
                     ShowNumber();view[field]=Math.Round(slider.Value,2);
                     RefreshForm(field);ShowNumber();
                 };
             }
             if(tabs.SelectedIndex==1)
             {
-                group=InspectorCells(eyePanel!,210);
+                group=InspectorCells(eyePanel!,275);
                 Control("eyeSize","眼睛大小",.75,1.2);Control("eyeSpacing","眼距",.9,1.1);
                 return;
             }

@@ -69,7 +69,7 @@ internal sealed partial class PackageEditorPage
             var dirty=changed();button.IsEnabled=dirty;
             button.Background=dirty?Ui.Brush("AccentSoft"):System.Windows.Media.Brushes.Transparent;
             button.Foreground=Ui.Brush(dirty?"Accent":"Muted");
-            button.Opacity=dirty?1:.28;
+            button.Opacity=dirty?1:0;button.IsHitTestVisible=dirty;
         }
         button.IsVisibleChanged+=(_,_)=>Check();
         button.Loaded+=(_,_)=>{refreshResets+=Check;Check();};

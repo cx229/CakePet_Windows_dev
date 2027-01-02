@@ -112,6 +112,14 @@ internal sealed partial class PackageEditorPage
             var pack=player.Pack;
             var pose=pack.Modes.Values.OrderByDescending(m=>m.Id=="静坐").SelectMany(m=>m.Frames).Select(pack.CatAt).FirstOrDefault(x=>x?.HasBody==true);
             panel.Children.Clear();
+            var wearing=new WrapPanel();
+            void Quick(Button source,string name){
+                if(source.Content is not StackPanel content||content.Children[0] is not Image preview)return;
+                var tile=Ui.PreviewTile(new Image{Height=33,Source=preview.Source},name+" ×",78,
+                    ()=>source.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+                tile.ToolTip="摘下"+name;tile.Margin=new Thickness(1);tile.MinWidth=0;tile.Padding=new Thickness(1);
+                tile.Background=Ui.Brush("AccentSoft");wearing.Children.Add(tile);
+            }
             string query=search.Text.Trim();
             bool Match(string text)=>text.Contains(query,StringComparison.OrdinalIgnoreCase);
             foreach(var (group,_) in bodySlots)
@@ -150,6 +158,7 @@ internal sealed partial class PackageEditorPage
                     });
                     card.ToolTip=item.Name+" · "+item.Origin;
                     card.IsEnabled=item.Key!="bell"||Worn("bell")||!equipped.Any(i=>i?["kind"]?.ToString()=="bell");
+                    if(Worn(item.Key))Quick(card,item.Name);
                     cards.Children.Add(card);
                 }
                 foreach(var item in custom)
@@ -164,6 +173,7 @@ internal sealed partial class PackageEditorPage
                         if(worn==null&&equipped.Count>=24){Notice.Toast("最多同时佩戴 24 件装扮");return;}
                         Switch(item,worn==null);
                     });
+                    if(worn!=null)Quick(card,TitleOf(item));
                     card.ToolTip=TitleOf(item)+(worn!=null?" · 摘下":" · 佩戴");
                     var menu=Ui.More(("编辑装扮",()=>Open(group,item)),("删除装扮",()=>Delete(item)));
                     menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Top;
@@ -207,12 +217,19 @@ internal sealed partial class PackageEditorPage
                     cards.Children.Add(tile);
                 }
                 if(group=="前爪"&&Worn("wrapPaw")||group=="尾巴"&&Worn("wrapTail"))
-                    body.Children.Add(Beside(Ui.Light("调整绷带颜色",()=>{
-                        uint.TryParse(current["wrapColor"]?.ToString()??"FFFFFF",System.Globalization.NumberStyles.HexNumber,null,out var color);
-                        if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),color,out var chosen))return;
+                {
+                    if(!uint.TryParse(current["wrapColor"]?.ToString()?.TrimStart('#'),System.Globalization.NumberStyles.HexNumber,null,out var color))color=0xffffff;
+                    var paint=ColorChip("绷带颜色",(color&0xffffff).ToString("X6"),()=>{
+                        if(!NativeColorDialog.TryChoose(Window.GetWindow(panel),color|0xff000000u,out var chosen))return;
                         foreach(var owner in player.Targets())player.Patch(owner)["wrapColor"]=(chosen&0xffffff).ToString("X6");
                         Update();
-                    }),LookReset(player,"绷带颜色",Update,"wrapColor")));
+                    });
+                    cards.Children.Add(WithRestore(paint,LookReset(player,"绷带颜色",Update,"wrapColor")));
+                }
+            }
+            if(query==""&&wearing.Children.Count>0){
+                panel.Children.Insert(0,new Expander{Header=$"已佩戴 · {wearing.Children.Count}",IsExpanded=true,
+                    HorizontalContentAlignment=HorizontalAlignment.Stretch,Content=wearing,Margin=new Thickness(0,5,0,8)});
             }
             if(panel.Children.Count==0)panel.Children.Add(Ui.Caption("没有匹配的装扮"));
         }
